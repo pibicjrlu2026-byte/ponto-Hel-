@@ -1,0 +1,10 @@
+{
+  "name": "Ponto Helô",
+  "description": "Uma rede de pontos seguros em estabelecimentos parceiros, com protocolo de abordagem para funcionários treinados apoiarem vítimas de perseguição.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
