@@ -98,7 +98,3 @@ O banco é criado rodando `supabase/schema.sql` no editor SQL do Supabase.
 ## Metodologia
 
 Coleta, tratamento e análise de dados, em ciclos curtos de construção, teste e aprendizado (Lean Startup).
-
-## Como contribuir
-
-Escolha uma issue, crie uma branch a partir da `main` e abra um pull request citando a issue. Falhas de segurança devem ser relatadas em particular aos mantenedores, não em issues públicas.
