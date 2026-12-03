@@ -4,9 +4,14 @@ Rede de comércios de bairro que acolhem mulheres em situação de risco. Cada e
 
 O projeto começou na parte alta de Maceió (AL) e foi desenhado para ser levado a outros territórios vulneráveis. Estudantes da rede pública fazem o mapeamento em campo e a validação dos dados.
 
-É um projeto de **iniciação científica júnior (PIBIC Jr)** com fomento da **FAPEAL** (Fundação de Amparo à Pesquisa do Estado de Alagoas). Já foi apresentado ao público num stand no **SIMPET**.
+É um projeto de **iniciação científica júnior (PIBIC Jr)** com fomento da **FAPEAL** (Fundação de Amparo à Pesquisa do Estado de Alagoas).
 
 Acompanhe no Instagram: [@ponto_helo](https://www.instagram.com/ponto_helo/)
+
+## Conquistas e eventos
+
+- **2º lugar no Ideathon Meninas na Ciência**, com média final 8,35.
+- **Stand na SINPETE** ([@sinpeteoficial](https://www.instagram.com/sinpeteoficial/)), onde a equipe apresentou o projeto, trocou experiências e conheceu outras iniciativas.
 
 > **Status:** MVP em desenvolvimento. Este protótipo web **não deve ser usado em situações reais** antes da conclusão das correções de segurança abertas nas [issues](https://github.com/pibicjrlu2026-byte/ponto-Hel-/issues).
 
