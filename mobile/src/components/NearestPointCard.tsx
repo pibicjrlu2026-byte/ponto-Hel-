@@ -23,7 +23,7 @@ export function NearestPointCard({ point, distance }: Props) {
         busy={isRunning}
         background={palette.primary}
         color={palette.onPrimary}
-        accessibilityHint="Abre a rota a pé no Google Maps"
+        accessibilityHint="Abre a rota a pé no app de mapas do celular"
         onPress={() => void trigger()}
       />
     </View>

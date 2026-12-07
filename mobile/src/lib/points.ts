@@ -1,5 +1,8 @@
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import type { Coordinates } from "./geo";
-import { supabase } from "./supabase";
+import { getFirebase } from "./firebase";
+
+export type PointStatus = "pending" | "liberado" | "bloqueado";
 
 export type SafePoint = Coordinates & {
   id: string;
@@ -8,35 +11,49 @@ export type SafePoint = Coordinates & {
   address: string | null;
 };
 
-type PublicPointRow = {
-  id: string;
+type PointDoc = {
   name: string;
-  activity: string | null;
-  address: string | null;
+  activity?: string;
+  address?: string;
+  phone?: string;
   lat: number;
   lng: number;
+  status: PointStatus;
 };
 
-export class PointsUnavailableError extends Error {}
-
-/**
- * Busca os pontos de acolhimento aprovados pela função pública `get_public_points`
- * (supabase/migrations). Ela expõe só dados públicos do estabelecimento.
- */
+/** Pontos aprovados. Leitura pública, sem login (issue #70). */
 export async function fetchSafePoints(): Promise<SafePoint[]> {
-  if (!supabase) {
-    throw new PointsUnavailableError(
-      "Supabase não configurado. Defina EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY.",
-    );
-  }
-  const { data, error } = await supabase.rpc("get_public_points");
-  if (error) throw new PointsUnavailableError(error.message);
-  return ((data ?? []) as PublicPointRow[]).map((row) => ({
-    id: row.id,
-    name: row.name,
-    activity: row.activity,
-    address: row.address,
-    latitude: row.lat,
-    longitude: row.lng,
-  }));
+  const { db } = getFirebase();
+  const snap = await getDocs(query(collection(db, "points"), where("status", "==", "liberado")));
+  return snap.docs.map((d) => {
+    const p = d.data() as PointDoc;
+    return { id: d.id, name: p.name, activity: p.activity ?? null, address: p.address ?? null, latitude: p.lat, longitude: p.lng };
+  });
+}
+
+export type MyPoint = PointDoc & { cnpj: string | null };
+
+export async function loadMyPoint(uid: string): Promise<MyPoint | null> {
+  const { db } = getFirebase();
+  const [point, company] = await Promise.all([getDoc(doc(db, "points", uid)), getDoc(doc(db, "companies", uid))]);
+  if (!point.exists()) return null;
+  return { ...(point.data() as PointDoc), cnpj: company.exists() ? (company.data().cnpj as string) : null };
+}
+
+export type PointInput = { name: string; activity: string; address: string; phone: string; lat: number; lng: number; cnpj: string };
+
+/** Cadastro entra como pendente; só um admin libera no mapa (issue #48). */
+export async function savePoint(uid: string, input: PointInput, exists: boolean): Promise<void> {
+  const { db } = getFirebase();
+  const data = {
+    name: input.name.trim(),
+    activity: input.activity.trim(),
+    address: input.address.trim(),
+    phone: input.phone.trim(),
+    lat: input.lat,
+    lng: input.lng,
+  };
+  if (exists) await updateDoc(doc(db, "points", uid), data);
+  else await setDoc(doc(db, "points", uid), { ...data, status: "pending", createdAt: serverTimestamp() });
+  await setDoc(doc(db, "companies", uid), { cnpj: input.cnpj });
 }

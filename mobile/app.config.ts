@@ -1,8 +1,5 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-// Valores sensíveis vêm de variáveis de ambiente (EAS ou .env local), nunca do repositório.
-const GOOGLE_MAPS_ANDROID_KEY = process.env.GOOGLE_MAPS_ANDROID_KEY;
-
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Ponto Helô",
@@ -41,7 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         isAndroidBackgroundLocationEnabled: false,
       },
     ],
-    ["react-native-maps", { androidGoogleMapsApiKey: GOOGLE_MAPS_ANDROID_KEY }],
+    // Mapa com MapLibre + OpenStreetMap: sem chave e sem cartão.
+    "@maplibre/maplibre-react-native",
   ],
-  experiments: { typedRoutes: true },
 });

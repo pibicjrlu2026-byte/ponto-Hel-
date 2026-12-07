@@ -42,3 +42,7 @@ yarn-error.*
 
 # env
 .env
+
+# emulador do Firebase
+firestore-debug.log
+firebase-debug.log
