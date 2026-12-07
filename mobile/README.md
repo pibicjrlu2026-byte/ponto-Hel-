@@ -20,6 +20,24 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 Ainda não tem: notificação com o app fechado (precisa de servidor ou do plano pago do Firebase), localização em segundo plano e recuperação de senha sem ajuda da equipe.
 
+## Telas
+
+Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de gravação, com a conta e o ponto de teste. O CPF e a senha de teste aparecem borrados.
+
+**Vídeo:** [login com CPF e acompanhamento até um ponto de apoio](docs/telas/demo-login-e-rastreio.mp4) (3 min, sem áudio).
+
+| Disfarce no primeiro acesso | Mapa público, sem login | Entrar com CPF |
+|---|---|---|
+| <img src="docs/telas/01-proteja-o-app.png" width="220" alt="Tela para criar o código secreto do disfarce"> | <img src="docs/telas/02-mapa-publico.png" width="220" alt="Mapa com a pessoa, o ponto de demonstração e a linha até ele"> | <img src="docs/telas/03-entrar-com-cpf.png" width="220" alt="Tela de login com campos de CPF e senha"> |
+
+| Login feito | Ponto mais próximo | Chegando ao ponto |
+|---|---|---|
+| <img src="docs/telas/04-login-feito.png" width="220" alt="Confirmação de login"> | <img src="docs/telas/05-ponto-mais-proximo.png" width="220" alt="Mapa logado com o ponto a 937 metros"> | <img src="docs/telas/06-chegando-ao-ponto.png" width="220" alt="Mapa com o ponto a 211 metros depois de andar"> |
+
+| Minha conta | Volta disfarçado de calculadora | Desbloqueado pelo código |
+|---|---|---|
+| <img src="docs/telas/07-minha-conta.png" width="220" alt="Tela da conta com alertas, contatos e código do disfarce"> | <img src="docs/telas/08-disfarce-calculadora.png" width="220" alt="Calculadora que esconde o app"> | <img src="docs/telas/09-desbloqueado.png" width="220" alt="Mapa depois de digitar o código e igual"> |
+
 ## Rodar em desenvolvimento
 
 ```bash
