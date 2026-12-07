@@ -96,7 +96,9 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - tapOn: "0"
 - tapOn: "="
 - extendedWaitUntil:
-    visible: "Minha conta"
-    timeout: 20000
+    visible: "Ponto de demonstração (teste)"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
 - takeScreenshot: 09-desbloqueado
 - stopRecording

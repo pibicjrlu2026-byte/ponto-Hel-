@@ -30,15 +30,26 @@ export default function MapScreen() {
     return findNearest(location.state.coords, points.state.points);
   }, [location.state, points.state]);
 
-  // Centraliza na pessoa só na primeira localização, sem brigar com o arraste do mapa.
+  // Enquadra a pessoa e o ponto mais próximo uma vez por ponto (ou só a pessoa,
+  // se ainda não houver ponto), sem brigar com o arraste do mapa depois.
   const cameraRef = useRef<CameraRef>(null);
-  const centered = useRef(false);
+  const framed = useRef<string | null>(null);
   useEffect(() => {
-    if (location.state.status !== "ready" || centered.current) return;
-    centered.current = true;
+    if (location.state.status !== "ready") return;
     const { latitude, longitude } = location.state.coords;
-    cameraRef.current?.easeTo({ center: [longitude, latitude], zoom: 15, duration: 600 });
-  }, [location.state]);
+    const key = nearest ? `ponto:${nearest.item.id}` : "pessoa";
+    if (framed.current === key || (framed.current && !nearest)) return;
+    framed.current = key;
+    if (!nearest) {
+      cameraRef.current?.easeTo({ center: [longitude, latitude], zoom: 15, duration: 600 });
+      return;
+    }
+    const { latitude: lat2, longitude: lng2 } = nearest.item;
+    cameraRef.current?.fitBounds(
+      [Math.min(longitude, lng2), Math.min(latitude, lat2), Math.max(longitude, lng2), Math.max(latitude, lat2)],
+      { padding: { top: 110, right: 60, bottom: 340, left: 60 }, duration: 600 },
+    );
+  }, [location.state, nearest]);
 
   const me = location.state.status === "ready" ? location.state.coords : null;
   // Linha da pessoa até o ponto. A fonte fica sempre montada (vazia sem rota)
