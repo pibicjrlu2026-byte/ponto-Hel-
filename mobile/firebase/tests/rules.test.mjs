@@ -1,0 +1,135 @@
+// Testes das regras do Firestore. Rodam no emulador: npm run test:rules
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, getDocs, collection, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
+
+let env;
+const ana = { uid: "ana", token: {} };
+const bia = { uid: "bia", token: {} };
+const loja = { uid: "loja", token: {} };
+const semPerfil = { uid: "sem-perfil", token: {} };
+const db = (who) => (who ? env.authenticatedContext(who.uid, who.token) : env.unauthenticatedContext()).firestore();
+
+async function seed(fn) {
+  await env.withSecurityRulesDisabled(async (ctx) => fn(ctx.firestore()));
+}
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-ponto-helo",
+    firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") },
+  });
+});
+after(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await seed(async (d) => {
+    await setDoc(doc(d, "users/ana"), { name: "Ana", role: "user", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "users/bia"), { name: "Bia", role: "user", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "users/loja"), { name: "Padaria", role: "company", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "points/loja"), { name: "Padaria", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "points/pendente"), { name: "Mercado", lat: -9.56, lng: -35.78, status: "pending", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "admins/chefe"), { since: Timestamp.now() });
+  });
+});
+
+const alerta = (over = {}) => ({ fromUid: "ana", fromName: "Ana", toType: "company", toUid: "loja", status: "open", createdAt: serverTimestamp(), lat: -9.56, lng: -35.78, ...over });
+
+describe("perfis", () => {
+  it("cria o próprio perfil com papel válido", async () => {
+    await assertSucceeds(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", createdAt: serverTimestamp() }));
+  });
+  it("não cria perfil de admin nem com campos extras", async () => {
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "admin", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", status: "liberado", createdAt: serverTimestamp() }));
+  });
+  it("não troca o próprio papel", async () => {
+    await assertFails(updateDoc(doc(db(ana), "users/ana"), { role: "company" }));
+    await assertSucceeds(updateDoc(doc(db(ana), "users/ana"), { name: "Ana Maria" }));
+  });
+  it("não lê perfil de outra pessoa", async () => {
+    await assertFails(getDoc(doc(db(bia), "users/ana")));
+  });
+});
+
+describe("pontos de acolhimento", () => {
+  it("visitante sem login vê só pontos aprovados", async () => {
+    await assertSucceeds(getDocs(query(collection(db(null), "points"), where("status", "==", "liberado"))));
+    await assertFails(getDocs(collection(db(null), "points")));
+    await assertFails(getDoc(doc(db(null), "points/pendente")));
+  });
+  it("estabelecimento se cadastra só como pendente", async () => {
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    const nova = { uid: "nova-loja", token: {} };
+    const base = { name: "Nova", lat: -9.5, lng: -35.7, createdAt: serverTimestamp() };
+    await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "liberado" }));
+    await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "pending" }));
+  });
+  it("usuária comum não cadastra ponto", async () => {
+    await assertFails(setDoc(doc(db(ana), "points/ana"), { name: "X", lat: 0, lng: 0, status: "pending", createdAt: serverTimestamp() }));
+  });
+  it("só admin aprova", async () => {
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { status: "bloqueado" }));
+    const chefe = { uid: "chefe", token: {} };
+    await assertSucceeds(updateDoc(doc(db(chefe), "points/pendente"), { status: "liberado" }));
+  });
+  it("ninguém se torna admin pelo app", async () => {
+    await assertFails(setDoc(doc(db(ana), "admins/ana"), { since: serverTimestamp() }));
+  });
+});
+
+describe("alertas", () => {
+  it("usuária verificada alerta ponto aprovado", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/a1"), alerta()));
+  });
+  it("não alerta sem perfil, em nome de outra pessoa ou para ponto pendente", async () => {
+    await assertFails(setDoc(doc(db(semPerfil), "alerts/a1"), alerta({ fromUid: "sem-perfil", fromName: "X" })));
+    await assertFails(setDoc(doc(db(bia), "alerts/a2"), alerta()));
+    await assertFails(setDoc(doc(db(ana), "alerts/a3"), alerta({ toUid: "pendente" })));
+  });
+  it("mesmo ID não cria alerta duplicado", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/a1"), alerta()));
+    await assertFails(setDoc(doc(db(ana), "alerts/a1"), alerta()));
+  });
+  it("só remetente e destinatário leem", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db(loja), "alerts/a1")));
+    await assertSucceeds(getDoc(doc(db(ana), "alerts/a1")));
+    await assertFails(getDoc(doc(db(bia), "alerts/a1")));
+    await assertFails(getDoc(doc(db(null), "alerts/a1")));
+  });
+  it("destinatário só registra andamento e desfecho", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcome: "Acolhida e encaminhada." }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { fromName: "Outra" }));
+    await assertFails(updateDoc(doc(db(ana), "alerts/a1"), { status: "closed" }));
+    await assertFails(deleteDoc(doc(db(loja), "alerts/a1")));
+  });
+  it("alerta para contato exige convite aceito", async () => {
+    await assertFails(setDoc(doc(db(ana), "alerts/c1"), alerta({ toType: "contact", toUid: "bia" })));
+    await seed((d) => setDoc(doc(d, "users/ana/contacts/bia"), { contactName: "Bia", inviteCode: "ABCDEFGH", createdAt: Timestamp.now() }));
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/c1"), alerta({ toType: "contact", toUid: "bia" })));
+  });
+});
+
+describe("convites de contato", () => {
+  const convite = (over = {}) => ({ fromUid: "ana", fromName: "Ana", createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), ...over });
+
+  it("cria convite válido e não lista convites", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "invites/ABCDEFGH"), convite()));
+    await assertFails(setDoc(doc(db(ana), "invites/abc"), convite()));
+    await assertFails(setDoc(doc(db(ana), "invites/ABCDEFGJ"), convite({ expiresAt: Timestamp.fromMillis(Date.now() + 5 * 86400_000) })));
+    await assertFails(getDocs(collection(db(bia), "invites")));
+  });
+  it("contato aceita convite válido, mas não um vencido ou de outra pessoa", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "invites/ABCDEFGH"), { fromUid: "ana", fromName: "Ana", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000) });
+      await setDoc(doc(d, "invites/VENCIDO2"), { fromUid: "ana", fromName: "Ana", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    });
+    const aceite = (code) => ({ contactName: "Bia", inviteCode: code, createdAt: serverTimestamp() });
+    await assertFails(setDoc(doc(db(bia), "users/ana/contacts/bia"), aceite("VENCIDO2")));
+    await assertFails(setDoc(doc(db(loja), "users/ana/contacts/bia"), aceite("ABCDEFGH")));
+    await assertSucceeds(setDoc(doc(db(bia), "users/ana/contacts/bia"), aceite("ABCDEFGH")));
+  });
+});

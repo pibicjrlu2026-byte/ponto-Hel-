@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// Regras do Firestore do Ponto Helô. Tudo é negado por padrão; cada coleção
+// libera só o mínimo. Testes em firebase/tests/rules.test.mjs.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // Conta completa: login feito (CPF + senha) e perfil criado.
+    function verified() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isUid(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
+    function isCompany() { return verified() && userDoc(request.auth.uid).data.role == 'company'; }
+    function shortText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function optText(data, field, max) { return !(field in data) || (data[field] is string && data[field].size() <= max); }
+    function validLat(v) { return v is number && v >= -90 && v <= 90; }
+    function validLng(v) { return v is number && v >= -180 && v <= 180; }
+
+    // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
+    match /users/{uid} {
+      allow read: if isUid(uid);
+      allow create: if isUid(uid)
+        && request.resource.data.keys().hasOnly(['name', 'role', 'createdAt'])
+        && shortText(request.resource.data.name, 80)
+        && request.resource.data.role in ['user', 'company']
+        && request.resource.data.createdAt == request.time;
+      allow update: if isUid(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && shortText(request.resource.data.name, 80);
+      allow delete: if isUid(uid);
+
+      // Contatos de confiança: criados pelo próprio contato ao aceitar um convite.
+      match /contacts/{contactUid} {
+        allow read: if isUid(uid) || isUid(contactUid);
+        allow delete: if isUid(uid) || isUid(contactUid);
+        allow create: if verified() && isUid(contactUid) && contactUid != uid
+          && request.resource.data.keys().hasOnly(['contactName', 'inviteCode', 'createdAt'])
+          && shortText(request.resource.data.contactName, 80)
+          && request.resource.data.createdAt == request.time
+          && validInvite(request.resource.data.inviteCode, uid);
+      }
+    }
+
+    function validInvite(code, ownerUid) {
+      let invite = get(/databases/$(database)/documents/invites/$(code));
+      return code is string && invite != null
+        && invite.data.fromUid == ownerUid
+        && invite.data.expiresAt > request.time;
+    }
+
+    // Convites para contato de confiança. Só leitura por código exato (sem listar).
+    match /invites/{code} {
+      allow get: if verified();
+      allow list: if false;
+      allow create: if verified()
+        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'createdAt', 'expiresAt'])
+        && request.resource.data.fromUid == request.auth.uid
+        && shortText(request.resource.data.fromName, 80)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(2, 'd');
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
+    }
+
+    // Ponto de acolhimento. Público só depois de aprovado por um admin (issue #48).
+    match /points/{uid} {
+      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin();
+      allow create: if isUid(uid) && isCompany()
+        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'lat', 'lng', 'status', 'createdAt'])
+        && shortText(request.resource.data.name, 80)
+        && optText(request.resource.data, 'activity', 80)
+        && optText(request.resource.data, 'address', 160)
+        && optText(request.resource.data, 'phone', 20)
+        && validLat(request.resource.data.lat) && validLng(request.resource.data.lng)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      // A dona edita enquanto está pendente; o status só muda pelo admin.
+      allow update: if (isUid(uid) && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'lat', 'lng'])
+          && shortText(request.resource.data.name, 80)
+          && optText(request.resource.data, 'activity', 80)
+          && optText(request.resource.data, 'address', 160)
+          && optText(request.resource.data, 'phone', 20)
+          && validLat(request.resource.data.lat) && validLng(request.resource.data.lng))
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['pending', 'liberado', 'bloqueado']);
+      allow delete: if isUid(uid) || isAdmin();
+    }
+
+    // Dados privados do estabelecimento (CNPJ). Só a dona e admins.
+    match /companies/{uid} {
+      allow read: if isUid(uid) || isAdmin();
+      allow create, update: if isUid(uid) && isCompany()
+        && request.resource.data.keys().hasOnly(['cnpj'])
+        && request.resource.data.cnpj is string
+        && request.resource.data.cnpj.matches('^[0-9]{14}$');
+      allow delete: if isUid(uid);
+    }
+
+    // Quem aprova estabelecimentos. Gerenciado só pelo console.
+    match /admins/{uid} {
+      allow get: if isUid(uid);
+      allow list, write: if false;
+    }
+
+    // Alertas. Só a remetente cria, só para ponto aprovado ou contato que aceitou
+    // (issues #39, #40, #46 e #47). O ID do documento é a chave de idempotência.
+    match /alerts/{alertId} {
+      allow read: if signedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toType', 'toUid', 'lat', 'lng', 'status', 'createdAt'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && shortText(request.resource.data.fromName, 80)
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && (!('lat' in request.resource.data) || validLat(request.resource.data.lat))
+        && (!('lng' in request.resource.data) || validLng(request.resource.data.lng))
+        && (
+          (request.resource.data.toType == 'company'
+            && get(/databases/$(database)/documents/points/$(request.resource.data.toUid)).data.status == 'liberado')
+          || (request.resource.data.toType == 'contact'
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/contacts/$(request.resource.data.toUid)))
+        );
+      // Quem recebe só registra o andamento e o desfecho.
+      allow update: if signedIn() && resource.data.toUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome'])
+        && request.resource.data.status in ['open', 'acknowledged', 'closed']
+        && optText(request.resource.data, 'outcome', 500);
+      allow delete: if false;
+    }
+  }
+}

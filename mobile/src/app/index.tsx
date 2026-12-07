@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/components/ActionButton";
+import { AlertButton } from "@/components/AlertButton";
 import { EmergencyButton } from "@/components/EmergencyButton";
 import { NearestPointCard } from "@/components/NearestPointCard";
 import { useSafePoints } from "@/hooks/useSafePoints";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { findNearest } from "@/lib/geo";
 import { usePalette } from "@/lib/theme";
+import { useAuth } from "@/providers/AuthProvider";
 
 // Parte alta de Maceió, usada até a localização chegar.
 const INITIAL_REGION = { latitude: -9.5605, longitude: -35.7845, latitudeDelta: 0.04, longitudeDelta: 0.04 };
 
 export default function MapScreen() {
   const palette = usePalette();
+  const router = useRouter();
+  const { user } = useAuth();
   const location = useUserLocation();
   const points = useSafePoints();
 
@@ -55,10 +60,25 @@ export default function MapScreen() {
           ))}
       </MapView>
 
+      <SafeAreaView edges={["top"]} style={styles.top} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={user ? "Minha conta" : "Entrar"}
+          onPress={() => router.push(user ? "/conta" : "/entrar")}
+          style={[styles.chip, { backgroundColor: palette.background, borderColor: palette.border }]}
+        >
+          <Text style={[styles.chipText, { color: palette.text }]}>{user ? "Minha conta" : "Entrar"}</Text>
+        </Pressable>
+      </SafeAreaView>
+
       <SafeAreaView edges={["bottom"]} style={styles.panel} pointerEvents="box-none">
         <View style={[styles.sheet, { backgroundColor: palette.background }]}>
           <StatusMessage location={location} points={points} />
           {nearest ? <NearestPointCard point={nearest.item} distance={nearest.distance} /> : null}
+          <AlertButton
+            nearestPointId={nearest?.item.id ?? null}
+            coords={location.state.status === "ready" ? location.state.coords : null}
+          />
           <EmergencyButton />
         </View>
       </SafeAreaView>
@@ -106,6 +126,9 @@ function StatusMessage({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   panel: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  top: { position: "absolute", top: 0, right: 0, padding: 12 },
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, justifyContent: "center", margin: 12 },
+  chipText: { fontSize: 16, fontWeight: "600" },
   sheet: { margin: 12, padding: 12, borderRadius: 22, gap: 12, elevation: 6 },
   messageBox: { gap: 8 },
   message: { fontSize: 16, lineHeight: 22 },

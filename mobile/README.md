@@ -1,59 +1,74 @@
 # Ponto Helô — app Android
 
-App mobile do Ponto Helô em React Native com Expo (SDK 58). Esta primeira versão mostra os pontos de acolhimento aprovados num mapa do Google, indica o mais próximo, abre a rota a pé no app Google Maps e tem o botão de emergência que liga para o 190 após confirmação.
+App mobile do Ponto Helô em React Native com Expo (SDK 58), com login e dados no Firebase (Authentication + Cloud Firestore, região São Paulo).
 
 Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Publica%C3%A7%C3%A3o-no-Android) da wiki.
 
 ## O que já funciona
 
-- Mapa (`react-native-maps` + Google Maps) com os pontos aprovados.
-- Localização em primeiro plano, pedida uma vez só e com orientação quando negada.
-- Cartão do ponto mais próximo com distância e botão "Me leve até lá".
+- **Mapa público** (`react-native-maps` + Google Maps) com os pontos aprovados, sem precisar de login.
+- Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
+- Ponto mais próximo com distância e botão "Me leve até lá" (abre o Google Maps).
 - Botão de emergência com confirmação antes de abrir o discador no 190.
-- Trava contra toques repetidos em todos os botões de ação.
+- **Login com CPF e senha.** O CPF é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada CPF tem uma única conta.
+- **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela.
+- **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
+- **Contatos de confiança** por código de convite com validade de 48 horas.
+- **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra.
+- Exclusão da conta pela própria pessoa.
+- Sessão guardada no armazenamento seguro do aparelho.
 
-Ainda não tem: login, alertas para parceiros e contatos, notificações, modo disfarce e localização em segundo plano. Esses itens dependem das correções de segurança abertas nas issues.
+Ainda não tem: notificação com o app fechado (precisa de servidor ou do plano pago do Firebase), localização em segundo plano e recuperação de senha sem ajuda da equipe.
 
 ## Rodar em desenvolvimento
 
 ```bash
 cd mobile
 npm install
-cp .env.example .env.local   # preencha as chaves
+cp .env.example .env.local   # preencha com os valores do projeto Firebase
 npx expo start
 ```
 
-Como o app usa chave própria do Google Maps, ele precisa de um **development build** (o Expo Go não serve). Gere uma vez com `eas build --profile development --platform android` e instale o APK no celular.
+O app usa chave própria do Google Maps, então precisa de um **development build** (o Expo Go não serve).
 
 ## Variáveis de ambiente
 
 | Variável | Uso |
 |---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Chave pública do Supabase |
+| `EXPO_PUBLIC_FIREBASE_*` | Configuração do app web registrado no Firebase (console > Configurações do projeto) |
 | `GOOGLE_MAPS_ANDROID_KEY` | Chave do Maps SDK for Android, restrita ao pacote e às SHA-1 do app |
 
-Na nuvem, cadastre com `eas env:create` em cada ambiente (`development`, `preview`, `production`). Nunca coloque chaves no repositório.
+Os valores `EXPO_PUBLIC_FIREBASE_*` vão dentro do APK e não são senha: quem protege os dados são as regras do Firestore. Mesmo assim, não os coloque no repositório; use `.env.local` e os *secrets* do GitHub.
 
-O mapa lê os pontos pela função `get_public_points`, criada em `supabase/migrations/20261207000000_get_public_points.sql`. Rode essa migração no Supabase antes de testar.
+## Regras do Firestore
 
-## Gerar o APK (sem loja)
+As regras ficam em `firebase/firestore.rules` e negam tudo por padrão. Toda mudança precisa passar nos testes:
 
-| Comando | Resultado |
+```bash
+npm run test:rules   # sobe o emulador do Firestore (precisa de Java 21)
+```
+
+Depois de aprovadas, publique com `npx firebase deploy --only firestore:rules` (ou cole no console).
+
+Para dar acesso de aprovação a alguém, crie no console o documento `admins/{uid}` com o UID da conta. Senhas esquecidas também são redefinidas pelo console (Authentication).
+
+## Gerar o APK
+
+| Forma | Como |
 |---|---|
-| `npm run build:apk` | APK pelo EAS na nuvem (gasta 1 dos 15 builds gratuitos do mês) |
-| `npm run build:apk:local` | APK no próprio computador, sem gastar cota (precisa de Android SDK e Java 17) |
+| GitHub Actions | Workflow **App Android (APK de teste)**: roda em cada PR que mexe em `mobile/` ou manualmente em Actions > Run workflow. O APK fica nos artefatos da execução por 14 dias. |
+| EAS na nuvem | `npm run build:apk` (gasta 1 dos 15 builds gratuitos do mês) |
+| No computador | `npm run build:apk:local` (precisa de Android SDK e Java 17) |
 
-Antes do primeiro build: `npx eas-cli@latest login` e `npx eas-cli@latest init` com a conta Expo da equipe.
+O workflow lê a configuração dos *secrets* do repositório com os mesmos nomes da tabela acima. O APK do workflow é assinado com a chave de debug e serve **só para testes**; a versão de loja usa a chave guardada no EAS.
 
-Para distribuir: publique o APK no GitHub Releases ou no Firebase App Distribution e compartilhe o link pelos canais oficiais. Oriente a usuária a apagar o arquivo `.apk` e desligar "instalar apps desconhecidos" depois de instalar.
-
-Guarde uma cópia da chave de assinatura (`eas credentials`). Sem ela não é possível atualizar o app.
+Para testar sem celular: envie o APK ao [Appetize.io](https://appetize.io) (plano gratuito, roda no navegador) ou use um emulador do Android Studio.
 
 ## Checagens
 
 ```bash
 npm run typecheck
 npm test
+npm run test:rules
 npm run doctor
 ```

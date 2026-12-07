@@ -43,5 +43,4 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     ["react-native-maps", { androidGoogleMapsApiKey: GOOGLE_MAPS_ANDROID_KEY }],
   ],
-  experiments: { typedRoutes: true },
 });
