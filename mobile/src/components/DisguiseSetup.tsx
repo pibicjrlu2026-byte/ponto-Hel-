@@ -28,8 +28,8 @@ export function DisguiseSetup({ onDone }: { onDone: () => void }) {
         O Ponto Helô abre como uma calculadora. Para entrar, digite seu código secreto e toque em "=". Sem o código,
         ninguém consegue abrir o app.
       </Body>
-      <Field label="Código secreto (4 a 8 números)" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
-      <Field label="Repita o código" value={confirm} onChangeText={setConfirm} keyboardType="number-pad" secureTextEntry maxLength={8} />
+      <Field label="Código secreto (4 a 8 números)" testID="pin" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={8} />
+      <Field label="Repita o código" testID="pin-confirm" value={confirm} onChangeText={setConfirm} keyboardType="number-pad" secureTextEntry maxLength={8} />
       <ErrorText>{error}</ErrorText>
       <ActionButton label="Salvar código" busyLabel="Salvando…" busy={isRunning} background={palette.primary} color={palette.onPrimary} onPress={() => void trigger()} />
       <Body muted>Guarde esse código: ele não pode ser recuperado. Em perigo, você pode ligar para o 190 mesmo sem configurar.</Body>

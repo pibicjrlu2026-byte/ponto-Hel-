@@ -6,9 +6,9 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 ## O que já funciona
 
-- **Mapa público** (`react-native-maps` + Google Maps) com os pontos aprovados, sem precisar de login.
+- **Mapa público** (MapLibre + OpenStreetMap, sem chave e sem cartão) com os pontos aprovados, sem precisar de login.
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
-- Ponto mais próximo com distância e botão "Me leve até lá" (abre o Google Maps).
+- Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). "Me leve até lá" abre a rota a pé no app de mapas do celular.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
 - **Login com CPF e senha.** O CPF é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada CPF tem uma única conta.
 - **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela.
@@ -29,14 +29,15 @@ cp .env.example .env.local   # preencha com os valores do projeto Firebase
 npx expo start
 ```
 
-O app usa chave própria do Google Maps, então precisa de um **development build** (o Expo Go não serve).
+O app usa bibliotecas nativas (MapLibre, armazenamento seguro), então precisa de um **development build** (o Expo Go não serve).
+
+Os mapas vêm do [OpenFreeMap](https://openfreemap.org) com dados do OpenStreetMap; a atribuição aparece no canto do mapa.
 
 ## Variáveis de ambiente
 
 | Variável | Uso |
 |---|---|
 | `EXPO_PUBLIC_FIREBASE_*` | Configuração do app web registrado no Firebase (console > Configurações do projeto) |
-| `GOOGLE_MAPS_ANDROID_KEY` | Chave do Maps SDK for Android, restrita ao pacote e às SHA-1 do app |
 
 Os valores `EXPO_PUBLIC_FIREBASE_*` vão dentro do APK e não são senha: quem protege os dados são as regras do Firestore. Mesmo assim, não os coloque no repositório; use `.env.local` e os *secrets* do GitHub.
 
@@ -62,7 +63,9 @@ Para dar acesso de aprovação a alguém, crie no console o documento `admins/{u
 
 O workflow lê a configuração dos *secrets* do repositório com os mesmos nomes da tabela acima. O APK do workflow é assinado com a chave de debug e serve **só para testes**; a versão de loja usa a chave guardada no EAS.
 
-Para testar sem celular: envie o APK ao [Appetize.io](https://appetize.io) (plano gratuito, roda no navegador) ou use um emulador do Android Studio.
+Para testar sem celular: rode o workflow manualmente com **Gravar vídeo e prints** marcado. Ele liga um emulador Android no próprio GitHub, executa o roteiro `maestro/demo.yaml` (disfarce, mapa, login com CPF e acompanhamento até um ponto) e publica o artefato `ponto-helo-demo` com o vídeo e os prints. O roteiro usa a conta de teste dos *secrets* `DEMO_CPF` e `DEMO_PASSWORD`.
+
+Também dá para enviar o APK ao [Appetize.io](https://appetize.io) ou usar um emulador do Android Studio.
 
 ## Checagens
 

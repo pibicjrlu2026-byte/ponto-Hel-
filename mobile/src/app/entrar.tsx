@@ -70,6 +70,7 @@ export default function EntrarScreen() {
       )}
       <Field
         label="CPF"
+        testID="cpf"
         value={cpf}
         onChangeText={(t) => setCpf(formatCpf(t))}
         keyboardType="number-pad"
@@ -77,10 +78,11 @@ export default function EntrarScreen() {
         placeholder="000.000.000-00"
         autoComplete="off"
       />
-      <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} />
+      <Field label="Senha" testID="senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} />
       <ErrorText>{error}</ErrorText>
       {mode === "login" && <Body muted>Esqueceu a senha? Peça à equipe do projeto para redefinir.</Body>}
       <ActionButton
+        testID="enviar"
         label={mode === "login" ? "Entrar" : "Criar conta"}
         busyLabel="Aguarde…"
         busy={submit.isRunning}
