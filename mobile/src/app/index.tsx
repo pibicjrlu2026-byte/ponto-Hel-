@@ -41,12 +41,19 @@ export default function MapScreen() {
   }, [location.state]);
 
   const me = location.state.status === "ready" ? location.state.coords : null;
-  const route = useMemo<GeoJSON.Feature<GeoJSON.LineString> | null>(() => {
-    if (!me || !nearest) return null;
+  // Linha da pessoa até o ponto. A fonte fica sempre montada (vazia sem rota)
+  // para não depender da ordem de carregamento do estilo do mapa.
+  const route = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(() => {
+    if (!me || !nearest) return { type: "FeatureCollection", features: [] };
     return {
-      type: "Feature",
-      properties: {},
-      geometry: { type: "LineString", coordinates: [[me.longitude, me.latitude], [nearest.item.longitude, nearest.item.latitude]] },
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "LineString", coordinates: [[me.longitude, me.latitude], [nearest.item.longitude, nearest.item.latitude]] },
+        },
+      ],
     };
   }, [me, nearest]);
 
@@ -54,16 +61,10 @@ export default function MapScreen() {
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass accessibilityLabel="Mapa dos pontos de acolhimento">
         <Camera ref={cameraRef} initialViewState={{ center: INITIAL_CENTER, zoom: 13 }} />
-        {route && (
-          <GeoJSONSource id="rota" data={route}>
-            <Layer
-              type="line"
-              id="rota-linha"
-              paint={{ "line-color": palette.primary, "line-width": 4, "line-dasharray": [2, 1.5] }}
-              layout={{ "line-cap": "round" }}
-            />
-          </GeoJSONSource>
-        )}
+        <GeoJSONSource id="rota" data={route}>
+          <Layer type="line" id="rota-borda" paint={{ "line-color": "#ffffff", "line-width": 8 }} layout={{ "line-cap": "round" }} />
+          <Layer type="line" id="rota-linha" paint={{ "line-color": palette.primary, "line-width": 5 }} layout={{ "line-cap": "round" }} />
+        </GeoJSONSource>
         {points.state.status === "ready" &&
           points.state.points.map((p) => (
             <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom">
