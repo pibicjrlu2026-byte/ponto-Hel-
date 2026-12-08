@@ -13,8 +13,19 @@ function setPath(data: Data, path: string, value: unknown): void {
   parent[last] = value;
 }
 
-const matches = (actual: unknown, f: Filter) =>
-  f.op === "==" ? actual === f.value : typeof actual === "number" && actual < (f.value as number);
+/** Números e Timestamps comparáveis; campo ausente nunca entra (como no Firestore). */
+const comparable = (v: unknown): number | null => (typeof v === "number" ? v : v instanceof Timestamp ? v.toMillis() : null);
+
+function matches(actual: unknown, f: Filter): boolean {
+  if (f.op === "==") return actual === f.value;
+  const a = comparable(actual);
+  const b = comparable(f.value);
+  return a !== null && b !== null && a < b;
+}
+
+const directChild = (parent: string) => (key: string) => key.startsWith(`${parent}/`) && !key.slice(parent.length + 1).includes("/");
+/** Documento cuja coleção imediata se chama `id`, em qualquer nível. */
+const inGroup = (id: string) => (key: string) => key.split("/").at(-2) === id;
 
 /**
  * Firestore em memória com só o que os repositórios usam. Troca
@@ -33,6 +44,7 @@ export class FakeFirestore {
     const db = this;
     return {
       id: path.slice(path.lastIndexOf("/") + 1),
+      path,
       async get() { return db.snapshot(path); },
       async set(data: Data) { db.store.set(path, db.resolve(data)); },
       async create(data: Data) {
@@ -53,26 +65,31 @@ export class FakeFirestore {
     return this.query(path, [], Infinity);
   }
 
+  collectionGroup(id: string) {
+    return this.query(`*group*/${id}`, [], Infinity, inGroup(id));
+  }
+
   batch() {
     const ops: (() => Promise<void>)[] = [];
     return {
       create: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.create(data)),
       set: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.set(data)),
       update: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.update(data)),
+      delete: (ref: ReturnType<FakeFirestore["doc"]>) => ops.push(() => ref.delete()),
       commit: async () => { for (const op of ops) await op(); },
     };
   }
 
-  private query(path: string, filters: Filter[], max: number) {
+  private query(path: string, filters: Filter[], max: number, inScope: (key: string) => boolean = directChild(path)) {
     const db = this;
     return {
       doc: (id = `auto-${db.nextId++}`) => db.doc(`${path}/${id}`),
       add: async (data: Data) => db.doc(`${path}/auto-${db.nextId++}`).set(data),
-      where: (field: string, op: "==" | "<", value: unknown) => db.query(path, [...filters, { field, op, value }], max),
-      limit: (n: number) => db.query(path, filters, n),
+      where: (field: string, op: "==" | "<", value: unknown) => db.query(path, [...filters, { field, op, value }], max, inScope),
+      limit: (n: number) => db.query(path, filters, n, inScope),
       async get() {
         const docs = [...db.store.keys()]
-          .filter((key) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/"))
+          .filter(inScope)
           .map((key) => db.snapshot(key))
           .filter((snap) => filters.every((f) => matches(snap.get(f.field), f)))
           .slice(0, max);
