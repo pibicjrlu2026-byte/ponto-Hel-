@@ -1,11 +1,11 @@
 import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Screen } from "@/components/Screen";
-import { getFirebase } from "@/lib/firebase";
-import { usePalette } from "@/lib/theme";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Screen } from "@/ui/components/Screen";
+import { getFirebase } from "@/data/firebase";
+import { usePalette } from "@/ui/theme";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 type Pending = { id: string; name: string; address: string };
 

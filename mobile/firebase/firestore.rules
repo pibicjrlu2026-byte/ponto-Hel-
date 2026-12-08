@@ -20,14 +20,20 @@ service cloud.firestore {
     // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
     match /users/{uid} {
       allow read: if isUid(uid);
+      // Consentimento (LGPD, issue #77): versão do termo aceito e quando.
       allow create: if isUid(uid)
-        && request.resource.data.keys().hasOnly(['name', 'role', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'role', 'consentVersion', 'consentAt', 'createdAt'])
         && shortText(request.resource.data.name, 80)
         && request.resource.data.role in ['user', 'company']
+        && shortText(request.resource.data.consentVersion, 20)
+        && request.resource.data.consentAt == request.time
         && request.resource.data.createdAt == request.time;
       allow update: if isUid(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-        && shortText(request.resource.data.name, 80);
+        && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+            && shortText(request.resource.data.name, 80))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentVersion', 'consentAt'])
+            && shortText(request.resource.data.consentVersion, 20)
+            && request.resource.data.consentAt == request.time));
       allow delete: if isUid(uid);
 
       // Contatos de confiança: criados pelo próprio contato ao aceitar um convite.
@@ -40,6 +46,16 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && validInvite(request.resource.data.inviteCode, uid);
       }
+    }
+
+    // Aparelhos (push token) e última localização: gravados só pela API com a
+    // conta de serviço. A pessoa pode ver os próprios aparelhos.
+    match /users/{uid}/devices/{deviceId} {
+      allow read: if isUid(uid);
+      allow write: if false;
+    }
+    match /users/{uid}/private/{doc} {
+      allow read, write: if false;
     }
 
     function validInvite(code, ownerUid) {
@@ -68,8 +84,9 @@ service cloud.firestore {
     match /points/{uid} {
       allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin();
       allow create: if isUid(uid) && isCompany()
-        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'lat', 'lng', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'status', 'createdAt'])
         && shortText(request.resource.data.name, 80)
+        && optText(request.resource.data, 'hours', 80)
         && optText(request.resource.data, 'activity', 80)
         && optText(request.resource.data, 'address', 160)
         && optText(request.resource.data, 'phone', 20)
@@ -78,8 +95,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       // A dona edita enquanto está pendente; o status só muda pelo admin.
       allow update: if (isUid(uid) && resource.data.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'lat', 'lng'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng'])
           && shortText(request.resource.data.name, 80)
+          && optText(request.resource.data, 'hours', 80)
           && optText(request.resource.data, 'activity', 80)
           && optText(request.resource.data, 'address', 160)
           && optText(request.resource.data, 'phone', 20)
@@ -88,6 +106,22 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && request.resource.data.status in ['pending', 'liberado', 'bloqueado']);
       allow delete: if isUid(uid) || isAdmin();
+
+      // Avaliações do ponto (issue #5). Uma por pessoa (o ID é o uid de quem avalia),
+      // só de usuária com conta e só para ponto aprovado. Não são públicas: quem
+      // avaliou um ponto de acolhimento não deve ficar exposto.
+      match /reviews/{authorUid} {
+        allow read: if isUid(authorUid) || isUid(uid) || isAdmin();
+        allow create, update: if isUid(authorUid) && verified()
+          && userDoc(authorUid).data.role == 'user'
+          && get(/databases/$(database)/documents/points/$(uid)).data.status == 'liberado'
+          && request.resource.data.keys().hasOnly(['rating', 'comment', 'createdAt'])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && optText(request.resource.data, 'comment', 500)
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isUid(authorUid) || isAdmin();
+      }
     }
 
     // Dados privados do estabelecimento (CNPJ). Só a dona e admins.
@@ -126,12 +160,30 @@ service cloud.firestore {
           || (request.resource.data.toType == 'contact'
             && exists(/databases/$(database)/documents/users/$(request.auth.uid)/contacts/$(request.resource.data.toUid)))
         );
-      // Quem recebe só registra o andamento e o desfecho.
+      // Quem recebe só registra o andamento e o desfecho. Ao encerrar, o tipo de
+      // desfecho é obrigatório e a hora vem do servidor (attendance_outcomes).
       allow update: if signedIn() && resource.data.toUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome'])
+        && resource.data.status != 'closed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt'])
         && request.resource.data.status in ['open', 'acknowledged', 'closed']
-        && optText(request.resource.data, 'outcome', 500);
+        && optText(request.resource.data, 'outcome', 500)
+        && (request.resource.data.status != 'closed'
+          || (request.resource.data.outcomeType in ['acolhida', 'policia', 'saude', 'familia', 'sem_contato', 'outro']
+            && request.resource.data.closedAt == request.time));
       allow delete: if false;
+
+      // Trajeto enviado em lotes durante o alerta (gravado só pela API).
+      match /locations/{locationId} {
+        allow read: if signedIn()
+          && (get(/databases/$(database)/documents/alerts/$(alertId)).data.fromUid == request.auth.uid
+            || get(/databases/$(database)/documents/alerts/$(alertId)).data.toUid == request.auth.uid);
+        allow write: if false;
+      }
+    }
+
+    // Registro de envios de notificação: só o servidor.
+    match /notifications/{id} {
+      allow read, write: if false;
     }
   }
 }

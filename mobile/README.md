@@ -6,7 +6,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 ## O que já funciona
 
-- **Mapa público** (MapLibre + OpenStreetMap, sem chave e sem cartão) com os pontos aprovados, sem precisar de login.
+- **Mapa público** com os pontos aprovados, sem login: Google Maps quando o build tem `GOOGLE_MAPS_ANDROID_KEY`, OpenStreetMap (MapLibre) sem chave.
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
 - Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). "Me leve até lá" abre a rota a pé no app de mapas do celular.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
@@ -47,7 +47,7 @@ cp .env.example .env.local   # preencha com os valores do projeto Firebase
 npx expo start
 ```
 
-O app usa bibliotecas nativas (MapLibre, armazenamento seguro), então precisa de um **development build** (o Expo Go não serve).
+O app usa bibliotecas nativas (mapas, notificações, armazenamento seguro), então precisa de um **development build** (o Expo Go não serve).
 
 Os mapas vêm do [OpenFreeMap](https://openfreemap.org) com dados do OpenStreetMap; a atribuição aparece no canto do mapa.
 
@@ -81,7 +81,7 @@ Para dar acesso de aprovação a alguém, crie no console o documento `admins/{u
 
 O workflow lê a configuração dos *secrets* do repositório com os mesmos nomes da tabela acima. O APK do workflow é assinado com a chave de debug e serve **só para testes**; a versão de loja usa a chave guardada no EAS.
 
-Para testar sem celular: rode o workflow manualmente com **Gravar vídeo e prints** marcado. Ele liga um emulador Android no próprio GitHub, executa o roteiro `maestro/demo.yaml` (disfarce, mapa, login com CPF e acompanhamento até um ponto) e publica o artefato `ponto-helo-demo` com o vídeo e os prints. O roteiro usa a conta de teste dos *secrets* `DEMO_CPF` e `DEMO_PASSWORD`.
+O APK de teste mais recente fica sempre em https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk (atualizado a cada push na `main`).
 
 Também dá para enviar o APK ao [Appetize.io](https://appetize.io) ou usar um emulador do Android Studio.
 
@@ -93,3 +93,24 @@ npm test
 npm run test:rules
 npm run doctor
 ```
+
+## Estrutura do código
+
+```
+src/app/        telas (rotas do Expo Router), só montam a interface
+src/ui/         componentes, hooks, tema e mapa (ui/map: Google e OpenStreetMap atrás da mesma interface)
+src/services/   casos de uso do app: pedido de ajuda, trajeto em lotes, push, configuração
+src/data/       acesso a dados: Firebase (Auth, Firestore) e cliente da API (data/api.ts)
+src/domain/     regras puras: CPF, PIN, distância, lotes de GPS, modelos do banco (domain/models.ts)
+```
+
+As dependências apontam para dentro: `domain` não importa nada do app; `data` e `services` não importam telas.
+
+## Pedido de ajuda e notificações
+
+1. O botão "Avisar ponto e contatos" chama a API (`POST /api/alerts`), que valida a localização e envia push.
+2. Se a API não responder, o app grava direto no Firestore (as regras continuam valendo).
+3. Depois do alerta, o trajeto é compartilhado por 30 minutos com o app aberto, em lotes (`POST /api/locations`).
+4. O push só funciona no APK gerado com o `google-services.json` (secret `GOOGLE_SERVICES_JSON` no GitHub).
+
+Cobertura de testes: `npm run test:coverage` (o número aparece também no resumo do workflow).

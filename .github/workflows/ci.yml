@@ -1,0 +1,190 @@
+name: CI e APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["mobile/**", "backend/**", ".github/**"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", "backend/**", ".github/**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    name: App — tipos, testes, cobertura e regras
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run test:rules
+      - name: Cobertura no resumo do job
+        run: node ../.github/scripts/coverage.mjs app coverage/coverage-summary.json ../badges/coverage-app.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-app
+          path: badges/coverage-app.json
+          retention-days: 14
+
+  backend:
+    name: API — tipos, testes e cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run coverage
+      - name: Cobertura no resumo do job
+        run: node ../.github/scripts/coverage.mjs api coverage/coverage-summary.json ../badges/coverage-api.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-api
+          path: badges/coverage-api.json
+          retention-days: 14
+
+  badges:
+    name: Atualizar selos de cobertura
+    needs: [mobile, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cobertura-*
+          merge-multiple: true
+          path: selos
+      - name: Publicar na branch badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: selos
+        run: |
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan badges
+          printf 'Selos de cobertura gerados pelo workflow "CI e APK". Não editar à mão.\n' > README.md
+          git add . && git commit -qm "Selos de cobertura"
+          git push -fq "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" badges
+
+  apk:
+    name: Gerar APK
+    needs: [mobile, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      EXPO_PUBLIC_API_URL: https://ponto-helo-api.vercel.app
+      # Opcional: com a chave, o mapa é Google Maps; sem ela, OpenStreetMap.
+      GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      - name: google-services.json (push), se o secret existir
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+            echo "Push ativado."
+          else
+            echo "Sem GOOGLE_SERVICES_JSON: APK sem push."
+          fi
+      - name: Gerar o projeto Android
+        run: npx expo prebuild --platform android --no-install
+      - name: Compilar (assinado com a chave de debug, só para testes)
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - run: cp android/app/build/outputs/apk/release/app-release.apk ponto-helo.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ponto-helo-apk
+          path: mobile/ponto-helo.apk
+          retention-days: 14
+      - name: Link do APK no resumo
+        run: |
+          {
+            echo "### APK"
+            echo ""
+            echo "- Desta execução: artefato **ponto-helo-apk** (por 14 dias)."
+            echo "- Última build da main: https://github.com/${{ github.repository }}/releases/download/apk-latest/ponto-helo.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Publicar APK nas Releases
+    needs: apk
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ponto-helo-apk
+      - name: Release fixa "apk-latest" (sempre a última build da main)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          NOTAS="APK de teste gerado a partir da main (commit ${GITHUB_SHA::7}). Link fixo: https://github.com/${GH_REPO}/releases/download/apk-latest/ponto-helo.apk"
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest ponto-helo.apk --clobber
+            gh release edit apk-latest --notes "$NOTAS" --prerelease
+          else
+            gh release create apk-latest ponto-helo.apk --title "APK de teste (última build da main)" --notes "$NOTAS" --prerelease --target "$GITHUB_SHA"
+          fi
+      - name: Release versionada (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          cp ponto-helo.apk "ponto-helo-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "ponto-helo-${GITHUB_REF_NAME}.apk" --title "Ponto Helô ${GITHUB_REF_NAME}" --generate-notes --verify-tag

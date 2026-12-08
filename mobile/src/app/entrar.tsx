@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Field, Screen } from "@/components/Screen";
-import { useGuardedAction } from "@/hooks/useGuardedAction";
-import { authErrorMessage, signIn, signUp, type Role } from "@/lib/account";
-import { usePalette } from "@/lib/theme";
-import { formatCpf, isValidCpf, passwordProblem } from "@/lib/validation";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
+import { useGuardedAction } from "@/ui/hooks/useGuardedAction";
+import { authErrorMessage, signIn, signUp, type Role } from "@/data/account";
+import { usePalette } from "@/ui/theme";
+import { formatCpf, isValidCpf, passwordProblem } from "@/domain/validation";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 export default function EntrarScreen() {
   const palette = usePalette();
@@ -18,6 +18,7 @@ export default function EntrarScreen() {
   const [name, setName] = useState("");
   const [cpf, setCpf] = useState("");
   const [password, setPassword] = useState("");
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = useGuardedAction(async () => {
@@ -28,6 +29,7 @@ export default function EntrarScreen() {
         if (name.trim().length < 2) return setError("Informe seu nome.");
         const problem = passwordProblem(password);
         if (problem) return setError(problem);
+        if (!consent) return setError("Para criar a conta, confirme que leu e concorda com o uso dos dados.");
         await signUp(name, cpf, password, role);
       } else {
         await signIn(cpf, password);
@@ -79,6 +81,22 @@ export default function EntrarScreen() {
         autoComplete="off"
       />
       <Field label="Senha" testID="senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} />
+      {mode === "signup" && (
+        <>
+          <Body muted>
+            O Ponto Helô guarda seu nome e um resumo do CPF para o login. Quando você pede ajuda, sua localização vai só para quem recebe o alerta.
+            Você pode excluir a conta quando quiser, em Minha conta.
+          </Body>
+          <ActionButton
+            label={consent ? "✓ Li e concordo" : "Li e concordo"}
+            background={consent ? palette.primary : palette.surface}
+            color={consent ? palette.onPrimary : palette.text}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent }}
+            onPress={() => setConsent((c) => !c)}
+          />
+        </>
+      )}
       <ErrorText>{error}</ErrorText>
       {mode === "login" && <Body muted>Esqueceu a senha? Peça à equipe do projeto para redefinir.</Body>}
       <ActionButton

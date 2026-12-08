@@ -34,15 +34,23 @@ beforeEach(async () => {
   });
 });
 
+const perfil = (over = {}) => ({ name: "Zoe", role: "user", consentVersion: "2026-12", consentAt: serverTimestamp(), createdAt: serverTimestamp(), ...over });
 const alerta = (over = {}) => ({ fromUid: "ana", fromName: "Ana", toType: "company", toUid: "loja", status: "open", createdAt: serverTimestamp(), lat: -9.56, lng: -35.78, ...over });
 
 describe("perfis", () => {
   it("cria o próprio perfil com papel válido", async () => {
-    await assertSucceeds(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", createdAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil()));
+  });
+  it("não cria perfil sem registrar o consentimento", async () => {
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", createdAt: serverTimestamp() }));
+  });
+  it("atualiza a versão do consentimento", async () => {
+    await assertSucceeds(updateDoc(doc(db(ana), "users/ana"), { consentVersion: "2027-01", consentAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(ana), "users/ana"), { consentVersion: "2027-01", consentAt: Timestamp.fromMillis(0) }));
   });
   it("não cria perfil de admin nem com campos extras", async () => {
-    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "admin", createdAt: serverTimestamp() }));
-    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", status: "liberado", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil({ role: "admin" })));
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil({ status: "liberado" })));
   });
   it("não troca o próprio papel", async () => {
     await assertFails(updateDoc(doc(db(ana), "users/ana"), { role: "company" }));
@@ -62,7 +70,7 @@ describe("pontos de acolhimento", () => {
   it("estabelecimento se cadastra só como pendente", async () => {
     await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
     const nova = { uid: "nova-loja", token: {} };
-    const base = { name: "Nova", lat: -9.5, lng: -35.7, createdAt: serverTimestamp() };
+    const base = { name: "Nova", hours: "Seg a sáb, 7h às 20h", lat: -9.5, lng: -35.7, createdAt: serverTimestamp() };
     await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "liberado" }));
     await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "pending" }));
   });
@@ -101,8 +109,11 @@ describe("alertas", () => {
   });
   it("destinatário só registra andamento e desfecho", async () => {
     await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
-    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcome: "Acolhida e encaminhada." }));
     await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { fromName: "Outra" }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcome: "Sem tipo." }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcomeType: "inventado", closedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcomeType: "acolhida", outcome: "Acolhida e encaminhada.", closedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "open" }));
     await assertFails(updateDoc(doc(db(ana), "alerts/a1"), { status: "closed" }));
     await assertFails(deleteDoc(doc(db(loja), "alerts/a1")));
   });
@@ -131,5 +142,47 @@ describe("convites de contato", () => {
     await assertFails(setDoc(doc(db(bia), "users/ana/contacts/bia"), aceite("VENCIDO2")));
     await assertFails(setDoc(doc(db(loja), "users/ana/contacts/bia"), aceite("ABCDEFGH")));
     await assertSucceeds(setDoc(doc(db(bia), "users/ana/contacts/bia"), aceite("ABCDEFGH")));
+  });
+});
+
+describe("avaliações", () => {
+  const nota = (over = {}) => ({ rating: 5, comment: "Fui bem recebida.", createdAt: serverTimestamp(), ...over });
+
+  it("usuária avalia ponto aprovado uma vez, com nota de 1 a 5", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "points/loja/reviews/ana"), nota()));
+    await assertFails(setDoc(doc(db(ana), "points/loja/reviews/ana"), nota({ rating: 6 })));
+    await assertFails(setDoc(doc(db(ana), "points/loja/reviews/ana"), nota({ rating: 4.5 })));
+  });
+  it("não avalia em nome de outra pessoa, ponto pendente ou o próprio estabelecimento", async () => {
+    await assertFails(setDoc(doc(db(bia), "points/loja/reviews/ana"), nota()));
+    await assertFails(setDoc(doc(db(ana), "points/pendente/reviews/ana"), nota()));
+    await assertFails(setDoc(doc(db(loja), "points/loja/reviews/loja"), nota()));
+  });
+  it("avaliação não é pública", async () => {
+    await seed((d) => setDoc(doc(d, "points/loja/reviews/ana"), { rating: 4, createdAt: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db(loja), "points/loja/reviews/ana")));
+    await assertSucceeds(getDoc(doc(db(ana), "points/loja/reviews/ana")));
+    await assertFails(getDoc(doc(db(bia), "points/loja/reviews/ana")));
+    await assertFails(getDocs(collection(db(null), "points/loja/reviews")));
+  });
+});
+
+describe("dados gravados só pelo servidor", () => {
+  it("app não grava aparelho, localização privada, trajeto nem notificações", async () => {
+    await assertFails(setDoc(doc(db(ana), "users/ana/devices/pixel"), { platform: "android", token: "t".repeat(30), updatedAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(db(ana), "users/ana/private/location")));
+    await assertFails(setDoc(doc(db(ana), "alerts/a1/locations/l1"), { lat: 0, lng: 0 }));
+    await assertFails(getDocs(collection(db(ana), "notifications")));
+  });
+  it("pessoa vê os próprios aparelhos; remetente e destinatário veem o trajeto", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "users/ana/devices/pixel"), { platform: "android", token: "t".repeat(30), updatedAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/a1/locations/l1"), { lat: -9.56, lng: -35.78, accuracy: 10, recordedAt: Timestamp.now() });
+    });
+    await assertSucceeds(getDoc(doc(db(ana), "users/ana/devices/pixel")));
+    await assertFails(getDoc(doc(db(bia), "users/ana/devices/pixel")));
+    await assertSucceeds(getDoc(doc(db(loja), "alerts/a1/locations/l1")));
+    await assertFails(getDoc(doc(db(bia), "alerts/a1/locations/l1")));
   });
 });

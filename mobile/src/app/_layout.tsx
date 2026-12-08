@@ -1,12 +1,13 @@
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Calculator } from "@/components/Calculator";
-import { DisguiseSetup } from "@/components/DisguiseSetup";
-import { isDisguiseConfigured } from "@/lib/disguise";
-import { AuthProvider } from "@/providers/AuthProvider";
+import { Calculator } from "@/ui/components/Calculator";
+import { DisguiseSetup } from "@/ui/components/DisguiseSetup";
+import { isDisguiseConfigured } from "@/data/disguise";
+import { useIsDark, usePalette } from "@/ui/theme";
+import { AuthProvider } from "@/ui/providers/AuthProvider";
 
 type Gate = "loading" | "setup" | "locked" | "open";
 
@@ -16,6 +17,14 @@ type Gate = "loading" | "setup" | "locked" | "open";
  */
 export default function RootLayout() {
   const [gate, setGate] = useState<Gate>("loading");
+  const isDark = useIsDark();
+  const palette = usePalette();
+  // Cabeçalhos e fundo das telas seguem o tema do celular (antes ficavam brancos no modo escuro).
+  const base = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: { ...base.colors, primary: palette.primary, background: palette.background, card: palette.background, text: palette.text, border: palette.border },
+  };
 
   useEffect(() => {
     void isDisguiseConfigured().then((ok) => setGate(ok ? "locked" : "setup"));
@@ -31,11 +40,13 @@ export default function RootLayout() {
       {gate === "setup" && <DisguiseSetup onDone={() => setGate("open")} />}
       {gate === "locked" && <Calculator onUnlock={() => setGate("open")} />}
       {gate === "open" && (
-        <AuthProvider>
-          <Stack screenOptions={{ headerShown: true, headerTitle: "", headerBackTitle: "Voltar" }}>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-          </Stack>
-        </AuthProvider>
+        <ThemeProvider value={navTheme}>
+          <AuthProvider>
+            <Stack screenOptions={{ headerShown: true, headerTitle: "", headerBackTitle: "Voltar" }}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+            </Stack>
+          </AuthProvider>
+        </ThemeProvider>
       )}
     </SafeAreaProvider>
   );

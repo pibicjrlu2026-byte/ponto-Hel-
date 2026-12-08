@@ -1,14 +1,16 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Field, Screen } from "@/components/Screen";
-import { useGuardedAction } from "@/hooks/useGuardedAction";
-import { authErrorMessage, deleteAccount, signOutEverywhere } from "@/lib/account";
-import { changeDisguisePin } from "@/lib/disguise";
-import { usePalette } from "@/lib/theme";
-import { pinProblem } from "@/lib/validation";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
+import { useGuardedAction } from "@/ui/hooks/useGuardedAction";
+import { authErrorMessage, deleteAccount, signOutEverywhere } from "@/data/account";
+import { unregisterPush } from "@/services/push";
+import { stopTracking } from "@/services/tracking";
+import { changeDisguisePin } from "@/data/disguise";
+import { usePalette } from "@/ui/theme";
+import { pinProblem } from "@/domain/validation";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 export default function ContaScreen() {
   const palette = usePalette();
@@ -31,6 +33,8 @@ export default function ContaScreen() {
   });
 
   const logout = useGuardedAction(async () => {
+    await stopTracking();
+    await unregisterPush();
     await signOutEverywhere();
     router.replace("/");
   });
