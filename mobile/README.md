@@ -93,7 +93,7 @@ As regras ficam em `firebase/firestore.rules` e negam tudo por padrão. Toda mud
 npm run test:rules   # sobe o emulador do Firestore (precisa de Java 21)
 ```
 
-Depois de aprovadas, publique com `npx firebase deploy --only firestore:rules` (ou cole no console).
+Depois de aprovadas, publique com `npx firebase deploy --only firestore:rules` (ou cole no console). Os índices ficam em `firebase/firestore.indexes.json` (inclui o da rotina de retenção da API) e são publicados com `npx firebase deploy --only firestore:indexes`.
 
 Para dar acesso de aprovação a alguém, crie no console o documento `admins/{uid}` com o UID da conta. Senhas esquecidas também são redefinidas pelo console (Authentication).
 

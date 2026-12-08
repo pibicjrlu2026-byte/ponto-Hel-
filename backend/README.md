@@ -19,6 +19,7 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/training/progress` | sim | Registra o início (`{ version }`) ou um módulo concluído (`{ version, moduleId }`). |
 | `POST /api/training/submit` | sim | Envia as respostas `{ version, answers: { módulo: { pergunta: índice } } }`. Aprovação a partir de 80%. |
 | `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos por push. |
+| `GET /api/cron/retention` | `CRON_SECRET` | Rotina diária de retenção (LGPD), chamada pelo Vercel Cron às 06:00 UTC (`vercel.json`). Responde só contagens. |
 
 "Login" = cabeçalho `Authorization: Bearer <ID token do Firebase>`. Erros seguem `application/problem+json` (RFC 9457); excesso de pedidos responde `429` com `Retry-After`.
 
@@ -27,6 +28,7 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 - **Notificações:** o token FCM fica em `users/{uid}/devices/{deviceId}` (`platform`, `token`, `updatedAt`) e é renovado a cada abertura do app. O envio roda depois da resposta (`waitUntil`), então quem pede ajuda não espera o FCM. Tokens que o FCM diz não existirem mais (`registration-token-not-registered`, o equivalente ao `DeviceNotRegistered`) são apagados. Cada envio fica registrado em `notifications`.
 - **Localização:** o app só lê o GPS a cada 25 m e manda em lotes (10 leituras ou 30 s). A última leitura válida fica em `users/{uid}/private/location`; durante um alerta aberto (até 2 h), o trajeto vai para `alerts/{id}/locations`.
 - **Formação básica:** o ponto só aparece no mapa (e só recebe alertas) se estiver `liberado` **e** com a formação em dia. Ao ser aprovado na versão atual, o servidor grava `points/{uid}.training` (`version`, `completedAt`, `score`, `dueAt`), que vira o selo do mapa. Quando a equipe publica uma nova versão, quem tinha concluída uma anterior ganha prazo (`graceDays`, padrão 30 dias) e recebe push; até o prazo o selo aparece como `atualizacao_pendente`, depois o ponto sai do mapa até concluir a versão atual. A situação é calculada a cada leitura, sem tarefa agendada. Tudo fica em `points/{uid}/trainingEvents` (só inclusão, sem IP). O conteúdo da v1 está em `src/modules/training/content/protocolo-v1.ts` e **precisa ser validado pelas especialistas do projeto** antes do uso real; para publicá-lo: `npx tsx scripts/seed-training.ts` (com a conta de serviço).
+- **Retenção (LGPD, issue #77):** a rotina diária anonimiza alertas com mais de 12 meses (apaga o trajeto e troca o documento por um resumo com mês, tipo de destino, ponto, situação, desfecho e minutos até encerrar), apaga a última localização parada há mais de 24 h, os registros de `notifications` com mais de 12 meses e os convites vencidos. Até 1.000 itens por etapa por dia; uma etapa com erro não impede as outras e a resposta vira `500`. A consulta da última localização usa o índice de `mobile/firebase/firestore.indexes.json`. Detalhes em [`docs/lgpd.md`](../docs/lgpd.md).
 - **Idempotência:** o ID do alerta é `{key}_{destinatário}`; repetir o pedido não duplica.
 
 ## Segurança
@@ -51,6 +53,7 @@ src/modules/
   devices/              tokens e envio de push: RegisterDevice, RemoveDevice, NotifyUser
   account/              perfil, contatos e equipe (admins): GetProfile
   training/             formação dos pontos: GetTrainingProtocol, SubmitTraining, RecordModuleProgress, PublishProtocolVersion
+  retention/            retenção e anonimização (LGPD): ApplyRetention
 src/shared/             geo, relógio, configuração, app do Firebase Admin, helpers HTTP, limitador
 src/app/                composição (container.ts), tradução de erros, endpoint() e limites por rota
 test/                   espelha src/; test/support tem o banco e o Firestore em memória
@@ -73,7 +76,8 @@ npx tsx scripts/serve.ts  # rotas públicas sem a CLI da Vercel (usado pelo OWAS
 | `FIREBASE_API_KEY` | Chave web do Firebase (pública, a mesma do app) |
 | `OSRM_URL` | Opcional: servidor de rotas próprio (padrão: routing.openstreetmap.de, perfil a pé) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço **em base64**. Sem ela, só as rotas públicas funcionam. |
+| `CRON_SECRET` | Valor aleatório (`openssl rand -hex 32`) que o Vercel Cron envia como `Authorization: Bearer`. Sem ela, a rotina de retenção fica fechada (503). |
 
-De onde vem cada uma: wiki [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).
+Rotação de cada uma: [`docs/operacao.md`](../docs/operacao.md#segredos-e-rotação). De onde vem cada uma: wiki [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).
 
 Publicar: `npx vercel deploy --prod` dentro de `backend/` (projeto `ponto-helo-api`).
