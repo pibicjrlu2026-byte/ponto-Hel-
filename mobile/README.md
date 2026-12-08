@@ -97,6 +97,8 @@ Depois de aprovadas, publique com `npx firebase deploy --only firestore:rules` (
 
 Para dar acesso de aprovação a alguém, crie no console o documento `admins/{uid}` com o UID da conta. Senhas esquecidas também são redefinidas pelo console (Authentication).
 
+Coleta em campo (issue #113): a estudante entra com conta de usuária e toca em **Minha conta → Sou pesquisadora do projeto → Pedir acesso**. Um admin libera em **Aprovar estabelecimentos → Pesquisadoras da coleta em campo**. Os registros ficam em `mappedShops/` (nunca no mapa público) e os convites para o comércio em `shopInvites/`.
+
 ## Gerar o APK
 
 | Forma | Como |
