@@ -309,3 +309,17 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* Página 404 (public/404.html). */
+.nao-encontrada {
+  text-align: center;
+  padding-block: 3rem;
+}
+
+.nao-encontrada .codigo {
+  margin: 0;
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primaria);
+}

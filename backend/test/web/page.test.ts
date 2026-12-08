@@ -53,4 +53,13 @@ describe("página pública (public/)", () => {
     }
     assert.match(read(`${MAPLIBRE_DIR}maplibre-gl.mjs`).toString("utf8").slice(0, 200), /MapLibre GL JS[\s\S]*v6\.21\.0/);
   });
+
+  it("tem página 404 com o mesmo visual e o link de volta ao mapa", () => {
+    const notFound = read("404.html").toString("utf8");
+    assert.match(notFound, /<html lang="pt-BR">/);
+    assert.match(notFound, /href="\/styles\.css"/);
+    assert.match(notFound, /href="\/"/);
+    assert.match(notFound, /noindex/);
+    assert.doesNotMatch(notFound, /<script|<style\b|\sstyle=|\son[a-z]+=/i);
+  });
 });
