@@ -2,10 +2,20 @@
 
 API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **https://ponto-helo-api.vercel.app**
 
+## Mapa público na web (issue #118)
+
+`https://ponto-helo-api.vercel.app/` serve a página estática de `public/` (sem etapa de build): lista e mapa dos pontos aprovados, sem login, lidos de `GET /api/points`. JavaScript puro (`public/app.js` e as regras puras em `public/lib.js`, verificados pelo `tsc` via JSDoc em `tsconfig.web.json`).
+
+- **Privacidade:** a localização da visitante só é pedida ao tocar no botão e nunca sai do aparelho; a distância é calculada no navegador e a página busca a lista inteira (`?limite=200`). Só aparecem os campos que a API já publica. A última lista fica no `localStorage` para o modo sem conexão (só dados públicos).
+- **MapLibre GL JS 6.21.0** copiada sem alterações do pacote npm para `public/vendor/maplibre-gl@6.21.0/` (com `LICENSE.txt`, BSD-3-Clause). Nada vem de CDN. O teste `test/web/page.test.ts` confere o SHA-256 de cada arquivo. Para atualizar: `npm pack maplibre-gl@X`, copiar `dist/maplibre-gl.mjs`, `dist/maplibre-gl-worker.mjs`, `dist/maplibre-gl.css` e `LICENSE.txt` para uma pasta nova `maplibre-gl@X/`, apagar a antiga e trocar a versão e os hashes em `app.js` e no teste.
+- **Mapas:** estilos `liberty`/`dark` do OpenFreeMap (seguem `prefers-color-scheme`), os mesmos do app.
+- `vercel.json` define `"outputDirectory": "public"`: só essa pasta vira arquivo estático (antes a raiz inteira de `backend/`, inclusive `src/`, era servida).
+
 ## Rotas
 
 | Método e rota | Login | O que faz |
 |---|---|---|
+| `GET /` | não | Mapa público na web (arquivos de `public/`). |
 | `GET /api/health` | não | Estado da API. `serverFeatures: true` quando a conta de serviço está configurada. |
 | `GET /api/points?lat=&lng=&raio_km=&limite=` | não | Pontos aprovados (só campos públicos). Com `lat`/`lng`, ordenados pela distância, com `distanceM`. Cache de 60 s na CDN e `ETag`. |
 | `GET /api/points/{id}` | não | Um ponto aprovado (para o QR code do selo). |
@@ -39,6 +49,7 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 - **Limite de requisições:** `alerts` 10/min, `locations` 30/min, `devices` 10/min, `me` 30/min, `training/submit` 10/min, `training/progress` 30/min e `admin/training/publish` 5/min por conta (uid); `route` 20/min por IP (`src/app/rateLimits.ts`). Acima disso a resposta é `429` com `Retry-After`. A contagem é em memória, então vale **por instância** da função: segura rajadas de um cliente, não um ataque distribuído. Para um limite global, basta outra implementação de `RateLimiter` (ex.: Upstash/Vercel KV) no lugar de `FixedWindowRateLimiter`.
 - **Erros:** todo handler passa por `endpoint()`, e `src/app/errorMapper.ts` é o único lugar que traduz erros em status e mensagens genéricas em português. Erros inesperados (Firebase, OSRM, bugs) viram `503` sem detalhes; o erro completo só vai para o log da Vercel.
 - **Cabeçalhos** (`vercel.json`, aplicados também por `scripts/serve.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (API JSON, nada para carregar), `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (mais restrito que `strict-origin-when-cross-origin`), `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Resource-Policy: cross-origin`.
+- **Cabeçalhos da página** (regra `/((?!api/).*)`, tudo fora de `/api`): `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, sem `unsafe-inline` nem `unsafe-eval`. A MapLibre 6 carrega o worker como módulo do próprio site (`maplibre-gl-worker.mjs`), então `worker-src 'self'` basta (sem `blob:`); `data:` em `img-src` é para os ícones SVG embutidos no CSS da MapLibre e `blob:` para imagens que ela gera. Estilos inline via JavaScript (`element.style`) não são bloqueados pela CSP. `Permissions-Policy: geolocation=(self)` (a página pede a localização), `Cross-Origin-Resource-Policy: same-origin` e sem CORS. `/vendor/*` tem cache de um ano (`immutable`), porque a versão está no caminho.
 - **HSTS sem `preload`:** entrar na lista de preload dos navegadores é difícil de desfazer e vale para o domínio inteiro (`vercel.app` não é nosso); o `max-age` de um ano já protege quem acessa.
 - **CORS `*` e CSRF:** o login vai no cabeçalho `Authorization: Bearer`, nunca em cookie, então outro site não consegue fazer pedidos autenticados em nome de ninguém (CSRF não se aplica). Por isso o CORS aberto é seguro e permite o app nativo e a web.
 
@@ -48,6 +59,7 @@ Organizado por funcionalidade. Cada módulo tem o modelo e as regras puras, as p
 
 ```
 api/                    rotas da Vercel (só HTTP: lê a requisição, chama o caso de uso, responde)
+public/                 mapa público na web (HTML, CSS, JS puro e a MapLibre em vendor/)
 src/modules/
   points/               pontos públicos: ListPublicPoints, GetPublicPoint; leitura REST e Admin
   route/                rota a pé: PlanWalkingRoute; adaptador OSRM com reserva em linha reta
@@ -70,7 +82,7 @@ npm ci
 npm test            # testes
 npm run coverage    # cobertura
 npx vercel dev      # roda local (precisa das variáveis abaixo)
-npx tsx scripts/serve.ts  # rotas públicas sem a CLI da Vercel (usado pelo OWASP ZAP no CI)
+npx tsx scripts/serve.ts  # rotas públicas e a página de public/ sem a CLI da Vercel (usado pelo OWASP ZAP no CI)
 ```
 
 | Variável (Vercel) | Uso |

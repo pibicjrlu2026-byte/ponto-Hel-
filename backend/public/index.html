@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ponto Helô — mapa dos pontos de apoio</title>
+    <meta name="description" content="Mapa público dos Pontos Helô: comércios preparados para acolher mulheres em situação de violência. Sem login e sem instalar o app." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FBF8F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141215" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="modulepreload" href="/app.js" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#lista">Ir para a lista de pontos</a>
+    <header class="topo">
+      <h1>Ponto Helô</h1>
+      <p class="intro">Um Ponto Helô é um comércio preparado para acolher mulheres em situação de violência e chamar ajuda.</p>
+    </header>
+
+    <main>
+      <div class="acoes">
+        <button type="button" id="localizar" class="botao">Ordenar pelos mais perto de mim</button>
+        <p class="nota">Sua localização fica só no seu aparelho: a distância é calculada aqui, sem enviar para ninguém.</p>
+      </div>
+
+      <p id="aviso" class="aviso" role="status" aria-live="polite" hidden></p>
+
+      <section id="mapa-secao" class="mapa-secao" aria-labelledby="mapa-titulo" hidden>
+        <h2 id="mapa-titulo" class="visualmente-oculto">Mapa</h2>
+        <p class="visualmente-oculto">O mapa mostra os mesmos pontos da lista abaixo.</p>
+        <div id="mapa" class="mapa"></div>
+      </section>
+
+      <section id="lista" class="lista-secao" aria-labelledby="lista-titulo" tabindex="-1">
+        <h2 id="lista-titulo">Pontos de apoio</h2>
+        <p id="resumo" class="resumo">Carregando os pontos…</p>
+        <ol id="pontos" class="pontos"></ol>
+        <button type="button" id="tentar" class="botao secundario" hidden>Tentar de novo</button>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p><a class="botao secundario" href="https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk">Baixar o app para Android (APK)</a></p>
+      <p>Em caso de emergência, ligue <a href="tel:190">190</a> (Polícia) ou <a href="tel:180">180</a> (Central de Atendimento à Mulher).</p>
+      <p class="pequeno">Mapa: <a href="https://openfreemap.org">OpenFreeMap</a>, dados © <a href="https://www.openstreetmap.org/copyright">colaboradores do OpenStreetMap</a>. Projeto em fase de teste. <a href="https://github.com/pibicjrlu2026-byte/ponto-Hel-">Código no GitHub</a>.</p>
+    </footer>
+  </body>
+</html>

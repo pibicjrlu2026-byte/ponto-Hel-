@@ -15,6 +15,7 @@
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo)
 
 [**Baixar o APK de teste**](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk) ·
+[**Mapa na web**](https://ponto-helo-api.vercel.app/) ·
 [Releases](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases) ·
 [Wiki](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki) ·
 [API](https://ponto-helo-api.vercel.app/api/points) ·
@@ -65,6 +66,7 @@ Vídeo completo (5 min, sem áudio): [tour gravado no emulador](mobile/docs/tela
 Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Hist%C3%B3rias-de-Usu%C3%A1rio).
 
 - **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
+- **Mapa na web** ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/)), sem instalar o app: lista e mapa dos mesmos pontos, ordenados pela distância se a visitante permitir a localização (calculada só no aparelho), com "Como chegar" e o link do APK.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce**: o app abre como calculadora e só mostra o mapa com o código.
 - **Login com CPF e senha**, com consentimento registrado (LGPD).
@@ -75,10 +77,9 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 | Pasta | O que é | Tecnologia |
 |---|---|---|
 | [`mobile/`](mobile) | App Android | TypeScript, React Native, Expo SDK 58 |
-| [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) | TypeScript, Vercel Functions, Firebase Admin, FCM |
-| [`web/`](web) | Protótipo web original (legado, não mantido) | React, Vite, Supabase |
+| [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) e mapa público na web (`backend/public/`) | TypeScript, Vercel Functions, Firebase Admin, FCM; página em JavaScript puro com MapLibre |
 | [`database/`](database) | Banco PostgreSQL de escala e analytics, um diretório por entidade (rodando no Neon, ainda não usado pelo app) | PostgreSQL 18, PostGIS, pgvector |
-| [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação | — |
+| [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação e prints do mapa na web | — |
 
 ### Arquitetura
 

@@ -1,0 +1,311 @@
+/*
+ * Página pública do mapa (issue #118). Mesmas cores do app
+ * (mobile/src/shared/ui/theme.ts): fundo neutro e um único tom de destaque.
+ * Cada par texto/fundo passa de 4,5:1 (backend/test/web/contrast.test.ts).
+ */
+:root {
+  color-scheme: light dark;
+  --fundo: #fbf8f7;
+  --superficie: #f2edec;
+  --texto: #231e22;
+  --suave: #5f5660;
+  --primaria: #86366a;
+  --sobre-primaria: #ffffff;
+  --superficie-primaria: #f6e8f0;
+  --borda: #ddd5d6;
+  --local: #1a73e8;
+  --sucesso: #1b6b3e;
+  --superficie-sucesso: #e2f3e8;
+  --raio: 14px;
+  --toque: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #141215;
+    --superficie: #211e23;
+    --texto: #f3eef1;
+    --suave: #b8aeb6;
+    --primaria: #e2a9c9;
+    --sobre-primaria: #2a1022;
+    --superficie-primaria: #3a2434;
+    --borda: #38323a;
+    --local: #8ab4f8;
+    --sucesso: #8fd9ae;
+    --superficie-sucesso: #16301f;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+main,
+.topo,
+.rodape {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin: 1.25rem 0 0.25rem;
+  color: var(--primaria);
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 1.5rem 0 0.25rem;
+}
+
+h3 {
+  font-size: 1.125rem;
+  margin: 0 0 0.25rem;
+}
+
+p {
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--primaria);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primaria);
+  outline-offset: 2px;
+}
+
+.intro {
+  font-size: 1.0625rem;
+}
+
+.nota,
+.resumo,
+.pequeno {
+  color: var(--suave);
+}
+
+.pequeno {
+  font-size: 0.875rem;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  padding: 0.75rem 1rem;
+  background: var(--primaria);
+  color: var(--sobre-primaria);
+  border-radius: var(--raio);
+  z-index: 10;
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--toque);
+  padding: 0.5rem 1.125rem;
+  border: 2px solid var(--primaria);
+  border-radius: 999px;
+  background: var(--primaria);
+  color: var(--sobre-primaria);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.botao.secundario {
+  background: transparent;
+  color: var(--primaria);
+}
+
+.botao:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.acoes {
+  margin-top: 1rem;
+}
+
+.acoes .botao {
+  width: 100%;
+}
+
+.nota {
+  font-size: 0.9375rem;
+  margin-top: 0.5rem;
+}
+
+.aviso {
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  background: var(--superficie-primaria);
+  color: var(--texto);
+}
+
+.mapa-secao {
+  margin-top: 1rem;
+}
+
+.mapa {
+  height: 45vh;
+  min-height: 260px;
+  max-height: 480px;
+  border-radius: var(--raio);
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+}
+
+.lista-secao:focus {
+  outline: none;
+}
+
+.pontos {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ponto {
+  padding: 1rem;
+  border-radius: var(--raio);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+}
+
+.selo {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--superficie-sucesso);
+  color: var(--sucesso);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.selo::before {
+  content: "✓ ";
+}
+
+.selo.pendente {
+  background: var(--superficie-primaria);
+  color: var(--texto);
+}
+
+.selo.pendente::before {
+  content: "";
+}
+
+.distancia {
+  font-weight: 600;
+}
+
+.ponto-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.rodape {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+  border-top: 1px solid var(--borda);
+}
+
+/* Popup do MapLibre nas cores da página. */
+.mapa .maplibregl-popup-content {
+  background: var(--fundo);
+  color: var(--texto);
+  border-radius: var(--raio);
+  padding: 0.875rem 2rem 0.875rem 0.875rem;
+  font: inherit;
+}
+
+.mapa .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.mapa .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.mapa .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--fundo);
+}
+
+.mapa .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.mapa .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.mapa .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--fundo);
+}
+
+.mapa .maplibregl-popup-close-button {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.25rem;
+  color: var(--texto);
+}
+
+.popup-nome {
+  font-weight: 700;
+}
+
+.popup .botao {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  .acoes .botao {
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
