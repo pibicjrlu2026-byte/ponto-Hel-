@@ -1,6 +1,9 @@
 import { authorize } from "../src/app/authorize.js";
 import { requireServerServices } from "../src/app/container.js";
 import { endpoint } from "../src/app/endpoint.js";
+import { isValidPointId } from "../src/modules/points/point.js";
+import { HttpError } from "../src/shared/http/httpError.js";
+import { readJsonBody } from "../src/shared/http/request.js";
 import { json, preflight, problem } from "../src/shared/http/response.js";
 
 /** GET /api/me: confere o login no servidor e devolve o perfil. */
@@ -9,5 +12,26 @@ export const GET = endpoint(async (request) => {
   const profile = await requireServerServices().getProfile.execute(uid);
   return profile ? json(profile) : problem(404, "Perfil não encontrado");
 });
+
+/**
+ * Ações da conta numa função só (o plano Hobby da Vercel aceita até 12 funções).
+ * O vercel.json reescreve /api/team/remove para cá com ?action=team-remove.
+ */
+const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
+  /** POST /api/team/remove { staffUid }: a dona tira alguém da equipe (ou a pessoa sai). Recalcula o selo. */
+  async "team-remove"(request, body) {
+    const uid = await authorize(request, "team");
+    const services = requireServerServices();
+    if (typeof body.staffUid !== "string" || !isValidPointId(body.staffUid)) throw new HttpError(422, "staffUid inválido");
+    await services.removeStaffMember.execute(uid, body.staffUid);
+    return json({ ok: true });
+  },
+};
+
+export const POST = endpoint(async (request) => {
+  const action = ACTIONS[new URL(request.url).searchParams.get("action") ?? ""];
+  if (!action) throw new HttpError(404, "Rota não encontrada");
+  return action(request, ((await readJsonBody(request)) ?? {}) as Record<string, unknown>);
+}, "Não foi possível concluir agora");
 
 export const OPTIONS = preflight;

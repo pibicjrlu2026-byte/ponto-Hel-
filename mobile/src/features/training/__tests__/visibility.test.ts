@@ -1,5 +1,5 @@
 import { visibleSafePoint, type PointDoc } from "@/features/points/domain/types";
-import { formatDayMonth, publicBadgeText, statusCardText } from "../domain/statusText";
+import { formatDayMonth, personalText, publicBadgeText, statusCardText } from "../domain/statusText";
 import { badgeFor, isVisibleOnMap, parsePointTraining } from "../domain/visibility";
 
 const NOW = Date.parse("2026-12-08T12:00:00.000Z");
@@ -63,5 +63,17 @@ describe("textos da formação", () => {
   it("selo público", () => {
     expect(publicBadgeText({ version: 1, completedAt: "", status: "em_dia" })).toBe("Ponto com formação em dia");
     expect(publicBadgeText({ version: 1, completedAt: "", status: "atualizacao_pendente" })).toBe("Formação em atualização");
+  });
+});
+
+describe("formação por pessoa (issue #111)", () => {
+  const base = { state: "em_dia" as const, visibleOnMap: true, dueAt: null, completed: null };
+  it("diz se a pessoa já fez a própria formação", () => {
+    expect(personalText({ ...base, mine: null, role: "staff" }, 1)).toBe("Você ainda não fez a sua formação.");
+    expect(personalText({ ...base, mine: { version: 1, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação é da v1: faça a versão nova.");
+    expect(personalText({ ...base, mine: { version: 2, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação: em dia · v2 · 03/12");
+  });
+  it("com a API anterior (sem mine), não mostra nada", () => {
+    expect(personalText(base, 1)).toBeNull();
   });
 });

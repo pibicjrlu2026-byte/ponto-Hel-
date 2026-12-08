@@ -4,7 +4,9 @@
   "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }],
   "rewrites": [
     { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
-    { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" }
+    { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" },
+    { "source": "/api/team/remove", "destination": "/api/me?action=team-remove" },
+    { "source": "/api/admin/points/decide", "destination": "/api/admin/training/publish?action=decide-point" }
   ],
   "headers": [
     {

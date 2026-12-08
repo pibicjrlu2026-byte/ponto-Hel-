@@ -15,9 +15,23 @@ export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" |
 
 export type CompletedTraining = { version: number; completedAt: string; score: number; dueAt: string | null };
 
-export type TrainingStatus = { state: TrainingState; visibleOnMap: boolean; dueAt: string | null; completed: CompletedTraining | null };
+/** Formação de quem está usando o app (dona ou equipe): ela vale por pessoa. */
+export type PersonalTraining = { version: number; completedAt: string; score: number };
 
-/** Resposta de GET /api/training; status é null quando a conta não tem ponto. */
+/**
+ * state, dueAt e completed são do ponto (o selo); mine é de quem pede.
+ * mine e role são opcionais para o app funcionar com a API anterior.
+ */
+export type TrainingStatus = {
+  state: TrainingState;
+  visibleOnMap: boolean;
+  dueAt: string | null;
+  completed: CompletedTraining | null;
+  mine?: PersonalTraining | null;
+  role?: "owner" | "staff";
+};
+
+/** Resposta de GET /api/training; status é null quando a conta não é dona nem da equipe de um ponto. */
 export type TrainingView = { protocol: TrainingProtocol | null; status: TrainingStatus | null };
 
 /** Respostas por módulo e por pergunta: índice da opção escolhida. Ficam só na memória. */

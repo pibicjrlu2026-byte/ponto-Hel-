@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import "../support/env.js";
-import { POST as publishProtocol } from "../../api/admin/training/publish.js";
+import { POST as adminAction } from "../../api/admin/training/publish.js";
 import { POST as createAlert } from "../../api/alerts.js";
 import { DELETE as removeDevice, POST as registerDevice } from "../../api/devices.js";
 import { POST as sendLocations } from "../../api/locations.js";
-import { GET as me } from "../../api/me.js";
+import { GET as me, POST as meAction } from "../../api/me.js";
 import { GET as safetyCode } from "../../api/safety-code.js";
 import { GET as getTraining, POST as trainingAction } from "../../api/training/index.js";
 
-const handlers = { publishProtocol, createAlert, registerDevice, removeDevice, sendLocations, me, safetyCode, getTraining };
+const handlers = { publishProtocol: adminAction, createAlert, registerDevice, removeDevice, sendLocations, me, safetyCode, getTraining };
 const trainingActions = ["progress", "submit", "check"];
 
 describe("rotas com login", () => {
@@ -26,6 +26,21 @@ describe("rotas com login", () => {
       assert.equal(res.status, 401);
     });
   }
+  // Rotas reescritas pelo vercel.json para funções que já existem.
+  const rewritten = [
+    ["team-remove (/api/team/remove)", meAction, "http://x/api/me?action=team-remove"],
+    ["decide-point (/api/admin/points/decide)", adminAction, "http://x/api/admin/training/publish?action=decide-point"],
+  ] as const;
+  for (const [name, handler, url] of rewritten) {
+    it(`${name} sem token responde 401`, async () => {
+      const res = await handler(new Request(url, { method: "POST", body: "{}", headers: { authorization: "Bearer token-falso" } }));
+      assert.equal(res.status, 401);
+    });
+  }
+  it("ação desconhecida em /api/me e na função de admin responde 404", async () => {
+    assert.equal((await meAction(new Request("http://x/api/me?action=outra", { method: "POST", body: "{}" }))).status, 404);
+    assert.equal((await adminAction(new Request("http://x/api/admin/training/publish?action=outra", { method: "POST", body: "{}" }))).status, 404);
+  });
   it("ação de formação desconhecida responde 404", async () => {
     const res = await trainingAction(new Request("http://x/api/training?action=outra", { method: "POST", body: "{}" }));
     assert.equal(res.status, 404);

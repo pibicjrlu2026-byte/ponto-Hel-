@@ -1,5 +1,5 @@
-import { isValidCnpj } from "../domain/cnpj";
-import { canEditPublicData, describeLocation, formFromPoint, pointFormProblem, toPointInput, type MyPoint } from "../domain/pointForm";
+import { formatCnpj, isValidCnpj } from "../domain/cnpj";
+import { canEditPublicData, decisionNote, describeLocation, formFromPoint, pointFormProblem, toPointInput, type MyPoint } from "../domain/pointForm";
 
 const here = { latitude: -9.5, longitude: -35.7 };
 const form = { name: "Padaria", activity: "", address: "", phone: "", hours: "", cnpj: "11.222.333/0001-81" };
@@ -28,5 +28,19 @@ describe("cadastro do estabelecimento", () => {
     expect(canEditPublicData({ ...point, status: "pending" })).toBe(true);
     expect(describeLocation(null)).toMatch(/não marcada/);
     expect(describeLocation(here)).toBe("Localização marcada (-9.50000, -35.70000).");
+  });
+});
+
+describe("decisão da equipe em Meu estabelecimento (issue #112)", () => {
+  it("mostra o motivo só enquanto o ponto segue bloqueado", () => {
+    const blocked: MyPoint = { ...point, status: "bloqueado", lastDecision: { status: "bloqueado", reason: "Falta a visita." } };
+    expect(decisionNote(blocked)).toBe("Motivo: Falta a visita.");
+    expect(decisionNote({ ...blocked, status: "liberado" })).toBeNull();
+    expect(decisionNote({ ...point, lastDecision: { status: "liberado", reason: null } })).toBeNull();
+    expect(decisionNote(null)).toBeNull();
+  });
+  it("formata o CNPJ para a equipe conferir", () => {
+    expect(formatCnpj("11222333000181")).toBe("11.222.333/0001-81");
+    expect(formatCnpj("123")).toBe("123");
   });
 });

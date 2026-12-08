@@ -15,6 +15,8 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
 - **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, em Meu estabelecimento > Formação). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
+- **Equipe do ponto:** a dona convida funcionárias com um código (vale 48 h). Cada pessoa da equipe recebe os alertas do ponto no próprio celular e faz a própria formação; o selo exige ao menos uma pessoa do ponto com a formação em dia. A dona remove quem sai.
+- **Credenciamento:** antes de aprovar, a equipe do projeto vê todos os dados do cadastro e marca os critérios (dados conferidos, horário, telefone, local reservado, visita, responsável ciente do protocolo). Cada decisão fica registrada com quem decidiu, quando, os critérios e o motivo da recusa, e o estabelecimento é avisado.
 - Exclusão da conta pela própria pessoa.
 - Sessão guardada no armazenamento seguro do aparelho.
 
@@ -140,8 +142,9 @@ src/features/
   contacts/        contatos de confiança por convite
   reviews/         avaliação de um ponto
   partner/         cadastro do estabelecimento
+  team/            equipe do ponto: convite da dona, entrada com código, remoção
   training/        formação básica dos pontos: situação, passo a passo, selo e regra de visibilidade no mapa
-  admin/           aprovação de estabelecimentos
+  admin/           aprovação de estabelecimentos com critérios de credenciamento e registro da decisão
   notifications/   registro do aparelho para push
   about/           Sobre e transparência
 src/shared/        o que várias funcionalidades usam: Firebase, cliente da API, GPS único, mapas externos,

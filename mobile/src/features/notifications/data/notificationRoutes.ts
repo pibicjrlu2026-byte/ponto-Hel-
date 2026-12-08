@@ -2,6 +2,7 @@
 const ROUTES = {
   alert: "/alertas",
   training: "/formacao",
+  point_decision: "/estabelecimento",
 } as const;
 
 export type NotificationRoute = (typeof ROUTES)[keyof typeof ROUTES];

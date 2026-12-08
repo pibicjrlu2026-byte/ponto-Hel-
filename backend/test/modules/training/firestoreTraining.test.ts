@@ -34,11 +34,39 @@ describe("formação no Firestore", () => {
     fake.store.set("points/mercado", { name: "Mercado", training: { version: 2, completedAt: Timestamp.fromMillis(NOW), score: 90, dueAt: null } });
     assert.equal(await repo.find("ninguem"), null);
     assert.deepEqual(await repo.find("padaria"), { uid: "padaria", training: null });
-    await repo.saveCompletion("padaria", { version: 1, completedAt: NOW - 1000, score: 80, dueAt: null });
+    await repo.saveCompletion("padaria", "padaria", { version: 1, completedAt: NOW - 1000, score: 80, dueAt: null });
     assert.equal(fake.store.get("points/padaria")?.name, "Padaria");
     assert.deepEqual((await repo.listCompletedBefore(2)).map((p) => p.uid), ["padaria"]);
     await repo.setDueAt("padaria", NOW + 5000);
     assert.deepEqual((await repo.find("padaria"))?.training, { version: 1, completedAt: NOW - 1000, score: 80, dueAt: NOW + 5000 });
+  });
+  it("formação por pessoa: dona, equipe e quem saiu da equipe", async () => {
+    const repo = new FirestorePartnerTrainingRepository(fake.asFirestore());
+    fake.store.set("points/padaria", { name: "Padaria", status: "liberado" });
+    fake.store.set("staff/ze", { pointUid: "padaria", name: "Zé" });
+    fake.store.set("staff/rita", { pointUid: "padaria", name: "Rita" });
+    assert.deepEqual(await repo.findTrainee("ze"), { personUid: "ze", role: "staff", point: { uid: "padaria", training: null }, personal: null });
+    assert.equal((await repo.findTrainee("padaria"))?.role, "owner");
+    assert.equal(await repo.findTrainee("ninguem"), null);
+    await repo.saveCompletion("padaria", "ze", { version: 1, completedAt: NOW, score: 90, dueAt: null });
+    await repo.saveCompletion("padaria", "rita", { version: 1, completedAt: NOW - 5, score: 70, dueAt: null });
+    assert.deepEqual((await repo.findTrainee("ze"))?.personal, { version: 1, completedAt: NOW, score: 90 });
+    assert.equal((await repo.find("padaria"))?.training?.score, 70, "o selo é da última conclusão gravada");
+    fake.store.delete("staff/rita");
+    assert.deepEqual(await repo.listPeople("padaria"), [{ version: 1, completedAt: NOW, score: 90 }], "quem saiu não conta");
+    await repo.replaceTraining("padaria", null);
+    assert.equal("training" in fake.store.get("points/padaria")!, false);
+  });
+  it("legado: selo sem registros por pessoa é da dona e é guardado quando a equipe conclui", async () => {
+    const repo = new FirestorePartnerTrainingRepository(fake.asFirestore());
+    const antiga = { version: 1, completedAt: Timestamp.fromMillis(NOW - 9000), score: 85, dueAt: null };
+    fake.store.set("points/padaria", { name: "Padaria", training: antiga });
+    fake.store.set("staff/ze", { pointUid: "padaria", name: "Zé" });
+    assert.deepEqual((await repo.findTrainee("padaria"))?.personal, { version: 1, completedAt: NOW - 9000, score: 85 });
+    assert.deepEqual(await repo.listPeople("padaria"), [{ version: 1, completedAt: NOW - 9000, score: 85 }]);
+    await repo.saveCompletion("padaria", "ze", { version: 1, completedAt: NOW, score: 100, dueAt: null });
+    assert.equal((fake.store.get("points/padaria/trainees/padaria")?.completedAt as Timestamp).toMillis(), NOW - 9000);
+    assert.equal((await repo.listPeople("padaria")).length, 2);
   });
   it("eventos só de inclusão, sem campos indefinidos", async () => {
     const log = new FirestoreTrainingEventLog(fake.asFirestore());

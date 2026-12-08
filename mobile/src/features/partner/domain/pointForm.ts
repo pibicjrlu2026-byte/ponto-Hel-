@@ -4,7 +4,9 @@ import type { PointDoc, PointStatus } from "@/features/points/domain/types";
 import { isValidCnpj } from "./cnpj";
 
 export type PointForm = { name: string; activity: string; address: string; phone: string; hours: string; cnpj: string };
-export type MyPoint = PointDoc & { cnpj: string | null };
+/** Última decisão da equipe sobre o cadastro (issue #112). */
+export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null };
+export type MyPoint = PointDoc & { cnpj: string | null; lastDecision?: LastDecision | null };
 export type PointInput = Omit<PointForm, "cnpj"> & { cnpj: string; lat: number; lng: number };
 
 export const HOURS_MAX_LENGTH = 80;
@@ -25,6 +27,13 @@ export function formFromPoint(point: MyPoint | null, fallbackName: string): Poin
     hours: point?.hours ?? "",
     cnpj: point?.cnpj ?? "",
   };
+}
+
+/** Motivo da recusa, só enquanto o ponto segue bloqueado por essa decisão. */
+export function decisionNote(point: MyPoint | null): string | null {
+  const d = point?.lastDecision;
+  if (!point || !d || d.status !== point.status || d.status !== "bloqueado") return null;
+  return d.reason ? `Motivo: ${d.reason}` : null;
 }
 
 /** Depois de aprovado, só a equipe muda os dados públicos do ponto. */

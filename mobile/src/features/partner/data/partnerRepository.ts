@@ -1,4 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, type WithFieldValue } from "firebase/firestore";
+import { loadDecisions } from "@/features/admin/data/adminRepository";
 import { getFirebase } from "@/shared/firebase/client";
 import type { PointDoc } from "@/features/points/domain/types";
 import type { MyPoint, PointInput } from "../domain/pointForm";
@@ -14,9 +15,18 @@ export interface PartnerRepository {
 export const firestorePartnerRepository: PartnerRepository = {
   async load(uid) {
     const { db } = getFirebase();
-    const [point, company] = await Promise.all([getDoc(doc(db, "points", uid)), getDoc(doc(db, "companies", uid))]);
+    const [point, company, decisions] = await Promise.all([
+      getDoc(doc(db, "points", uid)),
+      getDoc(doc(db, "companies", uid)),
+      loadDecisions(uid, 1).catch(() => []),
+    ]);
     if (!point.exists()) return null;
-    return { ...(point.data() as PointDoc), cnpj: company.exists() ? (company.data() as CompanyDoc).cnpj : null };
+    const last = decisions[0];
+    return {
+      ...(point.data() as PointDoc),
+      cnpj: company.exists() ? (company.data() as CompanyDoc).cnpj : null,
+      lastDecision: last ? { status: last.status, reason: last.reason } : null,
+    };
   },
 
   /** Cadastro entra como pendente; só um admin libera no mapa (issue #48). */

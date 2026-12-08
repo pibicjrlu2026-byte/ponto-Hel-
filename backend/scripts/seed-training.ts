@@ -14,6 +14,7 @@ import { PROTOCOL_V1 } from "../src/modules/training/content/protocolo-v1.js";
 import { FirestorePartnerTrainingRepository } from "../src/modules/training/infra/firestorePartnerTrainingRepository.js";
 import { FirestoreProtocolRepository } from "../src/modules/training/infra/firestoreProtocolRepository.js";
 import { FirestoreTrainingEventLog } from "../src/modules/training/infra/firestoreTrainingEventLog.js";
+import { FirestoreTeamRepository } from "../src/modules/team/infra/firestoreTeamRepository.js";
 import { PublishProtocolVersion } from "../src/modules/training/publishProtocolVersion.js";
 import { systemClock } from "../src/shared/clock.js";
 import { adminApp } from "../src/shared/firebase/adminApp.js";
@@ -38,6 +39,7 @@ const publishVersion = new PublishProtocolVersion(
   new FirestorePartnerTrainingRepository(db),
   new FirestoreTrainingEventLog(db),
   new NotifyUser(new FirestoreDeviceRepository(db), new FcmPushSender(getMessaging(app))),
+  new FirestoreTeamRepository(db),
   systemClock,
 );
 const result = await publishVersion.execute(SEED_ACTOR, PROTOCOL_V1);

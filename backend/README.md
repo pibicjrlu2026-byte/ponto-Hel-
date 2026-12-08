@@ -26,11 +26,13 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/alerts` | sim | Pedido de ajuda: `{ key, fix: { lat, lng, accuracy, recordedAt }, destinationPointId? }`. O servidor valida a localização, escolhe o ponto (o destino do modo GPS, se estiver no mapa e a até 5 km, senão o aprovado mais próximo) e os contatos, grava os alertas e envia o push depois da resposta. O estabelecimento não recebe o nome da vítima e o push dele só vibra (canal `alertas-ponto`). |
 | `GET /api/safety-code?point=` | sim | Código de segurança do ponto (4 dígitos, troca a cada 30 min; o anterior vale mais 5 min). Só para a dona do ponto e para quem tem alerta aberto para ele. |
 | `POST /api/locations` | sim | Lote de até 50 leituras de GPS: `{ fixes: [...] }`. Leituras do futuro, antigas, imprecisas ou com salto impossível (> 250 km/h) são descartadas. |
-| `GET /api/training` | sim | Protocolo de formação atual (sem gabarito) e a situação do ponto de quem pede. |
+| `GET /api/training` | sim | Protocolo de formação atual (sem gabarito), a situação do ponto (selo) e a formação de quem pede (`mine`, `role`: dona ou equipe). |
 | `POST /api/training/progress` | sim | Registra o início (`{ version }`) ou um módulo concluído (`{ version, moduleId }`). |
 | `POST /api/training/submit` | sim | Envia as respostas `{ version, answers: { módulo: { pergunta: índice } } }`. Aprovação a partir de 80%. |
 | `POST /api/training/check` | sim | Corrige uma pergunta na hora `{ version, moduleId, questionId, option }` → `{ correct, answer }` (formação em formato de jogo). |
-| `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos por push. |
+| `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos (dona e equipe) por push. |
+| `POST /api/admin/points/decide` | equipe | Aprova ou bloqueia um ponto: `{ pointId, status, criteria, reason? }`. Aprovar exige todos os critérios; bloquear, o motivo. Grava em `points/{id}/decisions` e avisa o estabelecimento. Reescrita para `/api/admin/training/publish?action=decide-point`. |
+| `POST /api/team/remove` | sim | `{ staffUid }`: a dona tira alguém da equipe, ou a pessoa sai. Recalcula o selo do ponto. Reescrita para `/api/me?action=team-remove`. |
 | `GET /api/cron/retention` | `CRON_SECRET` | Rotina diária de retenção (LGPD), chamada pelo Vercel Cron às 06:00 UTC (`vercel.json`). Responde só contagens. |
 
 **Limite de funções:** o plano Hobby da Vercel aceita até 12 funções por deploy. Rotas parecidas ficam na mesma função e o `vercel.json` reescreve a URL (ex.: `/api/training/{progress,submit,check}` → `/api/training?action=`). Um teste falha se `api/` passar de 12 arquivos.
