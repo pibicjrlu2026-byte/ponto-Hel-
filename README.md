@@ -78,7 +78,7 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 | [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) | TypeScript, Vercel Functions, Firebase Admin, FCM |
 | [`web/`](web) | Protótipo web original (legado, não mantido) | React, Vite, Supabase |
 | [`database/`](database) | Banco PostgreSQL de escala e analytics, um diretório por entidade (rodando no Neon, ainda não usado pelo app) | PostgreSQL 18, PostGIS, pgvector |
-| [`docs/`](docs) | Imagem de divulgação | — |
+| [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação | — |
 
 ### Arquitetura
 
@@ -95,7 +95,7 @@ mobile/src/
 
 backend/
   api/                  rotas da Vercel (finas)
-  src/modules/<nome>/   account, alerts, devices, locations, points, route
+  src/modules/<nome>/   account, alerts, devices, locations, points, route, training, retention
                         regras, portas, casos de uso e infra/ (Firestore, FCM, OSRM)
   src/shared/           geo, http, limite de requisições, Firebase Admin
   src/app/              composição, mapa de erros, limites por rota
@@ -122,7 +122,7 @@ O workflow [CI e APK](https://github.com/pibicjrlu2026-byte/ponto-Hel-/actions/w
 1. **App:** tipos, testes com cobertura e regras do Firestore no emulador.
 2. **API:** tipos e testes com cobertura.
 3. **Cobertura:** a porcentagem aparece no resumo de cada execução e nos selos acima.
-4. **APK:** gerado e publicado na release fixa [`apk-latest`](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/tag/apk-latest). Tags `v*` criam uma release versionada.
+4. **APK:** gerado, conferido contra as [metas de desempenho](docs/desempenho.md) (orçamento de tamanho, sem sourcemaps, sem fontes externas) e publicado na release fixa [`apk-latest`](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/tag/apk-latest). Tags `v*` criam uma release versionada.
 
 ## Objetivos
 
@@ -158,6 +158,12 @@ Validar um MVP que identifique, credencie e conecte comércios locais numa rede 
 | Mike | Não definido |
 | Samara Dany A. S. | Não definido |
 | Yasmin Esther F. L. | Não definido |
+
+## Privacidade e segurança
+
+- **LGPD:** inventário de dados, prazos de retenção (alertas anonimizados após 12 meses por uma rotina diária na API), direitos das titulares, plano de resposta a incidentes e cuidados com menores em [`docs/lgpd.md`](docs/lgpd.md).
+- **Vulnerabilidades:** relate em particular, conforme o [`SECURITY.md`](SECURITY.md). Resposta inicial em até 3 dias úteis.
+- **Operação:** segredos e rotação, backup, alertas de erro e revisão de acessos em [`docs/operacao.md`](docs/operacao.md).
 
 ## Direitos autorais
 
