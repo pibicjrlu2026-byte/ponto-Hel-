@@ -1,0 +1,47 @@
+import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, resolveMode } from "../domain/appMode";
+import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
+
+describe("primeiro acesso e modo do aparelho", () => {
+  it("sem modo e sem código: tour; instalação antiga com código vira usuária (nunca abre sem o código)", () => {
+    expect(resolveMode(null, false)).toBeNull();
+    expect(resolveMode(null, true)).toBe("user");
+    expect(resolveMode("company", true)).toBe("company");
+    expect(initialGate(null, false)).toBe("tour");
+  });
+
+  it("só a usuária tem disfarce: estabelecimento abre direto e não volta para a calculadora", () => {
+    expect(initialGate("company", false)).toBe("open");
+    expect(initialGate("user", false)).toBe("setup");
+    expect(initialGate("user", true)).toBe("locked");
+    expect(gateOnBackground("open", "user")).toBe("locked");
+    expect(gateOnBackground("open", "company")).toBe("open");
+    expect(gateOnBackground("setup", "user")).toBe("setup");
+  });
+
+  it("login de usuária num celular de estabelecimento liga o disfarce na hora", () => {
+    expect(gateAfterModeChange("open", "user", false)).toBe("setup");
+    expect(gateAfterModeChange("open", "user", true)).toBe("open");
+    expect(gateAfterModeChange("tour", "user", true)).toBe("locked");
+    expect(gateAfterModeChange("tour", "company", false)).toBe("open");
+  });
+
+  it("só o celular do estabelecimento pode refazer o tour", () => {
+    expect(canResetMode("company")).toBe(true);
+    expect(canResetMode("user")).toBe(false);
+    expect(canResetMode(null)).toBe(false);
+  });
+
+  it("tour: boas-vindas, escolha obrigatória, telas do modo e fim; voltar desfaz", () => {
+    let step = nextStep({ kind: "welcome" }, null);
+    expect(step).toEqual({ kind: "choice" });
+    expect(nextStep({ kind: "choice" }, null)).toEqual({ kind: "choice" });
+    step = nextStep({ kind: "choice" }, "company");
+    expect(step).toEqual({ kind: "slide", mode: "company", index: 0 });
+    if (step === "finish") throw new Error("cedo demais");
+    expect(stepPosition(step)).toEqual({ index: 2, total: 2 + MODE_SLIDES.user.length });
+    const last = { kind: "slide" as const, mode: "company" as const, index: MODE_SLIDES.company.length - 1 };
+    expect(nextStep(last, "company")).toBe("finish");
+    expect(previousStep({ kind: "slide", mode: "user", index: 0 })).toEqual({ kind: "choice" });
+    expect(previousStep({ kind: "choice" })).toEqual({ kind: "welcome" });
+  });
+});

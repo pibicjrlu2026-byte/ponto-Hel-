@@ -11,7 +11,8 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). **"Me leve até lá"** liga o modo GPS: rota a pé pelas ruas desenhada no mapa, próxima virada em destaque, quanto falta, recálculo quando a pessoa sai do caminho e aviso de chegada. Sem internet, a rota vira linha reta. Também dá para abrir em outro app de mapas.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
 - **Login com CPF e senha.** O CPF é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada CPF tem uma única conta.
-- **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela. O código é criado na própria calculadora, com 4 a 12 teclas: vale número repetido, em sequência e conta (ex.: `1111`, `12+12`, `7×7`). Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
+- **Primeiro acesso, sem conta:** um tour curto pergunta quem vai usar o celular. O estabelecimento abre o app direto, sem código nem disfarce; a usuária segue para criar o código. Se uma conta de usuária entra num celular marcado como estabelecimento, o disfarce liga na hora. Só o celular do estabelecimento pode refazer o tour (Minha conta, sem login).
+- **Modo disfarce** obrigatório para a usuária: o app abre como calculadora e volta a se travar quando sai da tela. O código é criado na própria calculadora, com 4 a 12 teclas: vale número repetido, em sequência e conta (ex.: `1111`, `12+12`, `7×7`). Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
 - **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
 - **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, em Meu estabelecimento > Formação). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
@@ -134,6 +135,7 @@ src/features/
   auth/            login único com CPF (usuária ou estabelecimento), sessão e perfil (AuthProvider)
   account/         Minha conta: menu, sair e excluir a conta
   disguise/        calculadora do disfarce, criação e troca do código (máquina de estados)
+  onboarding/      tour do primeiro acesso e porta de entrada (tour, código, calculadora ou app direto)
   emergency/       botão do 190
   map/             mapa (Google ou OpenStreetMap), localização da pessoa, painel e ponto mais próximo
   points/          pontos de acolhimento aprovados (API com reserva no Firestore)

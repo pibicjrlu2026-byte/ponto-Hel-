@@ -1,0 +1,52 @@
+import type { AppMode } from "./appMode";
+
+export type TourIcon = "map" | "alert" | "calculator" | "vibrate" | "award" | "user" | "store";
+
+export type TourSlide = { icon: TourIcon; title: string; text: string };
+
+/** Telas do tour do primeiro acesso: textos curtos, uma ideia por tela. */
+export const WELCOME: TourSlide = {
+  icon: "map",
+  title: "Ponto Helô",
+  text: "Mapa de comércios preparados para acolher mulheres e chamar ajuda.",
+};
+
+export const MODE_OPTIONS: { mode: AppMode; icon: TourIcon; title: string; text: string }[] = [
+  { mode: "user", icon: "user", title: "Eu, para minha segurança", text: "Mapa, pedido de ajuda e app disfarçado." },
+  { mode: "company", icon: "store", title: "Meu estabelecimento", text: "Alertas, formação e selo do ponto." },
+];
+
+export const MODE_SLIDES: Record<AppMode, TourSlide[]> = {
+  user: [
+    { icon: "alert", title: "Ajuda em um toque", text: "O alerta vai para o ponto mais perto e para seus contatos." },
+    { icon: "calculator", title: "Disfarce de calculadora", text: "O app abre como calculadora. Só o seu código mostra o mapa." },
+  ],
+  company: [
+    { icon: "vibrate", title: "Alerta discreto", text: "Só vibração, sem o nome dela e com código de segurança." },
+    { icon: "award", title: "Formação e selo", text: "Conclua a formação para o ponto aparecer no mapa." },
+  ],
+};
+
+export const FINISH_LABEL: Record<AppMode, string> = { user: "Criar meu código", company: "Começar" };
+
+/** Passos do tour: boas-vindas, escolha e as telas do modo escolhido. */
+export type TourStep = { kind: "welcome" } | { kind: "choice" } | { kind: "slide"; mode: AppMode; index: number };
+
+export function nextStep(step: TourStep, chosen: AppMode | null): TourStep | "finish" {
+  if (step.kind === "welcome") return { kind: "choice" };
+  if (step.kind === "choice") return chosen ? { kind: "slide", mode: chosen, index: 0 } : step;
+  return step.index + 1 < MODE_SLIDES[step.mode].length ? { ...step, index: step.index + 1 } : "finish";
+}
+
+export function previousStep(step: TourStep): TourStep {
+  if (step.kind === "slide") return step.index > 0 ? { ...step, index: step.index - 1 } : { kind: "choice" };
+  return { kind: "welcome" };
+}
+
+/** Posição para os pontinhos: boas-vindas, escolha e as telas do modo. */
+export function stepPosition(step: TourStep): { index: number; total: number } {
+  const total = 2 + MODE_SLIDES.user.length;
+  if (step.kind === "welcome") return { index: 0, total };
+  if (step.kind === "choice") return { index: 1, total };
+  return { index: 2 + step.index, total };
+}

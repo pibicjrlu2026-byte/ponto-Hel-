@@ -1,0 +1,57 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { secureDisguiseCodeStore, type DisguiseCodeStore } from "@/features/disguise/data/disguiseCodeStore";
+import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
+import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, resolveMode, type AppMode, type Gate } from "../domain/appMode";
+
+/**
+ * Porta de entrada do app: tour no primeiro acesso; depois, para a usuária,
+ * calculadora (ou criação do código); para o estabelecimento, o app direto.
+ */
+export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: DisguiseCodeStore = secureDisguiseCodeStore) {
+  const [gate, setGate] = useState<Gate>("loading");
+  const [mode, setModeState] = useState<AppMode | null>(null);
+  const modeRef = useRef<AppMode | null>(null);
+
+  const remember = (m: AppMode | null) => {
+    modeRef.current = m;
+    setModeState(m);
+  };
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([modes.get().catch(() => null), disguise.isConfigured().catch(() => false)]).then(([stored, configured]) => {
+      if (!alive) return;
+      const m = resolveMode(stored, configured);
+      remember(m);
+      setGate(initialGate(m, configured));
+    });
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "background") setGate((g) => gateOnBackground(g, modeRef.current));
+    });
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [modes, disguise]);
+
+  const chooseMode = useCallback(
+    async (m: AppMode) => {
+      if (modeRef.current === m) return;
+      remember(m);
+      await modes.set(m).catch(() => undefined);
+      const configured = await disguise.isConfigured().catch(() => false);
+      setGate((g) => gateAfterModeChange(g, m, configured));
+    },
+    [modes, disguise],
+  );
+
+  const resetMode = useCallback(async () => {
+    if (!canResetMode(modeRef.current)) return;
+    await modes.clear().catch(() => undefined);
+    remember(null);
+    setGate("tour");
+  }, [modes]);
+
+  return { gate, mode, open: useCallback(() => setGate("open"), []), chooseMode, resetMode };
+}

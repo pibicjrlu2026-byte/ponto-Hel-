@@ -21,42 +21,30 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     text: "Wait"
     optional: true
 
-# 1. Primeiro acesso: criar o código do disfarce na própria calculadora
+# 1. Primeiro acesso, sem conta: tour e escolha de quem usa o celular (estabelecimento, sem disfarce)
 - extendedWaitUntil:
-    visible: "Crie um código"
+    visible:
+      id: "first-access-tour"
     timeout: 60000
-- takeScreenshot: 01-proteja-o-app
+- takeScreenshot: 00a-tour-boas-vindas
 - tapOn:
-    id: "calc-key-2"
+    id: "tour-next"
 - tapOn:
-    id: "calc-key-5"
+    id: "tour-mode-company"
+- takeScreenshot: 00b-tour-quem-usa
 - tapOn:
-    id: "calc-key-8"
+    id: "tour-next"
+- takeScreenshot: 00c-tour-estabelecimento
 - tapOn:
-    id: "calc-key-0"
-- takeScreenshot: 02-codigo-na-calculadora
+    id: "tour-next"
 - tapOn:
-    id: "calc-key-equals"
-- extendedWaitUntil:
-    visible: "Repita o código"
-    timeout: 10000
-- tapOn:
-    id: "calc-key-2"
-- tapOn:
-    id: "calc-key-5"
-- tapOn:
-    id: "calc-key-8"
-- tapOn:
-    id: "calc-key-0"
-- takeScreenshot: 03-codigo-repetido
-- tapOn:
-    id: "calc-key-equals"
+    id: "tour-next"
 - extendedWaitUntil:
     visible:
       id: "account-chip"
     timeout: 60000
 
-# 2. O estabelecimento entra e confere a formação básica
+# 2. O estabelecimento entra e confere a formação básica (agora com os emblemas por fase)
 - tapOn:
     id: "account-chip"
 - extendedWaitUntil:
@@ -388,15 +376,42 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - tapOn:
     text: "Allow"
     optional: true
+# Conta de usuária num celular marcado como estabelecimento: o disfarce liga na hora
+# e o código é criado na própria calculadora antes de qualquer outra tela.
 - extendedWaitUntil:
-    visible: "Tudo certo"
+    visible: "Crie um código"
     timeout: 30000
-- takeScreenshot: 13-login-feito
-- tapOn: "Voltar ao mapa"
+- takeScreenshot: 01-proteja-o-app
+- tapOn:
+    id: "calc-key-2"
+- tapOn:
+    id: "calc-key-5"
+- tapOn:
+    id: "calc-key-8"
+- tapOn:
+    id: "calc-key-0"
+- takeScreenshot: 02-codigo-na-calculadora
+- tapOn:
+    id: "calc-key-equals"
+- extendedWaitUntil:
+    visible: "Repita o código"
+    timeout: 10000
+- tapOn:
+    id: "calc-key-2"
+- tapOn:
+    id: "calc-key-5"
+- tapOn:
+    id: "calc-key-8"
+- tapOn:
+    id: "calc-key-0"
+- takeScreenshot: 03-codigo-repetido
+- tapOn:
+    id: "calc-key-equals"
 - extendedWaitUntil:
     visible:
       id: "account-chip"
     timeout: 30000
+- takeScreenshot: 13-login-feito
 
 # 6. Ponto mais próximo, detalhes e modo GPS (só se houver ponto visível no mapa)
 - runFlow:
