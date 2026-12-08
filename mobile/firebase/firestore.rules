@@ -161,7 +161,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toType', 'toUid', 'lat', 'lng', 'status', 'createdAt'])
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid != request.auth.uid
-        && shortText(request.resource.data.fromName, 80)
+        // O nome vai só para contatos; o estabelecimento não precisa dele (issue #108).
+        // Ainda aceito no alerta para ponto por causa de apps antigos.
+        && ((request.resource.data.toType == 'company' && !('fromName' in request.resource.data))
+          || shortText(request.resource.data.fromName, 80))
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
         && (!('lat' in request.resource.data) || validLat(request.resource.data.lat))
@@ -308,6 +311,11 @@ service cloud.firestore {
         && request.resource.data.usedBy == request.auth.uid
         && request.resource.data.usedAt == request.time;
       allow delete: if isAdmin();
+    }
+
+    // Segredo do código de segurança de cada ponto (issue #106): só o servidor.
+    match /pointSecrets/{pointId} {
+      allow read, write: if false;
     }
 
     // Registro de envios de notificação: só o servidor.

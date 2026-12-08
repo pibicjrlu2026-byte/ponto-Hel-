@@ -1,4 +1,5 @@
 import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
+import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
@@ -8,7 +9,7 @@ import { usePartnerPoint } from "../hooks/usePartnerPoint";
 const TITLE = "Meu estabelecimento";
 
 export function PartnerPointForm() {
-  const { loaded, point, form, setField, coords, error, message, locate, save } = usePartnerPoint();
+  const { uid, loaded, point, form, setField, coords, error, message, locate, save } = usePartnerPoint();
 
   if (!loaded) {
     return (
@@ -32,6 +33,7 @@ export function PartnerPointForm() {
           }}
         />
       ) : null}
+      {point?.status === "liberado" && uid ? <SafetyCodeCard pointId={uid} audience="ponto" /> : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} editable={editable} />

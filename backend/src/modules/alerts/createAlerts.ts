@@ -15,12 +15,22 @@ export class AlertRejectedError extends Error {
   }
 }
 
-export type CreateAlertsInput = { uid: string; key: string; fix: Fix; includeContacts: boolean; includeNearestPoint: boolean };
-export type CreateAlertsResult = { created: NewAlert[]; repeated: number; nearestPointId: string | null };
+export type CreateAlertsInput = {
+  uid: string;
+  key: string;
+  fix: Fix;
+  includeContacts: boolean;
+  includeNearestPoint: boolean;
+  /** Ponto escolhido no modo GPS (issue #107); vale se estiver no mapa e no raio do alerta. */
+  destinationPointId?: string | null;
+};
+/** pointId: o ponto avisado (o destino do modo GPS ou o mais próximo). */
+export type CreateAlertsResult = { created: NewAlert[]; repeated: number; pointId: string | null };
 
 /**
  * Cria o pedido de ajuda no servidor: valida a localização, escolhe o ponto
- * visível no mapa mais próximo (até ALERT_RADIUS_KM) e os contatos que aceitaram convite.
+ * (o destino do modo GPS ou o visível no mapa mais próximo, até ALERT_RADIUS_KM)
+ * e os contatos que aceitaram convite.
  */
 export class CreateAlerts {
   constructor(
@@ -36,9 +46,9 @@ export class CreateAlerts {
     if (!profile) throw new AlertRejectedError("profile_not_found");
     await this.acceptLocation(input.uid, input.fix);
 
-    const nearestPointId = input.includeNearestPoint ? await this.nearestPointId(input) : null;
+    const pointId = input.includeNearestPoint ? await this.pointId(input) : null;
     const recipients: Recipient[] = [
-      ...(nearestPointId ? [{ toType: "company" as const, toUid: nearestPointId }] : []),
+      ...(pointId ? [{ toType: "company" as const, toUid: pointId }] : []),
       ...(input.includeContacts ? await this.contacts(input.uid) : []),
     ];
     if (recipients.length === 0) throw new AlertRejectedError("no_recipients");
@@ -46,7 +56,7 @@ export class CreateAlerts {
     const alerts = recipients.map((r): NewAlert => ({ ...r, id: alertId(input.key, r.toUid), fromUid: input.uid, fromName: profile.name, lat: input.fix.lat, lng: input.fix.lng }));
     const created: NewAlert[] = [];
     for (const alert of alerts) if (await this.alerts.createIfAbsent(alert)) created.push(alert);
-    return { created, repeated: alerts.length - created.length, nearestPointId };
+    return { created, repeated: alerts.length - created.length, pointId };
   }
 
   /** Leitura fora de ordem é aceita: o pedido repetido pode trazer a mesma leitura. */
@@ -56,10 +66,11 @@ export class CreateAlerts {
     await this.locations.save(uid, fix);
   }
 
-  private async nearestPointId({ uid, fix }: CreateAlertsInput): Promise<string | null> {
-    const onMap = visibleOnMap(await this.points.listApproved(), this.clock.now());
-    const [closest] = nearest(onMap, fix, ALERT_RADIUS_KM, 1);
-    return closest && closest.id !== uid ? closest.id : null;
+  /** O destino do modo GPS, se for válido; senão o ponto mais próximo. Nunca a própria conta. */
+  private async pointId({ uid, fix, destinationPointId }: CreateAlertsInput): Promise<string | null> {
+    const inRange = nearest(visibleOnMap(await this.points.listApproved(), this.clock.now()), fix, ALERT_RADIUS_KM, Infinity).filter((p) => p.id !== uid);
+    const destination = destinationPointId ? inRange.find((p) => p.id === destinationPointId) : undefined;
+    return (destination ?? inRange[0])?.id ?? null;
   }
 
   private async contacts(uid: string): Promise<Recipient[]> {

@@ -1,4 +1,4 @@
-import { alertIdFor, alertLocation, helpTargets, newestFirst, toIncomingAlert } from "../domain/incomingAlert";
+import { alertIdFor, alertLocation, alertTitle, helpTargets, newAlertAnnouncement, newestFirst, toIncomingAlert } from "../domain/incomingAlert";
 import { describeRecipients, helpResultAnnouncement, helpResultNotice } from "../domain/helpMessages";
 import { LocationBatcher } from "../domain/locationBatch";
 import { OUTCOME_TYPES } from "../domain/types";
@@ -38,6 +38,18 @@ describe("alertas recebidos", () => {
     expect(toIncomingAlert("c", { fromName: "C", createdAt: null }).createdAt).toBeNull();
   });
 
+  it("nunca mostra o nome da vítima ao estabelecimento", () => {
+    const antigo = toIncomingAlert("d", { fromName: "Ana Souza", toType: "company", toUid: "loja", status: "open" });
+    expect(antigo.fromName).toBeNull();
+    expect(antigo.toUid).toBe("loja");
+    expect(alertTitle(antigo)).toBe("Pedido de ajuda no seu ponto");
+    expect(newAlertAnnouncement(antigo)).not.toMatch(/Ana/);
+    const contato = toIncomingAlert("e", { fromName: "Ana", toType: "contact", toUid: "bia", status: "open" });
+    expect(alertTitle(contato)).toBe("Ana pediu ajuda");
+    expect(newAlertAnnouncement(contato)).toBe("Novo alerta: Ana pediu ajuda.");
+    expect(alertTitle({ toType: "contact", fromName: null })).toBe("Pedido de ajuda");
+  });
+
   it("monta destinatários e IDs idempotentes", () => {
     const targets = helpTargets("loja", ["bia"]);
     expect(targets).toEqual([{ type: "company", uid: "loja" }, { type: "contact", uid: "bia" }]);
@@ -51,6 +63,7 @@ describe("mensagens do pedido de ajuda", () => {
     expect(describeRecipients(true, 2)).toBe("o ponto mais próximo e 2 contatos");
     expect(describeRecipients(false, 1)).toBe("1 contato");
     expect(describeRecipients(true, 0)).toBe("o ponto mais próximo");
+    expect(describeRecipients(true, 1, true)).toBe("o ponto para onde você está indo e 1 contato");
   });
   it("conta o resultado na tela e no leitor de tela", () => {
     expect(helpResultNotice({ sent: 0, failed: 0 }).title).toBe("Ninguém para avisar");

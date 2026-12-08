@@ -4,8 +4,13 @@ import type { DirectAlert } from "../data/alertsRepository";
 import { helpTargets } from "../domain/incomingAlert";
 import type { SendResult } from "../domain/types";
 
-export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; nearestPointId: string | null };
-export type HelpResult = SendResult & { via: "servidor" | "direto" };
+/**
+ * pointId: o ponto a avisar, visto no app. toDestination: é o destino do modo
+ * GPS (issue #107); senão é o mais próximo e o servidor confere qual é.
+ */
+export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; toDestination?: boolean };
+/** pointId: o ponto que recebeu o alerta, para mostrar o código de segurança dele (issue #106). */
+export type HelpResult = SendResult & { via: "servidor" | "direto"; pointId: string | null };
 
 export type RequestHelpDeps = {
   newKey: () => string;
@@ -27,32 +32,33 @@ const ASSUMED_ACCURACY_M = 50;
  * depender de um único serviço.
  */
 export function createRequestHelp(deps: RequestHelpDeps) {
-  async function viaApi(key: string, coords: Coordinates): Promise<HelpResult | null> {
+  async function viaApi(key: string, coords: Coordinates, req: HelpRequest): Promise<HelpResult | null> {
     try {
       const r = await deps.sendViaApi({
         key,
         fix: { lat: coords.latitude, lng: coords.longitude, accuracy: ASSUMED_ACCURACY_M, recordedAt: deps.now() },
         contacts: true,
         nearestPoint: true,
+        ...(req.toDestination && req.pointId ? { destinationPointId: req.pointId } : {}),
       });
       void deps.startTracking();
-      return { sent: r.sent + r.repeated, failed: 0, via: "servidor" };
+      return { sent: r.sent + r.repeated, failed: 0, via: "servidor", pointId: r.pointId ?? r.nearestPointId ?? null };
     } catch (e) {
-      return deps.isNoRecipientsError(e) ? { sent: 0, failed: 0, via: "servidor" } : null;
+      return deps.isNoRecipientsError(e) ? { sent: 0, failed: 0, via: "servidor", pointId: null } : null;
     }
   }
 
   async function direct(key: string, req: HelpRequest): Promise<HelpResult> {
     const contacts = await deps.listContactUids(req.uid).catch(() => []);
-    const targets = helpTargets(req.nearestPointId, contacts);
-    if (targets.length === 0) return { sent: 0, failed: 0, via: "direto" };
+    const targets = helpTargets(req.pointId, contacts);
+    if (targets.length === 0) return { sent: 0, failed: 0, via: "direto", pointId: null };
     const r = await deps.sendDirect({ key, fromUid: req.uid, fromName: req.name, targets, coords: req.coords });
-    return { ...r, via: "direto" };
+    return { ...r, via: "direto", pointId: req.pointId };
   }
 
   return async function requestHelp(req: HelpRequest): Promise<HelpResult> {
     const key = deps.newKey();
-    const fromApi = req.coords ? await viaApi(key, req.coords) : null;
+    const fromApi = req.coords ? await viaApi(key, req.coords, req) : null;
     return fromApi ?? direct(key, req);
   };
 }

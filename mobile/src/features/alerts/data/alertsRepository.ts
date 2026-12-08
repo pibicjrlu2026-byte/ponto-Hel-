@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type WithFieldValue } from "firebase/firestore";
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp, type WithFieldValue } from "firebase/firestore";
 import { getFirebase } from "@/shared/firebase/client";
 import type { Coordinates } from "@/shared/geo/geo";
 import { trimmedOrNull } from "@/shared/validation/text";
@@ -7,6 +7,9 @@ import { OUTCOME_NOTES_MAX, type AlertDoc, type AlertTarget, type IncomingAlert,
 
 export type DirectAlert = { key: string; fromUid: string; fromName: string; targets: AlertTarget[]; coords: Coordinates | null };
 
+/** Última leitura do trajeto (alerts/{id}/locations), gravada pela API. */
+export type TrailFix = { coords: Coordinates; recordedAt: number };
+
 export interface AlertsRepository {
   /** Grava um alerta por destinatário; só quem recebe consegue ler (issues #39, #40, #46 e #47). */
   send(alert: DirectAlert): Promise<SendResult>;
@@ -14,6 +17,10 @@ export interface AlertsRepository {
   acknowledge(id: string): Promise<void>;
   /** Encerra o atendimento com o tipo de desfecho (obrigatório) e observações. */
   close(id: string, outcomeType: OutcomeType, notes: string): Promise<void>;
+  /** Acompanha o último lote do trajeto da vítima (issue #107). */
+  watchLatestFix(alertId: string, onChange: (fix: TrailFix | null) => void, onError: () => void): () => void;
+  /** Coordenadas do próprio ponto (points/{uid}). */
+  pointLocation(pointId: string): Promise<Coordinates | null>;
 }
 
 const alertRef = (id: string) => doc(getFirebase().db, "alerts", id);
@@ -24,7 +31,8 @@ export const firestoreAlertsRepository: AlertsRepository = {
       targets.map((t) => {
         const data: WithFieldValue<AlertDoc> = {
           fromUid,
-          fromName,
+          // O nome vai só para contatos (issue #108).
+          ...(t.type === "contact" ? { fromName } : {}),
           toType: t.type,
           toUid: t.uid,
           status: "open",
@@ -55,5 +63,24 @@ export const firestoreAlertsRepository: AlertsRepository = {
       ...(outcome ? { outcome } : {}),
       closedAt: serverTimestamp(),
     });
+  },
+
+  watchLatestFix(alertId, onChange, onError) {
+    const q = query(collection(getFirebase().db, "alerts", alertId, "locations"), orderBy("recordedAt", "desc"), limit(1));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const d = snap.docs[0]?.data() as { lat?: unknown; lng?: unknown; recordedAt?: Timestamp } | undefined;
+        const ok = d && typeof d.lat === "number" && typeof d.lng === "number";
+        onChange(ok ? { coords: { latitude: d.lat as number, longitude: d.lng as number }, recordedAt: d.recordedAt?.toMillis() ?? Date.now() } : null);
+      },
+      onError,
+    );
+  },
+
+  async pointLocation(pointId) {
+    const snap = await getDoc(doc(getFirebase().db, "points", pointId));
+    const d = snap.data();
+    return d && typeof d.lat === "number" && typeof d.lng === "number" ? { latitude: d.lat, longitude: d.lng } : null;
   },
 };

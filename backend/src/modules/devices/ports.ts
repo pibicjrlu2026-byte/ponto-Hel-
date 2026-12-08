@@ -8,7 +8,12 @@ export interface DeviceRepository {
   removeToken(uid: string, token: string): Promise<void>;
 }
 
-export type PushMessage = { title: string; body: string; data: Record<string, string> };
+/**
+ * "som": canal padrão dos alertas. "vibracao": só vibra, sem som (alerta do
+ * estabelecimento: um som alto pode chamar a atenção de quem segue a vítima).
+ */
+export type PushStyle = "som" | "vibracao";
+export type PushMessage = { title: string; body: string; data: Record<string, string>; style?: PushStyle };
 export type PushResult = { token: string; ok: boolean; invalidToken: boolean };
 
 export interface PushSender {

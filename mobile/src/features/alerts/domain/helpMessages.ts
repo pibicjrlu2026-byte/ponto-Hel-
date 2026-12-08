@@ -14,8 +14,9 @@ export const NO_ONE_TO_NOTIFY: Notice = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar. */
-export function describeRecipients(hasNearestPoint: boolean, contactCount: number): string {
-  const parts = [hasNearestPoint ? "o ponto mais próximo" : null, contactCount ? plural(contactCount, "contato", "contatos") : null];
+export function describeRecipients(hasPoint: boolean, contactCount: number, toDestination = false): string {
+  const point = toDestination ? "o ponto para onde você está indo" : "o ponto mais próximo";
+  const parts = [hasPoint ? point : null, contactCount ? plural(contactCount, "contato", "contatos") : null];
   return parts.filter(Boolean).join(" e ");
 }
 

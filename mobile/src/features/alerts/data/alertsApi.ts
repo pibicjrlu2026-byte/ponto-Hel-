@@ -1,10 +1,12 @@
 import { apiRequest } from "@/shared/api/client";
 import type { Fix } from "../domain/locationBatch";
 
-export type ApiAlertRequest = { key: string; fix: Fix; contacts: boolean; nearestPoint: boolean };
-export type ApiAlertResponse = { sent: number; repeated: number; nearestPointId: string | null };
+/** destinationPointId: ponto para onde ela está indo no modo GPS (issue #107). */
+export type ApiAlertRequest = { key: string; fix: Fix; contacts: boolean; nearestPoint: boolean; destinationPointId?: string };
+/** pointId: o ponto avisado. Servidores antigos mandam só nearestPointId. */
+export type ApiAlertResponse = { sent: number; repeated: number; pointId?: string | null; nearestPointId: string | null };
 
-/** A API valida a localização, escolhe o ponto aprovado mais próximo e envia push. */
+/** A API valida a localização, escolhe o ponto (destino do modo GPS ou o mais próximo) e envia push. */
 export const sendAlertViaApi = (body: ApiAlertRequest) => apiRequest<ApiAlertResponse>("/api/alerts", { method: "POST", auth: true, body });
 
 export const sendLocations = (fixes: Fix[]) =>

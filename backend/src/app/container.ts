@@ -22,6 +22,9 @@ import { OsrmRouteProvider } from "../modules/route/infra/osrmRouteProvider.js";
 import { PlanWalkingRoute } from "../modules/route/planWalkingRoute.js";
 import { ApplyRetention } from "../modules/retention/applyRetention.js";
 import { FirestoreRetentionStore } from "../modules/retention/infra/firestoreRetentionStore.js";
+import { GetSafetyCode } from "../modules/safetyCode/getSafetyCode.js";
+import { FirestorePointSecrets } from "../modules/safetyCode/infra/firestorePointSecrets.js";
+import { FirestoreSafetyCodeAccess } from "../modules/safetyCode/infra/firestoreSafetyCodeAccess.js";
 import { GetTrainingProtocol } from "../modules/training/getTrainingProtocol.js";
 import { CheckAnswer } from "../modules/training/checkAnswer.js";
 import { FirestorePartnerTrainingRepository } from "../modules/training/infra/firestorePartnerTrainingRepository.js";
@@ -58,6 +61,7 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db)),
     ingestLocations: new IngestLocations(locations, alerts, clock),
+    getSafetyCode: new GetSafetyCode(new FirestorePointSecrets(db), new FirestoreSafetyCodeAccess(db), clock),
     registerDevice: new RegisterDevice(devices),
     removeDevice: new RemoveDevice(devices),
     getTraining: new GetTrainingProtocol(protocols, partners, trainingEvents, clock),

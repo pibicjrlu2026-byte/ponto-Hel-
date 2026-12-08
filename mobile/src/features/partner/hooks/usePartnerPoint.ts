@@ -52,5 +52,5 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     }
   });
 
-  return { loaded, point, form, setField, coords, error, message, locate, save };
+  return { uid: user?.uid ?? null, loaded, point, form, setField, coords, error, message, locate, save };
 }

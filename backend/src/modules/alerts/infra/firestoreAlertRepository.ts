@@ -13,9 +13,11 @@ export class FirestoreAlertRepository implements AlertRepository, AlertTrail {
   constructor(private readonly db: Firestore) {}
 
   async createIfAbsent(alert: NewAlert): Promise<boolean> {
-    const { id, ...fields } = alert;
+    // O nome da vítima só vai para contatos de confiança; o estabelecimento não precisa dele (issue #108).
+    const { id, fromName, ...fields } = alert;
+    const name = alert.toType === "contact" ? { fromName } : {};
     try {
-      await this.db.doc(`alerts/${id}`).create({ ...fields, status: "open", source: "api", createdAt: FieldValue.serverTimestamp() });
+      await this.db.doc(`alerts/${id}`).create({ ...fields, ...name, status: "open", source: "api", createdAt: FieldValue.serverTimestamp() });
       return true;
     } catch (e) {
       if ((e as { code?: number }).code === GRPC_ALREADY_EXISTS) return false;

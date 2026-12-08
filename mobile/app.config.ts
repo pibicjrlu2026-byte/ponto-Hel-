@@ -46,8 +46,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
-    // Localização só com o app aberto (inclusive o trajeto após um alerta) e notificações de alerta.
-    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
+    // Localização só com o app aberto (inclusive o trajeto após um alerta), notificações de alerta
+    // e vibração (aviso discreto de aproximação no app do estabelecimento, issue #107).
+    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS", "VIBRATE"],
     blockedPermissions: [
       "android.permission.RECORD_AUDIO",
       "android.permission.CAMERA",

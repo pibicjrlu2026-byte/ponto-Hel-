@@ -1,11 +1,14 @@
 import { StyleSheet, Text } from "react-native";
+import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
 import { usePalette } from "@/shared/ui/theme";
 import type { AlertsRepository } from "../data/alertsRepository";
+import { alertTitle } from "../domain/incomingAlert";
 import { OUTCOME_NOTES_MAX, OUTCOME_TYPES, STATUS_LABEL, type IncomingAlert, type OutcomeType } from "../domain/types";
 import { useAlertCase } from "../hooks/useAlertCase";
+import { ApproachStatus } from "./ApproachStatus";
 
 const OUTCOME_OPTIONS = (Object.keys(OUTCOME_TYPES) as OutcomeType[]).map((value) => ({ value, label: OUTCOME_TYPES[value] }));
 
@@ -22,13 +25,16 @@ export function IncomingAlertCard({ alert, repo }: { alert: IncomingAlert; repo:
   const palette = usePalette();
   const c = useAlertCase(alert, repo);
   const when = alert.createdAt ? alert.createdAt.toLocaleString("pt-BR") : "agora";
+  const atMyPoint = alert.toType === "company" && alert.status !== "closed";
 
   return (
     <Card highlighted={alert.status === "open"}>
-      <Text style={[styles.title, { color: palette.text }]}>{alert.fromName} pediu ajuda</Text>
+      <Text style={[styles.title, { color: palette.text }]}>{alertTitle(alert)}</Text>
       <Text style={[styles.meta, { color: palette.muted }]}>
         {when} · {STATUS_LABEL[alert.status]}
       </Text>
+      {atMyPoint ? <ApproachStatus alert={alert} repo={repo} /> : null}
+      {atMyPoint && alert.toUid ? <SafetyCodeCard pointId={alert.toUid} audience="ponto" /> : null}
       {c.location ? <ActionButton label="Ver onde ela está" variant="primary" onPress={() => void c.showOnMap()} /> : null}
       {alert.status === "open" && <ActionButton label="Estou atendendo" busy={c.busy} busyLabel="Salvando…" onPress={() => void c.acknowledge()} />}
       {alert.status === "closed" ? (

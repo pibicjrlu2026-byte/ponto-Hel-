@@ -22,7 +22,8 @@ export type AlertTarget = { type: RecipientType; uid: string };
 /** alerts/{alertId} (espelha firebase/firestore.rules). O ID é a chave de idempotência. */
 export type AlertDoc = {
   fromUid: string;
-  fromName: string;
+  /** Só nos alertas para contatos; o estabelecimento não recebe o nome (issue #108). */
+  fromName?: string;
   toType: RecipientType;
   toUid: string;
   lat?: number;
@@ -36,8 +37,10 @@ export type AlertDoc = {
 
 export type IncomingAlert = {
   id: string;
-  fromName: string;
+  /** null nos alertas para estabelecimento. */
+  fromName: string | null;
   toType: RecipientType;
+  toUid: string;
   lat: number | null;
   lng: number | null;
   status: AlertStatus;

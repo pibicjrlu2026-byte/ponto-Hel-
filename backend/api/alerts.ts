@@ -5,14 +5,16 @@ import { endpoint } from "../src/app/endpoint.js";
 import { logUnexpectedError } from "../src/app/errorMapper.js";
 import { isValidAlertKey } from "../src/modules/alerts/alert.js";
 import { parseFix } from "../src/modules/locations/fix.js";
+import { isValidPointId } from "../src/modules/points/point.js";
 import { HttpError } from "../src/shared/http/httpError.js";
 import { readJsonBody } from "../src/shared/http/request.js";
 import { json, preflight } from "../src/shared/http/response.js";
 
-type AlertBody = { key?: unknown; fix?: unknown; contacts?: unknown; nearestPoint?: unknown };
+type AlertBody = { key?: unknown; fix?: unknown; contacts?: unknown; nearestPoint?: unknown; destinationPointId?: unknown };
 
 /**
- * POST /api/alerts { key, fix: { lat, lng, accuracy, recordedAt }, contacts?: true, nearestPoint?: true }
+ * POST /api/alerts { key, fix: { lat, lng, accuracy, recordedAt }, contacts?: true, nearestPoint?: true, destinationPointId? }
+ * destinationPointId: ponto para onde a pessoa está indo no modo GPS (recebe o alerta no lugar do mais próximo).
  * Pedido de ajuda validado no servidor. As notificações saem depois da
  * resposta (waitUntil), sem atrasar quem pede ajuda.
  */
@@ -29,11 +31,13 @@ export const POST = endpoint(async (request) => {
     fix,
     includeContacts: body.contacts !== false,
     includeNearestPoint: body.nearestPoint !== false,
+    destinationPointId: typeof body.destinationPointId === "string" && isValidPointId(body.destinationPointId) ? body.destinationPointId : null,
   });
   if (result.created.length) {
     waitUntil(services.dispatchNotifications.execute(result.created).catch((e) => logUnexpectedError(e)));
   }
-  return json({ sent: result.created.length, repeated: result.repeated, nearestPointId: result.nearestPointId }, { status: 201 });
+  // nearestPointId fica para apps antigos; é o mesmo ponto de pointId.
+  return json({ sent: result.created.length, repeated: result.repeated, pointId: result.pointId, nearestPointId: result.pointId }, { status: 201 });
 }, "Não foi possível registrar o alerta agora");
 
 export const OPTIONS = preflight;

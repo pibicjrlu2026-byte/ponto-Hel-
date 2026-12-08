@@ -1,5 +1,6 @@
 import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
+import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
 import { TrainingRejectedError, type TrainingRejection } from "../modules/training/trainingError.js";
 import { HttpError } from "../shared/http/httpError.js";
 import { problem } from "../shared/http/response.js";
@@ -25,12 +26,18 @@ const TRAINING_PROBLEMS: Record<TrainingRejection, ProblemSpec> = {
   unknown_question: { status: 422, title: "Pergunta inválida" },
 };
 
+const SAFETY_CODE_PROBLEMS: Record<SafetyCodeRejection, ProblemSpec> = {
+  forbidden: { status: 403, title: "O código é só para o ponto e para quem pediu ajuda a ele" },
+  not_approved: { status: 404, title: "O ponto ainda não está liberado no mapa" },
+};
+
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
 
 function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof AlertRejectedError) return ALERT_PROBLEMS[error.reason];
   if (error instanceof TrainingRejectedError) return TRAINING_PROBLEMS[error.reason];
   if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
+  if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }
 
