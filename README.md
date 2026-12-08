@@ -54,8 +54,6 @@ Vídeo completo (3 min): [login com CPF e acompanhamento até um ponto](mobile/d
 | [`web/`](web) | Protótipo web original (legado, não mantido) | React, Vite, Supabase |
 | [`docs/`](docs) | Imagens do repositório | — |
 
-Banco: **Cloud Firestore** (São Paulo). Login: **Firebase Authentication**. Regras de acesso em [`mobile/firebase/firestore.rules`](mobile/firebase/firestore.rules), com testes. Modelos e chaves na wiki: [Banco de Dados](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Banco-de-Dados) e [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).
-
 ### Arquitetura
 
 O código segue camadas com dependências apontando para dentro (princípios SOLID):

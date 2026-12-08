@@ -59,6 +59,7 @@ export default function ContaScreen() {
     return (
       <Screen title="Minha conta">
         <ActionButton label="Entrar" background={palette.primary} color={palette.onPrimary} onPress={() => router.replace("/entrar")} />
+        <ActionButton label="Sobre e transparência" background={palette.surface} color={palette.text} onPress={() => router.push("/sobre")} />
       </Screen>
     );
   }
@@ -77,6 +78,8 @@ export default function ContaScreen() {
 
       {pinMsg ? <Body muted>{pinMsg}</Body> : null}
       <ActionButton label="Trocar código do disfarce" background={palette.surface} color={palette.text} onPress={() => setChangingCode(true)} />
+
+      <ActionButton label="Sobre e transparência" background={palette.surface} color={palette.text} onPress={() => router.push("/sobre")} />
 
       <ErrorText>{error}</ErrorText>
       <ActionButton label="Sair" busy={logout.isRunning} busyLabel="Saindo…" background={palette.surface} color={palette.text} onPress={() => void logout.trigger()} />
