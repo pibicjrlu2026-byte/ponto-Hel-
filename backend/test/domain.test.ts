@@ -20,14 +20,14 @@ describe("geo", () => {
 });
 
 describe("pontos públicos", () => {
-  it("expõe só campos públicos de ponto aprovado", () => {
+  it("expõe os campos públicos de ponto aprovado, inclusive o telefone do ponto", () => {
     assert.deepEqual(toPublicPoint("a", { name: "Padaria", status: "liberado", phone: "8299", lat: -9.5, lng: -35.7, hours: "7h" }), {
-      id: "a", name: "Padaria", activity: null, address: null, hours: "7h", lat: -9.5, lng: -35.7,
+      id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "8299", lat: -9.5, lng: -35.7,
     });
     assert.equal(toPublicPoint("b", { name: "X", status: "pending", lat: 0, lng: 0 }), null);
   });
   it("ordena pela distância, aplica raio e limite", () => {
-    const p = (id: string, lat: number) => ({ id, name: id, activity: null, address: null, hours: null, lat, lng: -35.776 });
+    const p = (id: string, lat: number) => ({ id, name: id, activity: null, address: null, hours: null, phone: null, lat, lng: -35.776 });
     const pts = [p("longe", -9.7), p("perto", -9.5561), p("meio", -9.57)];
     assert.deepEqual(nearest(pts, { lat: -9.556, lng: -35.776 }, 5, 10).map((x) => x.id), ["perto", "meio"]);
     assert.equal(nearest(pts, null, null, 2).length, 2);

@@ -36,7 +36,7 @@ async function call<T>(path: string, init: RequestInit & { auth?: boolean; timeo
   }
 }
 
-type ApiPoint = { id: string; name: string; activity: string | null; address: string | null; hours: string | null; lat: number; lng: number };
+type ApiPoint = { id: string; name: string; activity: string | null; address: string | null; hours: string | null; phone?: string | null; lat: number; lng: number };
 
 type ApiRoute = { distanceM: number; durationS: number; approximate: boolean; path: [number, number][]; steps: { instruction: string; distanceM: number; lat: number; lng: number }[] };
 
@@ -44,7 +44,7 @@ type ApiRoute = { distanceM: number; durationS: number; approximate: boolean; pa
 export const api = {
   async points(): Promise<SafePoint[]> {
     const { points } = await call<{ points: ApiPoint[] }>("/api/points?limite=200");
-    return points.map((p) => ({ id: p.id, name: p.name, activity: p.activity, address: p.address, hours: p.hours, latitude: p.lat, longitude: p.lng }));
+    return points.map((p) => ({ id: p.id, name: p.name, activity: p.activity, address: p.address, hours: p.hours, phone: p.phone ?? null, latitude: p.lat, longitude: p.lng }));
   },
   /** Rota a pé até o ponto. A posição vai no corpo, nunca na URL. */
   async route(from: Coordinates, to: Coordinates): Promise<WalkingRoute> {
