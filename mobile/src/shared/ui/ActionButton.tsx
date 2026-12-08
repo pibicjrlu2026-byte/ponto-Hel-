@@ -19,7 +19,9 @@ function colorsFor(variant: ButtonVariant, selected: boolean, p: Palette) {
 }
 
 const DISABLED_OPACITY = 0.6;
-const PRESSED_OPACITY = 0.85;
+const PRESSED_OPACITY = 0.9;
+/** Retorno imediato ao tocar: encolhe um pouco, sem esperar animação. */
+const PRESSED_SCALE = 0.97;
 
 /**
  * Botão com altura mínima (nunca altura fixa), texto que quebra linha em vez de
@@ -44,7 +46,7 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
       style={({ pressed }) => [
         styles.base,
         variant === "secondary" && !selected && { borderColor: palette.border, borderWidth: StyleSheet.hairlineWidth },
-        { backgroundColor: colors.background, opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1 },
+        { backgroundColor: colors.background, opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1, transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }] },
       ]}
       {...rest}
     >

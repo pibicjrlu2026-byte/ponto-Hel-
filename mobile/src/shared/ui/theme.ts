@@ -1,13 +1,20 @@
+import type { StyleSpecification } from "@maplibre/maplibre-react-native";
+import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { darkMapStyle } from "@/shared/map/darkMapStyle";
 
 /**
  * Cores do app (issue #54): fundo neutro e quente, um único tom de destaque
  * (ameixa/rosa) usado com parcimônia e vermelho só no fundo do botão de
  * emergência. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
+ * Modo escuro em camadas, sem preto puro: background < surface < elevated
+ * (cartões sobre o mapa), com um leve tom de ameixa.
  */
 const light = {
   background: "#FBF8F7",
   surface: "#F2EDEC",
+  /** Cartões que flutuam sobre o mapa (painel do ponto, botão da conta). */
+  elevated: "#FFFFFF",
   text: "#231E22",
   muted: "#5F5660",
   primary: "#86366A",
@@ -25,22 +32,23 @@ const light = {
 };
 
 const dark: typeof light = {
-  background: "#141215",
-  surface: "#211E23",
-  text: "#F3EEF1",
-  muted: "#B8AEB6",
-  primary: "#E2A9C9",
+  background: "#1D191E",
+  surface: "#28232A",
+  elevated: "#332D36",
+  text: "#F4EFF2",
+  muted: "#C2B8C0",
+  primary: "#EAB4D3",
   onPrimary: "#2A1022",
   emergency: "#B3261E",
   onEmergency: "#FFFFFF",
   danger: "#F2B8B5",
-  border: "#38323A",
+  border: "#433B46",
   location: "#8AB4F8",
-  primarySurface: "#3A2434",
-  success: "#8FD9AE",
+  primarySurface: "#45293D",
+  success: "#98E0B6",
   onSuccess: "#0E2416",
-  successSurface: "#16301F",
-  dangerSurface: "#3B1E1C",
+  successSurface: "#183424",
+  dangerSurface: "#43221F",
 };
 
 export type Palette = typeof light;
@@ -74,10 +82,10 @@ const badgeLight = {
 };
 
 const badgeDark: typeof badgeLight = {
-  phase: { fill: "#1C1017", ring: "#E4C5D6", glyph: "#F8C3DF" },
-  master: { fill: "#0E060B", ring: "#E4C5D6", glyph: "#F8C3DF", accent: "#E8B7A4" },
-  final: { fill: "#341226", ring: "#F8C3DF", glyph: "#FFFFFF" },
-  locked: { fill: "#211E23", ring: "#38323A", glyph: "#B8AEB6" },
+  phase: { fill: "#2A1A24", ring: "#E4C5D6", glyph: "#F8C3DF" },
+  master: { fill: "#24121D", ring: "#E4C5D6", glyph: "#F8C3DF", accent: "#E8B7A4" },
+  final: { fill: "#4A1D37", ring: "#F8C3DF", glyph: "#FFFFFF" },
+  locked: { fill: "#28232A", ring: "#433B46", glyph: "#C2B8C0" },
 };
 
 export type BadgePalette = typeof badgeLight;
@@ -88,7 +96,12 @@ export function useBadgePalette(): BadgePalette {
 }
 
 export const spacing = { xs: 6, sm: 10, md: 16, lg: 24 } as const;
-export const radius = { md: 14, lg: 20, xl: 28, pill: 999 } as const;
+const RADIUS_MD = 14;
+/**
+ * Raio concêntrico: um cartão com espaçamento interno `spacing.md` usa o raio dos
+ * botões + o espaçamento, para as curvas de dentro e de fora ficarem paralelas.
+ */
+export const radius = { md: RADIUS_MD, lg: 20, xl: 28, card: RADIUS_MD + 16, pill: 999 } as const;
 export const fontSize = { small: 14, body: 16, input: 17, button: 17, title: 28, cardTitle: 20, hero: 32 } as const;
 
 /** Área de toque mínima e altura mínima dos botões principais (issue #72). */
@@ -102,9 +115,45 @@ export function usePalette(): Palette {
   return useIsDark() ? dark : light;
 }
 
-const OPENFREEMAP_STYLES = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
+/** Sombra dos cartões sobre o mapa; no escuro a profundidade vem da cor `elevated`. */
+export const elevation = { card: 6 } as const;
 
-/** Estilos do OpenFreeMap (OpenStreetMap): claro e escuro, sem chave. */
-export function useMapStyle(): string {
-  return useIsDark() ? OPENFREEMAP_STYLES.dark : OPENFREEMAP_STYLES.light;
+const OPENFREEMAP_LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+
+type MapStyle = string | StyleSpecification;
+let darkStyle: Promise<MapStyle> | null = null;
+
+/** Baixa o "liberty" uma vez e recolore para o escuro; sem internet, fica o claro. */
+function loadDarkStyle(fetcher: typeof fetch = fetch): Promise<MapStyle> {
+  darkStyle ??= fetcher(OPENFREEMAP_LIBERTY)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((json: StyleSpecification) => darkMapStyle(json as unknown as { layers?: { type: string; paint?: Record<string, unknown> }[] }) as unknown as MapStyle)
+    .catch(() => {
+      darkStyle = null;
+      return OPENFREEMAP_LIBERTY;
+    });
+  return darkStyle;
 }
+
+/**
+ * Estilo do mapa OpenStreetMap (OpenFreeMap, sem chave): o "liberty" no claro e o
+ * mesmo "liberty" recolorido no escuro (o "dark" pronto do OpenFreeMap é quase preto).
+ */
+export function useMapStyle(): MapStyle {
+  const dark = useIsDark();
+  const [style, setStyle] = useState<MapStyle>(OPENFREEMAP_LIBERTY);
+  useEffect(() => {
+    let alive = true;
+    if (!dark) {
+      setStyle(OPENFREEMAP_LIBERTY);
+      return;
+    }
+    void loadDarkStyle().then((s) => alive && setStyle(s));
+    return () => {
+      alive = false;
+    };
+  }, [dark]);
+  return style;
+}
+
+export const __test = { loadDarkStyle, reset: () => (darkStyle = null) };

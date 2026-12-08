@@ -1,6 +1,7 @@
 import { Linking } from "react-native";
 import { TRACKING_MINUTES } from "@/features/alerts/domain/helpMessages";
 import { buildInfo, isLocalBuild, shortCommit } from "@/shared/config/buildInfo";
+import { API_URL } from "@/shared/config/env";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, SectionTitle } from "@/shared/ui/Screen";
 
@@ -35,6 +36,14 @@ export function AboutContent() {
       {!isLocalBuild(b) ? <ActionButton label="Ver o código deste commit" onPress={open(`${b.source}/tree/${b.commit}`)} /> : null}
       {b.runUrl ? <ActionButton label="Ver a execução que gerou o APK" onPress={open(b.runUrl)} /> : null}
       <ActionButton label="Versões e verificação (Releases)" onPress={open(b.releases)} />
+
+      <SectionTitle>Seus dados e seus direitos</SectionTitle>
+      <Body muted>
+        O que é guardado, por quanto tempo e como pedir cópia ou exclusão (LGPD). Para apagar tudo: Minha conta → Excluir minha conta.
+      </Body>
+      <ActionButton testID="about-privacy" label="Política de privacidade" onPress={open(`${API_URL}/privacidade.html`)} />
+      <ActionButton testID="about-terms" label="Termos de uso" onPress={open(`${API_URL}/termos.html`)} />
+      <ActionButton testID="about-accessibility" label="Acessibilidade" onPress={open(`${API_URL}/acessibilidade.html`)} />
     </>
   );
 }

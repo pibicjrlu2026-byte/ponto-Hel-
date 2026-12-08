@@ -80,5 +80,5 @@ const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: "700" },
   input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, fontSize: fontSize.input },
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
 });
