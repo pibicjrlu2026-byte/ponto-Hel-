@@ -1,0 +1,73 @@
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { ActionButton } from "@/shared/ui/ActionButton";
+import { Body, Card, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
+import { useFieldVisits } from "../hooks/useFieldVisits";
+import { useResearcher } from "../hooks/useResearcher";
+import { canValidate } from "../domain/visit";
+import { MappedShopCard } from "./MappedShopCard";
+
+const TITLE = "Coleta em campo";
+
+function RequestAccess({ r }: { r: ReturnType<typeof useResearcher> }) {
+  const [school, setSchool] = useState("");
+  if (!r.canRequest) return <Body muted>A coleta em campo é feita por estudantes da equipe do projeto.</Body>;
+  return (
+    <>
+      <Body>Estudantes da equipe mapeiam comércios do bairro. Peça acesso; um admin do projeto libera.</Body>
+      <Field label="Escola (opcional)" value={school} onChangeText={setSchool} maxLength={80} />
+      <ErrorText>{r.error}</ErrorText>
+      <ActionButton label="Pedir acesso" variant="primary" busy={r.request.isRunning} busyLabel="Enviando…" onPress={() => void r.request.trigger(school)} />
+    </>
+  );
+}
+
+function Dashboard() {
+  const router = useRouter();
+  const v = useFieldVisits();
+  const uid = v.uid ?? "";
+  const toValidate = v.shops.filter((s) => canValidate(s, uid));
+  const others = v.shops.filter((s) => !canValidate(s, uid));
+
+  return (
+    <>
+      <ActionButton label="Registrar visita" variant="primary" onPress={() => router.push("/coleta/nova")} />
+      {v.queued.length > 0 ? (
+        <Card highlighted>
+          <Body>
+            {v.queued.length === 1 ? "1 visita salva no aparelho" : `${v.queued.length} visitas salvas no aparelho`}, esperando internet.
+          </Body>
+          <ActionButton label="Enviar agora" busy={v.syncing} busyLabel="Enviando…" onPress={() => void v.refresh()} />
+        </Card>
+      ) : null}
+      <ErrorText>{v.error}</ErrorText>
+      {v.notice ? <Body muted>{v.notice}</Body> : null}
+
+      <SectionTitle>Para validar</SectionTitle>
+      {v.loaded && toValidate.length === 0 ? <Body muted>Nada para validar agora.</Body> : null}
+      {toValidate.map((s) => (
+        <MappedShopCard key={s.id} shop={s} uid={uid} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} />
+      ))}
+
+      <SectionTitle>Registros</SectionTitle>
+      {!v.loaded ? <Body muted>Carregando…</Body> : null}
+      {v.loaded && others.length === 0 ? <Body muted>Nenhum registro ainda.</Body> : null}
+      {others.map((s) => (
+        <MappedShopCard key={s.id} shop={s} uid={uid} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} />
+      ))}
+    </>
+  );
+}
+
+/** Entrada da coleta: pedido de acesso ou painel da pesquisadora. Nada daqui vai para o mapa público. */
+export function FieldworkHome() {
+  const r = useResearcher();
+  return (
+    <Screen title={TITLE}>
+      {r.status === "loading" ? <Body muted>Carregando…</Body> : null}
+      {r.status === "none" ? <RequestAccess r={r} /> : null}
+      {r.status === "requested" ? <Body>Pedido enviado. Assim que um admin liberar, a coleta aparece aqui.</Body> : null}
+      {r.status === "researcher" ? <Dashboard /> : null}
+    </Screen>
+  );
+}

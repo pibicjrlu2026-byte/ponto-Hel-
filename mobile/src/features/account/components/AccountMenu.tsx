@@ -2,6 +2,7 @@ import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
+import { useResearchMenuLinks } from "@/features/fieldwork/hooks/useResearchMenuLinks";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { useAccountActions } from "../hooks/useAccountActions";
@@ -10,11 +11,13 @@ type Link = { label: string; href: Href; testID: string };
 
 function useMenuLinks(): Link[] {
   const { profile, admin } = useAuth();
+  const research = useResearchMenuLinks();
   return [
     { label: "Alertas recebidos", href: "/alertas", testID: "menu-alertas" },
     ...(profile?.role === "user" ? [{ label: "Contatos de confiança", href: "/contatos" as const, testID: "menu-contatos" }] : []),
     ...(profile?.role === "company" ? [{ label: "Meu estabelecimento", href: "/estabelecimento" as const, testID: "menu-estabelecimento" }] : []),
     ...(admin ? [{ label: "Aprovar estabelecimentos", href: "/admin" as const, testID: "menu-admin" }] : []),
+    ...research,
   ];
 }
 

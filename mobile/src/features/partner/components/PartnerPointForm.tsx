@@ -1,3 +1,4 @@
+import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
@@ -22,6 +23,15 @@ export function PartnerPointForm() {
     <Screen title={TITLE}>
       {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
       {point ? <TrainingStatusCard /> : null}
+      {/* Comércio mapeado pela equipe de campo (issue #113): o código preenche nome e atividade. */}
+      {!point ? (
+        <ShopInviteCard
+          onClaimed={(i) => {
+            if (i.shopName) setField("name")(i.shopName);
+            if (i.activity) setField("activity")(i.activity);
+          }}
+        />
+      ) : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} editable={editable} />

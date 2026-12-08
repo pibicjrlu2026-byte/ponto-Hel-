@@ -206,6 +206,110 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Coleta em campo (issue #113). Pesquisadoras são liberadas por um admin e
+    // registram comércios em uma coleção que nunca vai para o mapa público.
+    function isResearcher() { return verified() && exists(/databases/$(database)/documents/researchers/$(request.auth.uid)); }
+    function fieldTeam() { return isResearcher() || isAdmin(); }
+
+    // Pedido de acesso de pesquisadora, feito pela própria pessoa.
+    match /researcherRequests/{uid} {
+      allow get: if isUid(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isUid(uid) && verified() && userDoc(uid).data.role == 'user'
+        && !exists(/databases/$(database)/documents/researchers/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'school', 'createdAt'])
+        && shortText(request.resource.data.name, 80)
+        && optText(request.resource.data, 'school', 80)
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isUid(uid) || isAdmin();
+    }
+
+    // Papel de pesquisadora: só admin libera e retira.
+    match /researchers/{uid} {
+      allow get: if isUid(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'grantedBy', 'createdAt'])
+        && shortText(request.resource.data.name, 80)
+        && request.resource.data.grantedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    function validVisit(d) {
+      return d.keys().hasOnly(['createdBy', 'createdByName', 'lat', 'lng', 'accuracy', 'shopName', 'shopType', 'address',
+          'neighborhood', 'hours', 'staff', 'womenOnStaff', 'adhesion', 'notes', 'visitedAt', 'status', 'createdAt'])
+        && d.createdBy == request.auth.uid
+        && shortText(d.createdByName, 80)
+        && validLat(d.lat) && validLng(d.lng)
+        && (!('accuracy' in d) || (d.accuracy is number && d.accuracy >= 0))
+        && optText(d, 'shopName', 80)
+        && optText(d, 'address', 160)
+        && optText(d, 'neighborhood', 80)
+        && optText(d, 'notes', 500)
+        && d.shopType in ['mercadinho', 'farmacia', 'padaria', 'salao', 'lanchonete', 'loja', 'servico', 'outro']
+        && d.hours in ['comercial', 'estendido', '24h', 'nao_sei']
+        && d.staff in ['1', '2a5', '6mais']
+        && d.womenOnStaff in ['sim', 'nao', 'nao_sei']
+        && d.adhesion is int && d.adhesion >= 1 && d.adhesion <= 5
+        // Visita pode ter sido feita sem internet e enviada depois.
+        && d.visitedAt is timestamp
+        && d.visitedAt <= request.time + duration.value(10, 'm')
+        && d.visitedAt >= request.time - duration.value(30, 'd')
+        && d.status == 'pending'
+        && d.createdAt == request.time;
+    }
+
+    // Comércios mapeados. Só a equipe de campo e admins leem; nada daqui é público.
+    match /mappedShops/{shopId} {
+      allow read: if fieldTeam();
+      allow create: if isResearcher() && shopId.size() <= 64 && validVisit(request.resource.data);
+      allow update: if
+        // Validação cruzada: outra pesquisadora ou admin confirma ou recusa.
+        (fieldTeam() && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'validatedBy', 'validatedByName', 'validatedAt'])
+          && request.resource.data.status in ['validated', 'rejected']
+          && request.resource.data.validatedBy == request.auth.uid
+          && resource.data.createdBy != request.auth.uid
+          && shortText(request.resource.data.validatedByName, 80)
+          && request.resource.data.validatedAt == request.time)
+        // Convite: o código precisa existir e apontar para este comércio.
+        || (fieldTeam() && resource.data.status == 'validated' && !('pointUid' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
+          && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.mappedShopId == shopId)
+        // Estabelecimento que usou o convite liga o próprio ponto ao registro.
+        || (isCompany() && !('pointUid' in resource.data) && 'inviteCode' in resource.data
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pointUid'])
+          && request.resource.data.pointUid == request.auth.uid
+          && get(/databases/$(database)/documents/shopInvites/$(resource.data.inviteCode)).data.usedBy == request.auth.uid);
+      allow delete: if isAdmin()
+        || (isResearcher() && resource.data.createdBy == request.auth.uid && resource.data.status == 'pending');
+    }
+
+    // Convite para o comércio mapeado se cadastrar. Só leitura por código exato.
+    match /shopInvites/{code} {
+      allow get: if verified();
+      allow list: if false;
+      allow create: if fieldTeam()
+        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['mappedShopId', 'shopName', 'activity', 'createdBy', 'createdAt', 'expiresAt'])
+        && get(/databases/$(database)/documents/mappedShops/$(request.resource.data.mappedShopId)).data.status == 'validated'
+        && optText(request.resource.data, 'shopName', 80)
+        && optText(request.resource.data, 'activity', 80)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(30, 'd');
+      // Uso único, por conta de estabelecimento, antes de vencer.
+      allow update: if isCompany() && !('usedBy' in resource.data)
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Registro de envios de notificação: só o servidor.
     match /notifications/{id} {
       allow read, write: if false;

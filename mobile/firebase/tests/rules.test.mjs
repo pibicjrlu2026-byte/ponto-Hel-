@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, getDocs, collection, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, getDocs, collection, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 let env;
 const ana = { uid: "ana", token: {} };
@@ -218,5 +218,126 @@ describe("formação dos pontos", () => {
     await assertSucceeds(setDoc(doc(db(ana), "alerts/f1"), alerta()));
     await assertFails(setDoc(doc(db(ana), "alerts/f2"), alerta({ toUid: "sem-formacao" })));
     await assertFails(setDoc(doc(db(ana), "alerts/f3"), alerta({ toUid: "vencido" })));
+  });
+});
+
+describe("coleta em campo", () => {
+  const chefe = { uid: "chefe", token: {} };
+  const cris = { uid: "cris", token: {} };
+  const visita = (over = {}) => ({
+    createdBy: "ana", createdByName: "Ana", lat: -9.62, lng: -35.73, accuracy: 12, shopName: "Mercadinho Boa Vista",
+    shopType: "mercadinho", hours: "comercial", staff: "2a5", womenOnStaff: "sim", adhesion: 4, notes: "Dona gostou da ideia.",
+    visitedAt: Timestamp.now(), status: "pending", createdAt: serverTimestamp(), ...over,
+  });
+  const seedVisita = (id, over = {}) => seed((d) => setDoc(doc(d, `mappedShops/${id}`), { ...visita(over), createdAt: Timestamp.now() }));
+  const conviteLoja = (over = {}) => ({ mappedShopId: "v1", shopName: "Mercadinho", activity: "Mercadinho", createdBy: "bia",
+    createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400_000), ...over });
+
+  beforeEach(async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "researchers/ana"), { name: "Ana", grantedBy: "chefe", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "researchers/bia"), { name: "Bia", grantedBy: "chefe", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "users/cris"), { name: "Cris", role: "user", createdAt: Timestamp.now() });
+    });
+  });
+
+  it("usuária pede acesso; estabelecimento e pedido em nome de outra não", async () => {
+    await assertSucceeds(setDoc(doc(db(cris), "researcherRequests/cris"), { name: "Cris", school: "Escola Estadual", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(cris), "researcherRequests/zoe"), { name: "Cris", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(loja), "researcherRequests/loja"), { name: "Padaria", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(ana), "researcherRequests/ana"), { name: "Ana", createdAt: serverTimestamp() }));
+    await assertFails(getDocs(collection(db(cris), "researcherRequests")));
+    await assertSucceeds(getDocs(collection(db(chefe), "researcherRequests")));
+  });
+  it("só admin libera e retira o papel", async () => {
+    const papel = (by) => ({ name: "Cris", grantedBy: by, createdAt: serverTimestamp() });
+    await assertFails(setDoc(doc(db(cris), "researchers/cris"), papel("cris")));
+    await assertFails(setDoc(doc(db(ana), "researchers/cris"), papel("ana")));
+    await seed((d) => setDoc(doc(d, "researcherRequests/cris"), { name: "Cris", createdAt: Timestamp.now() }));
+    const adminDb = db(chefe);
+    const batch = writeBatch(adminDb);
+    batch.set(doc(adminDb, "researchers/cris"), papel("chefe"));
+    batch.delete(doc(adminDb, "researcherRequests/cris"));
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(db(cris), "researchers/cris")));
+    await assertFails(deleteDoc(doc(db(ana), "researchers/bia")));
+    await assertSucceeds(deleteDoc(doc(db(chefe), "researchers/cris")));
+  });
+  it("pesquisadora registra visita válida; outras pessoas não", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "mappedShops/v1"), visita()));
+    await assertFails(setDoc(doc(db(cris), "mappedShops/v2"), visita({ createdBy: "cris", createdByName: "Cris" })));
+    await assertFails(setDoc(doc(db(chefe), "mappedShops/v3"), visita({ createdBy: "chefe" })));
+    await assertFails(setDoc(doc(db(bia), "mappedShops/v4"), visita()));
+  });
+  it("visita sem dados pessoais nem valores fora da lista", async () => {
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ ownerCpf: "12345678909" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ ownerPhone: "82999999999" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ adhesion: 6 })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ shopType: "banco" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ status: "validated" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ visitedAt: Timestamp.fromMillis(Date.now() - 40 * 86400_000) })));
+  });
+  it("mesmo ID não grava duas vezes (reenvio da fila)", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "mappedShops/v1"), visita()));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita()));
+  });
+  it("comércio mapeado não é público nem visto por usuária comum", async () => {
+    await seedVisita("v1");
+    await assertFails(getDoc(doc(db(null), "mappedShops/v1")));
+    await assertFails(getDoc(doc(db(cris), "mappedShops/v1")));
+    await assertFails(getDoc(doc(db(loja), "mappedShops/v1")));
+    await assertSucceeds(getDocs(collection(db(bia), "mappedShops")));
+    await assertSucceeds(getDocs(collection(db(chefe), "mappedShops")));
+  });
+  it("validação cruzada: outra pesquisadora ou admin, nunca a autora", async () => {
+    await seedVisita("v1");
+    await seedVisita("v2");
+    const ok = (who, name, status = "validated") => ({ status, validatedBy: who, validatedByName: name, validatedAt: serverTimestamp() });
+    await assertFails(updateDoc(doc(db(ana), "mappedShops/v1"), ok("ana", "Ana")));
+    await assertFails(updateDoc(doc(db(cris), "mappedShops/v1"), ok("cris", "Cris")));
+    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), ok("ana", "Ana")));
+    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { ...ok("bia", "Bia"), adhesion: 5 }));
+    await assertSucceeds(updateDoc(doc(db(bia), "mappedShops/v1"), ok("bia", "Bia")));
+    await assertFails(updateDoc(doc(db(chefe), "mappedShops/v1"), ok("chefe", "Admin", "rejected")));
+    await assertSucceeds(updateDoc(doc(db(chefe), "mappedShops/v2"), ok("chefe", "Admin", "rejected")));
+  });
+  it("autora apaga o próprio registro pendente; validado não", async () => {
+    await seedVisita("v1");
+    await seedVisita("v2", { status: "validated" });
+    await assertFails(deleteDoc(doc(db(bia), "mappedShops/v1")));
+    await assertSucceeds(deleteDoc(doc(db(ana), "mappedShops/v1")));
+    await assertFails(deleteDoc(doc(db(ana), "mappedShops/v2")));
+  });
+  it("convite só para comércio validado e ligado ao registro", async () => {
+    await seedVisita("v1");
+    await assertFails(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja()));
+    await seed((d) => updateDoc(doc(d, "mappedShops/v1"), { status: "validated" }));
+    await assertFails(setDoc(doc(db(cris), "shopInvites/ABCDEFGH"), conviteLoja({ createdBy: "cris" })));
+    await assertFails(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja({ expiresAt: Timestamp.fromMillis(Date.now() + 40 * 86400_000) })));
+    await assertSucceeds(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja()));
+    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ZZZZZZZZ" }));
+    await assertSucceeds(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ABCDEFGH" }));
+    await assertFails(getDocs(collection(db(bia), "shopInvites")));
+  });
+  it("estabelecimento usa o convite uma vez e liga o ponto ao registro", async () => {
+    await seedVisita("v1", { status: "validated", inviteCode: "ABCDEFGH" });
+    await seed(async (d) => {
+      await setDoc(doc(d, "shopInvites/ABCDEFGH"), { ...conviteLoja(), createdAt: Timestamp.now() });
+      await setDoc(doc(d, "shopInvites/VENCIDO2"), { ...conviteLoja(), createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+      await setDoc(doc(d, "users/loja2"), { name: "Outra", role: "company", createdAt: Timestamp.now() });
+    });
+    const loja2 = { uid: "loja2", token: {} };
+    const uso = (uid) => ({ usedBy: uid, usedAt: serverTimestamp() });
+    await assertSucceeds(getDoc(doc(db(loja), "shopInvites/ABCDEFGH")));
+    await assertFails(getDoc(doc(db(null), "shopInvites/ABCDEFGH")));
+    await assertFails(updateDoc(doc(db(cris), "shopInvites/ABCDEFGH"), uso("cris")));
+    await assertFails(updateDoc(doc(db(loja), "shopInvites/VENCIDO2"), uso("loja")));
+    await assertFails(updateDoc(doc(db(loja), "mappedShops/v1"), { pointUid: "loja" }));
+    await assertSucceeds(updateDoc(doc(db(loja), "shopInvites/ABCDEFGH"), uso("loja")));
+    await assertFails(updateDoc(doc(db(loja2), "shopInvites/ABCDEFGH"), uso("loja2")));
+    await assertFails(updateDoc(doc(db(loja2), "mappedShops/v1"), { pointUid: "loja2" }));
+    await assertFails(updateDoc(doc(db(loja), "mappedShops/v1"), { pointUid: "loja", adhesion: 5 }));
+    await assertSucceeds(updateDoc(doc(db(loja), "mappedShops/v1"), { pointUid: "loja" }));
+    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ABCDEFGH" }));
   });
 });
