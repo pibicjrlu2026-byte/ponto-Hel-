@@ -16,12 +16,12 @@ function PointDetails({ point, onReview }: Pick<Props, "point" | "onReview">) {
   const muted = [styles.body, { color: palette.muted }];
   return (
     <View style={styles.details}>
+      {onReview ? <ActionButton testID="review-open" label="Avaliar este ponto" onPress={onReview} /> : null}
       {point.address ? <Text style={muted}>{point.address}</Text> : null}
       {point.hours ? <Text style={muted}>Horário: {point.hours}</Text> : null}
       {point.phone ? (
         <ActionButton label={`Ligar para o ponto: ${point.phone}`} onPress={() => void Linking.openURL(`tel:${dialable(point.phone!)}`).catch(() => undefined)} />
       ) : null}
-      {onReview ? <ActionButton testID="review-open" label="Avaliar este ponto" onPress={onReview} /> : null}
     </View>
   );
 }
