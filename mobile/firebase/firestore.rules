@@ -16,6 +16,12 @@ service cloud.firestore {
     function optText(data, field, max) { return !(field in data) || (data[field] is string && data[field].size() <= max); }
     function validLat(v) { return v is number && v >= -90 && v <= 90; }
     function validLng(v) { return v is number && v >= -180 && v <= 180; }
+    // Ponto no mapa: aprovado e com a formação válida (sem prazo ou dentro dele).
+    // O campo training só é gravado pela API.
+    function onMap(point) {
+      return point.status == 'liberado' && 'training' in point
+        && (point.training.dueAt == null || request.time < point.training.dueAt);
+    }
 
     // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
     match /users/{uid} {
@@ -122,6 +128,12 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow delete: if isUid(authorUid) || isAdmin();
       }
+
+      // Trilha da formação do ponto: gravada só pela API, lida pela dona e por admins.
+      match /trainingEvents/{eventId} {
+        allow read: if isUid(uid) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // Dados privados do estabelecimento (CNPJ). Só a dona e admins.
@@ -156,7 +168,7 @@ service cloud.firestore {
         && (!('lng' in request.resource.data) || validLng(request.resource.data.lng))
         && (
           (request.resource.data.toType == 'company'
-            && get(/databases/$(database)/documents/points/$(request.resource.data.toUid)).data.status == 'liberado')
+            && onMap(get(/databases/$(database)/documents/points/$(request.resource.data.toUid)).data))
           || (request.resource.data.toType == 'contact'
             && exists(/databases/$(database)/documents/users/$(request.auth.uid)/contacts/$(request.resource.data.toUid)))
         );
@@ -179,6 +191,19 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/alerts/$(alertId)).data.toUid == request.auth.uid);
         allow write: if false;
       }
+    }
+
+    // Protocolo de formação dos pontos. O conteúdo vigente (sem gabarito) é lido
+    // por quem tem login; gabarito e versões arquivadas ficam só no servidor.
+    match /training/current {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /trainingAnswers/{version} {
+      allow read, write: if false;
+    }
+    match /trainingVersions/{version} {
+      allow read, write: if false;
     }
 
     // Registro de envios de notificação: só o servidor.

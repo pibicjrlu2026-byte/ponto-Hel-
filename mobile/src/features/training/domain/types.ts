@@ -1,0 +1,38 @@
+export type TrainingQuestion = { id: string; prompt: string; options: string[] };
+export type TrainingModule = { id: string; title: string; summary: string; content: string[]; questions: TrainingQuestion[] };
+
+/** Protocolo atual, sem o gabarito (ele nunca sai do servidor). */
+export type TrainingProtocol = {
+  version: number;
+  publishedAt: string;
+  graceDays: number;
+  contentHash: string;
+  reviewNote: string | null;
+  modules: TrainingModule[];
+};
+
+export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" | "vencida";
+
+export type CompletedTraining = { version: number; completedAt: string; score: number; dueAt: string | null };
+
+export type TrainingStatus = { state: TrainingState; visibleOnMap: boolean; dueAt: string | null; completed: CompletedTraining | null };
+
+/** Resposta de GET /api/training; status é null quando a conta não tem ponto. */
+export type TrainingView = { protocol: TrainingProtocol | null; status: TrainingStatus | null };
+
+/** Respostas por módulo e por pergunta: índice da opção escolhida. Ficam só na memória. */
+export type Answers = Record<string, Record<string, number>>;
+
+export type ModuleScore = { moduleId: string; correct: number; total: number };
+
+export type SubmitResult = {
+  passed: boolean;
+  score: number;
+  threshold: number;
+  modules: ModuleScore[];
+  alreadyCompleted: boolean;
+  training: CompletedTraining | null;
+};
+
+/** Selo público do ponto, como vem de GET /api/points. */
+export type TrainingBadge = { version: number; completedAt: string; status: "em_dia" | "atualizacao_pendente" };

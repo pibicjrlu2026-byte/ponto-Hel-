@@ -1,3 +1,4 @@
+import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { canEditPublicData, describeLocation, HOURS_MAX_LENGTH, STATUS_TEXT } from "../domain/pointForm";
@@ -20,6 +21,7 @@ export function PartnerPointForm() {
   return (
     <Screen title={TITLE}>
       {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>Cadastre os dados. A equipe confere antes de mostrar no mapa.</Body>}
+      {point ? <TrainingStatusCard /> : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} editable={editable} />

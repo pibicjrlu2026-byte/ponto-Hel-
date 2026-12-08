@@ -28,7 +28,11 @@ beforeEach(async () => {
     await setDoc(doc(d, "users/ana"), { name: "Ana", role: "user", createdAt: Timestamp.now() });
     await setDoc(doc(d, "users/bia"), { name: "Bia", role: "user", createdAt: Timestamp.now() });
     await setDoc(doc(d, "users/loja"), { name: "Padaria", role: "company", createdAt: Timestamp.now() });
-    await setDoc(doc(d, "points/loja"), { name: "Padaria", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "points/loja"), { name: "Padaria", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now(),
+      training: { version: 1, completedAt: Timestamp.now(), score: 100, dueAt: null } });
+    await setDoc(doc(d, "points/sem-formacao"), { name: "Farmácia", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "points/vencido"), { name: "Banca", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now(),
+      training: { version: 1, completedAt: Timestamp.now(), score: 90, dueAt: Timestamp.fromMillis(Date.now() - 86400000) } });
     await setDoc(doc(d, "points/pendente"), { name: "Mercado", lat: -9.56, lng: -35.78, status: "pending", createdAt: Timestamp.now() });
     await setDoc(doc(d, "admins/chefe"), { since: Timestamp.now() });
   });
@@ -184,5 +188,35 @@ describe("dados gravados só pelo servidor", () => {
     await assertFails(getDoc(doc(db(bia), "users/ana/devices/pixel")));
     await assertSucceeds(getDoc(doc(db(loja), "alerts/a1/locations/l1")));
     await assertFails(getDoc(doc(db(bia), "alerts/a1/locations/l1")));
+  });
+});
+
+describe("formação dos pontos", () => {
+  it("quem tem login lê o protocolo vigente; gabarito e versões arquivadas não", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "training/current"), { version: 1, modules: [] });
+      await setDoc(doc(d, "trainingAnswers/1"), { version: 1, answers: {} });
+      await setDoc(doc(d, "trainingVersions/1"), { version: 1, modules: [] });
+    });
+    await assertSucceeds(getDoc(doc(db(loja), "training/current")));
+    await assertFails(getDoc(doc(db(null), "training/current")));
+    await assertFails(getDoc(doc(db(loja), "trainingAnswers/1")));
+    await assertFails(getDoc(doc(db(loja), "trainingVersions/1")));
+    await assertFails(setDoc(doc(db(loja), "training/current"), { version: 2, modules: [] }));
+  });
+  it("estabelecimento não grava o próprio selo nem eventos", async () => {
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { "training.dueAt": null }));
+    await assertFails(setDoc(doc(db(loja), "points/loja/trainingEvents/e1"), { type: "concluida", version: 1 }));
+  });
+  it("dona e admin leem a trilha; outras pessoas não", async () => {
+    await seed((d) => setDoc(doc(d, "points/loja/trainingEvents/e1"), { type: "concluida", version: 1, at: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db(loja), "points/loja/trainingEvents/e1")));
+    await assertSucceeds(getDoc(doc(db({ uid: "chefe", token: {} }), "points/loja/trainingEvents/e1")));
+    await assertFails(getDoc(doc(db(ana), "points/loja/trainingEvents/e1")));
+  });
+  it("alerta só vai para ponto com formação válida", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/f1"), alerta()));
+    await assertFails(setDoc(doc(db(ana), "alerts/f2"), alerta({ toUid: "sem-formacao" })));
+    await assertFails(setDoc(doc(db(ana), "alerts/f3"), alerta({ toUid: "vencido" })));
   });
 });
