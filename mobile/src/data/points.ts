@@ -12,6 +12,7 @@ export type SafePoint = Coordinates & {
   activity: string | null;
   address: string | null;
   hours: string | null;
+  phone: string | null;
 };
 
 type PointDoc = {
@@ -43,7 +44,7 @@ export async function fetchSafePointsFromFirestore(): Promise<SafePoint[]> {
   const snap = await getDocs(query(collection(db, "points"), where("status", "==", "liberado")));
   return snap.docs.map((d) => {
     const p = d.data() as PointDoc;
-    return { id: d.id, name: p.name, activity: p.activity ?? null, address: p.address ?? null, hours: p.hours ?? null, latitude: p.lat, longitude: p.lng };
+    return { id: d.id, name: p.name, activity: p.activity ?? null, address: p.address ?? null, hours: p.hours ?? null, phone: p.phone ?? null, latitude: p.lat, longitude: p.lng };
   });
 }
 

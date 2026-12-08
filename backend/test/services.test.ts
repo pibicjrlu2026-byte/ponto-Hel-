@@ -16,8 +16,8 @@ beforeEach(() => {
   db = new MemoryDb(clock.now);
   db.profiles.set("ana", { uid: "ana", name: "Ana Souza", role: "user" });
   db.points = [
-    { id: "loja", name: "Padaria", activity: null, address: null, hours: null, lat: -9.556, lng: -35.776 },
-    { id: "longe", name: "Longe", activity: null, address: null, hours: null, lat: -9.9, lng: -35.9 },
+    { id: "loja", name: "Padaria", activity: null, address: null, hours: null, phone: null, lat: -9.556, lng: -35.776 },
+    { id: "longe", name: "Longe", activity: null, address: null, hours: null, phone: null, lat: -9.9, lng: -35.9 },
   ];
   db.contacts.set("ana", ["bia"]);
 });

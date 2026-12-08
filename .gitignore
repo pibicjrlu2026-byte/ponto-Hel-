@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Variáveis de ambiente e segredos (issue #2). Só os exemplos são versionados.
+.env
+.env.*
+!.env.example
+google-services.json
+*service-account*.json

@@ -62,7 +62,7 @@ export default function EstabelecimentoScreen() {
       <Field label="Nome" value={form.name} onChangeText={set("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={set("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={set("address")} editable={editable} />
-      <Field label="Telefone" value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" editable={editable} />
+      <Field label="Telefone do ponto (aparece no mapa público)" value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" editable={editable} />
       <Field label="Horário de funcionamento (ex.: seg a sáb, 7h às 20h)" value={form.hours} onChangeText={set("hours")} maxLength={80} editable={editable} />
       <Field label="CNPJ" value={form.cnpj} onChangeText={set("cnpj")} keyboardType="number-pad" />
       <Body muted>{coords ? `Localização marcada (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}).` : "Localização ainda não marcada."}</Body>
