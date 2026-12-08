@@ -1,37 +1,141 @@
-import { View } from "react-native";
+import { useEffect, useMemo, useRef } from "react";
+import { Animated, Dimensions, Easing, StyleSheet, Text, View } from "react-native";
+import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, SectionTitle } from "@/shared/ui/Screen";
-import { spacing } from "@/shared/ui/theme";
-import { modulesToReview } from "../domain/flow";
+import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { firstTryCount, modulesToReview } from "../domain/flow";
 import { formatDayMonth } from "../domain/statusText";
 import type { SubmitResult, TrainingProtocol } from "../domain/types";
-import { TrainingBadge } from "./TrainingBadge";
+import { TrainingSeal } from "./TrainingSeal";
 
-type Props = { protocol: TrainingProtocol; result: SubmitResult; onRetry: () => void; onDone: () => void };
+type Props = { protocol: TrainingProtocol; result: SubmitResult; xp: number; bestStreak: number; onRetry: () => void; onDone: () => void };
 
-/** Resultado do envio. Nunca mostra quais respostas estavam certas, só os módulos para rever. */
-export function TrainingResult({ protocol, result, onRetry, onDone }: Props) {
-  if (result.passed) {
-    const when = result.training ? ` · concluída em ${formatDayMonth(result.training.completedAt)}` : "";
-    return (
-      <View testID="training-result" style={{ gap: spacing.md }} accessibilityLiveRegion="polite">
-        <SectionTitle>Formação concluída</SectionTitle>
-        <TrainingBadge label={`Formação em dia · v${protocol.version}${when}`} />
-        <Body>Seu ponto já pode aparecer no mapa depois da aprovação do cadastro.</Body>
-        <ActionButton label="Voltar para Meu estabelecimento" variant="primary" onPress={onDone} />
-      </View>
-    );
-  }
-  const review = modulesToReview(protocol, result);
+const CONFETTI = 22;
+
+/** Confete simples com Animated (sem biblioteca nativa). */
+function Confetti() {
+  const p = usePalette();
+  const { width, height } = Dimensions.get("window");
+  const colors = [p.primary, p.success, p.location, "#F4B400", p.danger];
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: CONFETTI }, (_, i) => ({
+        x: ((i * 37) % 100) / 100,
+        delay: (i % 7) * 90,
+        spin: i % 2 ? 1 : -1,
+        size: 8 + (i % 3) * 3,
+        color: colors[i % colors.length],
+        fall: new Animated.Value(0),
+      })),
+    [],
+  );
+  useEffect(() => {
+    Animated.stagger(
+      40,
+      pieces.map((c) => Animated.timing(c.fall, { toValue: 1, duration: 2200, delay: c.delay, easing: Easing.out(Easing.quad), useNativeDriver: true })),
+    ).start();
+  }, [pieces]);
   return (
-    <View testID="training-result" style={{ gap: spacing.md }} accessibilityLiveRegion="polite">
-      <SectionTitle>Quase lá</SectionTitle>
-      <Body>
-        Você acertou {result.score}% das perguntas. Para concluir, é preciso pelo menos {result.threshold}%.
-      </Body>
-      {review.length ? <Body muted>Vale reler: {review.join(", ")}.</Body> : null}
-      <ActionButton testID="training-retry" label="Tentar de novo" variant="primary" onPress={onRetry} />
-      <ActionButton label="Fazer depois" onPress={onDone} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      {pieces.map((c, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            position: "absolute",
+            left: c.x * width,
+            top: -20,
+            width: c.size,
+            height: c.size * 1.6,
+            borderRadius: 2,
+            backgroundColor: c.color,
+            opacity: c.fall.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: c.fall.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.75] }) },
+              { rotate: c.fall.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${c.spin * 540}deg`] }) },
+            ],
+          }}
+        />
+      ))}
     </View>
   );
 }
+
+function Stat({ value, label }: { value: string; label: string }) {
+  const p = usePalette();
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.stat, { backgroundColor: p.surface, borderColor: p.border }]}>
+      <Text style={[styles.statValue, { color: p.primary }]}>{value}</Text>
+      <Text style={[styles.statLabel, { color: p.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
+function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRetry">) {
+  const p = usePalette();
+  const reduce = useReduceMotion();
+  const pop = useRef(new Animated.Value(reduce ? 1 : 0.3)).current;
+  useEffect(() => {
+    if (!reduce) Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }).start();
+  }, [pop, reduce]);
+  const date = result.training ? formatDayMonth(result.training.completedAt) : null;
+  const { correct, total } = firstTryCount(result);
+  return (
+    <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
+      {reduce ? null : <Confetti />}
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
+        <TrainingSeal size={184} caption={`Ponto de apoio · v${protocol.version}${date ? ` · ${date}` : ""}`} />
+      </Animated.View>
+      <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
+        Formação concluída!
+      </Text>
+      <Text style={[styles.sub, { color: p.muted }]}>Seu selo já aparece no mapa.</Text>
+      <View style={styles.stats}>
+        <Stat value={`${result.score}%`} label="Nota" />
+        <Stat value={total ? `${correct}/${total}` : "—"} label="De primeira" />
+        <Stat value={`★ ${xp}`} label={bestStreak >= 2 ? `${bestStreak} seguidas` : "Pontos"} />
+      </View>
+      <View style={styles.full}>
+        <ActionButton testID="training-done" label="Concluir" variant="primary" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+function Failed({ protocol, result, onRetry, onDone }: Omit<Props, "xp" | "bestStreak">) {
+  const p = usePalette();
+  const review = modulesToReview(protocol, result);
+  return (
+    <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
+      <View style={[styles.ring, { borderColor: p.danger, backgroundColor: p.dangerSurface }]}>
+        <Text style={[styles.ringValue, { color: p.danger }]}>{result.score}%</Text>
+        <Text style={[styles.statLabel, { color: p.text }]}>meta {result.threshold}%</Text>
+      </View>
+      <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
+        Quase lá!
+      </Text>
+      {review.length ? <Text style={[styles.sub, { color: p.muted }]}>Reveja: {review.join(", ")}.</Text> : null}
+      <View style={styles.full}>
+        <ActionButton testID="training-retry" label="Tentar de novo" variant="primary" onPress={onRetry} />
+        <ActionButton label="Fazer depois" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+/** Fim da formação: comemoração com o selo ou "quase lá" com a nota. */
+export function TrainingResult(props: Props) {
+  return props.result.passed ? <Passed {...props} /> : <Failed {...props} />;
+}
+
+const styles = StyleSheet.create({
+  center: { alignItems: "center", gap: spacing.md, paddingTop: spacing.lg },
+  hero: { fontSize: 30, fontWeight: "800", textAlign: "center", marginTop: spacing.sm },
+  sub: { fontSize: 17, textAlign: "center", lineHeight: 24 },
+  stats: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
+  stat: { flex: 1, borderWidth: 1, borderRadius: radius.lg, paddingVertical: spacing.md, alignItems: "center", gap: 2 },
+  statValue: { fontSize: 22, fontWeight: "800" },
+  statLabel: { fontSize: 13, fontWeight: "600" },
+  full: { alignSelf: "stretch", gap: spacing.sm, marginTop: spacing.sm },
+  ring: { width: 150, height: 150, borderRadius: 75, borderWidth: 6, alignItems: "center", justifyContent: "center" },
+  ringValue: { fontSize: 38, fontWeight: "800" },
+});

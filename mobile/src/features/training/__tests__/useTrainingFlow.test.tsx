@@ -17,9 +17,11 @@ afterEach(() => {
 });
 
 function fakeRepo(overrides: Partial<TrainingRepository> = {}): jest.Mocked<TrainingRepository> {
+  const key: Record<string, number> = { q1: 1, q2: 0, q3: 1 };
   return {
     load: jest.fn(async () => view),
     progress: jest.fn(async () => undefined),
+    check: jest.fn(async (_v: number, _m: string, q: string, option: number) => ({ correct: key[q] === option, answer: key[q] ?? 0 })),
     submit: jest.fn(async () => ({ passed: true, score: 100, threshold: 80, modules: [], alreadyCompleted: false, training: null })),
     ...overrides,
   } as jest.Mocked<TrainingRepository>;
@@ -39,49 +41,73 @@ async function mount(repo: TrainingRepository) {
   return { flow, run };
 }
 
-async function answerAll(run: (fn: (f: Flow) => unknown) => Promise<void>) {
+/** Responde uma pergunta: escolhe, verifica e espera a trava de toque. */
+async function answer(run: (fn: (f: Flow) => unknown) => Promise<void>, option: number) {
+  await run((f) => f.choose(option));
+  await run((f) => f.check());
+  await act(async () => void jest.advanceTimersByTime(500));
+}
+
+async function playAll(run: (fn: (f: Flow) => unknown) => Promise<void>) {
   await run((f) => f.start());
+  await run((f) => f.next()); // lição 1
+  await answer(run, 1); // q1 certa
   await run((f) => f.next());
+  await run((f) => f.next()); // lição 2
+  await answer(run, 0); // q2 certa
   await run((f) => f.next());
-  await run((f) => f.choose("q1", 1));
-  await run((f) => f.next());
-  await run((f) => f.next());
-  await run((f) => f.next());
-  await run((f) => f.choose("q2", 0));
-  await run((f) => f.choose("q3", 1));
+  await answer(run, 1); // q3 certa
 }
 
 describe("useTrainingFlow", () => {
-  it("registra início e módulos, envia as respostas e mostra o resultado", async () => {
+  it("corrige na hora, registra início e módulos, envia e mostra o resultado", async () => {
     const repo = fakeRepo();
     const { flow, run } = await mount(repo);
     expect(flow().protocol).toEqual(protocol);
-    await answerAll(run);
-    expect(flow().atSubmit).toBe(true);
-    expect(flow().canAdvance).toBe(true);
-    await run((f) => f.submit());
+    await playAll(run);
+    expect(flow().flow).toMatchObject({ xp: 30, bestStreak: 3 });
+    await run((f) => f.next());
     expect(repo.progress.mock.calls).toEqual([[2, undefined], [2, "acolher"], [2, "sigilo"]]);
+    expect(repo.check).toHaveBeenCalledWith(2, "acolher", "q1", 1);
     expect(repo.submit).toHaveBeenCalledWith(2, { acolher: { q1: 1 }, sigilo: { q2: 0, q3: 1 } });
     expect(flow().flow.phase).toBe("result");
     expect(flow().flow.result?.passed).toBe(true);
   });
 
-  it("não avança sem responder e não quebra se o registro de progresso falhar", async () => {
-    const repo = fakeRepo({ progress: jest.fn(async () => Promise.reject(new Error("offline"))) });
+  it("errou: mostra a certa, repete a pergunta e envia a primeira resposta", async () => {
+    const repo = fakeRepo();
+    const { flow, run } = await mount(repo);
+    await run((f) => f.start());
+    await run((f) => f.next());
+    await answer(run, 0);
+    expect(flow().flow.feedback).toEqual({ correct: false, answer: 1 });
+    await run((f) => f.next());
+    expect(flow().step).toMatchObject({ kind: "question", retry: true });
+    await answer(run, 1);
+    expect(flow().flow.answers.acolher).toEqual({ q1: 0 });
+  });
+
+  it("não segue sem verificar e não quebra se a correção ou o progresso falharem", async () => {
+    const repo = fakeRepo({
+      progress: jest.fn(async () => Promise.reject(new Error("offline"))),
+      check: jest.fn(async () => Promise.reject(new Error("offline"))),
+    });
     const { flow, run } = await mount(repo);
     await run((f) => f.start());
     await run((f) => f.next());
     await run((f) => f.next());
-    expect(flow().canAdvance).toBe(false);
+    expect(flow().flow.index).toBe(1);
+    await answer(run, 1);
+    expect(flow().flow.feedback).toEqual({ correct: null, answer: null });
     await run((f) => f.next());
-    expect(flow().flow).toMatchObject({ phase: "questions", moduleIndex: 0 });
+    expect(flow().flow.index).toBe(2);
   });
 
   it("protocolo mudou (409): recarrega e volta ao começo", async () => {
     const repo = fakeRepo({ submit: jest.fn(async () => Promise.reject(new ApiError(409, "versão mudou"))) });
     const { flow, run } = await mount(repo);
-    await answerAll(run);
-    await run((f) => f.submit());
+    await playAll(run);
+    await run((f) => f.next());
     expect(repo.load).toHaveBeenCalledTimes(2);
     expect(flow().flow.phase).toBe("overview");
     expect(flow().notice).toMatch(/atualizado/);
@@ -90,12 +116,12 @@ describe("useTrainingFlow", () => {
   it("outros erros mantêm as respostas e mostram a mensagem", async () => {
     const repo = fakeRepo({ submit: jest.fn(async () => Promise.reject(new ApiError(429, "Muitas tentativas. Aguarde um pouco."))) });
     const { flow, run } = await mount(repo);
-    await answerAll(run);
-    await run((f) => f.submit());
+    await playAll(run);
+    await run((f) => f.next());
     expect(flow().error).toBe("Muitas tentativas. Aguarde um pouco.");
     expect(flow().flow.answers.sigilo).toEqual({ q2: 0, q3: 1 });
     await run((f) => f.retry());
-    expect(flow().flow).toMatchObject({ phase: "intro", answers: {} });
+    expect(flow().flow).toMatchObject({ phase: "playing", index: 0, answers: {} });
   });
 
   it("mostra erro de carregamento", async () => {

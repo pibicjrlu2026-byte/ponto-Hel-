@@ -62,5 +62,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { fontSize: fontSize.button, fontWeight: "600", textAlign: "center" },
+  label: { fontSize: fontSize.button, fontWeight: "700", textAlign: "center", letterSpacing: 0.2 },
 });

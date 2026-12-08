@@ -21,6 +21,7 @@ import { ListPublicPoints } from "../modules/points/listPublicPoints.js";
 import { OsrmRouteProvider } from "../modules/route/infra/osrmRouteProvider.js";
 import { PlanWalkingRoute } from "../modules/route/planWalkingRoute.js";
 import { GetTrainingProtocol } from "../modules/training/getTrainingProtocol.js";
+import { CheckAnswer } from "../modules/training/checkAnswer.js";
 import { FirestorePartnerTrainingRepository } from "../modules/training/infra/firestorePartnerTrainingRepository.js";
 import { FirestoreProtocolRepository } from "../modules/training/infra/firestoreProtocolRepository.js";
 import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTrainingEventLog.js";
@@ -60,6 +61,7 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     getTraining: new GetTrainingProtocol(protocols, partners, trainingEvents, clock),
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
+    checkTrainingAnswer: new CheckAnswer(protocols, partners),
     publishProtocol: new PublishProtocolVersion(new FirestoreAdminDirectory(db), protocols, partners, trainingEvents, notifier, clock),
   };
 }

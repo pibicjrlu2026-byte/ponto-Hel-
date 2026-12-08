@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   me: { limit: 30, windowMs: MINUTE_MS },
   trainingSubmit: { limit: 10, windowMs: MINUTE_MS },
   trainingProgress: { limit: 30, windowMs: MINUTE_MS },
+  trainingCheck: { limit: 60, windowMs: MINUTE_MS },
   trainingPublish: { limit: 5, windowMs: MINUTE_MS },
 } satisfies Record<string, RateLimitPolicy>;
 

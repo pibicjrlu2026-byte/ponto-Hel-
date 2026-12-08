@@ -2,12 +2,12 @@ import { CODE_KEYS, CODE_MAX, disguiseCodeProblem, TOO_LONG_MESSAGE } from "./di
 
 /**
  * Máquina de estados para criar (ou trocar) o código do disfarce na própria
- * calculadora: [código atual] → digitar o novo e "=" → repetir e "=" → revisar e salvar.
+ * calculadora: [código atual] → digitar o novo e "=" → repetir e "=" → salva sozinho.
  */
-export type SetupStep = "current" | "create" | "confirm" | "review";
+export type SetupStep = "current" | "create" | "confirm" | "saving";
 export type SetupState = { step: SetupStep; entry: string; first: string; error: string | null };
 /** O que a tela precisa fazer depois da tecla (conferir o código atual é assíncrono). */
-export type SetupEffect = { type: "checkCurrent"; code: string } | null;
+export type SetupEffect = { type: "checkCurrent"; code: string } | { type: "save"; code: string } | null;
 
 const MS_PER_SECOND = 1000;
 
@@ -23,15 +23,15 @@ function submitEntry(state: SetupState): [SetupState, SetupEffect] {
       return [{ step: "confirm", first: state.entry, entry: "", error: null }, null];
     }
     case "confirm":
-      if (state.entry === state.first) return [{ ...state, step: "review", error: null }, null];
-      return [{ step: "create", first: "", entry: "", error: "Os dois códigos ficaram diferentes. Digite o novo código de novo." }, null];
-    case "review":
+      if (state.entry === state.first) return [{ ...state, step: "saving", error: null }, { type: "save", code: state.first }];
+      return [{ step: "create", first: "", entry: "", error: "Os códigos não batem. Crie de novo." }, null];
+    case "saving":
       return [state, null];
   }
 }
 
 export function setupKey(state: SetupState, key: string): [SetupState, SetupEffect] {
-  if (state.step === "review") return [state, null];
+  if (state.step === "saving") return [state, null];
   if (key === "C") return [{ ...state, entry: "", error: null }, null];
   if (CODE_KEYS.test(key)) {
     if (state.entry.length >= CODE_MAX) return [{ ...state, error: TOO_LONG_MESSAGE }, null];
@@ -47,4 +47,5 @@ export function currentChecked(state: SetupState, ok: boolean, waitMs: number): 
   return { ...state, entry: "", error };
 }
 
-export const redoSetup = (): SetupState => startSetup(false);
+/** Não deu para salvar: volta para criar, com a mensagem. */
+export const saveFailed = (): SetupState => ({ ...startSetup(false), error: "Não foi possível salvar. Tente de novo." });

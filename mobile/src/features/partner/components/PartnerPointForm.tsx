@@ -20,7 +20,7 @@ export function PartnerPointForm() {
 
   return (
     <Screen title={TITLE}>
-      {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>Cadastre os dados. A equipe confere antes de mostrar no mapa.</Body>}
+      {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
       {point ? <TrainingStatusCard /> : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />

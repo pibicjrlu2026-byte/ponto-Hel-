@@ -25,7 +25,7 @@ export function Body({ children, muted }: { children: ReactNode; muted?: boolean
 export function SectionTitle({ children }: { children: ReactNode }) {
   const palette = usePalette();
   return (
-    <Text accessibilityRole="header" style={[styles.section, { color: palette.text }]}>
+    <Text accessibilityRole="header" style={[styles.section, { color: palette.muted }]}>
       {children}
     </Text>
   );
@@ -60,18 +60,25 @@ export function Field({ label, ...props }: Omit<TextInputProps, "accessibilityLa
 export function Card({ children, highlighted = false }: { children: ReactNode; highlighted?: boolean }) {
   const palette = usePalette();
   return (
-    <View style={[styles.card, { backgroundColor: palette.surface, borderColor: highlighted ? palette.primary : palette.border }]}>{children}</View>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primary : palette.border },
+      ]}
+    >
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
-  title: { fontSize: fontSize.title, fontWeight: "700", marginBottom: spacing.xs },
-  section: { fontSize: 18, fontWeight: "600", marginTop: spacing.sm },
+  title: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3, marginBottom: spacing.xs },
+  section: { fontSize: 13, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", marginTop: spacing.md },
   body: { fontSize: fontSize.body, lineHeight: 23 },
   field: { gap: spacing.xs },
-  label: { fontSize: 15, fontWeight: "600" },
-  input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: fontSize.input },
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  label: { fontSize: 14, fontWeight: "700" },
+  input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, fontSize: fontSize.input },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
 });

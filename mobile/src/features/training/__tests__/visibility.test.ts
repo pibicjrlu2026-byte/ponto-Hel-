@@ -50,14 +50,14 @@ describe("textos da formação", () => {
 
   it("descreve cada situação do ponto", () => {
     const base = { visibleOnMap: false, dueAt: null, completed: null };
-    expect(statusCardText({ ...base, state: "nao_iniciada" }).title).toBe("Seu ponto ainda não aparece no mapa — conclua a formação básica");
+    expect(statusCardText({ ...base, state: "nao_iniciada" }).title).toBe("Faça a formação para aparecer no mapa");
     expect(
       statusCardText({ ...base, state: "em_dia", visibleOnMap: true, completed: { version: 1, completedAt: "2026-12-03T15:00:00.000Z", score: 90, dueAt: null } }),
-    ).toMatchObject({ tone: "ok", title: "Formação em dia · v1 · concluída em 03/12" });
+    ).toMatchObject({ tone: "ok", title: "Formação em dia · v1 · 03/12" });
     expect(statusCardText({ ...base, state: "atualizacao_pendente", dueAt: "2027-01-07T15:00:00.000Z" }).title).toBe(
-      "Atualização do protocolo: conclua até 07/01 para continuar no mapa",
+      "Nova versão do protocolo: conclua até 07/01",
     );
-    expect(statusCardText({ ...base, state: "vencida" }).title).toBe("Prazo vencido: seu ponto saiu do mapa até você concluir a nova versão");
+    expect(statusCardText({ ...base, state: "vencida" }).title).toBe("Prazo vencido: conclua para voltar ao mapa");
   });
 
   it("selo público", () => {
