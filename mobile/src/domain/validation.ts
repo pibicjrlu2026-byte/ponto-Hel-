@@ -45,10 +45,18 @@ export function isValidCnpj(value: string): boolean {
   return digit(12) === Number(cnpj[12]) && digit(13) === Number(cnpj[13]);
 }
 
-/** PIN do disfarce: 4 a 8 dígitos, sem sequências óbvias. */
-export function pinProblem(pin: string): string | null {
-  if (!/^\d{4,8}$/.test(pin)) return "O código precisa ter de 4 a 8 números.";
-  if (/^(\d)\1+$/.test(pin)) return "Não use o mesmo número repetido.";
-  if ("0123456789".includes(pin) || "9876543210".includes(pin)) return "Não use números em sequência.";
+export const CODE_MIN = 4;
+
+/**
+ * Código do disfarce: de 4 a 12 teclas da calculadora. Vale qualquer
+ * combinação, inclusive números repetidos ou em sequência e operadores
+ * (ex.: "1111", "1234", "12+12", "7×7÷7"). A proteção vem do hash com sal e da
+ * espera crescente depois de erros, não de regras que dificultam lembrar.
+ */
+export function disguiseCodeProblem(code: string): string | null {
+  if (code.length < CODE_MIN) return `Use pelo menos ${CODE_MIN} teclas.`;
+  if (code.length > 12) return "Use no máximo 12 teclas.";
+  if (!/^[0-9+\-×÷,]+$/.test(code)) return "Use só números, operadores (+ − × ÷) e vírgula.";
+  if (!/\d/.test(code)) return "Inclua pelo menos um número.";
   return null;
 }

@@ -12,8 +12,12 @@ CREATE TABLE public.profiles (
     avatar_url TEXT,
     trusted_contact_name TEXT,
     trusted_contact_phone TEXT,
+    disguise_code_hash TEXT, -- hash bcrypt do código do disfarce (issue #49)
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- O profile é criado pelo banco junto com a conta (issue #49).
+-- Definição completa em migrations/20261208000000_profile_trigger_disguise.sql.
 
 -- Tabela: companies
 CREATE TABLE public.companies (

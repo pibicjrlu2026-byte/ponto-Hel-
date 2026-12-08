@@ -5,7 +5,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/ui/components/ActionButton";
 import { AlertButton } from "@/ui/components/AlertButton";
 import { EmergencyButton } from "@/ui/components/EmergencyButton";
+import { GuidanceCard } from "@/ui/components/GuidanceCard";
 import { NearestPointCard } from "@/ui/components/NearestPointCard";
+import { useGuidance } from "@/ui/hooks/useGuidance";
 import { useSafePoints } from "@/ui/hooks/useSafePoints";
 import { useUserLocation } from "@/ui/hooks/useUserLocation";
 import { findNearest } from "@/domain/geo";
@@ -28,6 +30,8 @@ export default function MapScreen() {
   }, [location.state, points.state]);
 
   const me = location.state.status === "ready" ? location.state.coords : null;
+  const guidance = useGuidance(me);
+  const guiding = guidance.state.status !== "idle";
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -36,23 +40,35 @@ export default function MapScreen() {
         points={points.state.status === "ready" ? points.state.points : []}
         nearest={nearest?.item ?? null}
         padding={MAP_PADDING}
+        route={guidance.state.status === "active" ? guidance.state.route.path : null}
+        follow={guidance.state.status === "active" && !guidance.state.progress.arrived}
       />
 
       <SafeAreaView edges={["top"]} style={styles.top} pointerEvents="box-none">
-        <Pressable
+        {guiding ? null : <Pressable
           accessibilityRole="button"
           accessibilityLabel={user ? "Minha conta" : "Entrar"}
           onPress={() => router.push(user ? "/conta" : "/entrar")}
           style={[styles.chip, { backgroundColor: palette.background, borderColor: palette.border }]}
         >
           <Text style={[styles.chipText, { color: palette.text }]}>{user ? "Minha conta" : "Entrar"}</Text>
-        </Pressable>
+        </Pressable>}
       </SafeAreaView>
 
       <SafeAreaView edges={["bottom"]} style={styles.panel} pointerEvents="box-none">
         <View style={[styles.sheet, { backgroundColor: palette.background }]}>
-          <StatusMessage location={location} points={points} />
-          {nearest ? <NearestPointCard point={nearest.item} distance={nearest.distance} /> : null}
+          {guidance.state.status !== "idle" ? (
+            <GuidanceCard
+              guidance={guidance.state}
+              onStop={guidance.stop}
+              onRetry={() => guidance.state.status !== "idle" && guidance.start(guidance.state.to)}
+            />
+          ) : (
+            <>
+              <StatusMessage location={location} points={points} />
+              {nearest ? <NearestPointCard point={nearest.item} distance={nearest.distance} onGuide={() => guidance.start(nearest.item)} /> : null}
+            </>
+          )}
           <AlertButton
             nearestPointId={nearest?.item.id ?? null}
             coords={location.state.status === "ready" ? location.state.coords : null}

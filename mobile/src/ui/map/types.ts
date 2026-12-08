@@ -11,6 +11,10 @@ export type MapCanvasProps = {
   nearest: SafePoint | null;
   /** Espaço ocupado pelos painéis sobre o mapa, para o enquadramento. */
   padding: { top: number; right: number; bottom: number; left: number };
+  /** Caminho pelas ruas no modo GPS; sem ele, linha reta até o ponto mais próximo. */
+  route?: readonly Coordinates[] | null;
+  /** Modo GPS: o mapa acompanha a pessoa de perto. */
+  follow?: boolean;
 };
 
 /** Parte alta de Maceió, usada até a localização chegar. */

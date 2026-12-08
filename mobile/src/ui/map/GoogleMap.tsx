@@ -8,7 +8,7 @@ import { INITIAL_CENTER, type MapCanvasProps } from "./types";
 import { DARK_GOOGLE_STYLE } from "./googleDarkStyle";
 
 /** Google Maps (react-native-maps). Usado quando o build tem GOOGLE_MAPS_ANDROID_KEY. */
-export function GoogleMap({ me, points, nearest, padding }: MapCanvasProps) {
+export function GoogleMap({ me, points, nearest, padding, route: path, follow = false }: MapCanvasProps) {
   const palette = usePalette();
   const dark = useIsDark();
   const map = useRef<MapView>(null);
@@ -16,6 +16,11 @@ export function GoogleMap({ me, points, nearest, padding }: MapCanvasProps) {
 
   useEffect(() => {
     if (!me) return;
+    if (follow) {
+      framed.current = null;
+      map.current?.animateCamera({ center: me, zoom: 17 }, { duration: 500 });
+      return;
+    }
     const key = nextFrameKey(framed.current, nearest?.id ?? null);
     if (!key) return;
     framed.current = key;
@@ -24,10 +29,13 @@ export function GoogleMap({ me, points, nearest, padding }: MapCanvasProps) {
       return;
     }
     map.current?.fitToCoordinates([me, nearest], { edgePadding: padding, animated: true });
-  }, [me, nearest, padding]);
+  }, [me, nearest, padding, follow]);
+
+  const line = path?.length ? [...path] : me && nearest ? [me, nearest] : [];
 
   return (
     <MapView
+      mapPadding={follow ? padding : undefined}
       ref={map}
       provider={PROVIDER_GOOGLE}
       style={StyleSheet.absoluteFill}
@@ -36,10 +44,10 @@ export function GoogleMap({ me, points, nearest, padding }: MapCanvasProps) {
       toolbarEnabled={false}
       accessibilityLabel="Mapa dos pontos de acolhimento"
     >
-      {me && nearest ? (
+      {line.length > 1 ? (
         <>
-          <Polyline coordinates={[me, nearest]} strokeColor={palette.background} strokeWidth={8} lineCap="round" />
-          <Polyline coordinates={[me, nearest]} strokeColor={palette.primary} strokeWidth={5} lineCap="round" />
+          <Polyline coordinates={line} strokeColor={palette.background} strokeWidth={8} lineCap="round" />
+          <Polyline coordinates={line} strokeColor={palette.primary} strokeWidth={5} lineCap="round" />
         </>
       ) : null}
       {points.map((p) => (

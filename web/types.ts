@@ -1,6 +1,7 @@
 
 export interface PartnerCompany {
-    id: string | number;
+    /** UUID do perfil da empresa (sempre string; antes misturava número e texto). */
+    id: string;
     name: string;
     address: string;
     lat: number;
@@ -26,7 +27,7 @@ export interface User {
     id: string;
     name: string;
     email: string;
-    passwordHash: string;
+    // A senha fica só no Supabase Auth; o app nunca guarda hash de senha (issue #50).
     isVerified: boolean;
     status: 'pending' | 'liberado' | 'bloqueado';
     avatarUrl?: string;
@@ -45,5 +46,17 @@ export interface AuthUser {
     avatarUrl?: string;
     trustedContactName?: string;
     trustedContactPhone?: string;
-    companyDetails?: any;
+    companyDetails?: CompanyDetails;
+}
+
+/** Dados da empresa parceira (tabela public.companies + nome do perfil). */
+export interface CompanyDetails {
+    name: string;
+    cnpj?: string;
+    activity?: string;
+    phone?: string;
+    address?: string;
+    lat?: number;
+    lng?: number;
+    safeWord?: string;
 }
