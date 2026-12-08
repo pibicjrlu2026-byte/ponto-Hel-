@@ -1,6 +1,8 @@
-# Tour de usabilidade gravado no emulador pelo workflow "App Android (APK de teste)".
+# Tour 360 de usabilidade gravado no emulador pelo workflow "App Android (APK de teste)".
 # Conta a história na ordem: o estabelecimento faz a formação básica, o ponto aparece no mapa
 # com o selo e a usuária o encontra (rota, pedido de ajuda só até a confirmação, conta e disfarce).
+# Passa por todas as telas: tour, formação e emblemas, código de segurança, equipe, alertas,
+# mapa, avaliação, rota, alerta, contatos, emergência, sobre, coleta, 404 e disfarce.
 # Variáveis: PARTNER_CPF/PARTNER_SENHA (secrets DEMO_PARTNER_CPF/DEMO_PARTNER_PASSWORD) e
 # CPF/SENHA (DEMO_CPF/DEMO_PASSWORD). As respostas seguem o protocolo v1 do backend
 # (backend/src/modules/training/content/protocolo-v1.ts).
@@ -337,7 +339,37 @@ appId: io.github.pibicjrlu2026byte.pontohelo
           commands:
             - tapOn: "Fazer depois"
 
-# 3. Sai da conta do estabelecimento (Meu estabelecimento → Minha conta → Sair)
+# 3. Meu estabelecimento: código de segurança que muda sozinho e equipe do ponto
+- scrollUntilVisible:
+    element: "Código de segurança"
+    timeout: 10000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10a-codigo-de-seguranca
+- scrollUntilVisible:
+    element:
+      id: "team-invite"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 10b-equipe-do-ponto
+
+# 3b. Alertas recebidos pelo ponto (só vibração, sem o nome dela)
+- back
+- scrollUntilVisible:
+    element:
+      id: "menu-alertas"
+    timeout: 10000
+- tapOn:
+    id: "menu-alertas"
+- extendedWaitUntil:
+    visible: "Alertas recebidos"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10c-alertas-recebidos
+
+# 3c. Sai da conta do estabelecimento (Minha conta → Sair)
 - back
 - scrollUntilVisible:
     element:
@@ -531,7 +563,83 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       id: "logout"
     timeout: 20000
 - takeScreenshot: 19-minha-conta
+
+# 8b. Contatos de confiança e equipe de um ponto (funcionária que entra pelo convite)
+- scrollUntilVisible:
+    element:
+      id: "menu-contatos"
+    timeout: 10000
+- tapOn:
+    id: "menu-contatos"
+- extendedWaitUntil:
+    visible: "Contatos de confiança"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19a-contatos-de-confianca
 - back
+- scrollUntilVisible:
+    element:
+      id: "menu-equipe"
+    timeout: 10000
+- tapOn:
+    id: "menu-equipe"
+- extendedWaitUntil:
+    visible: "Equipe de um ponto"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19b-equipe-de-um-ponto
+- back
+- back
+
+# 8c. Emergência: pede confirmação antes de abrir o discador (nada é discado)
+- scrollUntilVisible:
+    element:
+      id: "emergency-button"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "emergency-button"
+    commands:
+      - tapOn:
+          id: "emergency-button"
+      - extendedWaitUntil:
+          visible: "Ligar para o 190?"
+          timeout: 10000
+      - takeScreenshot: 19c-emergencia-190
+      - tapOn: "Cancelar"
+
+# 8d. Sobre e transparência, coleta em campo e tela não encontrada (links do app)
+- openLink: pontohelo:///sobre
+- extendedWaitUntil:
+    visible: "Sobre e transparência"
+    timeout: 20000
+    optional: true
+- takeScreenshot: 19d-sobre-e-transparencia
+- openLink: pontohelo:///coleta
+- extendedWaitUntil:
+    visible: "Coleta em campo"
+    timeout: 20000
+    optional: true
+- takeScreenshot: 19e-coleta-em-campo
+- openLink: pontohelo:///pagina-que-nao-existe
+- extendedWaitUntil:
+    visible:
+      id: "not-found-home"
+    timeout: 20000
+    optional: true
+- takeScreenshot: 19f-tela-nao-encontrada
+- tapOn:
+    id: "not-found-home"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "account-chip"
+    timeout: 20000
+    optional: true
 
 # 9. Ao sair do app, ele volta disfarçado de calculadora
 - pressKey: Home
