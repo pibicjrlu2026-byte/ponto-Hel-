@@ -18,7 +18,10 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `GET /api/training` | sim | Protocolo de formação atual (sem gabarito) e a situação do ponto de quem pede. |
 | `POST /api/training/progress` | sim | Registra o início (`{ version }`) ou um módulo concluído (`{ version, moduleId }`). |
 | `POST /api/training/submit` | sim | Envia as respostas `{ version, answers: { módulo: { pergunta: índice } } }`. Aprovação a partir de 80%. |
+| `POST /api/training/check` | sim | Corrige uma pergunta na hora `{ version, moduleId, questionId, option }` → `{ correct, answer }` (formação em formato de jogo). |
 | `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos por push. |
+
+**Limite de funções:** o plano Hobby da Vercel aceita até 12 funções por deploy. Rotas parecidas ficam na mesma função e o `vercel.json` reescreve a URL (ex.: `/api/training/{progress,submit,check}` → `/api/training?action=`). Um teste falha se `api/` passar de 12 arquivos.
 
 "Login" = cabeçalho `Authorization: Bearer <ID token do Firebase>`. Erros seguem `application/problem+json` (RFC 9457); excesso de pedidos responde `429` com `Retry-After`.
 

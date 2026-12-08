@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" }],
+  "rewrites": [
+    { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
+    { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",
