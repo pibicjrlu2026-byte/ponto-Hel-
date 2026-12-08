@@ -2,7 +2,7 @@ import { boundsFor, nextFrameKey } from "../domain/framing";
 import { lineToDraw } from "../components/types";
 
 const me = { latitude: -9.56, longitude: -35.78 };
-const point = { id: "loja", name: "Loja", activity: null, address: null, hours: null, phone: null, latitude: -9.55, longitude: -35.77 };
+const point = { id: "loja", name: "Loja", activity: null, address: null, hours: null, phone: null, training: null, latitude: -9.55, longitude: -35.77 };
 
 describe("enquadramento do mapa", () => {
   it("calcula o retângulo da pessoa e do ponto", () => {

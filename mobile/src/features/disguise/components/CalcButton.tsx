@@ -1,12 +1,13 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { calculatorPalette as c, MIN_TOUCH } from "@/shared/ui/theme";
 
-type Props = { label: string; onPress: () => void; highlighted?: boolean; disabled?: boolean };
+type Props = { label: string; onPress: () => void; highlighted?: boolean; disabled?: boolean; testID?: string };
 
 /** Botão no visual da calculadora, para as telas do código do disfarce. */
-export function CalcButton({ label, onPress, highlighted = false, disabled = false }: Props) {
+export function CalcButton({ label, onPress, highlighted = false, disabled = false, testID }: Props) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}

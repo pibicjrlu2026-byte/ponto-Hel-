@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import type { SafePoint } from "@/features/points/domain/types";
+import { TrainingBadge } from "@/features/training/components/TrainingBadge";
+import { publicBadgeText } from "@/features/training/domain/statusText";
 import { formatDistance } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
@@ -32,8 +34,10 @@ export function NearestPointCard({ point, distance, onGuide, onReview }: Props) 
     <View style={styles.card}>
       <Text style={[styles.overline, { color: palette.muted }]}>Ponto mais próximo · {formatDistance(distance)}</Text>
       <Text style={[styles.title, { color: palette.text }]}>{point.name}</Text>
-      <ActionButton label="Me leve até lá" variant="primary" accessibilityHint="Mostra a rota a pé no mapa e guia até o ponto" onPress={onGuide} />
+      {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
+      <ActionButton testID="guide-start" label="Me leve até lá" variant="primary" accessibilityHint="Mostra a rota a pé no mapa e guia até o ponto" onPress={onGuide} />
       <ActionButton
+        testID="point-details"
         label={expanded ? "Esconder detalhes" : "Detalhes do ponto"}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((e) => !e)}

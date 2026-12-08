@@ -14,7 +14,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela. O código é criado na própria calculadora, com 4 a 12 teclas: vale número repetido, em sequência e conta (ex.: `1111`, `12+12`, `7×7`). Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
 - **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
-- **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra.
+- **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, em Meu estabelecimento > Formação). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
 - Exclusão da conta pela própria pessoa.
 - Sessão guardada no armazenamento seguro do aparelho.
 
@@ -112,6 +112,7 @@ src/features/
   contacts/        contatos de confiança por convite
   reviews/         avaliação de um ponto
   partner/         cadastro do estabelecimento
+  training/        formação básica dos pontos: situação, passo a passo, selo e regra de visibilidade no mapa
   admin/           aprovação de estabelecimentos
   notifications/   registro do aparelho para push
   about/           Sobre e transparência
@@ -137,5 +138,7 @@ Cores, espaçamentos e tamanhos ficam em `src/shared/ui/theme.ts`; os componente
 2. Se a API não responder, o app grava direto no Firestore (as regras continuam valendo).
 3. Depois do alerta, o trajeto é compartilhado por 30 minutos com o app aberto, em lotes (`POST /api/locations`).
 4. O push só funciona no APK gerado com o `google-services.json` (secret `GOOGLE_SERVICES_JSON` no GitHub).
+
+O roteiro `maestro/demo.yaml` grava o tour de usabilidade usado nas capturas e no vídeo (variáveis `CPF`, `SENHA`, `PARTNER_CPF` e `PARTNER_SENHA`).
 
 Cobertura de testes: `npm run test:coverage` (o número aparece também no resumo do workflow).

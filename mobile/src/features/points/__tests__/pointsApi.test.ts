@@ -16,9 +16,9 @@ const reply = (status: number, body: unknown) => jest.fn().mockResolvedValue({ o
 
 describe("pontos pela API", () => {
   it("converte os pontos para o formato do app", async () => {
-    global.fetch = reply(200, { points: [{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", lat: -9.5, lng: -35.7 }] });
+    global.fetch = reply(200, { points: [{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", lat: -9.5, lng: -35.7, training: { version: 1, completedAt: "2026-12-01T12:00:00.000Z", status: "em_dia" } }] });
     await expect(fetchPointsFromApi()).resolves.toEqual([
-      { id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", latitude: -9.5, longitude: -35.7 },
+      { id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", latitude: -9.5, longitude: -35.7, training: { version: 1, completedAt: "2026-12-01T12:00:00.000Z", status: "em_dia" } },
     ]);
   });
   it("cai para o Firestore quando a API falha", async () => {

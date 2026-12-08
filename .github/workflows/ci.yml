@@ -2,6 +2,11 @@ name: CI e APK
 
 on:
   workflow_dispatch:
+    inputs:
+      gravar:
+        description: "Gravar prints e vídeo do README no emulador"
+        type: boolean
+        default: false
   pull_request:
     paths: ["mobile/**", "backend/**", "database/**", ".github/**"]
   push:
@@ -315,6 +320,61 @@ jobs:
             echo "- Desta execução: artefato **ponto-helo-apk** (por 14 dias)."
             echo "- Última build da main: https://github.com/${{ github.repository }}/releases/download/apk-latest/ponto-helo.apk"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  demo:
+    name: Gravar prints e vídeo no emulador
+    needs: apk
+    if: github.event_name == 'workflow_dispatch' && inputs.gravar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ponto-helo-apk
+          path: apk
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Liberar KVM para o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar o Maestro (versão fixa, conferida pelo SHA-256 publicado)
+        env:
+          MAESTRO_VERSION: cli-2.13.0
+        run: |
+          base="https://github.com/mobile-dev-inc/maestro/releases/download/$MAESTRO_VERSION"
+          curl -fsSLO "$base/maestro.zip" && curl -fsSLO "$base/checksums_sha256.txt"
+          grep ' maestro.zip$' checksums_sha256.txt | sha256sum -c -
+          unzip -q maestro.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - name: Rodar o roteiro no emulador
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          CPF: ${{ secrets.DEMO_CPF }}
+          SENHA: ${{ secrets.DEMO_PASSWORD }}
+          PARTNER_CPF: ${{ secrets.DEMO_PARTNER_CPF }}
+          PARTNER_SENHA: ${{ secrets.DEMO_PARTNER_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apk/ponto-helo.apk
+            mkdir -p demo-output && cd demo-output && maestro test --test-output-dir=. -e CPF="$CPF" -e SENHA="$SENHA" -e PARTNER_CPF="$PARTNER_CPF" -e PARTNER_SENHA="$PARTNER_SENHA" ../mobile/maestro/demo.yaml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ponto-helo-demo
+          path: |
+            demo-output/**
+            ~/.maestro/tests/**
+          retention-days: 14
 
   release:
     name: Publicar APK nas Releases

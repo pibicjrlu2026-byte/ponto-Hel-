@@ -10,6 +10,7 @@ export function HelpButton({ nearestPointId, coords }: Props) {
   if (!available) return null;
   return (
     <ActionButton
+      testID="help-button"
       label="Avisar ponto e contatos"
       busyLabel="Enviando alerta…"
       busy={sending}

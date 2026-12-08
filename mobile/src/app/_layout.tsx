@@ -3,6 +3,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
 import { DisguiseGate } from "@/features/disguise/components/DisguiseGate";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
+import { NotificationRouter } from "@/features/notifications/components/NotificationRouter";
 import { registerForPush } from "@/features/notifications/data/push";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
 
@@ -28,6 +29,7 @@ export default function RootLayout() {
             <Stack screenOptions={{ headerShown: true, headerTitle: "", headerBackTitle: "Voltar" }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
             </Stack>
+            <NotificationRouter />
           </AuthProvider>
         </ThemeProvider>
       </DisguiseGate>
