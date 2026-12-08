@@ -1,0 +1,52 @@
+import { useState } from "react";
+import { Linking, StyleSheet, Text, View } from "react-native";
+import type { SafePoint } from "@/features/points/domain/types";
+import { formatDistance } from "@/shared/geo/geo";
+import { ActionButton } from "@/shared/ui/ActionButton";
+import { spacing, usePalette } from "@/shared/ui/theme";
+
+type Props = { point: SafePoint; distance: number; onGuide: () => void; onReview?: () => void };
+
+const dialable = (phone: string) => phone.replace(/[^\d+]/g, "");
+
+function PointDetails({ point, onReview }: Pick<Props, "point" | "onReview">) {
+  const palette = usePalette();
+  const muted = [styles.body, { color: palette.muted }];
+  return (
+    <View style={styles.details}>
+      {point.address ? <Text style={muted}>{point.address}</Text> : null}
+      {point.hours ? <Text style={muted}>Horário: {point.hours}</Text> : null}
+      {point.phone ? (
+        <ActionButton label={`Ligar para o ponto: ${point.phone}`} onPress={() => void Linking.openURL(`tel:${dialable(point.phone!)}`).catch(() => undefined)} />
+      ) : null}
+      {onReview ? <ActionButton label="Avaliar este ponto" onPress={onReview} /> : null}
+    </View>
+  );
+}
+
+/** Só o essencial à vista (nome, distância, "Me leve até lá"); o resto fica em "Detalhes" (issue #54). */
+export function NearestPointCard({ point, distance, onGuide, onReview }: Props) {
+  const palette = usePalette();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={styles.card}>
+      <Text style={[styles.overline, { color: palette.muted }]}>Ponto mais próximo · {formatDistance(distance)}</Text>
+      <Text style={[styles.title, { color: palette.text }]}>{point.name}</Text>
+      <ActionButton label="Me leve até lá" variant="primary" accessibilityHint="Mostra a rota a pé no mapa e guia até o ponto" onPress={onGuide} />
+      <ActionButton
+        label={expanded ? "Esconder detalhes" : "Detalhes do ponto"}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((e) => !e)}
+      />
+      {expanded ? <PointDetails point={point} onReview={onReview} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: spacing.sm },
+  details: { gap: spacing.sm },
+  overline: { fontSize: 14 },
+  title: { fontSize: 20, fontWeight: "700" },
+  body: { fontSize: 16, lineHeight: 22 },
+});

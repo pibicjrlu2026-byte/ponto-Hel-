@@ -1,7 +1,9 @@
-10035	IGNORE	(Strict-Transport-Security) O scan roda em http local; em produção a Vercel serve só HTTPS com HSTS.
+10035	IGNORE	(Strict-Transport-Security) O vercel.json envia HSTS, mas o navegador só o considera em HTTPS e o scan roda em http local.
 10098	IGNORE	(Cross-Domain Misconfiguration) API pública lida pelo app; CORS * é intencional e não há cookies nem sessão por cookie.
 10049	IGNORE	(Non-Storable Content) Respostas JSON com no-store são intencionais (dados pessoais nunca vão para cache).
 10021	FAIL	(X-Content-Type-Options) Precisa existir em todas as respostas (vercel.json).
 90022	FAIL	(Application Error Disclosure) Erros não podem expor detalhes internos.
 10023	FAIL	(Information Disclosure - Debug Error Messages)
 10037	FAIL	(Server Leaks Information via X-Powered-By)
+10038	FAIL	(Content Security Policy Header Not Set) A API responde só JSON: default-src 'none' (vercel.json).
+10063	FAIL	(Permissions Policy Header Not Set) Geolocalização, câmera e microfone desligados na API.

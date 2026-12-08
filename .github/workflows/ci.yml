@@ -3,10 +3,10 @@ name: CI e APK
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["mobile/**", "backend/**", ".github/**"]
+    paths: ["mobile/**", "backend/**", "database/**", ".github/**"]
   push:
     branches: [main]
-    paths: ["mobile/**", "backend/**", ".github/**"]
+    paths: ["mobile/**", "backend/**", "database/**", ".github/**"]
     tags: ["v*"]
 
 permissions:
@@ -25,6 +25,7 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
+      database: ${{ steps.filter.outputs.database }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
@@ -33,6 +34,9 @@ jobs:
           filters: |
             mobile:
               - "mobile/**"
+              - ".github/workflows/ci.yml"
+            database:
+              - "database/**"
               - ".github/workflows/ci.yml"
 
   mobile:
@@ -54,6 +58,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      - name: Dependências sem vulnerabilidade alta
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run test:rules
@@ -80,6 +86,8 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Dependências sem vulnerabilidade alta
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run coverage
       - name: Cobertura no resumo do job
@@ -89,6 +97,49 @@ jobs:
           name: cobertura-api
           path: badges/coverage-api.json
           retention-days: 14
+
+  secrets:
+    name: Segurança — segredos no código e no histórico
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner --exit-code 1
+
+  database:
+    name: Banco — esquema PostgreSQL
+    needs: changes
+    if: needs.changes.outputs.database == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: PostgreSQL 18 com PostGIS e pgvector
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-18 postgresql-18-postgis-3 postgresql-18-pgvector
+          sudo pg_ctlcluster 18 main start
+          echo "PGPORT=$(pg_lsclusters -h | awk '$1 == "18" { print $3 }')" >> "$GITHUB_ENV"
+      - name: Aplica o esquema numa transação
+        run: |
+          # O usuário postgres não lê o workspace do runner.
+          cp -r database/esquema /tmp/esquema && chmod -R a+rX /tmp/esquema
+          sudo -u postgres createdb -p "$PGPORT" ponto_helo
+          cd /tmp/esquema && sudo -u postgres psql -p "$PGPORT" -d ponto_helo -v ON_ERROR_STOP=1 -1 -q -f aplicar.sql
+      - name: Testes do banco
+        run: |
+          cp -r database/testes /tmp/testes && chmod -R a+rX /tmp/testes
+          for f in /tmp/testes/*.sql; do
+            echo "::group::$(basename "$f")"
+            sudo -u postgres psql -p "$PGPORT" -d ponto_helo -v ON_ERROR_STOP=1 -q -f "$f"
+            echo "::endgroup::"
+          done
 
   zap:
     name: Segurança — OWASP ZAP na API

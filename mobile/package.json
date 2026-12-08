@@ -30,6 +30,7 @@
     "firebase-tools": "^15.38.1",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
+    "test-renderer": "1.3.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -60,5 +61,8 @@
       "json-summary",
       "lcov"
     ]
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }

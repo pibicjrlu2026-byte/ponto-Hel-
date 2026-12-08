@@ -1,0 +1,67 @@
+import { useEffect, useRef } from "react";
+import { StyleSheet } from "react-native";
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
+import { useIsDark, usePalette } from "@/shared/ui/theme";
+import { nextFrameKey } from "../domain/framing";
+import { DARK_GOOGLE_STYLE } from "./googleDarkStyle";
+import { MeDot, PointPin } from "./pins";
+import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
+
+const INITIAL_DELTA = 0.06;
+
+/** Google Maps (react-native-maps). Usado quando o build tem GOOGLE_MAPS_ANDROID_KEY. */
+export function GoogleMap({ me, points, nearest, padding, route, follow = false }: MapCanvasProps) {
+  const palette = usePalette();
+  const dark = useIsDark();
+  const reduceMotion = useReduceMotion();
+  const map = useRef<MapView>(null);
+  const framed = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!me) return;
+    const duration = (ms: number) => (reduceMotion ? 0 : ms);
+    if (follow) {
+      framed.current = null;
+      map.current?.animateCamera({ center: me, zoom: ZOOM.following }, { duration: duration(CAMERA_MS.follow) });
+      return;
+    }
+    const key = nextFrameKey(framed.current, nearest?.id ?? null);
+    if (!key) return;
+    framed.current = key;
+    if (nearest) map.current?.fitToCoordinates([me, nearest], { edgePadding: padding, animated: !reduceMotion });
+    else map.current?.animateCamera({ center: me, zoom: ZOOM.person }, { duration: duration(CAMERA_MS.frame) });
+  }, [me, nearest, padding, follow, reduceMotion]);
+
+  const line = lineToDraw({ me, nearest, route });
+
+  return (
+    <MapView
+      mapPadding={follow ? padding : undefined}
+      ref={map}
+      provider={PROVIDER_GOOGLE}
+      style={StyleSheet.absoluteFill}
+      initialRegion={{ ...INITIAL_CENTER, latitudeDelta: INITIAL_DELTA, longitudeDelta: INITIAL_DELTA }}
+      customMapStyle={dark ? DARK_GOOGLE_STYLE : []}
+      toolbarEnabled={false}
+      accessibilityLabel="Mapa dos pontos de acolhimento"
+    >
+      {line.length > 1 ? (
+        <>
+          <Polyline coordinates={line} strokeColor={palette.background} strokeWidth={ROUTE_LINE.outline} lineCap="round" />
+          <Polyline coordinates={line} strokeColor={palette.primary} strokeWidth={ROUTE_LINE.line} lineCap="round" />
+        </>
+      ) : null}
+      {points.map((p) => (
+        <Marker key={p.id} coordinate={p} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
+          <PointPin name={p.name} />
+        </Marker>
+      ))}
+      {me && (
+        <Marker coordinate={me} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+          <MeDot />
+        </Marker>
+      )}
+    </MapView>
+  );
+}
