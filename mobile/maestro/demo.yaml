@@ -16,6 +16,10 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       # Liberado de saída: com o push ligado, o app pede a permissão logo após o login.
       notifications: allow
 - startRecording: ponto-helo-demo
+# No emulador do CI o launcher do Android às vezes trava e mostra "não responde" por cima do app.
+- tapOn:
+    text: "Wait"
+    optional: true
 
 # 1. Primeiro acesso: criar o código do disfarce na própria calculadora
 - extendedWaitUntil:
