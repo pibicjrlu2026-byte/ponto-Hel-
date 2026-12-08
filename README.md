@@ -118,7 +118,7 @@ Validar um MVP que identifique, credencie e conecte comércios locais numa rede 
 | Jonathan A. S. | Não definido |
 | Klarissy Bianca L. S. | Não definido |
 | Maria Yara S. A. | Não definido |
-| Nicole Gabrielly R. M. (Mike) | Não definido |
+| Mike | Não definido |
 | Samara Dany A. S. | Não definido |
 | Yasmin Esther F. L. | Não definido |
 
