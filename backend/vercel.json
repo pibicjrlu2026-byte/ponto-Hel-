@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }],
   "rewrites": [
     { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
     { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" }

@@ -20,6 +20,8 @@ import { RestPointsReader } from "../modules/points/infra/restPointsReader.js";
 import { ListPublicPoints } from "../modules/points/listPublicPoints.js";
 import { OsrmRouteProvider } from "../modules/route/infra/osrmRouteProvider.js";
 import { PlanWalkingRoute } from "../modules/route/planWalkingRoute.js";
+import { ApplyRetention } from "../modules/retention/applyRetention.js";
+import { FirestoreRetentionStore } from "../modules/retention/infra/firestoreRetentionStore.js";
 import { GetTrainingProtocol } from "../modules/training/getTrainingProtocol.js";
 import { CheckAnswer } from "../modules/training/checkAnswer.js";
 import { FirestorePartnerTrainingRepository } from "../modules/training/infra/firestorePartnerTrainingRepository.js";
@@ -63,6 +65,7 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
     publishProtocol: new PublishProtocolVersion(new FirestoreAdminDirectory(db), protocols, partners, trainingEvents, notifier, clock),
+    applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
   };
 }
 
