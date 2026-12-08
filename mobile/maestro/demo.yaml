@@ -418,6 +418,39 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       - tapOn:
           id: "point-details"
       - takeScreenshot: 15-detalhes-do-ponto
+      # Avaliação do ponto (nota e comentário; só a equipe vê)
+      - runFlow:
+          when:
+            visible:
+              id: "review-open"
+          commands:
+            - tapOn:
+                id: "review-open"
+            - extendedWaitUntil:
+                visible:
+                  id: "review-star-5"
+                timeout: 15000
+            - takeScreenshot: 15a-avaliar-ponto
+            - tapOn:
+                id: "review-star-5"
+            - tapOn:
+                id: "review-comment"
+            - inputText: "Fui bem acolhida e me senti segura."
+            - hideKeyboard
+            - takeScreenshot: 15b-avaliacao-preenchida
+            - tapOn:
+                id: "review-save"
+            - extendedWaitUntil:
+                visible:
+                  id: "review-saved"
+                timeout: 20000
+            - takeScreenshot: 15c-avaliacao-enviada
+            - tapOn:
+                id: "review-back"
+            - extendedWaitUntil:
+                visible:
+                  id: "account-chip"
+                timeout: 20000
       - scrollUntilVisible:
           element:
             id: "point-details"
