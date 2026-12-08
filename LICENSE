@@ -1,0 +1,29 @@
+Copyright (c) 2026 Equipe Ponto Helô — Programa de Iniciação Científica Júnior
+(PIBIC Jr), com fomento da Fundação de Amparo à Pesquisa do Estado de Alagoas
+(FAPEAL). Todos os direitos reservados.
+
+Este repositório é público apenas para fins de transparência, avaliação
+acadêmica e acompanhamento do projeto. Nenhuma licença de uso é concedida.
+
+Sem autorização prévia e por escrito da equipe do projeto, é proibido:
+
+  1. copiar, reproduzir ou redistribuir o código-fonte, no todo ou em parte;
+  2. modificar ou criar obras derivadas a partir dele;
+  3. publicar, sublicenciar, vender ou usar comercialmente o software,
+     inclusive o aplicativo Android gerado a partir dele;
+  4. usar o nome "Ponto Helô", o selo "Ponto de Acolhimento" ou a identidade
+     visual do projeto.
+
+É permitido ler o código e citá-lo em trabalhos acadêmicos, com a devida
+referência ao projeto.
+
+Bibliotecas de terceiros usadas pelo projeto continuam sob as suas próprias
+licenças, listadas nos arquivos package.json de cada pasta.
+
+O SOFTWARE É FORNECIDO "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIA DE QUALQUER
+TIPO. ELE AINDA É UM PROTÓTIPO E NÃO DEVE SER USADO EM SITUAÇÕES REAIS DE
+EMERGÊNCIA; EM PERIGO, LIGUE 190.
+
+Pedidos de autorização: abra uma issue em
+https://github.com/pibicjrlu2026-byte/ponto-Hel-/issues ou fale com a equipe
+pelo Instagram @ponto_helo.

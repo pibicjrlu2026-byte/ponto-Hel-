@@ -1,12 +1,12 @@
 import * as Location from "expo-location";
 import { useEffect, useState } from "react";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Field, Screen } from "@/components/Screen";
-import { useGuardedAction } from "@/hooks/useGuardedAction";
-import { loadMyPoint, savePoint, type MyPoint } from "@/lib/points";
-import { usePalette } from "@/lib/theme";
-import { isValidCnpj, onlyDigits } from "@/lib/validation";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
+import { useGuardedAction } from "@/ui/hooks/useGuardedAction";
+import { loadMyPoint, savePoint, type MyPoint } from "@/data/points";
+import { usePalette } from "@/ui/theme";
+import { isValidCnpj, onlyDigits } from "@/domain/validation";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 const STATUS = { pending: "Em análise: ainda não aparece no mapa.", liberado: "Aprovado: aparece no mapa como Ponto de Acolhimento.", bloqueado: "Bloqueado. Fale com a equipe do projeto." } as const;
 
@@ -15,7 +15,7 @@ export default function EstabelecimentoScreen() {
   const { user, profile } = useAuth();
   const [point, setPoint] = useState<MyPoint | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [form, setForm] = useState({ name: "", activity: "", address: "", phone: "", cnpj: "" });
+  const [form, setForm] = useState({ name: "", activity: "", address: "", phone: "", hours: "", cnpj: "" });
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export default function EstabelecimentoScreen() {
     if (!user) return;
     void loadMyPoint(user.uid).then((p) => {
       setPoint(p);
-      setForm({ name: p?.name ?? profile?.name ?? "", activity: p?.activity ?? "", address: p?.address ?? "", phone: p?.phone ?? "", cnpj: p?.cnpj ?? "" });
+      setForm({ name: p?.name ?? profile?.name ?? "", activity: p?.activity ?? "", address: p?.address ?? "", phone: p?.phone ?? "", hours: p?.hours ?? "", cnpj: p?.cnpj ?? "" });
       if (p) setCoords({ lat: p.lat, lng: p.lng });
       setLoaded(true);
     });
@@ -63,6 +63,7 @@ export default function EstabelecimentoScreen() {
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={set("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={set("address")} editable={editable} />
       <Field label="Telefone" value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" editable={editable} />
+      <Field label="Horário de funcionamento (ex.: seg a sáb, 7h às 20h)" value={form.hours} onChangeText={set("hours")} maxLength={80} editable={editable} />
       <Field label="CNPJ" value={form.cnpj} onChangeText={set("cnpj")} keyboardType="number-pad" />
       <Body muted>{coords ? `Localização marcada (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}).` : "Localização ainda não marcada."}</Body>
       {editable && <ActionButton label="Usar minha localização atual" busy={locate.isRunning} busyLabel="Localizando…" background={palette.surface} color={palette.text} onPress={() => void locate.trigger()} />}

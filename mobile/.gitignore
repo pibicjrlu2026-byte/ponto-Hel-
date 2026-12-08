@@ -46,3 +46,7 @@ yarn-error.*
 # emulador do Firebase
 firestore-debug.log
 firebase-debug.log
+
+# Firebase Android (push). Vem do secret GOOGLE_SERVICES_JSON no CI.
+google-services.json
+coverage/

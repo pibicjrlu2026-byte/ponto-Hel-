@@ -1,12 +1,12 @@
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Field, Screen } from "@/components/Screen";
-import { useGuardedAction } from "@/hooks/useGuardedAction";
-import { acceptInvite, createInvite, listContacts, removeContact, type Contact } from "@/lib/contacts";
-import { usePalette } from "@/lib/theme";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
+import { useGuardedAction } from "@/ui/hooks/useGuardedAction";
+import { acceptInvite, createInvite, listContacts, removeContact, type Contact } from "@/data/contacts";
+import { usePalette } from "@/ui/theme";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 export default function ContatosScreen() {
   const palette = usePalette();

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { ActionButton } from "@/components/ActionButton";
-import { Body, ErrorText, Field, Screen } from "@/components/Screen";
-import { updateAlert, watchIncomingAlerts, type IncomingAlert } from "@/lib/alerts";
-import { openWalkingNavigation } from "@/lib/navigation";
-import { usePalette } from "@/lib/theme";
-import { useAuth } from "@/providers/AuthProvider";
+import { ActionButton } from "@/ui/components/ActionButton";
+import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
+import { acknowledgeAlert, closeAlert, watchIncomingAlerts, type IncomingAlert } from "@/data/alerts";
+import { OUTCOME_TYPES, type OutcomeType } from "@/domain/models";
+import { openWalkingNavigation } from "@/services/navigation";
+import { usePalette } from "@/ui/theme";
+import { useAuth } from "@/ui/providers/AuthProvider";
 
 const STATUS_LABEL = { open: "Novo", acknowledged: "Em atendimento", closed: "Encerrado" } as const;
 
@@ -33,13 +34,18 @@ export default function AlertasScreen() {
 function AlertCard({ alert }: { alert: IncomingAlert }) {
   const palette = usePalette();
   const [outcome, setOutcome] = useState(alert.outcome ?? "");
+  const [outcomeType, setOutcomeType] = useState<OutcomeType | null>(alert.outcomeType);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const when = alert.createdAt ? alert.createdAt.toLocaleString("pt-BR") : "agora";
 
-  async function set(status: IncomingAlert["status"], withOutcome?: string) {
+  async function run(fn: () => Promise<void>) {
     setBusy(true);
+    setError(null);
     try {
-      await updateAlert(alert.id, status, withOutcome);
+      await fn();
+    } catch {
+      setError("Não foi possível salvar.");
     } finally {
       setBusy(false);
     }
@@ -53,14 +59,36 @@ function AlertCard({ alert }: { alert: IncomingAlert }) {
         <ActionButton label="Ver onde ela está" background={palette.primary} color={palette.onPrimary} onPress={() => void openWalkingNavigation({ latitude: alert.lat!, longitude: alert.lng! })} />
       ) : null}
       {alert.status === "open" && (
-        <ActionButton label="Estou atendendo" busy={busy} busyLabel="Salvando…" background={palette.surface} color={palette.text} onPress={() => void set("acknowledged")} />
+        <ActionButton label="Estou atendendo" busy={busy} busyLabel="Salvando…" background={palette.surface} color={palette.text} onPress={() => void run(() => acknowledgeAlert(alert.id))} />
       )}
       {alert.status !== "closed" && (
         <>
-          <Field label="Desfecho do atendimento" value={outcome} onChangeText={setOutcome} multiline maxLength={500} />
-          <ActionButton label="Encerrar atendimento" busy={busy} busyLabel="Salvando…" background={palette.surface} color={palette.text} onPress={() => void set("closed", outcome)} />
+          <Body muted>Como terminou o atendimento?</Body>
+          {(Object.keys(OUTCOME_TYPES) as OutcomeType[]).map((t) => (
+            <ActionButton
+              key={t}
+              label={OUTCOME_TYPES[t]}
+              background={outcomeType === t ? palette.primary : palette.surface}
+              color={outcomeType === t ? palette.onPrimary : palette.text}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: outcomeType === t }}
+              onPress={() => setOutcomeType(t)}
+            />
+          ))}
+          <Field label="Observações (opcional)" value={outcome} onChangeText={setOutcome} multiline maxLength={500} />
+          <ErrorText>{error}</ErrorText>
+          <ActionButton
+            label="Encerrar atendimento"
+            busy={busy}
+            busyLabel="Salvando…"
+            disabled={!outcomeType}
+            background={palette.surface}
+            color={palette.text}
+            onPress={() => outcomeType && void run(() => closeAlert(alert.id, outcomeType, outcome))}
+          />
         </>
       )}
+      {alert.status === "closed" && alert.outcomeType ? <Body>{OUTCOME_TYPES[alert.outcomeType]}</Body> : null}
       {alert.status === "closed" && alert.outcome ? <Body muted>{alert.outcome}</Body> : null}
     </View>
   );
