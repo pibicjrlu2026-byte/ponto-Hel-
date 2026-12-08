@@ -22,21 +22,47 @@ Ainda não tem: notificação com o app fechado (precisa de servidor ou do plano
 
 ## Telas
 
-Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de gravação, com a conta e o ponto de teste. O CPF e a senha de teste aparecem borrados.
+Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de gravação (`gravar=true`), seguindo [`maestro/demo.yaml`](maestro/demo.yaml) com as contas e o ponto de teste. O CPF de teste aparece desfocado.
 
-**Vídeo:** [login com CPF e acompanhamento até um ponto de apoio](docs/telas/demo-login-e-rastreio.mp4) (3 min, sem áudio).
+**Vídeo:** [tour completo](docs/telas/demo.mp4) (5 min, sem áudio).
 
-| Disfarce no primeiro acesso | Mapa público, sem login | Entrar com CPF |
+### Estabelecimento: formação básica
+
+| Entrar como estabelecimento | Meu estabelecimento | Início da formação |
 |---|---|---|
-| <img src="docs/telas/01-proteja-o-app.png" width="220" alt="Tela para criar o código secreto do disfarce"> | <img src="docs/telas/02-mapa-publico.png" width="220" alt="Mapa com a pessoa, o ponto de demonstração e a linha até ele"> | <img src="docs/telas/03-entrar-com-cpf.png" width="220" alt="Tela de login com campos de CPF e senha"> |
+| <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com CPF desfocado"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Aviso de que o ponto só aparece no mapa depois da formação"> | <img src="docs/telas/06-formacao-inicio.png" width="200" alt="Apresentação dos 5 módulos"> |
 
-| Login feito | Ponto mais próximo | Chegando ao ponto |
+| Módulo | Conteúdo | Perguntas |
 |---|---|---|
-| <img src="docs/telas/04-login-feito.png" width="220" alt="Confirmação de login"> | <img src="docs/telas/05-ponto-mais-proximo.png" width="220" alt="Mapa logado com o ponto a 937 metros"> | <img src="docs/telas/06-chegando-ao-ponto.png" width="220" alt="Mapa com o ponto a 211 metros depois de andar"> |
+| <img src="docs/telas/07-formacao-modulo.png" width="200" alt="Abertura do módulo Acolher sem julgar"> | <img src="docs/telas/08-formacao-conteudo.png" width="200" alt="Texto do módulo"> | <img src="docs/telas/09-formacao-perguntas.png" width="200" alt="Perguntas de múltipla escolha"> |
 
-| Minha conta | Volta disfarçado de calculadora | Desbloqueado pelo código |
+| Formação concluída |
+|---|
+| <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Formação concluída com selo em dia, versão 1"> |
+
+### Usuária: encontrar o ponto e pedir ajuda
+
+| Entrar com CPF | Login feito | Ponto mais próximo com selo |
 |---|---|---|
-| <img src="docs/telas/07-minha-conta.png" width="220" alt="Tela da conta com alertas, contatos e código do disfarce"> | <img src="docs/telas/08-disfarce-calculadora.png" width="220" alt="Calculadora que esconde o app"> | <img src="docs/telas/09-desbloqueado.png" width="220" alt="Mapa depois de digitar o código e igual"> |
+| <img src="docs/telas/12-entrar-com-cpf.png" width="200" alt="Login com CPF desfocado"> | <img src="docs/telas/13-login-feito.png" width="200" alt="Confirmação de login"> | <img src="docs/telas/14-ponto-mais-proximo-com-selo.png" width="200" alt="Mapa com o ponto a 937 metros e o selo"> |
+
+| Detalhes do ponto | Rota até o ponto | Chegando ao ponto |
+|---|---|---|
+| <img src="docs/telas/15-detalhes-do-ponto.png" width="200" alt="Detalhes do ponto"> | <img src="docs/telas/16-rota-ate-o-ponto.png" width="200" alt="Rota passo a passo"> | <img src="docs/telas/17-chegando-ao-ponto.png" width="200" alt="Rota recalculada perto do ponto"> |
+
+| Confirmar alerta | Minha conta |
+|---|---|
+| <img src="docs/telas/18-confirmar-alerta.png" width="200" alt="Confirmação antes de enviar o alerta"> | <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> |
+
+### Disfarce
+
+| Primeiro acesso | Código na calculadora | Conferir o código |
+|---|---|---|
+| <img src="docs/telas/01-proteja-o-app.png" width="200" alt="Tela para criar o código do disfarce"> | <img src="docs/telas/02-codigo-na-calculadora.png" width="200" alt="Código 2580 digitado"> | <img src="docs/telas/03-confira-o-codigo.png" width="200" alt="Confirmação do código"> |
+
+| Calculadora | Desbloqueado |
+|---|---|
+| <img src="docs/telas/20-disfarce-calculadora.png" width="200" alt="App aberto como calculadora"> | <img src="docs/telas/21-desbloqueado.png" width="200" alt="Mapa depois do código e igual"> |
 
 ## Rodar em desenvolvimento
 

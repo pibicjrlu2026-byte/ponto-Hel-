@@ -13,8 +13,13 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     clearState: true
     permissions:
       location: allow
-      notifications: deny
+      # Liberado de saída: com o push ligado, o app pede a permissão logo após o login.
+      notifications: allow
 - startRecording: ponto-helo-demo
+# No emulador do CI o launcher do Android às vezes trava e mostra "não responde" por cima do app.
+- tapOn:
+    text: "Wait"
+    optional: true
 
 # 1. Primeiro acesso: criar o código do disfarce na própria calculadora
 - extendedWaitUntil:
@@ -74,6 +79,10 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 04-entrar-como-estabelecimento
 - tapOn:
     id: "enviar"
+# Se o Android ainda mostrar o pedido de notificações, aceita e segue.
+- tapOn:
+    text: "Allow"
+    optional: true
 - extendedWaitUntil:
     visible: "Tudo certo"
     timeout: 30000
@@ -361,6 +370,10 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 12-entrar-com-cpf
 - tapOn:
     id: "enviar"
+# Se o Android ainda mostrar o pedido de notificações, aceita e segue.
+- tapOn:
+    text: "Allow"
+    optional: true
 - extendedWaitUntil:
     visible: "Tudo certo"
     timeout: 30000

@@ -31,19 +31,44 @@ Cada estabelecimento credenciado recebe o selo **"Ponto de Acolhimento"** e apar
 ## O app
 
 <div align="center">
-<img src="mobile/docs/telas/demo.gif" alt="Animação: a pessoa se aproxima do ponto de acolhimento no mapa e depois desbloqueia o app pela calculadora de disfarce" width="260">
+<img src="mobile/docs/telas/demo.gif" alt="Sequência: o estabelecimento conclui a formação, o ponto aparece no mapa com o selo, a pessoa segue a rota até ele e o app volta a ser uma calculadora" width="260">
 </div>
 
-| Disfarce | Mapa e ponto mais próximo | Calculadora |
+Vídeo completo (5 min, sem áudio): [tour gravado no emulador](mobile/docs/telas/demo.mp4). Todas as telas em [`mobile/docs/telas`](mobile/docs/telas). Os prints e o vídeo saem do workflow de CI (`gravar=true`), que roda o roteiro [`mobile/maestro/demo.yaml`](mobile/maestro/demo.yaml) num emulador Android com contas de teste.
+
+### Histórias de usuário em telas
+
+**1. Estabelecimento faz a formação básica.** *Como estabelecimento, quero concluir o protocolo de acolhimento para meu ponto aparecer no mapa.* Um cadastro aprovado continua fora do mapa até a formação ser concluída. São 5 módulos curtos com perguntas, e a nota é calculada no servidor (o app nunca recebe o gabarito). Ao passar, o ponto ganha o selo **"formação em dia"**. Quando sai uma versão nova do protocolo, o estabelecimento recebe uma notificação e um prazo para se atualizar; se o prazo vencer, o ponto sai do mapa. Cada passo fica registrado com data, versão e nota.
+
+| Meu estabelecimento | Módulo | Perguntas | Formação concluída |
+|---|---|---|---|
+| <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Meu estabelecimento avisando que o ponto só aparece no mapa depois da formação"> | <img src="mobile/docs/telas/08-formacao-conteudo.png" width="180" alt="Texto do módulo Acolher sem julgar"> | <img src="mobile/docs/telas/09-formacao-perguntas.png" width="180" alt="Perguntas de múltipla escolha do módulo"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Formação concluída com o selo em dia, versão 1"> |
+
+**2. Usuária encontra o ponto mais próximo.** *Como usuária, quero ver o ponto de acolhimento mais próximo e ir até ele.* O mapa mostra só os pontos com formação em dia, com o selo, a distância e uma rota a pé que se recalcula se ela sair do caminho.
+
+| Ponto com selo | Detalhes | Rota | Chegando |
+|---|---|---|---|
+| <img src="mobile/docs/telas/14-ponto-mais-proximo-com-selo.png" width="180" alt="Mapa com o ponto mais próximo a 937 metros e o selo formação em dia"> | <img src="mobile/docs/telas/15-detalhes-do-ponto.png" width="180" alt="Detalhes do ponto"> | <img src="mobile/docs/telas/16-rota-ate-o-ponto.png" width="180" alt="Rota passo a passo até o ponto"> | <img src="mobile/docs/telas/17-chegando-ao-ponto.png" width="180" alt="Ponto a 125 metros"> |
+
+**3. Usuária pede ajuda.** *Como usuária, quero avisar o ponto e meus contatos com um toque.* O app confirma antes de enviar e manda a localização ao ponto mais próximo e aos contatos de confiança. O botão do 190 fica sempre visível.
+
+| Entrar com CPF | Confirmar o alerta | Minha conta |
 |---|---|---|
-| <img src="mobile/docs/telas/01-proteja-o-app.png" width="200" alt="Tela de criação do código do disfarce"> | <img src="mobile/docs/telas/05-ponto-mais-proximo.png" width="200" alt="Mapa com a linha até o ponto mais próximo"> | <img src="mobile/docs/telas/08-disfarce-calculadora.png" width="200" alt="App disfarçado de calculadora"> |
+| <img src="mobile/docs/telas/12-entrar-com-cpf.png" width="180" alt="Tela de login com CPF desfocado e senha"> | <img src="mobile/docs/telas/18-confirmar-alerta.png" width="180" alt="Confirmação antes de enviar o alerta ao ponto"> | <img src="mobile/docs/telas/19-minha-conta.png" width="180" alt="Minha conta com alertas, contatos, disfarce e exclusão da conta"> |
 
-Vídeo completo (3 min): [login com CPF e acompanhamento até um ponto](mobile/docs/telas/demo-login-e-rastreio.mp4). Mais telas em [`mobile/docs/telas`](mobile/docs/telas).
+**4. Usuária esconde o app.** *Como usuária, quero que o app pareça uma calculadora para ninguém saber que eu o uso.* No primeiro acesso ela cria o código na própria calculadora e o confere antes de salvar. Depois, o app abre como calculadora e só mostra o mapa com o código seguido de "=".
 
-- **Mapa público** dos pontos aprovados, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
+| Criar o código | Conferir | Calculadora | Desbloqueado |
+|---|---|---|---|
+| <img src="mobile/docs/telas/02-codigo-na-calculadora.png" width="180" alt="Código 2580 digitado na calculadora"> | <img src="mobile/docs/telas/03-confira-o-codigo.png" width="180" alt="Confirmação do código antes de salvar"> | <img src="mobile/docs/telas/20-disfarce-calculadora.png" width="180" alt="App aberto como calculadora"> | <img src="mobile/docs/telas/21-desbloqueado.png" width="180" alt="Mapa depois de digitar o código e igual"> |
+
+Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Hist%C3%B3rias-de-Usu%C3%A1rio).
+
+- **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce**: o app abre como calculadora e só mostra o mapa com o código.
 - **Login com CPF e senha**, com consentimento registrado (LGPD).
+- **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
 ## Estrutura
 
