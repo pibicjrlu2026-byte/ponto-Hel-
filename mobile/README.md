@@ -27,45 +27,60 @@ Ainda não tem: notificação com o app fechado (precisa de servidor ou do plano
 
 Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de gravação (`gravar=true`), seguindo [`maestro/demo.yaml`](maestro/demo.yaml) com as contas e o ponto de teste. O CPF de teste aparece desfocado.
 
-**Vídeo:** [tour completo](docs/telas/demo.mp4) (5 min, sem áudio).
+**Vídeo 360:** [todas as funcionalidades](docs/telas/demo.mp4) (7 min, sem áudio).
 
-### Estabelecimento: formação básica
+### Primeiro acesso
 
-| Entrar como estabelecimento | Meu estabelecimento | Início da formação |
+| Boas-vindas | Quem vai usar | Estabelecimento |
 |---|---|---|
-| <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com CPF desfocado"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Aviso de que o ponto só aparece no mapa depois da formação"> | <img src="docs/telas/06-formacao-inicio.png" width="200" alt="Apresentação dos 5 módulos"> |
+| <img src="docs/telas/00a-tour-boas-vindas.png" width="200" alt="Tour do primeiro acesso"> | <img src="docs/telas/00b-tour-quem-usa.png" width="200" alt="Escolha entre usuária e estabelecimento"> | <img src="docs/telas/00c-tour-estabelecimento.png" width="200" alt="Tela do tour para estabelecimento"> |
 
-| Módulo | Conteúdo | Perguntas |
+### Estabelecimento: formação, código de segurança e equipe
+
+| Entrar | Meu estabelecimento | Início da formação |
 |---|---|---|
-| <img src="docs/telas/07-formacao-modulo.png" width="200" alt="Abertura do módulo Acolher sem julgar"> | <img src="docs/telas/08-formacao-conteudo.png" width="200" alt="Texto do módulo"> | <img src="docs/telas/09-formacao-perguntas.png" width="200" alt="Perguntas de múltipla escolha"> |
+| <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com CPF desfocado"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Formação em dia"> | <img src="docs/telas/06-formacao-inicio.png" width="200" alt="As cinco fases com suas medalhas"> |
 
-| Formação concluída |
-|---|
-| <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Formação concluída com selo em dia, versão 1"> |
+| Lição | Acerto | Erro |
+|---|---|---|
+| <img src="docs/telas/07-formacao-licao.png" width="200" alt="Lição com a medalha da fase"> | <img src="docs/telas/08-formacao-acerto.png" width="200" alt="Resposta certa"> | <img src="docs/telas/09-formacao-erro.png" width="200" alt="Resposta errada com a explicação"> |
+
+| Concluída | Código de segurança | Equipe |
+|---|---|---|
+| <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Emblema mestre e as cinco medalhas"> | <img src="docs/telas/10a-codigo-de-seguranca.png" width="200" alt="Código que muda sozinho"> | <img src="docs/telas/10b-equipe-do-ponto.png" width="200" alt="Convidar alguém da equipe"> |
+
+| Alertas recebidos | Sobre e transparência | Link inválido |
+|---|---|---|
+| <img src="docs/telas/10c-alertas-recebidos.png" width="200" alt="Lista de alertas do ponto"> | <img src="docs/telas/10d-sobre-e-transparencia.png" width="200" alt="Versão, commit e permissões"> | <img src="docs/telas/10f-tela-nao-encontrada.png" width="200" alt="Tela não encontrada"> |
 
 ### Usuária: encontrar o ponto e pedir ajuda
 
-| Entrar com CPF | Login feito | Ponto mais próximo com selo |
+| Mapa público | Entrar com CPF | Ponto com selo |
 |---|---|---|
-| <img src="docs/telas/12-entrar-com-cpf.png" width="200" alt="Login com CPF desfocado"> | <img src="docs/telas/13-login-feito.png" width="200" alt="Confirmação de login"> | <img src="docs/telas/14-ponto-mais-proximo-com-selo.png" width="200" alt="Mapa com o ponto a 937 metros e o selo"> |
+| <img src="docs/telas/11-mapa-publico.png" width="200" alt="Mapa sem login com o ponto e o selo"> | <img src="docs/telas/12-entrar-com-cpf.png" width="200" alt="Login com CPF desfocado"> | <img src="docs/telas/14-ponto-mais-proximo-com-selo.png" width="200" alt="Mapa com o ponto a 937 metros e o selo"> |
 
-| Detalhes do ponto | Rota até o ponto | Chegando ao ponto |
+| Detalhes | Avaliar | Rota |
 |---|---|---|
-| <img src="docs/telas/15-detalhes-do-ponto.png" width="200" alt="Detalhes do ponto"> | <img src="docs/telas/16-rota-ate-o-ponto.png" width="200" alt="Rota passo a passo"> | <img src="docs/telas/17-chegando-ao-ponto.png" width="200" alt="Rota recalculada perto do ponto"> |
+| <img src="docs/telas/15-detalhes-do-ponto.png" width="200" alt="Detalhes do ponto"> | <img src="docs/telas/15b-avaliacao-preenchida.png" width="200" alt="Avaliação com estrelas e comentário"> | <img src="docs/telas/16-rota-ate-o-ponto.png" width="200" alt="Rota passo a passo"> |
 
-| Confirmar alerta | Minha conta |
-|---|---|
-| <img src="docs/telas/18-confirmar-alerta.png" width="200" alt="Confirmação antes de enviar o alerta"> | <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> |
-
-### Disfarce
-
-| Primeiro acesso | Código na calculadora | Conferir o código |
+| Chegando | Confirmar o alerta | Emergência |
 |---|---|---|
-| <img src="docs/telas/01-proteja-o-app.png" width="200" alt="Tela para criar o código do disfarce"> | <img src="docs/telas/02-codigo-na-calculadora.png" width="200" alt="Código 2580 digitado"> | <img src="docs/telas/03-confira-o-codigo.png" width="200" alt="Confirmação do código"> |
+| <img src="docs/telas/17-chegando-ao-ponto.png" width="200" alt="Rota recalculada perto do ponto"> | <img src="docs/telas/18-confirmar-alerta.png" width="200" alt="Confirmação antes de enviar o alerta"> | <img src="docs/telas/19c-emergencia-190.png" width="200" alt="Confirmação antes de ligar para o 190"> |
 
-| Calculadora | Desbloqueado |
-|---|---|
-| <img src="docs/telas/20-disfarce-calculadora.png" width="200" alt="App aberto como calculadora"> | <img src="docs/telas/21-desbloqueado.png" width="200" alt="Mapa depois do código e igual"> |
+| Minha conta | Contatos de confiança | Equipe de um ponto |
+|---|---|---|
+| <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> | <img src="docs/telas/19a-contatos-de-confianca.png" width="200" alt="Convite para contato de confiança"> | <img src="docs/telas/19b-equipe-de-um-ponto.png" width="200" alt="Entrar na equipe com o código"> |
+
+### Disfarce e modo escuro
+
+| Crie um código | Código | Conferir |
+|---|---|---|
+| <img src="docs/telas/01-proteja-o-app.png" width="200" alt="Tela para criar o código do disfarce"> | <img src="docs/telas/02-codigo-na-calculadora.png" width="200" alt="Código 2580 digitado"> | <img src="docs/telas/03-codigo-repetido.png" width="200" alt="Confirmação do código"> |
+
+| Calculadora | Desbloqueado | Modo escuro |
+|---|---|---|
+| <img src="docs/telas/20-disfarce-calculadora.png" width="200" alt="App aberto como calculadora"> | <img src="docs/telas/21-desbloqueado.png" width="200" alt="Mapa depois do código e igual"> | <img src="docs/telas/22-modo-escuro-mapa.png" width="200" alt="Mapa no modo escuro"> |
+
 
 ## Rodar em desenvolvimento
 
