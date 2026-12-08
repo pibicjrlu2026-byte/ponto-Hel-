@@ -12,6 +12,8 @@ const KEYS = [
 /** Como o leitor de tela fala as teclas que são símbolos. */
 const SPOKEN: Record<string, string> = { "-": "menos", C: "limpar", ",": "vírgula" };
 const KEY_HEIGHT = 68;
+/** IDs estáveis para automação (Maestro), sem símbolos. */
+const KEY_IDS: Record<string, string> = { "÷": "div", "×": "mul", "-": "sub", "+": "add", ",": "comma", "=": "equals", C: "clear" };
 
 const isOperatorKey = (k: string) => /[÷×+\-=]/.test(k);
 
@@ -24,6 +26,7 @@ export function CalcKeypad({ onKey, disabled = false }: { onKey: (key: string) =
           {row.map((k) => (
             <Pressable
               key={k}
+              testID={`calc-key-${KEY_IDS[k] ?? k}`}
               accessibilityRole="button"
               accessibilityLabel={SPOKEN[k] ?? k}
               accessibilityState={{ disabled }}

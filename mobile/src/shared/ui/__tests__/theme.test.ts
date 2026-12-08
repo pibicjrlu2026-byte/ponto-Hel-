@@ -14,6 +14,7 @@ const TEXT_PAIRS: Pair[] = [
   ["danger", "background"],
   ["danger", "surface"],
   ["primary", "background"],
+  ["primary", "surface"],
 ];
 
 describe("contraste das cores (issues #54 e #73)", () => {

@@ -6,15 +6,15 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { useAccountActions } from "../hooks/useAccountActions";
 
-type Link = { label: string; href: Href };
+type Link = { label: string; href: Href; testID: string };
 
 function useMenuLinks(): Link[] {
   const { profile, admin } = useAuth();
   return [
-    { label: "Alertas recebidos", href: "/alertas" },
-    ...(profile?.role === "user" ? [{ label: "Contatos de confiança", href: "/contatos" as const }] : []),
-    ...(profile?.role === "company" ? [{ label: "Meu estabelecimento", href: "/estabelecimento" as const }] : []),
-    ...(admin ? [{ label: "Aprovar estabelecimentos", href: "/admin" as const }] : []),
+    { label: "Alertas recebidos", href: "/alertas", testID: "menu-alertas" },
+    ...(profile?.role === "user" ? [{ label: "Contatos de confiança", href: "/contatos" as const, testID: "menu-contatos" }] : []),
+    ...(profile?.role === "company" ? [{ label: "Meu estabelecimento", href: "/estabelecimento" as const, testID: "menu-estabelecimento" }] : []),
+    ...(admin ? [{ label: "Aprovar estabelecimentos", href: "/admin" as const, testID: "menu-admin" }] : []),
   ];
 }
 
@@ -22,7 +22,7 @@ function SignedOutMenu() {
   const router = useRouter();
   return (
     <Screen title="Minha conta">
-      <ActionButton label="Entrar" variant="primary" onPress={() => router.replace("/entrar")} />
+      <ActionButton testID="menu-entrar" label="Entrar" variant="primary" onPress={() => router.replace("/entrar")} />
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
     </Screen>
   );
@@ -40,7 +40,7 @@ export function AccountMenu() {
   return (
     <Screen title={profile?.name ?? "Minha conta"}>
       {verified ? (
-        links.map((l) => <ActionButton key={l.label} label={l.label} onPress={() => router.push(l.href)} />)
+        links.map((l) => <ActionButton key={l.label} testID={l.testID} label={l.label} onPress={() => router.push(l.href)} />)
       ) : (
         <Body muted>Seu perfil não foi encontrado. Saia e entre de novo.</Body>
       )}
@@ -52,7 +52,7 @@ export function AccountMenu() {
 
       <SectionTitle>Sessão</SectionTitle>
       <ErrorText>{error}</ErrorText>
-      <ActionButton label="Sair" busy={logout.isRunning} busyLabel="Saindo…" onPress={() => void logout.trigger()} />
+      <ActionButton testID="logout" label="Sair" busy={logout.isRunning} busyLabel="Saindo…" onPress={() => void logout.trigger()} />
       <ActionButton label="Excluir minha conta" busy={remove.isRunning} busyLabel="Excluindo…" variant="danger" onPress={() => void remove.trigger()} />
     </Screen>
   );

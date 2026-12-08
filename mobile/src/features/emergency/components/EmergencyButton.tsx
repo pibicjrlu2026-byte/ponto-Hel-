@@ -17,6 +17,7 @@ export function EmergencyButton() {
 
   return (
     <ActionButton
+      testID="emergency-button"
       label={`Emergência: ligar ${EMERGENCY_NUMBER}`}
       busyLabel="Abrindo…"
       busy={isRunning}

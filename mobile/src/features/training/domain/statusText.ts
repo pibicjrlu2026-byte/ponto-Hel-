@@ -1,0 +1,38 @@
+import type { TrainingBadge, TrainingStatus } from "./types";
+
+/** Maceió fica em UTC−3 o ano todo (sem horário de verão). */
+const MACEIO_OFFSET_MS = -3 * 60 * 60 * 1000;
+
+/** "DD/MM" no horário de Maceió, igual ao texto do push. */
+export function formatDayMonth(iso: string): string {
+  const local = new Date(Date.parse(iso) + MACEIO_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(local.getUTCDate())}/${pad(local.getUTCMonth() + 1)}`;
+}
+
+export type StatusTone = "attention" | "ok" | "warning";
+export type StatusCardText = { tone: StatusTone; title: string; action: string };
+
+/** O que o cartão de "Meu estabelecimento" diz em cada situação. */
+export function statusCardText(status: TrainingStatus): StatusCardText {
+  switch (status.state) {
+    case "nao_iniciada":
+      return { tone: "attention", title: "Seu ponto ainda não aparece no mapa — conclua a formação básica", action: "Fazer a formação" };
+    case "em_dia": {
+      const done = status.completed;
+      const title = done ? `Formação em dia · v${done.version} · concluída em ${formatDayMonth(done.completedAt)}` : "Formação em dia";
+      return { tone: "ok", title, action: "Rever a formação" };
+    }
+    case "atualizacao_pendente": {
+      const when = status.dueAt ? ` até ${formatDayMonth(status.dueAt)}` : "";
+      return { tone: "warning", title: `Atualização do protocolo: conclua${when} para continuar no mapa`, action: "Fazer a atualização" };
+    }
+    case "vencida":
+      return { tone: "attention", title: "Prazo vencido: seu ponto saiu do mapa até você concluir a nova versão", action: "Fazer a nova versão" };
+  }
+}
+
+/** Texto do selo no mapa público. */
+export function publicBadgeText(badge: TrainingBadge): string {
+  return badge.status === "em_dia" ? "Ponto com formação em dia" : "Formação em atualização";
+}

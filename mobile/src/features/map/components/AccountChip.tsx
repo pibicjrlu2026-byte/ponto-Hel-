@@ -12,6 +12,7 @@ export function AccountChip({ signedIn, onPress }: Props) {
   const label = signedIn ? "Minha conta" : "Entrar";
   return (
     <Pressable
+      testID="account-chip"
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={HIT_SLOP}

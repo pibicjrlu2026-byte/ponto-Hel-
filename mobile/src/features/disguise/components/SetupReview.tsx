@@ -13,8 +13,8 @@ export function SetupReview({ code, saving, onSave, onRedo }: Props) {
         {prettyCode(code)} =
       </Text>
       <Text style={styles.text}>Guarde esse código: ele não pode ser recuperado.</Text>
-      <CalcButton label={saving ? "Salvando…" : "Salvar código"} highlighted disabled={saving} onPress={onSave} />
-      <CalcButton label="Fazer outro código" onPress={onRedo} />
+      <CalcButton testID="disguise-save" label={saving ? "Salvando…" : "Salvar código"} highlighted disabled={saving} onPress={onSave} />
+      <CalcButton testID="disguise-redo" label="Fazer outro código" onPress={onRedo} />
     </View>
   );
 }
