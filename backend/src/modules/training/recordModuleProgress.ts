@@ -16,10 +16,10 @@ export class RecordModuleProgress {
   ) {}
 
   async execute(input: ModuleProgressInput): Promise<void> {
-    const { protocol } = await requireCurrentProtocol(this.protocols, this.partners, input.uid, input.version);
+    const { protocol, trainee } = await requireCurrentProtocol(this.protocols, this.partners, input.uid, input.version);
     const moduleId = input.moduleId;
     if (moduleId !== undefined && !protocol.modules.some((m) => m.id === moduleId)) throw new TrainingRejectedError("unknown_module");
-    await this.events.append(input.uid, {
+    await this.events.append(trainee.point.uid, {
       type: moduleId === undefined ? "inicio" : "modulo_concluido",
       version: protocol.version,
       at: this.clock.now(),

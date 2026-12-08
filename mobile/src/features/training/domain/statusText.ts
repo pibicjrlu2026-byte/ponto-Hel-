@@ -36,3 +36,12 @@ export function statusCardText(status: TrainingStatus): StatusCardText {
 export function publicBadgeText(badge: TrainingBadge): string {
   return badge.status === "em_dia" ? "Ponto com formação em dia" : "Formação em atualização";
 }
+
+/** Linha sobre a formação de quem usa o app (a do ponto pode ter sido feita por outra pessoa). */
+export function personalText(status: TrainingStatus, currentVersion: number): string | null {
+  if (status.mine === undefined) return null;
+  const mine = status.mine;
+  if (!mine) return "Você ainda não fez a sua formação.";
+  if (mine.version < currentVersion) return `Sua formação é da v${mine.version}: faça a versão nova.`;
+  return `Sua formação: em dia · v${mine.version} · ${formatDayMonth(mine.completedAt)}`;
+}

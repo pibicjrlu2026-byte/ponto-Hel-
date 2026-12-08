@@ -1,4 +1,4 @@
-import { PendingPointsList } from "@/features/admin/components/PendingPointsList";
+import { AdminPointsPanel } from "@/features/admin/components/AdminPointsPanel";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ResearchersAdmin } from "@/features/fieldwork/components/ResearchersAdmin";
 import { Body, Screen } from "@/shared/ui/Screen";
@@ -9,7 +9,7 @@ export default function AdminScreen() {
     <Screen title="Aprovar estabelecimentos">
       {admin ? (
         <>
-          <PendingPointsList />
+          <AdminPointsPanel />
           <ResearchersAdmin />
         </>
       ) : (

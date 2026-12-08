@@ -1,6 +1,9 @@
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 
 type Data = Record<string, unknown>;
+/** Marca de FieldValue.delete() depois de resolver os sentinelas. */
+const DELETED = Symbol("deleted");
+
 type Filter = { field: string; op: "==" | "<"; value: unknown };
 
 const getPath = (data: Data | undefined, path: string): unknown =>
@@ -54,7 +57,10 @@ export class FakeFirestore {
       async update(data: Data) {
         if (!db.store.has(path)) throw Object.assign(new Error("NOT_FOUND"), { code: 5 });
         const next = { ...db.store.get(path)! };
-        for (const [key, value] of Object.entries(db.resolve(data))) setPath(next, key, value);
+        for (const [key, value] of Object.entries(db.resolve(data))) {
+          if (value === DELETED) delete next[key];
+          else setPath(next, key, value);
+        }
         db.store.set(path, next);
       },
       async delete() { db.store.delete(path); },
@@ -73,9 +79,9 @@ export class FakeFirestore {
     const ops: (() => Promise<void>)[] = [];
     return {
       create: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.create(data)),
+      delete: (ref: ReturnType<FakeFirestore["doc"]>) => ops.push(() => ref.delete()),
       set: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.set(data)),
       update: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => ops.push(() => ref.update(data)),
-      delete: (ref: ReturnType<FakeFirestore["doc"]>) => ops.push(() => ref.delete()),
       commit: async () => { for (const op of ops) await op(); },
     };
   }
@@ -110,6 +116,7 @@ export class FakeFirestore {
   }
 
   private resolve(data: Data): Data {
-    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v instanceof FieldValue ? Timestamp.fromMillis(this.nowMs()) : v]));
+    const sentinel = (v: FieldValue) => (v.isEqual(FieldValue.delete()) ? DELETED : Timestamp.fromMillis(this.nowMs()));
+    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v instanceof FieldValue ? sentinel(v) : v]));
   }
 }

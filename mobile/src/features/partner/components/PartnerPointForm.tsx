@@ -1,9 +1,10 @@
 import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
+import { TeamPanel } from "@/features/team/components/TeamPanel";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
-import { canEditPublicData, describeLocation, HOURS_MAX_LENGTH, STATUS_TEXT } from "../domain/pointForm";
+import { canEditPublicData, decisionNote, describeLocation, HOURS_MAX_LENGTH, STATUS_TEXT } from "../domain/pointForm";
 import { usePartnerPoint } from "../hooks/usePartnerPoint";
 
 const TITLE = "Meu estabelecimento";
@@ -23,6 +24,7 @@ export function PartnerPointForm() {
   return (
     <Screen title={TITLE}>
       {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
+      {decisionNote(point) ? <Body>{decisionNote(point)}</Body> : null}
       {point ? <TrainingStatusCard /> : null}
       {/* Comércio mapeado pela equipe de campo (issue #113): o código preenche nome e atividade. */}
       {!point ? (
@@ -59,6 +61,7 @@ export function PartnerPointForm() {
       <ErrorText>{error}</ErrorText>
       {message ? <Body muted>{message}</Body> : null}
       <ActionButton label="Salvar" busy={save.isRunning} busyLabel="Salvando…" variant="primary" onPress={() => void save.trigger()} />
+      {point ? <TeamPanel pointName={point.name} /> : null}
     </Screen>
   );
 }

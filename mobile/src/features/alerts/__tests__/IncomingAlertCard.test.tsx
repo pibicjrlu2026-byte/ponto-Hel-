@@ -23,6 +23,7 @@ function fakeRepo() {
   const repo: AlertsRepository = {
     send: jest.fn(),
     watchIncoming: jest.fn(() => () => undefined),
+    watchPoint: jest.fn(() => () => undefined),
     acknowledge: jest.fn(),
     close: jest.fn(),
     watchLatestFix: jest.fn((_id, onChange) => {

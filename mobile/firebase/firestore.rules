@@ -18,6 +18,15 @@ service cloud.firestore {
     function validLng(v) { return v is number && v >= -180 && v <= 180; }
     // Ponto no mapa: aprovado e com a formação válida (sem prazo ou dentro dele).
     // O campo training só é gravado pela API.
+    // Equipe do ponto (issue #111): staff/{uid} diz em qual ponto a pessoa trabalha.
+    function isStaffOf(pointUid) {
+      return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.pointUid == pointUid;
+    }
+    // Quem recebe o alerta: o destinatário ou, se for um ponto, a equipe dele.
+    function receives(alert) {
+      return alert.toUid == request.auth.uid || (alert.toType == 'company' && isStaffOf(alert.toUid));
+    }
     function onMap(point) {
       return point.status == 'liberado' && 'training' in point
         && (point.training.dueAt == null || request.time < point.training.dueAt);
@@ -26,6 +35,8 @@ service cloud.firestore {
     // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
     match /users/{uid} {
       allow read: if isUid(uid);
+      // A equipe do projeto vê o nome de quem cadastrou o ponto (issue #112).
+      allow get: if isAdmin();
       // Consentimento (LGPD, issue #77): versão do termo aceito e quando.
       allow create: if isUid(uid)
         && request.resource.data.keys().hasOnly(['name', 'role', 'consentVersion', 'consentAt', 'createdAt'])
@@ -86,9 +97,47 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
 
+    function validStaffInvite(code, pointUid) {
+      let invite = get(/databases/$(database)/documents/staffInvites/$(code));
+      return code is string && invite.data.pointUid == pointUid && invite.data.expiresAt > request.time;
+    }
+
+    // Convites da dona do ponto para a equipe (issue #111). Só leitura por código exato.
+    match /staffInvites/{code} {
+      allow get: if verified();
+      allow list: if false;
+      allow create: if isCompany()
+        && exists(/databases/$(database)/documents/points/$(request.auth.uid))
+        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['pointUid', 'pointName', 'createdAt', 'expiresAt'])
+        && request.resource.data.pointUid == request.auth.uid
+        && shortText(request.resource.data.pointName, 80)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(2, 'd');
+      allow delete: if signedIn() && resource.data.pointUid == request.auth.uid;
+    }
+
+    // Equipe: um documento por pessoa (o ID é o uid), criado por ela ao aceitar o
+    // convite. Só conta de usuária, uma equipe por vez. Sair ou ser removida passa
+    // pela API, que recalcula o selo do ponto.
+    match /staff/{staffUid} {
+      allow get: if isUid(staffUid) || isAdmin() || (signedIn() && resource.data.pointUid == request.auth.uid);
+      allow list: if signedIn() && resource.data.pointUid == request.auth.uid;
+      allow create: if verified() && isUid(staffUid)
+        && userDoc(staffUid).data.role == 'user'
+        && request.resource.data.keys().hasOnly(['pointUid', 'name', 'inviteCode', 'createdAt'])
+        && request.resource.data.pointUid != staffUid
+        && shortText(request.resource.data.name, 80)
+        && request.resource.data.createdAt == request.time
+        && validStaffInvite(request.resource.data.inviteCode, request.resource.data.pointUid);
+      allow update, delete: if false;
+    }
+
     // Ponto de acolhimento. Público só depois de aprovado por um admin (issue #48).
+    // A equipe lê o próprio ponto, mas não edita.
     match /points/{uid} {
-      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin();
+      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin() || isStaffOf(uid);
       allow create: if isUid(uid) && isCompany()
         && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'status', 'createdAt'])
         && shortText(request.resource.data.name, 80)
@@ -99,18 +148,16 @@ service cloud.firestore {
         && validLat(request.resource.data.lat) && validLng(request.resource.data.lng)
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
-      // A dona edita enquanto está pendente; o status só muda pelo admin.
-      allow update: if (isUid(uid) && resource.data.status == 'pending'
+      // A dona edita enquanto está pendente. O status só muda pela API
+      // (POST /api/admin/points/decide), que grava a decisão em decisions (issue #112).
+      allow update: if isUid(uid) && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng'])
           && shortText(request.resource.data.name, 80)
           && optText(request.resource.data, 'hours', 80)
           && optText(request.resource.data, 'activity', 80)
           && optText(request.resource.data, 'address', 160)
           && optText(request.resource.data, 'phone', 20)
-          && validLat(request.resource.data.lat) && validLng(request.resource.data.lng))
-        || (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-          && request.resource.data.status in ['pending', 'liberado', 'bloqueado']);
+          && validLat(request.resource.data.lat) && validLng(request.resource.data.lng);
       allow delete: if isUid(uid) || isAdmin();
 
       // Avaliações do ponto (issue #5). Uma por pessoa (o ID é o uid de quem avalia),
@@ -131,6 +178,18 @@ service cloud.firestore {
 
       // Trilha da formação do ponto: gravada só pela API, lida pela dona e por admins.
       match /trainingEvents/{eventId} {
+        allow read: if isUid(uid) || isAdmin();
+        allow write: if false;
+      }
+
+      // Formação de cada pessoa do ponto (dona ou equipe): gravada só pela API.
+      match /trainees/{personUid} {
+        allow read: if isUid(uid) || isUid(personUid) || isAdmin();
+        allow write: if false;
+      }
+
+      // Decisões de credenciamento (quem, quando, critérios, motivo): só inclusão, pela API.
+      match /decisions/{decisionId} {
         allow read: if isUid(uid) || isAdmin();
         allow write: if false;
       }
@@ -155,8 +214,7 @@ service cloud.firestore {
     // Alertas. Só a remetente cria, só para ponto aprovado ou contato que aceitou
     // (issues #39, #40, #46 e #47). O ID do documento é a chave de idempotência.
     match /alerts/{alertId} {
-      allow read: if signedIn()
-        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || receives(resource.data));
       allow create: if verified()
         && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toType', 'toUid', 'lat', 'lng', 'status', 'createdAt'])
         && request.resource.data.fromUid == request.auth.uid
@@ -177,7 +235,7 @@ service cloud.firestore {
         );
       // Quem recebe só registra o andamento e o desfecho. Ao encerrar, o tipo de
       // desfecho é obrigatório e a hora vem do servidor (attendance_outcomes).
-      allow update: if signedIn() && resource.data.toUid == request.auth.uid
+      allow update: if signedIn() && receives(resource.data)
         && resource.data.status != 'closed'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt'])
         && request.resource.data.status in ['open', 'acknowledged', 'closed']
@@ -191,7 +249,7 @@ service cloud.firestore {
       match /locations/{locationId} {
         allow read: if signedIn()
           && (get(/databases/$(database)/documents/alerts/$(alertId)).data.fromUid == request.auth.uid
-            || get(/databases/$(database)/documents/alerts/$(alertId)).data.toUid == request.auth.uid);
+            || receives(get(/databases/$(database)/documents/alerts/$(alertId)).data));
         allow write: if false;
       }
     }

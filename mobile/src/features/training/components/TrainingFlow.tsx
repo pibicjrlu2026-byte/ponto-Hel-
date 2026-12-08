@@ -6,7 +6,7 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { ErrorText } from "@/shared/ui/Screen";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { isLastStep, progressOf } from "../domain/flow";
-import { statusCardText } from "../domain/statusText";
+import { personalText, statusCardText } from "../domain/statusText";
 import type { TrainingProtocol, TrainingStatus } from "../domain/types";
 import { useTrainingFlow } from "../hooks/useTrainingFlow";
 import { BottomBar, GameHeader, LessonCard, QuestionView } from "./GameParts";
@@ -42,6 +42,7 @@ function Chip({ text }: { text: string }) {
 function Overview({ protocol, status }: { protocol: TrainingProtocol; status: TrainingStatus }) {
   const p = usePalette();
   const text = statusCardText(status);
+  const mine = personalText(status, protocol.version);
   const questions = protocol.modules.reduce((n, m) => n + m.questions.length, 0);
   return (
     <View style={styles.overview}>
@@ -50,6 +51,7 @@ function Overview({ protocol, status }: { protocol: TrainingProtocol; status: Tr
         Formação básica
       </Text>
       {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Text style={[styles.sub, { color: p.muted }]}>Ganhe o selo do seu ponto.</Text>}
+      {mine ? <Text style={[styles.sub, { color: p.text }]}>{mine}</Text> : null}
       <View style={styles.chips}>
         <Chip text={`${protocol.modules.length} lições`} />
         <Chip text={`${questions} perguntas`} />
@@ -98,7 +100,7 @@ export function TrainingFlow() {
   if (!status || !protocol) {
     return (
       <Message onClose={close}>
-        <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto primeiro." : "A formação ainda não foi publicada."}</Text>
+        <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto ou entre na equipe de um ponto." : "A formação ainda não foi publicada."}</Text>
       </Message>
     );
   }

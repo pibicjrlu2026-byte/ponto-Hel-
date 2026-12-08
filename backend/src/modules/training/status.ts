@@ -2,8 +2,11 @@ import type { Protocol } from "./protocol.js";
 
 export const DAY_MS = 24 * 60 * 60_000;
 
-/** Gravado pelo servidor em points/{uid}.training. */
+/** Gravado pelo servidor em points/{uid}.training: a conclusão mais nova entre as pessoas do ponto. */
 export type PointTraining = { version: number; completedAt: number; score: number; dueAt: number | null };
+
+/** Conclusão de uma pessoa (dona ou equipe), em points/{ponto}/trainees/{uid}. */
+export type PersonTraining = { version: number; completedAt: number; score: number };
 
 export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" | "vencida";
 export type TrainingStatus = { state: TrainingState; visibleOnMap: boolean; dueAt: number | null };
@@ -51,4 +54,20 @@ export function parsePointTraining(raw: unknown): PointTraining | null {
   const completedAt = toMillis(t.completedAt);
   if (typeof t.version !== "number" || completedAt === null) return null;
   return { version: t.version, completedAt, score: typeof t.score === "number" ? t.score : 0, dueAt: toMillis(t.dueAt) };
+}
+
+export function parsePersonTraining(raw: unknown): PersonTraining | null {
+  const t = parsePointTraining(raw);
+  return t && { version: t.version, completedAt: t.completedAt, score: t.score };
+}
+
+/**
+ * Selo do ponto a partir das pessoas que estão nele hoje: vale a conclusão mais
+ * nova. Sem ninguém formado, o ponto fica sem selo (e sai do mapa).
+ */
+export function pointTrainingFromPeople(people: PersonTraining[], current: ProtocolVersionInfo | null, previous: PointTraining | null): PointTraining | null {
+  const best = [...people].sort((a, b) => b.version - a.version || b.completedAt - a.completedAt)[0];
+  if (!best) return null;
+  if (!current || best.version >= current.version) return { ...best, dueAt: null };
+  return { ...best, dueAt: previous?.dueAt ?? current.publishedAt + current.graceDays * DAY_MS };
 }

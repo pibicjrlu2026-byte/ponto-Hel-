@@ -9,6 +9,10 @@ const ana = { uid: "ana", token: {} };
 const bia = { uid: "bia", token: {} };
 const loja = { uid: "loja", token: {} };
 const semPerfil = { uid: "sem-perfil", token: {} };
+const chefe = { uid: "chefe", token: {} };
+// Equipe (issue #111): Zé trabalha na Padaria; Rui trabalha no Mercado (pendente).
+const ze = { uid: "ze", token: {} };
+const rui = { uid: "rui", token: {} };
 const db = (who) => (who ? env.authenticatedContext(who.uid, who.token) : env.unauthenticatedContext()).firestore();
 
 async function seed(fn) {
@@ -35,6 +39,10 @@ beforeEach(async () => {
       training: { version: 1, completedAt: Timestamp.now(), score: 90, dueAt: Timestamp.fromMillis(Date.now() - 86400000) } });
     await setDoc(doc(d, "points/pendente"), { name: "Mercado", lat: -9.56, lng: -35.78, status: "pending", createdAt: Timestamp.now() });
     await setDoc(doc(d, "admins/chefe"), { since: Timestamp.now() });
+    await setDoc(doc(d, "users/ze"), { name: "Zé", role: "user", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "users/rui"), { name: "Rui", role: "user", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "staff/ze"), { pointUid: "loja", name: "Zé", inviteCode: "EQUPE222", createdAt: Timestamp.now() });
+    await setDoc(doc(d, "staff/rui"), { pointUid: "pendente", name: "Rui", inviteCode: "EQUPE233", createdAt: Timestamp.now() });
   });
 });
 
@@ -81,10 +89,9 @@ describe("pontos de acolhimento", () => {
   it("usuária comum não cadastra ponto", async () => {
     await assertFails(setDoc(doc(db(ana), "points/ana"), { name: "X", lat: 0, lng: 0, status: "pending", createdAt: serverTimestamp() }));
   });
-  it("só admin aprova", async () => {
+  it("status só muda pela API, que registra a decisão (issue #112)", async () => {
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { status: "bloqueado" }));
-    const chefe = { uid: "chefe", token: {} };
-    await assertSucceeds(updateDoc(doc(db(chefe), "points/pendente"), { status: "liberado" }));
+    await assertFails(updateDoc(doc(db(chefe), "points/pendente"), { status: "liberado" }));
   });
   it("ninguém se torna admin pelo app", async () => {
     await assertFails(setDoc(doc(db(ana), "admins/ana"), { since: serverTimestamp() }));
@@ -357,5 +364,102 @@ describe("coleta em campo", () => {
     await assertFails(updateDoc(doc(db(loja), "mappedShops/v1"), { pointUid: "loja", adhesion: 5 }));
     await assertSucceeds(updateDoc(doc(db(loja), "mappedShops/v1"), { pointUid: "loja" }));
     await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ABCDEFGH" }));
+  });
+});
+
+describe("equipe do ponto (issue #111)", () => {
+  const convite = (over = {}) => ({ pointUid: "loja", pointName: "Padaria", createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), ...over });
+  const entrada = (over = {}) => ({ pointUid: "loja", name: "Bia", inviteCode: "EQUPE244", createdAt: serverTimestamp(), ...over });
+  const seedConvites = () => seed(async (d) => {
+    await setDoc(doc(d, "staffInvites/EQUPE244"), { pointUid: "loja", pointName: "Padaria", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000) });
+    await setDoc(doc(d, "staffInvites/VENCIDO2"), { pointUid: "loja", pointName: "Padaria", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+  });
+
+  it("só a dona de um ponto cria convite para a equipe, com validade curta", async () => {
+    await assertSucceeds(setDoc(doc(db(loja), "staffInvites/EQUPE244"), convite()));
+    await assertFails(setDoc(doc(db(loja), "staffInvites/EQUPE245"), convite({ expiresAt: Timestamp.fromMillis(Date.now() + 5 * 86400_000) })));
+    await assertFails(setDoc(doc(db(ana), "staffInvites/EQUPE246"), convite({ pointUid: "ana" })));
+    await assertFails(setDoc(doc(db(ana), "staffInvites/EQUPE247"), convite()));
+    await assertFails(getDocs(collection(db(bia), "staffInvites")));
+  });
+  it("funcionária entra com convite válido, mas não com vencido, de outro ponto ou em nome de outra pessoa", async () => {
+    await seedConvites();
+    await assertFails(setDoc(doc(db(bia), "staff/bia"), entrada({ inviteCode: "VENCIDO2" })));
+    await assertFails(setDoc(doc(db(bia), "staff/bia"), entrada({ pointUid: "pendente" })));
+    await assertFails(setDoc(doc(db(ana), "staff/bia"), entrada()));
+    await assertFails(setDoc(doc(db(loja), "staff/loja"), entrada({ name: "Padaria" })));
+    await assertSucceeds(setDoc(doc(db(bia), "staff/bia"), entrada()));
+  });
+  it("quem já está numa equipe não troca de ponto sozinho, e ninguém se remove pelo app", async () => {
+    await seedConvites();
+    await assertFails(setDoc(doc(db(rui), "staff/rui"), entrada({ name: "Rui" })));
+    await assertFails(deleteDoc(doc(db(loja), "staff/ze")));
+    await assertFails(deleteDoc(doc(db(ze), "staff/ze")));
+  });
+  it("a dona lista a própria equipe; outro ponto não", async () => {
+    await assertSucceeds(getDocs(query(collection(db(loja), "staff"), where("pointUid", "==", "loja"))));
+    await assertFails(getDocs(query(collection(db(loja), "staff"), where("pointUid", "==", "pendente"))));
+    await assertFails(getDocs(collection(db(loja), "staff")));
+    await assertSucceeds(getDoc(doc(db(ze), "staff/ze")));
+    await assertFails(getDoc(doc(db(rui), "staff/ze")));
+  });
+  it("equipe lê o próprio ponto, mas não edita nem lê outros pontos", async () => {
+    await assertSucceeds(getDoc(doc(db(rui), "points/pendente")));
+    await assertFails(updateDoc(doc(db(rui), "points/pendente"), { name: "Outro nome" }));
+    await assertFails(getDoc(doc(db(ze), "points/pendente")));
+    await assertFails(getDoc(doc(db(ze), "points/loja/trainingEvents/e1")));
+  });
+  it("equipe vê e atende os alertas do ponto, inclusive em consulta, e o trajeto", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/a1/locations/l1"), { lat: -9.56, lng: -35.78, accuracy: 10, recordedAt: Timestamp.now() });
+    });
+    await assertSucceeds(getDocs(query(collection(db(loja), "alerts"), where("toUid", "==", "loja"))));
+    await assertSucceeds(getDocs(query(collection(db(ana), "alerts"), where("fromUid", "==", "ana"))));
+    await assertSucceeds(getDoc(doc(db(ze), "alerts/a1")));
+    await assertSucceeds(getDocs(query(collection(db(ze), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
+    await assertSucceeds(getDoc(doc(db(ze), "alerts/a1/locations/l1")));
+    await assertSucceeds(updateDoc(doc(db(ze), "alerts/a1"), { status: "acknowledged" }));
+    await assertFails(getDoc(doc(db(rui), "alerts/a1")));
+    await assertFails(getDocs(query(collection(db(rui), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
+  });
+  it("equipe não lê alerta pessoal da dona como contato de confiança", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/c1"), { ...alerta({ toType: "contact" }), createdAt: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db(loja), "alerts/c1")));
+    await assertFails(getDoc(doc(db(ze), "alerts/c1")));
+  });
+  it("quem foi removida perde o acesso", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
+      await deleteDoc(doc(d, "staff/ze"));
+    });
+    await assertFails(getDoc(doc(db(ze), "alerts/a1")));
+    await assertFails(getDocs(query(collection(db(ze), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
+    await assertFails(updateDoc(doc(db(ze), "alerts/a1"), { status: "acknowledged" }));
+  });
+  it("formação por pessoa: só a API grava; a pessoa, a dona e admins leem", async () => {
+    await seed((d) => setDoc(doc(d, "points/loja/trainees/ze"), { version: 1, completedAt: Timestamp.now(), score: 90 }));
+    await assertSucceeds(getDoc(doc(db(ze), "points/loja/trainees/ze")));
+    await assertSucceeds(getDoc(doc(db(loja), "points/loja/trainees/ze")));
+    await assertSucceeds(getDoc(doc(db(chefe), "points/loja/trainees/ze")));
+    await assertFails(getDoc(doc(db(rui), "points/loja/trainees/ze")));
+    await assertFails(setDoc(doc(db(ze), "points/loja/trainees/ze"), { version: 2, completedAt: Timestamp.now(), score: 100 }));
+  });
+});
+
+describe("credenciamento (issue #112)", () => {
+  it("decisões são só da API; a dona e admins leem", async () => {
+    await seed((d) => setDoc(doc(d, "points/pendente/decisions/d1"), { status: "bloqueado", reason: "Sem visita.", adminUid: "chefe", at: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db({ uid: "pendente", token: {} }), "points/pendente/decisions/d1")));
+    await assertSucceeds(getDocs(collection(db(chefe), "points/pendente/decisions")));
+    await assertFails(getDoc(doc(db(rui), "points/pendente/decisions/d1")));
+    await assertFails(getDoc(doc(db(ana), "points/pendente/decisions/d1")));
+    await assertFails(setDoc(doc(db(chefe), "points/pendente/decisions/d2"), { status: "liberado" }));
+    await assertFails(updateDoc(doc(db(chefe), "points/pendente/decisions/d1"), { reason: "Outro" }));
+  });
+  it("admin vê o nome de quem cadastrou, mas não lista perfis", async () => {
+    await assertSucceeds(getDoc(doc(db(chefe), "users/loja")));
+    await assertFails(getDocs(collection(db(chefe), "users")));
+    await assertFails(getDoc(doc(db(loja), "users/ana")));
   });
 });

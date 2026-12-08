@@ -15,6 +15,7 @@ function useMenuLinks(): Link[] {
   return [
     { label: "Alertas recebidos", href: "/alertas", testID: "menu-alertas" },
     ...(profile?.role === "user" ? [{ label: "Contatos de confiança", href: "/contatos" as const, testID: "menu-contatos" }] : []),
+    ...(profile?.role === "user" ? [{ label: "Equipe de um ponto", href: "/equipe" as const, testID: "menu-equipe" }] : []),
     ...(profile?.role === "company" ? [{ label: "Meu estabelecimento", href: "/estabelecimento" as const, testID: "menu-estabelecimento" }] : []),
     ...(admin ? [{ label: "Aprovar estabelecimentos", href: "/admin" as const, testID: "menu-admin" }] : []),
     ...research,

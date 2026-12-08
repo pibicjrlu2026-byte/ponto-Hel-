@@ -1,5 +1,7 @@
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
+import { DecidePoint } from "../modules/accreditation/decidePoint.js";
+import { FirestoreAccreditationRepository } from "../modules/accreditation/infra/firestoreAccreditationRepository.js";
 import { GetProfile } from "../modules/account/getProfile.js";
 import { FirestoreAdminDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
@@ -32,7 +34,10 @@ import { FirestoreProtocolRepository } from "../modules/training/infra/firestore
 import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTrainingEventLog.js";
 import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
+import { RefreshPointTraining } from "../modules/training/refreshPointTraining.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
+import { FirestoreTeamRepository } from "../modules/team/infra/firestoreTeamRepository.js";
+import { RemoveStaffMember } from "../modules/team/removeStaffMember.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
 import { HttpError } from "../shared/http/httpError.js";
@@ -56,10 +61,12 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
   const protocols = new FirestoreProtocolRepository(db);
   const partners = new FirestorePartnerTrainingRepository(db);
   const trainingEvents = new FirestoreTrainingEventLog(db);
+  const team = new FirestoreTeamRepository(db);
+  const admins = new FirestoreAdminDirectory(db);
   return {
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
-    dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db)),
+    dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db), team),
     ingestLocations: new IngestLocations(locations, alerts, clock),
     getSafetyCode: new GetSafetyCode(new FirestorePointSecrets(db), new FirestoreSafetyCodeAccess(db), clock),
     registerDevice: new RegisterDevice(devices),
@@ -68,7 +75,9 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
-    publishProtocol: new PublishProtocolVersion(new FirestoreAdminDirectory(db), protocols, partners, trainingEvents, notifier, clock),
+    publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, team, clock),
+    removeStaffMember: new RemoveStaffMember(team, new RefreshPointTraining(protocols, partners)),
+    decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
   };
 }

@@ -1,26 +1,92 @@
-import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
-import { getFirebase } from "@/shared/firebase/client";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
 import type { PointDoc, PointStatus } from "@/features/points/domain/types";
+import { apiRequest } from "@/shared/api/client";
+import { getFirebase } from "@/shared/firebase/client";
+import type { CriterionId } from "../domain/criteria";
+import type { Decision, DecisionRecord } from "../domain/decision";
 
-export type PendingPoint = { id: string; name: string; address: string };
-export type Decision = Extract<PointStatus, "liberado" | "bloqueado">;
+/** Dados do cadastro do ponto, como a equipe confere. */
+export type AdminPoint = {
+  id: string;
+  name: string;
+  activity: string;
+  address: string;
+  phone: string;
+  hours: string;
+  lat: number;
+  lng: number;
+  status: PointStatus;
+  createdAt: Date | null;
+};
 
-/** Só funciona para quem está em admins/ (as regras do Firestore conferem). */
+/** O que só a equipe vê: CNPJ, quem cadastrou e as decisões anteriores. */
+export type AdminPointDetails = { cnpj: string | null; ownerName: string | null; decisions: DecisionRecord[] };
+
+export type DecideInput = { pointId: string; status: Decision; criteria: CriterionId[]; reason: string };
+
+/** Só funciona para quem está em admins/ (as regras do Firestore e a API conferem). */
 export interface AdminRepository {
-  listPending(): Promise<PendingPoint[]>;
-  decide(pointId: string, status: Decision): Promise<void>;
+  list(status: PointStatus): Promise<AdminPoint[]>;
+  details(pointId: string): Promise<AdminPointDetails>;
+  /** Pela API: grava a decisão com o checklist e avisa o estabelecimento. */
+  decide(input: DecideInput): Promise<void>;
+}
+
+const HISTORY_SIZE = 5;
+const toDate = (v: unknown) => (v instanceof Timestamp ? v.toDate() : null);
+
+export function toDecisionRecord(data: Record<string, unknown>): DecisionRecord {
+  return {
+    status: data.status === "liberado" ? "liberado" : "bloqueado",
+    previousStatus: (data.previousStatus as PointStatus | undefined) ?? "pending",
+    criteria: Array.isArray(data.criteria) ? data.criteria.map(String) : [],
+    reason: typeof data.reason === "string" ? data.reason : null,
+    adminName: typeof data.adminName === "string" ? data.adminName : null,
+    at: toDate(data.at),
+  };
+}
+
+/** Últimas decisões do ponto; a dona também lê (aparece em "Meu estabelecimento"). */
+export async function loadDecisions(pointId: string, max = HISTORY_SIZE): Promise<DecisionRecord[]> {
+  const snap = await getDocs(query(collection(getFirebase().db, "points", pointId, "decisions"), orderBy("at", "desc"), limit(max)));
+  return snap.docs.map((d) => toDecisionRecord(d.data()));
 }
 
 export const firestoreAdminRepository: AdminRepository = {
-  async listPending() {
-    const snap = await getDocs(query(collection(getFirebase().db, "points"), where("status", "==", "pending")));
+  async list(status) {
+    const snap = await getDocs(query(collection(getFirebase().db, "points"), where("status", "==", status)));
     return snap.docs.map((d) => {
       const p = d.data() as PointDoc;
-      return { id: d.id, name: p.name, address: p.address ?? "" };
+      return {
+        id: d.id,
+        name: p.name,
+        activity: p.activity ?? "",
+        address: p.address ?? "",
+        phone: p.phone ?? "",
+        hours: p.hours ?? "",
+        lat: p.lat,
+        lng: p.lng,
+        status: p.status,
+        createdAt: toDate(p.createdAt),
+      };
     });
   },
 
-  async decide(pointId, status) {
-    await updateDoc(doc(getFirebase().db, "points", pointId), { status });
+  async details(pointId) {
+    const { db } = getFirebase();
+    const [company, owner, decisions] = await Promise.all([
+      getDoc(doc(db, "companies", pointId)).catch(() => null),
+      getDoc(doc(db, "users", pointId)).catch(() => null),
+      loadDecisions(pointId).catch(() => []),
+    ]);
+    return {
+      cnpj: company?.exists() ? String(company.data().cnpj) : null,
+      ownerName: owner?.exists() ? String(owner.data().name) : null,
+      decisions,
+    };
+  },
+
+  async decide({ pointId, status, criteria, reason }) {
+    await apiRequest("/api/admin/points/decide", { method: "POST", auth: true, body: { pointId, status, criteria, reason: reason.trim() || null } });
   },
 };
