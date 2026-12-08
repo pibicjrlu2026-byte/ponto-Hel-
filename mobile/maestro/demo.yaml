@@ -346,6 +346,10 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- extendedWaitUntil:
+    visible: "Código de segurança"
+    timeout: 20000
+    optional: true
 - takeScreenshot: 10a-codigo-de-seguranca
 - scrollUntilVisible:
     element:
@@ -369,8 +373,39 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 5000
 - takeScreenshot: 10c-alertas-recebidos
 
-# 3c. Sai da conta do estabelecimento (Minha conta → Sair)
-- back
+# 3c. Sobre e transparência, coleta em campo e link inválido. No modo estabelecimento não há
+# disfarce; no modo usuária, abrir um link tira o app da frente e ele volta como calculadora.
+- openLink: pontohelo:///sobre
+- extendedWaitUntil:
+    visible: "Sobre e transparência"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10d-sobre-e-transparencia
+- openLink: pontohelo:///coleta
+- extendedWaitUntil:
+    visible: "Coleta em campo"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10e-coleta-em-campo
+- openLink: pontohelo:///pagina-que-nao-existe
+- extendedWaitUntil:
+    visible:
+      id: "not-found-home"
+    timeout: 20000
+- takeScreenshot: 10f-tela-nao-encontrada
+- tapOn:
+    id: "not-found-home"
+- extendedWaitUntil:
+    visible:
+      id: "account-chip"
+    timeout: 20000
+
+# 3d. Sai da conta do estabelecimento (Minha conta → Sair)
+- tapOn:
+    id: "account-chip"
 - scrollUntilVisible:
     element:
       id: "logout"
@@ -611,35 +646,6 @@ appId: io.github.pibicjrlu2026byte.pontohelo
           timeout: 10000
       - takeScreenshot: 19c-emergencia-190
       - tapOn: "Cancelar"
-
-# 8d. Sobre e transparência, coleta em campo e tela não encontrada (links do app)
-- openLink: pontohelo:///sobre
-- extendedWaitUntil:
-    visible: "Sobre e transparência"
-    timeout: 20000
-    optional: true
-- takeScreenshot: 19d-sobre-e-transparencia
-- openLink: pontohelo:///coleta
-- extendedWaitUntil:
-    visible: "Coleta em campo"
-    timeout: 20000
-    optional: true
-- takeScreenshot: 19e-coleta-em-campo
-- openLink: pontohelo:///pagina-que-nao-existe
-- extendedWaitUntil:
-    visible:
-      id: "not-found-home"
-    timeout: 20000
-    optional: true
-- takeScreenshot: 19f-tela-nao-encontrada
-- tapOn:
-    id: "not-found-home"
-    optional: true
-- extendedWaitUntil:
-    visible:
-      id: "account-chip"
-    timeout: 20000
-    optional: true
 
 # 9. Ao sair do app, ele volta disfarçado de calculadora
 - pressKey: Home
