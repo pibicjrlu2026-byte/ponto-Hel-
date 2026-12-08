@@ -297,6 +297,12 @@ jobs:
           ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=$ABIS
           ccache --show-stats || true
       - run: cp android/app/build/outputs/apk/release/app-release.apk ponto-helo.apk
+      - name: Metas de desempenho (tamanho, sourcemaps, fontes externas)
+        env:
+          # Orçamento em MiB (docs/desempenho.md). Medido em 08/12/2026: 44 MiB só com
+          # arm64-v8a (PR) e 78,6 MiB com arm64-v8a + x86_64 (main, tags, manual).
+          APK_BUDGET_MB: ${{ github.event_name == 'pull_request' && '50' || '90' }}
+        run: bash ../.github/scripts/apk-budget.sh
       - name: Transparência (SHA-256, certificado, permissões, SBOM)
         run: |
           bash ../.github/scripts/apk-transparency.sh
