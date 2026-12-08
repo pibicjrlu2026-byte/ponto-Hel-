@@ -7,6 +7,7 @@ export type PublicPoint = {
   activity: string | null;
   address: string | null;
   hours: string | null;
+  phone: string | null;
   lat: number;
   lng: number;
   distanceM?: number;
@@ -16,7 +17,7 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
 
 export function toPublicPoint(id: string, f: Record<string, unknown>): PublicPoint | null {
   if (f.status !== "liberado" || typeof f.lat !== "number" || typeof f.lng !== "number" || typeof f.name !== "string") return null;
-  return { id, name: f.name, activity: str(f.activity), address: str(f.address), hours: str(f.hours), lat: f.lat, lng: f.lng };
+  return { id, name: f.name, activity: str(f.activity), address: str(f.address), hours: str(f.hours), phone: str(f.phone), lat: f.lat, lng: f.lng };
 }
 
 /** Ordena pela distância e aplica raio e limite (issue #70). */

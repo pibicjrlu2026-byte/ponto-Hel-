@@ -12,8 +12,8 @@ const reply = (status: number, body: unknown) => jest.fn().mockResolvedValue({ o
 
 describe("cliente da API", () => {
   it("converte os pontos para o formato do app", async () => {
-    global.fetch = reply(200, { points: [{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", lat: -9.5, lng: -35.7 }] });
-    await expect(api.points()).resolves.toEqual([{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", latitude: -9.5, longitude: -35.7 }]);
+    global.fetch = reply(200, { points: [{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", lat: -9.5, lng: -35.7 }] });
+    await expect(api.points()).resolves.toEqual([{ id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "(82) 3333-0000", latitude: -9.5, longitude: -35.7 }]);
   });
   it("manda o token do Firebase nas rotas com login", async () => {
     const f = reply(201, { sent: 1, repeated: 0, nearestPointId: null });

@@ -52,7 +52,7 @@ Vídeo completo (3 min): [login com CPF e acompanhamento até um ponto](mobile/d
 | [`mobile/`](mobile) | App Android | TypeScript, React Native, Expo SDK 58 |
 | [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) | TypeScript, Vercel Functions, Firebase Admin, FCM |
 | [`web/`](web) | Protótipo web original (legado, não mantido) | React, Vite, Supabase |
-| [`docs/`](docs) | Imagens do repositório | — |
+| [`docs/`](docs) | Imagens e [arquitetura de dados em PostgreSQL](docs/arquitetura-dados) | PostgreSQL, PostGIS, pgvector |
 
 ### Arquitetura
 

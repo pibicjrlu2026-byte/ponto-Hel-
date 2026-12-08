@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { formatDistance } from "@/domain/geo";
 import type { SafePoint } from "@/data/points";
 import { usePalette } from "@/ui/theme";
@@ -19,6 +19,14 @@ export function NearestPointCard({ point, distance, onGuide }: Props) {
       <Text style={[styles.title, { color: palette.text }]}>{point.name}</Text>
       {point.address ? <Text style={[styles.body, { color: palette.muted }]}>{point.address}</Text> : null}
       {point.hours ? <Text style={[styles.body, { color: palette.muted }]}>Horário: {point.hours}</Text> : null}
+      {point.phone ? (
+        <ActionButton
+          label={`Ligar para o ponto: ${point.phone}`}
+          background={palette.surface}
+          color={palette.text}
+          onPress={() => void Linking.openURL(`tel:${point.phone!.replace(/[^\d+]/g, "")}`).catch(() => undefined)}
+        />
+      ) : null}
       <ActionButton
         label="Me leve até lá"
         background={palette.primary}
