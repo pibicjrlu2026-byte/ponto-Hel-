@@ -418,7 +418,11 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       - tapOn:
           id: "point-details"
       - takeScreenshot: 15-detalhes-do-ponto
-      # Avaliação do ponto (nota e comentário; só a equipe vê)
+      # Avaliação do ponto (nota e comentário; só a equipe vê). O painel rola por dentro.
+      - swipe:
+          from:
+            id: "point-details"
+          direction: UP
       - runFlow:
           when:
             visible:
