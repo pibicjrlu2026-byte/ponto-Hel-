@@ -6,12 +6,10 @@ import { POST as createAlert } from "../../api/alerts.js";
 import { DELETE as removeDevice, POST as registerDevice } from "../../api/devices.js";
 import { POST as sendLocations } from "../../api/locations.js";
 import { GET as me } from "../../api/me.js";
-import { GET as getTraining } from "../../api/training/index.js";
-import { POST as checkAnswer } from "../../api/training/check.js";
-import { POST as recordProgress } from "../../api/training/progress.js";
-import { POST as submitTraining } from "../../api/training/submit.js";
+import { GET as getTraining, POST as trainingAction } from "../../api/training/index.js";
 
-const handlers = { publishProtocol, createAlert, registerDevice, removeDevice, sendLocations, me, getTraining, recordProgress, submitTraining, checkAnswer };
+const handlers = { publishProtocol, createAlert, registerDevice, removeDevice, sendLocations, me, getTraining };
+const trainingActions = ["progress", "submit", "check"];
 
 describe("rotas com login", () => {
   for (const [name, handler] of Object.entries(handlers)) {
@@ -21,4 +19,22 @@ describe("rotas com login", () => {
       assert.equal(res.headers.get("content-type"), "application/problem+json; charset=utf-8");
     });
   }
+  for (const action of trainingActions) {
+    it(`training ${action} sem token responde 401`, async () => {
+      const res = await trainingAction(new Request(`http://x/api/training?action=${action}`, { method: "POST", body: "{}", headers: { authorization: "Bearer token-falso" } }));
+      assert.equal(res.status, 401);
+    });
+  }
+  it("ação de formação desconhecida responde 404", async () => {
+    const res = await trainingAction(new Request("http://x/api/training?action=outra", { method: "POST", body: "{}" }));
+    assert.equal(res.status, 404);
+  });
+});
+
+describe("limite de funções da Vercel (plano Hobby)", () => {
+  it("o projeto tem no máximo 12 funções em api/", async () => {
+    const { readdirSync } = await import("node:fs");
+    const files = (readdirSync("api", { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
+    assert.ok(files.length <= 12, `${files.length} funções: ${files.join(", ")}`);
+  });
 });
