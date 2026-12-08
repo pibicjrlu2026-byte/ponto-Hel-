@@ -3,12 +3,23 @@ import { Animated, Dimensions, Easing, StyleSheet, Text, View } from "react-nati
 import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { FEEDBACK_TEXT, MASTER_BADGE } from "../domain/badges";
 import { firstTryCount, modulesToReview } from "../domain/flow";
 import { formatDayMonth } from "../domain/statusText";
 import type { SubmitResult, TrainingProtocol } from "../domain/types";
+import { PhaseBadgeRow } from "./PhaseBadgeRow";
 import { TrainingSeal } from "./TrainingSeal";
 
-type Props = { protocol: TrainingProtocol; result: SubmitResult; xp: number; bestStreak: number; onRetry: () => void; onDone: () => void };
+type Props = {
+  protocol: TrainingProtocol;
+  result: SubmitResult;
+  xp: number;
+  bestStreak: number;
+  /** Medalhas de fase conquistadas nesta rodada. */
+  earned?: boolean[];
+  onRetry: () => void;
+  onDone: () => void;
+};
 
 const CONFETTI = 22;
 
@@ -70,7 +81,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRetry">) {
+function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRetry" | "earned">) {
   const p = usePalette();
   const reduce = useReduceMotion();
   const pop = useRef(new Animated.Value(reduce ? 1 : 0.3)).current;
@@ -83,12 +94,13 @@ function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRet
     <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
       {reduce ? null : <Confetti />}
       <Animated.View style={{ transform: [{ scale: pop }] }}>
-        <TrainingSeal size={184} caption={`Ponto de apoio · v${protocol.version}${date ? ` · ${date}` : ""}`} />
+        <TrainingSeal size={184} caption={`v${protocol.version}${date ? ` · ${date}` : ""}`} />
       </Animated.View>
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
-        Formação concluída!
+        {MASTER_BADGE.motto}
       </Text>
-      <Text style={[styles.sub, { color: p.muted }]}>Seu selo já aparece no mapa.</Text>
+      <Text style={[styles.sub, { color: p.muted }]}>{FEEDBACK_TEXT.passed}</Text>
+      <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => true)} size={40} />
       <View style={styles.stats}>
         <Stat value={`${result.score}%`} label="Nota" />
         <Stat value={total ? `${correct}/${total}` : "—"} label="De primeira" />
@@ -101,7 +113,7 @@ function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRet
   );
 }
 
-function Failed({ protocol, result, onRetry, onDone }: Omit<Props, "xp" | "bestStreak">) {
+function Failed({ protocol, result, earned, onRetry, onDone }: Omit<Props, "xp" | "bestStreak">) {
   const p = usePalette();
   const review = modulesToReview(protocol, result);
   return (
@@ -113,7 +125,9 @@ function Failed({ protocol, result, onRetry, onDone }: Omit<Props, "xp" | "bestS
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
         Quase lá!
       </Text>
-      {review.length ? <Text style={[styles.sub, { color: p.muted }]}>Reveja: {review.join(", ")}.</Text> : null}
+      <Text style={[styles.sub, { color: p.muted }]}>{FEEDBACK_TEXT.failed}</Text>
+      {review.length ? <Text style={[styles.sub, { color: p.text }]}>Reveja: {review.join(", ")}.</Text> : null}
+      {earned ? <PhaseBadgeRow modules={protocol.modules} earned={earned} size={40} /> : null}
       <View style={styles.full}>
         <ActionButton testID="training-retry" label="Tentar de novo" variant="primary" onPress={onRetry} />
         <ActionButton label="Fazer depois" onPress={onDone} />

@@ -2,8 +2,10 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { FEEDBACK_TEXT, phaseBadge, type BadgeIcon } from "../domain/badges";
 import type { Feedback } from "../domain/flow";
 import type { TrainingModule, TrainingQuestion } from "../domain/types";
+import { HeloBadge } from "./HeloBadge";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -45,14 +47,21 @@ export function GameHeader({ progress, xp, onClose }: { progress: number | null;
 /** Lição curta: um tópico por linha. */
 export function LessonCard({ module, number, total }: { module: TrainingModule; number: number; total: number }) {
   const p = usePalette();
+  const badge = phaseBadge(module);
   return (
     <View style={styles.block}>
-      <Text style={[styles.kicker, { color: p.primary }]}>
-        LIÇÃO {number} DE {total}
-      </Text>
-      <Text accessibilityRole="header" style={[styles.big, { color: p.text }]}>
-        {module.title}
-      </Text>
+      <View style={styles.lessonHead}>
+        <HeloBadge icon={badge.icon} size={64} />
+        <View style={styles.flex}>
+          <Text style={[styles.kicker, { color: p.primary }]}>
+            FASE {number} DE {total}
+          </Text>
+          <Text accessibilityRole="header" style={[styles.big, { color: p.text }]}>
+            {module.title}
+          </Text>
+        </View>
+      </View>
+      {badge.motto ? <Text style={[styles.motto, { color: p.muted }]}>{badge.motto}</Text> : null}
       <View style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }]}>
         {module.content.map((line, i) => (
           <View key={i} style={styles.point}>
@@ -131,8 +140,6 @@ export function QuestionView({
   );
 }
 
-const PRAISE = ["Isso aí!", "Mandou bem!", "Certinho!", "Perfeito!"];
-
 /** Barra de baixo: "Verificar" e, depois da correção, o resultado e "Continuar". */
 export function BottomBar({
   mode,
@@ -142,6 +149,7 @@ export function BottomBar({
   canCheck,
   busy,
   last,
+  earned,
   onCheck,
   onNext,
 }: {
@@ -152,6 +160,8 @@ export function BottomBar({
   canCheck: boolean;
   busy: boolean;
   last: boolean;
+  /** Medalha que esta resposta acabou de liberar (fim da lição). */
+  earned?: { icon: BadgeIcon; title: string } | null;
   onCheck: () => void;
   onNext: () => void;
 }) {
@@ -180,8 +190,7 @@ export function BottomBar({
   const tone = feedback.correct === true ? "right" : feedback.correct === false ? "wrong" : "neutral";
   const bg = tone === "right" ? p.successSurface : tone === "wrong" ? p.dangerSurface : p.surface;
   const ink = tone === "right" ? p.success : tone === "wrong" ? p.danger : p.text;
-  const title =
-    tone === "right" ? `${PRAISE[streak % PRAISE.length]} +10 ★` : tone === "wrong" ? "Quase!" : "Resposta registrada";
+  const title = tone === "right" ? `${FEEDBACK_TEXT.right} +10 ★` : tone === "wrong" ? FEEDBACK_TEXT.wrong : "Resposta registrada";
   return (
     <Animated.View
       accessibilityLiveRegion="polite"
@@ -190,8 +199,20 @@ export function BottomBar({
       <Text testID="training-feedback" style={[styles.feedbackTitle, { color: ink }]}>
         {title}
       </Text>
-      {tone === "right" && streak >= 2 ? <Text style={[styles.feedbackText, { color: p.text }]}>{streak} seguidas 🔥</Text> : null}
+      {tone === "right" ? (
+        <Text style={[styles.feedbackText, { color: p.text }]}>
+          {FEEDBACK_TEXT.rightDetail}
+          {streak >= 2 ? ` ${streak} seguidas 🔥` : ""}
+        </Text>
+      ) : null}
+      {tone === "wrong" ? <Text style={[styles.feedbackText, { color: p.text }]}>{FEEDBACK_TEXT.wrongDetail}</Text> : null}
       {tone === "wrong" && rightAnswer ? <Text style={[styles.feedbackText, { color: p.text }]}>Certa: {rightAnswer}</Text> : null}
+      {earned && tone !== "wrong" ? (
+        <View testID="training-badge-earned" accessible accessibilityLabel={`Emblema conquistado: ${earned.title}`} style={styles.earned}>
+          <HeloBadge icon={earned.icon} size={40} />
+          <Text style={[styles.earnedText, { color: p.text }]}>Emblema conquistado: {earned.title}</Text>
+        </View>
+      ) : null}
       {tone === "neutral" ? <Text style={[styles.feedbackText, { color: p.text }]}>Sem conexão: a correção sai no fim.</Text> : null}
       <ActionButton testID="training-continue" label={nextLabel} busy={busy} busyLabel="Enviando…" variant="primary" onPress={onNext} />
     </Animated.View>
@@ -208,6 +229,10 @@ const styles = StyleSheet.create({
   xp: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   xpText: { fontSize: 15, fontWeight: "800" },
   block: { gap: spacing.md },
+  lessonHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  motto: { fontSize: 17, fontStyle: "italic", lineHeight: 24 },
+  earned: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs },
+  earnedText: { flex: 1, fontSize: 16, fontWeight: "700" },
   kicker: { fontSize: 13, fontWeight: "800", letterSpacing: 1.2 },
   big: { fontSize: 24, fontWeight: "800", lineHeight: 31 },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md },

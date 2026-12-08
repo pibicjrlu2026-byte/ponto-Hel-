@@ -61,6 +61,32 @@ export const calculatorPalette = {
   error: "#FFB4AB",
 };
 
+/**
+ * Emblemas da formação ("Sistema de Badges e Formação — Protocolo Ponto Helô"):
+ * medalhas circulares sem texto, fase em rosa suave com traço ameixa, emblema
+ * mestre em ameixa profundo. Glifo x fundo passa de 7:1 (teste em theme.test.ts).
+ */
+const badgeLight = {
+  phase: { fill: "#F6E6EF", ring: "#7A2E5B", glyph: "#7A2E5B" },
+  master: { fill: "#4A1937", ring: "#F6E6EF", glyph: "#F6E6EF", accent: "#D9A48F" },
+  final: { fill: "#7A2E5B", ring: "#E4C5D6", glyph: "#F6E6EF" },
+  locked: { fill: "#FAFAFC", ring: "#DDD5D6", glyph: "#5F5660" },
+};
+
+const badgeDark: typeof badgeLight = {
+  phase: { fill: "#1C1017", ring: "#E4C5D6", glyph: "#F8C3DF" },
+  master: { fill: "#0E060B", ring: "#E4C5D6", glyph: "#F8C3DF", accent: "#E8B7A4" },
+  final: { fill: "#341226", ring: "#F8C3DF", glyph: "#FFFFFF" },
+  locked: { fill: "#211E23", ring: "#38323A", glyph: "#B8AEB6" },
+};
+
+export type BadgePalette = typeof badgeLight;
+export const badgePalettes = { light: badgeLight, dark: badgeDark } as const;
+
+export function useBadgePalette(): BadgePalette {
+  return useIsDark() ? badgeDark : badgeLight;
+}
+
 export const spacing = { xs: 6, sm: 10, md: 16, lg: 24 } as const;
 export const radius = { md: 14, lg: 20, xl: 28, pill: 999 } as const;
 export const fontSize = { small: 14, body: 16, input: 17, button: 17, title: 28, cardTitle: 20, hero: 32 } as const;
