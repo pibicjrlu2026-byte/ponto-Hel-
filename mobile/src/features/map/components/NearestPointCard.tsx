@@ -21,7 +21,7 @@ function PointDetails({ point, onReview }: Pick<Props, "point" | "onReview">) {
       {point.phone ? (
         <ActionButton label={`Ligar para o ponto: ${point.phone}`} onPress={() => void Linking.openURL(`tel:${dialable(point.phone!)}`).catch(() => undefined)} />
       ) : null}
-      {onReview ? <ActionButton label="Avaliar este ponto" onPress={onReview} /> : null}
+      {onReview ? <ActionButton testID="review-open" label="Avaliar este ponto" onPress={onReview} /> : null}
     </View>
   );
 }
