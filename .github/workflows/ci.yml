@@ -114,31 +114,28 @@ jobs:
   database:
     name: Banco — esquema PostgreSQL
     # Roda em todo push e PR (o esquema é a referência dos dados do projeto).
+    # Imagem oficial do PostGIS (Debian, já com o repositório do PostgreSQL) + pgvector:
+    # bem mais rápido e estável que instalar o PostgreSQL pelo apt do runner.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: PostgreSQL 18 com PostGIS e pgvector
         run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-18 postgresql-18-postgis-3 postgresql-18-pgvector
-          sudo pg_ctlcluster 18 main start
-          echo "PGPORT=$(pg_lsclusters -h | awk '$1 == "18" { print $3 }')" >> "$GITHUB_ENV"
+          # O pgvector é instalado antes de o servidor subir: instalar com ele rodando atualiza as
+          # bibliotecas do PostgreSQL por baixo e o plpgsql deixa de carregar.
+          docker run -d --name pg -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=ponto_helo \
+            -v "$PWD/database:/database:ro" --entrypoint sh postgis/postgis:18-3.6 -c \
+            'apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-18-pgvector >/dev/null && exec docker-entrypoint.sh postgres'
+          for i in $(seq 1 90); do docker exec pg pg_isready -h 127.0.0.1 -U postgres -d ponto_helo -q && break; sleep 2; done
+          docker exec pg pg_isready -h 127.0.0.1 -U postgres -d ponto_helo
       - name: Aplica o esquema numa transação
-        run: |
-          # O usuário postgres não lê o workspace do runner.
-          cp -r database/esquema /tmp/esquema && chmod -R a+rX /tmp/esquema
-          sudo -u postgres createdb -p "$PGPORT" ponto_helo
-          cd /tmp/esquema && sudo -u postgres psql -p "$PGPORT" -d ponto_helo -v ON_ERROR_STOP=1 -1 -q -f aplicar.sql
+        run: docker exec -w /database/esquema pg psql -h 127.0.0.1 -U postgres -d ponto_helo -v ON_ERROR_STOP=1 -1 -q -f aplicar.sql
       - name: Testes do banco
         run: |
-          cp -r database/testes /tmp/testes && chmod -R a+rX /tmp/testes
-          for f in /tmp/testes/*.sql; do
+          for f in database/testes/*.sql; do
             echo "::group::$(basename "$f")"
-            sudo -u postgres psql -p "$PGPORT" -d ponto_helo -v ON_ERROR_STOP=1 -q -f "$f"
+            docker exec pg psql -h 127.0.0.1 -U postgres -d ponto_helo -v ON_ERROR_STOP=1 -q -f "/$f"
             echo "::endgroup::"
           done
 
