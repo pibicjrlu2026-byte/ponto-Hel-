@@ -1,0 +1,79 @@
+import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { getMessaging, type Messaging } from "firebase-admin/messaging";
+import { GetProfile } from "../modules/account/getProfile.js";
+import { FirestoreAdminDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
+import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
+import { CreateAlerts } from "../modules/alerts/createAlerts.js";
+import { DispatchNotifications } from "../modules/alerts/dispatchNotifications.js";
+import { FirestoreAlertRepository } from "../modules/alerts/infra/firestoreAlertRepository.js";
+import { FirestoreNotificationLog } from "../modules/alerts/infra/firestoreNotificationLog.js";
+import { FcmPushSender } from "../modules/devices/infra/fcmPushSender.js";
+import { FirestoreDeviceRepository } from "../modules/devices/infra/firestoreDeviceRepository.js";
+import { NotifyUser } from "../modules/devices/notifyUser.js";
+import { RegisterDevice } from "../modules/devices/registerDevice.js";
+import { RemoveDevice } from "../modules/devices/removeDevice.js";
+import { FirestoreLastLocationRepository } from "../modules/locations/infra/firestoreLastLocationRepository.js";
+import { IngestLocations } from "../modules/locations/ingestLocations.js";
+import { GetPublicPoint } from "../modules/points/getPublicPoint.js";
+import { FirestorePointsReader } from "../modules/points/infra/firestorePointsReader.js";
+import { RestPointsReader } from "../modules/points/infra/restPointsReader.js";
+import { ListPublicPoints } from "../modules/points/listPublicPoints.js";
+import { OsrmRouteProvider } from "../modules/route/infra/osrmRouteProvider.js";
+import { PlanWalkingRoute } from "../modules/route/planWalkingRoute.js";
+import { GetTrainingProtocol } from "../modules/training/getTrainingProtocol.js";
+import { FirestorePartnerTrainingRepository } from "../modules/training/infra/firestorePartnerTrainingRepository.js";
+import { FirestoreProtocolRepository } from "../modules/training/infra/firestoreProtocolRepository.js";
+import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTrainingEventLog.js";
+import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
+import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
+import { SubmitTraining } from "../modules/training/submitTraining.js";
+import { systemClock, type Clock } from "../shared/clock.js";
+import { adminApp } from "../shared/firebase/adminApp.js";
+import { HttpError } from "../shared/http/httpError.js";
+
+/** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
+export function publicServices() {
+  const points = new RestPointsReader();
+  return {
+    listPoints: new ListPublicPoints(points, systemClock),
+    getPoint: new GetPublicPoint(points, systemClock),
+    planRoute: new PlanWalkingRoute(new OsrmRouteProvider()),
+  };
+}
+
+export function createServerServices(db: Firestore, messaging: Pick<Messaging, "sendEachForMulticast">, clock: Clock = systemClock) {
+  const profiles = new FirestoreProfileRepository(db);
+  const alerts = new FirestoreAlertRepository(db);
+  const locations = new FirestoreLastLocationRepository(db);
+  const devices = new FirestoreDeviceRepository(db);
+  const notifier = new NotifyUser(devices, new FcmPushSender(messaging));
+  const protocols = new FirestoreProtocolRepository(db);
+  const partners = new FirestorePartnerTrainingRepository(db);
+  const trainingEvents = new FirestoreTrainingEventLog(db);
+  return {
+    getProfile: new GetProfile(profiles),
+    createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
+    dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db)),
+    ingestLocations: new IngestLocations(locations, alerts, clock),
+    registerDevice: new RegisterDevice(devices),
+    removeDevice: new RemoveDevice(devices),
+    getTraining: new GetTrainingProtocol(protocols, partners, trainingEvents, clock),
+    submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
+    recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
+    publishProtocol: new PublishProtocolVersion(new FirestoreAdminDirectory(db), protocols, partners, trainingEvents, notifier, clock),
+  };
+}
+
+export type ServerServices = ReturnType<typeof createServerServices>;
+
+/** null quando a conta de serviço não está configurada na Vercel. */
+export function serverServices(): ServerServices | null {
+  const app = adminApp();
+  return app ? createServerServices(getFirestore(app), getMessaging(app)) : null;
+}
+
+export function requireServerServices(): ServerServices {
+  const services = serverServices();
+  if (!services) throw new HttpError(503, "Serviço não configurado", { configured: false });
+  return services;
+}

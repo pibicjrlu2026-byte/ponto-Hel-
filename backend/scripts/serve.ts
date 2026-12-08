@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { problem } from "../src/shared/http/response.js";
 
 type Handler = (req: Request) => Promise<Response> | Response;
 type Module = Partial<Record<"GET" | "POST" | "DELETE" | "OPTIONS", Handler>>;
@@ -30,10 +31,7 @@ createServer(async (req, res) => {
   const mod = load ? await load() : null;
   const handler = mod?.[(req.method ?? "GET") as keyof Module];
   if (!handler) {
-    response = new Response(JSON.stringify({ type: "about:blank", title: "Não encontrado", status: 404 }), {
-      status: 404,
-      headers: { "Content-Type": "application/problem+json; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    response = problem(404, "Não encontrado");
   } else {
     const body = chunks.length && req.method !== "GET" ? Buffer.concat(chunks) : undefined;
     response = await handler(new Request(url, { method: req.method, headers: req.headers as Record<string, string>, body }));

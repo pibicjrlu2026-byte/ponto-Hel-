@@ -1,16 +1,18 @@
-import { publicServices } from "../../src/http/container.js";
-import { json, preflight, problem, PUBLIC_CACHE } from "../../src/http/response.js";
+import { publicServices } from "../../src/app/container.js";
+import { endpoint } from "../../src/app/endpoint.js";
+import { isValidPointId } from "../../src/modules/points/point.js";
+import { HttpError } from "../../src/shared/http/httpError.js";
+import { json, preflight, PUBLIC_CACHE } from "../../src/shared/http/response.js";
+
+const NOT_FOUND = "Ponto não encontrado";
 
 /** GET /api/points/{id}: um ponto aprovado (para o QR code do selo, issue #70). */
-export async function GET(request: Request): Promise<Response> {
+export const GET = endpoint(async (request) => {
   const id = new URL(request.url).searchParams.get("id") ?? "";
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return problem(404, "Ponto não encontrado");
-  try {
-    const point = (await publicServices().listPoints.execute(null, null, 500)).find((p) => p.id === id);
-    return point ? json({ point }, { cache: PUBLIC_CACHE, request }) : problem(404, "Ponto não encontrado");
-  } catch {
-    return problem(503, "Não foi possível consultar o ponto agora");
-  }
-}
+  if (!isValidPointId(id)) throw new HttpError(404, NOT_FOUND);
+  const point = await publicServices().getPoint.execute(id);
+  if (!point) throw new HttpError(404, NOT_FOUND);
+  return json({ point }, { cache: PUBLIC_CACHE, request });
+}, "Não foi possível consultar o ponto agora");
 
 export const OPTIONS = preflight;

@@ -12,6 +12,7 @@
     ]
   },
   "include": [
+    "scripts",
     "api",
     "src",
     "test"
