@@ -414,13 +414,13 @@ jobs:
       - name: Release fixa "apk-latest" (sempre a última build da main)
         if: github.ref == 'refs/heads/main'
         run: |
+          # Recria a release a cada build: a tag vai para o commit novo e a página mostra a data
+          # e a versão desta build (só trocar os arquivos deixava a data da primeira publicação).
           FILES="ponto-helo.apk transparencia/ponto-helo.apk.sha256 transparencia/sbom.cdx.json transparencia/TRANSPARENCIA.md"
-          if gh release view apk-latest >/dev/null 2>&1; then
-            gh release upload apk-latest $FILES --clobber
-            gh release edit apk-latest --notes-file notas.md --prerelease
-          else
-            gh release create apk-latest $FILES --title "APK de teste (última build da main)" --notes-file notas.md --prerelease --target "$GITHUB_SHA"
-          fi
+          VERSAO=$(grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+' transparencia/TRANSPARENCIA.md || echo "${GITHUB_SHA::7}")
+          gh release delete apk-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create apk-latest $FILES --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "APK de teste ${VERSAO} (main, ${GITHUB_SHA::7})" --notes-file notas.md
       - name: Release versionada (tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

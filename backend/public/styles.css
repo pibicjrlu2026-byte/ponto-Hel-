@@ -2,11 +2,13 @@
  * Página pública do mapa (issue #118). Mesmas cores do app
  * (mobile/src/shared/ui/theme.ts): fundo neutro e um único tom de destaque.
  * Cada par texto/fundo passa de 4,5:1 (backend/test/web/contrast.test.ts).
+ * Modo escuro em camadas (fundo, superfície, elevada), sem preto puro.
  */
 :root {
   color-scheme: light dark;
   --fundo: #fbf8f7;
   --superficie: #f2edec;
+  --elevada: #ffffff;
   --texto: #231e22;
   --suave: #5f5660;
   --primaria: #86366a;
@@ -16,23 +18,35 @@
   --local: #1a73e8;
   --sucesso: #1b6b3e;
   --superficie-sucesso: #e2f3e8;
-  --raio: 14px;
+  --raio: 18px;
+  /* Raio concêntrico: elemento dentro de um cartão = raio do cartão − espaçamento interno. */
+  --raio-interno: calc(var(--raio) - 0.5rem);
   --toque: 48px;
+  /* Bordas e sombras com transparência, misturadas em OKLCH: acompanham o fundo de cada tema. */
+  --borda-suave: color-mix(in oklch, var(--texto) 12%, transparent);
+  --sombra: 0 1px 2px color-mix(in oklch, var(--texto) 8%, transparent), 0 4px 16px color-mix(in oklch, var(--texto) 6%, transparent);
+  --brilho: none;
+  --rapido: 140ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fundo: #141215;
-    --superficie: #211e23;
-    --texto: #f3eef1;
-    --suave: #b8aeb6;
-    --primaria: #e2a9c9;
+    /* Escuro em camadas, sem preto puro: fundo < superfície < elevada, com um leve tom de ameixa. */
+    --fundo: #1d191e;
+    --superficie: #28232a;
+    --elevada: #332d36;
+    --texto: #f4eff2;
+    --suave: #c2b8c0;
+    --primaria: #eab4d3;
     --sobre-primaria: #2a1022;
-    --superficie-primaria: #3a2434;
-    --borda: #38323a;
+    --superficie-primaria: #45293d;
+    --borda: #433b46;
     --local: #8ab4f8;
-    --sucesso: #8fd9ae;
-    --superficie-sucesso: #16301f;
+    --sucesso: #98e0b6;
+    --superficie-sucesso: #183424;
+    /* No escuro a profundidade vem da superfície mais clara e de um brilho na borda de cima. */
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px rgb(0 0 0 / 0.25);
+    --brilho: inset 0 1px 0 color-mix(in oklch, white 7%, transparent);
   }
 }
 
@@ -66,6 +80,16 @@ main,
   max-width: 44rem;
   margin: 0 auto;
   padding: 0 1rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 h1 {
@@ -151,6 +175,20 @@ a {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition: transform var(--rapido), background-color var(--rapido), box-shadow var(--rapido);
+  touch-action: manipulation;
+}
+
+.botao:hover {
+  background: color-mix(in oklch, var(--primaria) 88%, var(--texto));
+}
+
+.botao:active {
+  transform: scale(0.97);
+}
+
+.botao.secundario:hover {
+  background: color-mix(in oklch, var(--primaria) 10%, transparent);
 }
 
 .botao.secundario {
@@ -193,8 +231,9 @@ a {
   max-height: 480px;
   border-radius: var(--raio);
   overflow: hidden;
-  border: 1px solid var(--borda);
+  border: 1px solid var(--borda-suave);
   background: var(--superficie);
+  box-shadow: var(--sombra);
 }
 
 .lista-secao:focus {
@@ -213,7 +252,12 @@ a {
   padding: 1rem;
   border-radius: var(--raio);
   background: var(--superficie);
-  border: 1px solid var(--borda);
+  border: 1px solid var(--borda-suave);
+  box-shadow: var(--sombra), var(--brilho);
+}
+
+.ponto .botao {
+  border-radius: var(--raio-interno);
 }
 
 .selo {
@@ -254,12 +298,51 @@ a {
   margin-top: 2rem;
   padding-top: 1rem;
   padding-bottom: 2rem;
-  border-top: 1px solid var(--borda);
+  border-top: 1px solid var(--borda-suave);
+}
+
+/* Links do rodapé com área de toque de 48px (lei de Fitts). */
+.rodape a:not(.botao),
+.legal a {
+  display: inline-block;
+  min-height: var(--toque);
+  line-height: var(--toque);
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  padding: 0;
+  margin: 0.5rem 0;
+  list-style: none;
+}
+
+/* Páginas de texto: privacidade, termos e acessibilidade. */
+.texto-legal {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.texto-legal h2 {
+  margin-top: 2rem;
+}
+
+.texto-legal li {
+  margin-bottom: 0.375rem;
+}
+
+.voltar {
+  display: inline-block;
+  min-height: var(--toque);
+  line-height: var(--toque);
 }
 
 /* Popup do MapLibre nas cores da página. */
 .mapa .maplibregl-popup-content {
-  background: var(--fundo);
+  background: var(--elevada, var(--fundo));
+  box-shadow: var(--sombra), var(--brilho);
   color: var(--texto);
   border-radius: var(--raio);
   padding: 0.875rem 2rem 0.875rem 0.875rem;
@@ -269,13 +352,13 @@ a {
 .mapa .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
 .mapa .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
 .mapa .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: var(--fundo);
+  border-top-color: var(--elevada, var(--fundo));
 }
 
 .mapa .maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .mapa .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
 .mapa .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: var(--fundo);
+  border-bottom-color: var(--elevada, var(--fundo));
 }
 
 .mapa .maplibregl-popup-close-button {
@@ -283,6 +366,37 @@ a {
   height: 2rem;
   font-size: 1.25rem;
   color: var(--texto);
+}
+
+/* Botões e créditos do mapa na superfície do tema (no escuro deixam de ser blocos brancos). */
+.mapa .maplibregl-ctrl-group,
+.mapa .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.mapa .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: var(--elevada);
+  color: var(--texto);
+  border-radius: var(--raio-interno);
+  box-shadow: var(--sombra), var(--brilho);
+}
+
+.mapa .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.mapa .maplibregl-ctrl-group button + button {
+  border-top-color: var(--borda-suave);
+}
+
+.mapa .maplibregl-ctrl-attrib-inner,
+.mapa .maplibregl-ctrl-attrib a {
+  color: var(--texto);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mapa .maplibregl-ctrl-icon,
+  .mapa .maplibregl-ctrl-attrib-button {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }
 
 .popup-nome {

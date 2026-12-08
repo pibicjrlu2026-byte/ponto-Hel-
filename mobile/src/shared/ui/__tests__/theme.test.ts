@@ -23,6 +23,10 @@ const TEXT_PAIRS: Pair[] = [
   ["onSuccess", "success"],
   ["danger", "dangerSurface"],
   ["text", "dangerSurface"],
+  ["text", "elevated"],
+  ["muted", "elevated"],
+  ["primary", "elevated"],
+  ["danger", "elevated"],
 ];
 
 describe("contraste das cores (issues #54 e #73)", () => {
@@ -59,3 +63,23 @@ describe("contraste das cores (issues #54 e #73)", () => {
     }
   });
 });
+
+/** Luminância relativa (WCAG) de uma cor #RRGGBB. */
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+describe("modo escuro em camadas, sem preto puro", () => {
+  it("background < surface < elevated, e o fundo não é preto", () => {
+    const d = palettes.dark;
+    expect(luminance(d.background)).toBeLessThan(luminance(d.surface));
+    expect(luminance(d.surface)).toBeLessThan(luminance(d.elevated));
+    expect(luminance(d.background)).toBeGreaterThan(0.008);
+  });
+
+  it("emblemas no escuro também saem do preto", () => {
+    for (const kind of ["phase", "master", "final", "locked"] as const) expect(luminance(badgePalettes.dark[kind].fill)).toBeGreaterThan(0.006);
+  });
+});
+

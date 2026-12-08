@@ -32,6 +32,8 @@ const PAIRS: [string, string][] = [
   ["sobre-primaria", "primaria"],
   ["texto", "superficie-primaria"],
   ["sucesso", "superficie-sucesso"],
+  ["texto", "elevada"],
+  ["primaria", "elevada"],
 ];
 
 describe("página pública: contraste mínimo de 4,5:1", () => {
@@ -44,4 +46,13 @@ describe("página pública: contraste mínimo de 4,5:1", () => {
       }
     });
   }
+});
+
+describe("modo escuro em camadas, sem preto puro", () => {
+  it("fundo < superfície < elevada, e o fundo não é preto", () => {
+    const { escuro } = themes();
+    const [f, s, e] = [escuro["fundo"]!, escuro["superficie"]!, escuro["elevada"]!].map(luminance);
+    assert.ok(f! < s! && s! < e!, "as camadas devem clarear de baixo para cima");
+    assert.ok(f! > 0.008, `fundo escuro muito perto do preto (luminância ${f!.toFixed(4)})`);
+  });
 });

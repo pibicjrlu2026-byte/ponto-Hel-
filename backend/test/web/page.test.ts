@@ -24,14 +24,15 @@ describe("página pública (public/)", () => {
   });
 
   it("não tem script nem estilo inline (a CSP bloquearia)", () => {
-    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
+    // O único bloco sem src é o JSON-LD, que o navegador não executa.
+    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>/);
     assert.doesNotMatch(html, /<style\b/);
     assert.doesNotMatch(html, /\sstyle=/);
     assert.doesNotMatch(html, /\son[a-z]+=/i);
   });
 
   it("só carrega arquivos do próprio site (nada de CDN)", () => {
-    for (const m of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"/g)) assert.match(m[1]!, /^\//, m[1]);
+    for (const m of html.matchAll(/<(?:script|link)\b(?![^>]*rel="canonical")[^>]*(?:src|href)="([^"]+)"/g)) assert.match(m[1]!, /^\//, m[1]);
     assert.doesNotMatch(app, /https:\/\/(?!tiles\.openfreemap\.org)[^"`]*\.(?:m?js|css)/);
   });
 
@@ -61,5 +62,55 @@ describe("página pública (public/)", () => {
     assert.match(notFound, /href="\/"/);
     assert.match(notFound, /noindex/);
     assert.doesNotMatch(notFound, /<script|<style\b|\sstyle=|\son[a-z]+=/i);
+  });
+
+  it("tem SEO básico: título, descrição, canônica, Open Graph, um só h1 e dados estruturados válidos", () => {
+    assert.match(html, /<title>[^<]{10,60}<\/title>/);
+    assert.match(html, /<meta name="description" content="[^"]{50,160}"/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/ponto-helo-api\.vercel\.app\/"/);
+    assert.match(html, /<meta property="og:image" content="https:\/\/ponto-helo-api\.vercel\.app\/og\.png"/);
+    assert.doesNotMatch(html, /noindex/);
+    assert.equal(html.match(/<h1\b/g)?.length, 1);
+    const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
+    assert.ok(ld, "falta o JSON-LD");
+    assert.equal(JSON.parse(ld[1]!)["@context"], "https://schema.org");
+  });
+
+  it("imagem de compartilhamento em 1200×630 e ícone para a tela inicial", () => {
+    const png = read("og.png");
+    assert.equal(png.readUInt32BE(16), 1200);
+    assert.equal(png.readUInt32BE(20), 630);
+    assert.equal(read("apple-touch-icon.png").readUInt32BE(16), 180);
+    assert.equal(JSON.parse(read("site.webmanifest").toString("utf8")).lang, "pt-BR");
+  });
+
+  it("robots.txt libera o site, fecha a API e aponta o sitemap com todas as páginas", () => {
+    const robots = read("robots.txt").toString("utf8");
+    assert.match(robots, /Disallow: \/api\//);
+    assert.match(robots, /Sitemap: https:\/\/ponto-helo-api\.vercel\.app\/sitemap\.xml/);
+    const sitemap = read("sitemap.xml").toString("utf8");
+    for (const page of ["privacidade.html", "termos.html", "acessibilidade.html"]) assert.ok(sitemap.includes(`/${page}</loc>`), page);
+  });
+
+  for (const [page, title] of [
+    ["privacidade.html", "Política de privacidade"],
+    ["termos.html", "Termos de uso"],
+    ["acessibilidade.html", "Acessibilidade"],
+  ] as const) {
+    it(`página "${title}" no mesmo visual, ligada no rodapé e sem script`, () => {
+      const doc = read(page).toString("utf8");
+      assert.match(doc, /<html lang="pt-BR">/);
+      assert.ok(doc.includes(`<h1>${title}</h1>`));
+      assert.equal(doc.match(/<h1\b/g)?.length, 1);
+      assert.match(doc, /href="\/styles\.css"/);
+      assert.match(doc, /href="\/"/);
+      assert.match(doc, /tel:190/);
+      assert.doesNotMatch(doc, /<script|<style\b|\sstyle=|\son[a-z]+=/i);
+      assert.ok(html.includes(`href="/${page}"`), `index.html não liga para ${page}`);
+    });
+  }
+
+  it("o site não usa cookies nem scripts de rastreamento", () => {
+    assert.doesNotMatch(app, /document\.cookie|gtag|googletagmanager|analytics|fbq\(/);
   });
 });
