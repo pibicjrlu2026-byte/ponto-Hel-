@@ -4,6 +4,8 @@
  */
 import type { Fix } from "./location.js";
 import type { PublicPoint } from "./points.js";
+import type { Coords } from "./geo.js";
+import type { Route } from "./route.js";
 
 export type Profile = { uid: string; name: string; role: "user" | "company" };
 export type Device = { deviceId: string; platform: "android" | "ios"; token: string };
@@ -50,4 +52,8 @@ export interface NotificationLog {
 
 export interface Clock {
   now(): number;
+}
+
+export interface RouteProvider {
+  walking(from: Coords, to: Coords): Promise<Route | null>;
 }

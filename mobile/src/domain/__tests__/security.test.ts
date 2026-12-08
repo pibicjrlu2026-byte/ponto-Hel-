@@ -3,7 +3,7 @@ import { press, initialCalc, type CalcState } from "@/domain/calculator";
 import { createChunkedStorage, sanitizeKey, type KeyValueBackend } from "@/data/chunkedStorage";
 import { randomInviteCode } from "@/domain/invite";
 import { derivePinHash, lockoutMs, safeEqual } from "@/domain/pin";
-import { formatCpf, isValidCnpj, isValidCpf, passwordProblem, pinProblem } from "@/domain/validation";
+import { formatCpf, isValidCnpj, isValidCpf, passwordProblem } from "@/domain/validation";
 import { loginIdFromCpf } from "@/domain/cpfLogin";
 
 const sha256 = async (s: string) => createHash("sha256").update(s).digest("hex");
@@ -76,15 +76,6 @@ describe("PIN do disfarce", () => {
     expect(lockoutMs(5)).toBe(30_000);
     expect(lockoutMs(10)).toBe(60_000);
   });
-
-  it("recusa PINs fracos", () => {
-    expect(pinProblem("12")).not.toBeNull();
-    expect(pinProblem("1111")).not.toBeNull();
-    expect(pinProblem("1234")).not.toBeNull();
-    expect(pinProblem("4321")).not.toBeNull();
-    expect(pinProblem("12,4")).not.toBeNull();
-    expect(pinProblem("4821")).toBeNull();
-  });
 });
 
 describe("calculadora do disfarce", () => {
@@ -96,9 +87,9 @@ describe("calculadora do disfarce", () => {
     expect(run(["5", "÷", "0", "="]).display).toBe("Erro");
   });
 
-  it("acumula os dígitos digitados para conferir o PIN", () => {
+  it("acumula as teclas digitadas para conferir o código", () => {
     expect(run(["4", "8", "2", "1"]).typed).toBe("4821");
-    expect(run(["4", "8", "+", "2", "1"]).typed).toBe("4821");
+    expect(run(["4", "8", "+", "2", "1"]).typed).toBe("48+21");
     expect(run(["4", "8", "C", "2", "1"]).typed).toBe("21");
   });
 });

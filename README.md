@@ -70,7 +70,7 @@ mobile/src/               backend/
   domain/    regras puras
 ```
 
-As regras de negócio (CPF, PIN, distância, validação de GPS, lotes de localização) ficam em `domain/`, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações (Google e OpenStreetMap), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
+As regras de negócio (CPF, código do disfarce, rota, distância, validação de GPS, lotes de localização) ficam em `domain/`, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações (Google e OpenStreetMap), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
 
 ## Baixar e testar
 

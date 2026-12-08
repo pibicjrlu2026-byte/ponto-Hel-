@@ -9,7 +9,7 @@ export const STATIC_SAFE_WORDS: Record<string, string> = {
 
 export const PARTNER_COMPANIES: PartnerCompany[] = [
     {
-        id: 1,
+        id: "1",
         name: "Verus",
         address: "R. Rosa Cruz, Nº 22 - Santos Dumont, Maceió",
         lat: -9.5630852,
@@ -17,7 +17,7 @@ export const PARTNER_COMPANIES: PartnerCompany[] = [
         safeWord: "AJUDA VERUS"
     },
     {
-        id: 2,
+        id: "2",
         name: "CT Marquinhos Mota",
         address: "R. Cidade Universitária - Santos Dumont, Maceió",
         lat: -9.5588060,
@@ -25,7 +25,7 @@ export const PARTNER_COMPANIES: PartnerCompany[] = [
         safeWord: "TREINO FORTE"
     },
     {
-        id: 3,
+        id: "3",
         name: "Escola Estadual Onélia Campelo",
         address: "Av. Eduardo Tadeu Lopes da Silva - Santos Dumont, Maceió",
         lat: -9.5581436,

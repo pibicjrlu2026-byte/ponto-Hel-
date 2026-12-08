@@ -8,10 +8,10 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 - **Mapa público** com os pontos aprovados, sem login: Google Maps quando o build tem `GOOGLE_MAPS_ANDROID_KEY`, OpenStreetMap (MapLibre) sem chave.
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
-- Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). "Me leve até lá" abre a rota a pé no app de mapas do celular.
+- Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). **"Me leve até lá"** liga o modo GPS: rota a pé pelas ruas desenhada no mapa, próxima virada em destaque, quanto falta, recálculo quando a pessoa sai do caminho e aviso de chegada. Sem internet, a rota vira linha reta. Também dá para abrir em outro app de mapas.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
 - **Login com CPF e senha.** O CPF é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada CPF tem uma única conta.
-- **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela.
+- **Modo disfarce** obrigatório no primeiro acesso: o app abre como calculadora e volta a se travar quando sai da tela. O código é criado na própria calculadora, com 4 a 12 teclas: vale número repetido, em sequência e conta (ex.: `1111`, `12+12`, `7×7`). Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
 - **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
 - **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra.
@@ -101,7 +101,7 @@ src/app/        telas (rotas do Expo Router), só montam a interface
 src/ui/         componentes, hooks, tema e mapa (ui/map: Google e OpenStreetMap atrás da mesma interface)
 src/services/   casos de uso do app: pedido de ajuda, trajeto em lotes, push, configuração
 src/data/       acesso a dados: Firebase (Auth, Firestore) e cliente da API (data/api.ts)
-src/domain/     regras puras: CPF, PIN, distância, lotes de GPS, modelos do banco (domain/models.ts)
+src/domain/     regras puras: CPF, código do disfarce, rota e progresso, distância, lotes de GPS, modelos do banco (domain/models.ts)
 ```
 
 As dependências apontam para dentro: `domain` não importa nada do app; `data` e `services` não importam telas.
