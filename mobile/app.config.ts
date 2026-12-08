@@ -98,5 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "@maplibre/maplibre-react-native",
     ["react-native-maps", googleMapsKey ? { androidGoogleMapsApiKey: googleMapsKey } : {}],
     ["expo-notifications", { defaultChannel: "alertas", color: "#6B2D8F" }],
+    // Regras do R8 para o WorkManager do push (ver plugins/withKeepRules.js).
+    "./plugins/withKeepRules",
   ],
 });
