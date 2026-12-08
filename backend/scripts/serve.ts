@@ -66,6 +66,11 @@ createServer(async (req, res) => {
     if (handler) response = await handler(new Request(url, { method: req.method, headers: req.headers as Record<string, string>, body }));
   } else if (!url.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) {
     response = await staticFile(url.pathname);
+    // Como a Vercel: endereço sem arquivo mostra public/404.html com status 404.
+    if (!response) {
+      const page = await staticFile("/404.html");
+      if (page) response = new Response(page.body, { status: 404, headers: page.headers });
+    }
   }
   response ??= problem(404, "Não encontrado");
   const headers: Record<string, string> = {};
