@@ -367,6 +367,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r apk/ponto-helo.apk
+            # Esconde os avisos de "app não responde" do próprio Android, que às vezes cobrem a tela no emulador.
+            adb shell settings put global hide_error_dialogs 1
             mkdir -p demo-output && cd demo-output && maestro test --test-output-dir=. -e CPF="$CPF" -e SENHA="$SENHA" -e PARTNER_CPF="$PARTNER_CPF" -e PARTNER_SENHA="$PARTNER_SENHA" ../mobile/maestro/demo.yaml
       - uses: actions/upload-artifact@v7
         if: always()
