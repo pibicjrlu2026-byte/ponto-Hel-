@@ -1,46 +1,136 @@
-import type { Answers, SubmitResult, TrainingModule, TrainingProtocol } from "./types";
+import type { Answers, SubmitResult, TrainingModule, TrainingProtocol, TrainingQuestion } from "./types";
 
 /**
- * Passo a passo da formação: visão geral → para cada módulo, apresentação,
- * conteúdo e perguntas → envio → resultado.
+ * Formação em formato de jogo: cada módulo vira uma lição curta e as perguntas
+ * aparecem uma por vez, com resposta na hora. Errou: a pergunta volta no fim do
+ * módulo para treinar. A nota enviada é sempre a da primeira resposta.
  */
-export type FlowPhase = "overview" | "intro" | "content" | "questions" | "result";
-export type FlowState = { phase: FlowPhase; moduleIndex: number; answers: Answers; result: SubmitResult | null };
+export type Step =
+  | { kind: "lesson"; moduleIndex: number }
+  | { kind: "question"; moduleIndex: number; questionIndex: number; retry: boolean };
 
-export const initialFlow: FlowState = { phase: "overview", moduleIndex: 0, answers: {}, result: null };
+/** correct null: não deu para conferir agora (sem internet); a resposta vale no envio. */
+export type Feedback = { correct: boolean | null; answer: number | null };
 
-export const currentModule = (protocol: TrainingProtocol, s: FlowState): TrainingModule | undefined => protocol.modules[s.moduleIndex];
+export type FlowPhase = "overview" | "playing" | "result";
+export type FlowState = {
+  phase: FlowPhase;
+  steps: Step[];
+  index: number;
+  selected: number | null;
+  feedback: Feedback | null;
+  answers: Answers;
+  xp: number;
+  streak: number;
+  bestStreak: number;
+  result: SubmitResult | null;
+};
 
-export const isLastModule = (protocol: TrainingProtocol, s: FlowState) => s.moduleIndex >= protocol.modules.length - 1;
+export const XP_PER_CORRECT = 10;
 
-export const progressLabel = (protocol: TrainingProtocol, s: FlowState) => `Módulo ${s.moduleIndex + 1} de ${protocol.modules.length}`;
+export const initialFlow: FlowState = {
+  phase: "overview",
+  steps: [],
+  index: 0,
+  selected: null,
+  feedback: null,
+  answers: {},
+  xp: 0,
+  streak: 0,
+  bestStreak: 0,
+  result: null,
+};
 
-export const startFlow = (s: FlowState): FlowState => ({ ...s, phase: "intro", moduleIndex: 0, result: null });
-
-export function selectAnswer(s: FlowState, moduleId: string, questionId: string, option: number): FlowState {
-  return { ...s, answers: { ...s.answers, [moduleId]: { ...s.answers[moduleId], [questionId]: option } } };
+export function buildSteps(protocol: TrainingProtocol): Step[] {
+  return protocol.modules.flatMap((m, moduleIndex) => [
+    { kind: "lesson", moduleIndex } as Step,
+    ...m.questions.map((_, questionIndex): Step => ({ kind: "question", moduleIndex, questionIndex, retry: false })),
+  ]);
 }
 
-export function moduleAnswered(module: TrainingModule, answers: Answers): boolean {
-  return module.questions.every((q) => answers[module.id]?.[q.id] !== undefined);
+export const startFlow = (protocol: TrainingProtocol): FlowState => ({ ...initialFlow, phase: "playing", steps: buildSteps(protocol) });
+
+export const currentStep = (s: FlowState): Step | undefined => s.steps[s.index];
+
+export function stepModule(protocol: TrainingProtocol, step: Step): TrainingModule | undefined {
+  return protocol.modules[step.moduleIndex];
 }
 
-/** Avança dentro do módulo ou para o próximo. Nas perguntas do último módulo não avança: aí é o envio. */
-export function nextStep(protocol: TrainingProtocol, s: FlowState): FlowState {
-  if (s.phase === "intro") return { ...s, phase: "content" };
-  if (s.phase === "content") return { ...s, phase: "questions" };
-  if (s.phase !== "questions") return s;
-  const module = currentModule(protocol, s);
-  if (!module || !moduleAnswered(module, s.answers) || isLastModule(protocol, s)) return s;
-  return { ...s, phase: "intro", moduleIndex: s.moduleIndex + 1 };
+export function stepQuestion(protocol: TrainingProtocol, step: Step): TrainingQuestion | undefined {
+  return step.kind === "question" ? stepModule(protocol, step)?.questions[step.questionIndex] : undefined;
+}
+
+/** Fração concluída, de 0 a 1 (sobe quando a pessoa responde ou passa a lição). */
+export function progressOf(s: FlowState): number {
+  if (s.phase === "result") return 1;
+  if (s.steps.length === 0) return 0;
+  return (s.index + (s.feedback ? 1 : 0)) / s.steps.length;
+}
+
+export function selectOption(s: FlowState, option: number): FlowState {
+  return s.feedback ? s : { ...s, selected: option };
+}
+
+
+/** Aplica a correção da pergunta atual: guarda a 1ª resposta, soma pontos e repete a pergunta errada. */
+export function applyFeedback(protocol: TrainingProtocol, s: FlowState, feedback: Feedback): FlowState {
+  const step = currentStep(s);
+  const module = step && stepModule(protocol, step);
+  const question = step && stepQuestion(protocol, step);
+  if (!step || step.kind !== "question" || !module || !question || s.selected === null || s.feedback) return s;
+
+  const first = s.answers[module.id]?.[question.id] === undefined;
+  const answers = first ? { ...s.answers, [module.id]: { ...s.answers[module.id], [question.id]: s.selected } } : s.answers;
+  const right = feedback.correct === true;
+  const streak = right ? s.streak + 1 : 0;
+  let steps = s.steps;
+  if (feedback.correct === false && !step.retry) {
+    const lastOfModule = s.steps.reduce((last, st, i) => (st.moduleIndex === step.moduleIndex ? i : last), s.index);
+    steps = [...s.steps.slice(0, lastOfModule + 1), { ...step, retry: true }, ...s.steps.slice(lastOfModule + 1)];
+  }
+  return {
+    ...s,
+    steps,
+    answers,
+    feedback,
+    xp: s.xp + (right && !step.retry ? XP_PER_CORRECT : 0),
+    streak,
+    bestStreak: Math.max(s.bestStreak, streak),
+  };
+}
+
+/** A pessoa pode seguir: lição lida ou pergunta já corrigida. */
+export function canContinue(s: FlowState): boolean {
+  const step = currentStep(s);
+  return step?.kind === "lesson" || s.feedback !== null;
+}
+
+export const isLastStep = (s: FlowState) => s.index >= s.steps.length - 1;
+
+/** Id do módulo que termina ao sair do passo atual (para registrar o progresso), ou null. */
+export function moduleEndingHere(protocol: TrainingProtocol, s: FlowState): string | null {
+  const step = currentStep(s);
+  if (!step) return null;
+  const next = s.steps[s.index + 1];
+  return !next || next.moduleIndex !== step.moduleIndex ? (stepModule(protocol, step)?.id ?? null) : null;
+}
+
+export function advance(s: FlowState): FlowState {
+  if (!canContinue(s) || isLastStep(s)) return s;
+  return { ...s, index: s.index + 1, selected: null, feedback: null };
 }
 
 export const withResult = (s: FlowState, result: SubmitResult): FlowState => ({ ...s, phase: "result", result });
 
 /** Tentar de novo começa do primeiro módulo, sem as respostas anteriores. */
-export const retryFlow = (): FlowState => startFlow(initialFlow);
+export const retryFlow = (protocol: TrainingProtocol): FlowState => startFlow(protocol);
 
-/** Títulos dos módulos com algum erro, para a pessoa saber o que rever (sem revelar respostas). */
+/** Acertos de primeira, para mostrar no fim. */
+export function firstTryCount(result: SubmitResult): { correct: number; total: number } {
+  return result.modules.reduce((acc, m) => ({ correct: acc.correct + m.correct, total: acc.total + m.total }), { correct: 0, total: 0 });
+}
+
+/** Títulos dos módulos com algum erro, para a pessoa saber o que rever. */
 export function modulesToReview(protocol: TrainingProtocol, result: SubmitResult): string[] {
   const missed = new Set(result.modules.filter((m) => m.correct < m.total).map((m) => m.moduleId));
   return protocol.modules.filter((m) => missed.has(m.id)).map((m) => m.title);

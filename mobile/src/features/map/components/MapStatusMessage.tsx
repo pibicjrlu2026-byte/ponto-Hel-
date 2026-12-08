@@ -11,7 +11,7 @@ type Message = { text: string; action?: { label: string; onPress: () => void } }
 function messageFor({ location, points, onRetryLocation, onRetryPoints }: Props): Message | null {
   if (location.status === "denied") {
     return {
-      text: "Sem acesso à localização. Libere nas configurações para ver o ponto mais próximo.",
+      text: "Libere a localização para ver o ponto mais próximo.",
       action: location.canAskAgain
         ? { label: "Tentar de novo", onPress: onRetryLocation }
         : { label: "Abrir configurações", onPress: () => void Linking.openSettings() },

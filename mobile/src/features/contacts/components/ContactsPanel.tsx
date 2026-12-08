@@ -12,7 +12,7 @@ function InviteCode({ code }: { code: string }) {
       <Text selectable style={[styles.code, { color: palette.text }]} accessibilityLabel={`Código ${code.split("").join(" ")}`}>
         {code}
       </Text>
-      <Body muted>Envie esse código só para a pessoa de confiança.</Body>
+      <Body muted>Envie só para quem você confia.</Body>
     </Card>
   );
 }
@@ -33,7 +33,7 @@ export function ContactsPanel() {
 
   return (
     <>
-      <Body>Quem aceitar seu convite recebe seus alertas com a sua localização. O código vale por {INVITE_TTL_HOURS} horas.</Body>
+      <Body>Quem aceitar o convite recebe seus alertas. Vale {INVITE_TTL_HOURS} h.</Body>
       <ActionButton label="Gerar código de convite" busy={c.invite.isRunning} busyLabel="Gerando…" variant="primary" onPress={() => void c.invite.trigger()} />
       {c.inviteCode ? <InviteCode code={c.inviteCode} /> : null}
 

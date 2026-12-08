@@ -48,15 +48,9 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     id: "calc-key-8"
 - tapOn:
     id: "calc-key-0"
+- takeScreenshot: 03-codigo-repetido
 - tapOn:
     id: "calc-key-equals"
-- extendedWaitUntil:
-    visible:
-      id: "disguise-save"
-    timeout: 10000
-- takeScreenshot: 03-confira-o-codigo
-- tapOn:
-    id: "disguise-save"
 - extendedWaitUntil:
     visible:
       id: "account-chip"
@@ -106,21 +100,12 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 8000
 - takeScreenshot: 05-meu-estabelecimento-formacao
 
-# 2a. Formação já em dia: só registra o selo (usa o mesmo número da tela inicial da formação; só um dos ramos roda)
-- runFlow:
-    when:
-      visible:
-        id: "training-badge"
-    commands:
-      - takeScreenshot: 06-formacao-em-dia
-
-# 2b. Formação pendente (ou cadastro ainda em análise): faz os módulos até o resultado
+# 2. Formação em formato de jogo (lição → pergunta → verificar). Se o ponto já tem o selo,
+# "Rever a formação" refaz o jogo e o servidor mantém a conclusão.
 - runFlow:
     when:
       visible:
         id: "training-open"
-      notVisible:
-        id: "training-badge"
     commands:
       - tapOn:
           id: "training-open"
@@ -128,207 +113,236 @@ appId: io.github.pibicjrlu2026byte.pontohelo
           visible:
             id: "training-start"
           timeout: 30000
+      - waitForAnimationToEnd:
+          timeout: 5000
       - takeScreenshot: 06-formacao-inicio
-      - scrollUntilVisible:
-          element:
-            id: "training-start"
-          timeout: 10000
       - tapOn:
           id: "training-start"
-      # Módulo 1: acolher
+      # Lição 1: acolher
       - extendedWaitUntil:
           visible:
-            id: "training-next"
-          timeout: 10000
-      - takeScreenshot: 07-formacao-modulo
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+            id: "training-continue"
+          timeout: 15000
+      - takeScreenshot: 07-formacao-licao
+      - extendedWaitUntil:
+          visible:
+            id: "training-continue"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - takeScreenshot: 08-formacao-conteudo
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
-      - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-detalhes-1"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-detalhes-1"
-      - scrollUntilVisible:
-          element:
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - takeScreenshot: 08-formacao-acerto
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-culpa-1"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-culpa-1"
-      - takeScreenshot: 09-formacao-perguntas
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
       - tapOn:
-          id: "training-next"
-      # Módulo 2: seguranca
+          id: "training-check"
       - extendedWaitUntil:
           visible:
-            id: "training-next"
-          timeout: 10000
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+            id: "training-feedback"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+          id: "training-continue"
+      # Lição 2: seguranca
+      - extendedWaitUntil:
+          visible:
+            id: "training-continue"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
-            id: "training-option-local-1"
-          timeout: 10000
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
+            id: "training-option-local-2"
+          timeout: 15000
       - tapOn:
-          id: "training-option-local-1"
-      - scrollUntilVisible:
-          element:
+          id: "training-option-local-2"
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - takeScreenshot: 09-formacao-erro
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-perigo-0"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-perigo-0"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
       - tapOn:
-          id: "training-next"
-      # Módulo 3: rede
+          id: "training-check"
       - extendedWaitUntil:
           visible:
-            id: "training-next"
-          timeout: 10000
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+            id: "training-feedback"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+          id: "training-continue"
+      # Errou acima: a pergunta volta no fim da lição (só quando o servidor corrige na hora)
+      - runFlow:
+          when:
+            visible: "TENTE DE NOVO"
+          commands:
+            - tapOn:
+                id: "training-option-local-1"
+            - tapOn:
+                id: "training-check"
+            - extendedWaitUntil:
+                visible:
+                  id: "training-feedback"
+                timeout: 15000
+            - tapOn:
+                id: "training-continue"
+      # Lição 3: rede
+      - extendedWaitUntil:
+          visible:
+            id: "training-continue"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-ligue180-1"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-ligue180-1"
-      - scrollUntilVisible:
-          element:
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-medida-0"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-medida-0"
-      - scrollUntilVisible:
-          element:
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-juridico-0"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-juridico-0"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
       - tapOn:
-          id: "training-next"
-      # Módulo 4: sigilo
+          id: "training-check"
       - extendedWaitUntil:
           visible:
-            id: "training-next"
-          timeout: 10000
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+            id: "training-feedback"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+          id: "training-continue"
+      # Lição 4: sigilo
+      - extendedWaitUntil:
+          visible:
+            id: "training-continue"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-foto-1"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-foto-1"
-      - scrollUntilVisible:
-          element:
-            id: "training-option-dados-1"
-          timeout: 10000
       - tapOn:
-          id: "training-option-dados-1"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
-      - tapOn:
-          id: "training-next"
-      # Módulo 5: nao-fazer
+          id: "training-check"
       - extendedWaitUntil:
           visible:
-            id: "training-next"
-          timeout: 10000
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+            id: "training-feedback"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
-            id: "training-next"
-          timeout: 10000
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
+            id: "training-option-dados-1"
+          timeout: 15000
       - tapOn:
-          id: "training-next"
-      - scrollUntilVisible:
-          element:
+          id: "training-option-dados-1"
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
+      # Lição 5: nao-fazer
+      - extendedWaitUntil:
+          visible:
+            id: "training-continue"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-confronto-2"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-confronto-2"
-      - scrollUntilVisible:
-          element:
+      - tapOn:
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
+      - extendedWaitUntil:
+          visible:
             id: "training-option-companhia-0"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "training-option-companhia-0"
-      - scrollUntilVisible:
-          element:
-            id: "training-submit"
-          timeout: 10000
       - tapOn:
-          id: "training-submit"
+          id: "training-check"
+      - extendedWaitUntil:
+          visible:
+            id: "training-feedback"
+          timeout: 15000
+      - tapOn:
+          id: "training-continue"
       - extendedWaitUntil:
           visible:
             id: "training-result"
           timeout: 30000
+      - waitForAnimationToEnd:
+          timeout: 5000
       - takeScreenshot: 10-formacao-resultado
       - runFlow:
           when:
-            visible: "Voltar para Meu estabelecimento"
+            visible:
+              id: "training-done"
           commands:
-            - tapOn: "Voltar para Meu estabelecimento"
+            - tapOn:
+                id: "training-done"
       - runFlow:
           when:
             visible: "Fazer depois"

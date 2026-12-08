@@ -30,7 +30,7 @@ export function TrainingStatusCard() {
   if (!protocol) {
     return (
       <Card>
-        <Body muted>A formação básica ainda não foi publicada pela equipe.</Body>
+        <Body muted>A formação ainda não foi publicada.</Body>
       </Card>
     );
   }

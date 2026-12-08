@@ -7,7 +7,7 @@ export function IncomingAlertsList() {
   const { alerts, error, repo } = useIncomingAlerts();
   return (
     <>
-      <Body muted>Os alertas aparecem aqui assim que chegam, enquanto o app estiver aberto.</Body>
+      <Body muted>Os alertas aparecem aqui na hora.</Body>
       <ErrorText>{error}</ErrorText>
       {alerts.length === 0 && !error ? <Body muted>Nenhum alerta.</Body> : null}
       {alerts.map((a) => (

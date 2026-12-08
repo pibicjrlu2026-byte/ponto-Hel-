@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { secureDisguiseCodeStore, safeCheck, type DisguiseCodeStore } from "../data/disguiseCodeStore";
-import { currentChecked, redoSetup, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
+import { currentChecked, saveFailed, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
 
-/** Liga a máquina de estados do código ao armazenamento seguro. */
+/** Liga a máquina de estados do código ao armazenamento seguro. Salva assim que a repetição confere. */
 export function useDisguiseSetup(changing: boolean, onDone: () => void, store: DisguiseCodeStore = secureDisguiseCodeStore) {
   const [state, setState] = useState<SetupState>(() => startSetup(changing));
   const [checking, setChecking] = useState(false);
@@ -11,17 +10,21 @@ export function useDisguiseSetup(changing: boolean, onDone: () => void, store: D
   async function onKey(key: string) {
     const [next, effect] = setupKey(state, key);
     setState(next);
-    if (effect?.type !== "checkCurrent") return;
+    if (!effect) return;
+    if (effect.type === "save") {
+      try {
+        await store.save(effect.code);
+        onDone();
+      } catch {
+        setState(saveFailed());
+      }
+      return;
+    }
     setChecking(true);
     const r = await safeCheck(store, effect.code);
     setChecking(false);
     setState((s) => currentChecked(s, r.ok, r.ok ? 0 : r.waitMs));
   }
 
-  const save = useGuardedAction(async () => {
-    await store.save(state.first);
-    onDone();
-  });
-
-  return { state, checking, onKey, save: save.trigger, saving: save.isRunning, redo: () => setState(redoSetup()) };
+  return { state, busy: checking || state.step === "saving", onKey };
 }

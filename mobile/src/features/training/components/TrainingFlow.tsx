@@ -1,94 +1,172 @@
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, ErrorText, Screen } from "@/shared/ui/Screen";
-import { isLastModule, progressLabel } from "../domain/flow";
+import { ErrorText } from "@/shared/ui/Screen";
+import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { isLastStep, progressOf } from "../domain/flow";
 import { statusCardText } from "../domain/statusText";
 import type { TrainingProtocol, TrainingStatus } from "../domain/types";
 import { useTrainingFlow } from "../hooks/useTrainingFlow";
-import { TrainingResult } from "./TrainingResult";
-import { ModuleContent, ModuleIntro, ModuleQuestions, ProgressLabel } from "./TrainingSteps";
+import { BottomBar, GameHeader, LessonCard, QuestionView } from "./GameParts";
 import { TrainingBadge } from "./TrainingBadge";
+import { TrainingResult } from "./TrainingResult";
+import { TrainingSeal } from "./TrainingSeal";
 
-const TITLE = "Formação básica";
+const MINUTES_PER_MODULE = 1;
 
-function Overview({ protocol, status, onStart }: { protocol: TrainingProtocol; status: TrainingStatus; onStart: () => void }) {
-  const text = statusCardText(status);
+function Shell({ header, footer, children }: { header: ReactNode; footer?: ReactNode; children: ReactNode }) {
+  const p = usePalette();
   return (
-    <>
-      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Body>{text.title}</Body>}
-      <Body>
-        São {protocol.modules.length} módulos curtos sobre como acolher uma mulher que chega pedindo ajuda. Cada um tem um texto e
-        algumas perguntas. Leve o tempo que precisar.
-      </Body>
-      {protocol.reviewNote ? <Body muted>{protocol.reviewNote}</Body> : null}
-      <ActionButton testID="training-start" label="Começar" variant="primary" onPress={onStart} />
-    </>
+    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={[styles.safe, { backgroundColor: p.background }]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      {header}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+      {footer}
+    </SafeAreaView>
   );
 }
 
-/** Formação passo a passo para o estabelecimento (rota /formacao). */
+function Chip({ text }: { text: string }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.chip, { backgroundColor: p.surface, borderColor: p.border }]}>
+      <Text style={[styles.chipText, { color: p.text }]}>{text}</Text>
+    </View>
+  );
+}
+
+function Overview({ protocol, status }: { protocol: TrainingProtocol; status: TrainingStatus }) {
+  const p = usePalette();
+  const text = statusCardText(status);
+  const questions = protocol.modules.reduce((n, m) => n + m.questions.length, 0);
+  return (
+    <View style={styles.overview}>
+      <TrainingSeal size={150} locked={text.tone !== "ok"} />
+      <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
+        Formação básica
+      </Text>
+      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Text style={[styles.sub, { color: p.muted }]}>Ganhe o selo do seu ponto.</Text>}
+      <View style={styles.chips}>
+        <Chip text={`${protocol.modules.length} lições`} />
+        <Chip text={`${questions} perguntas`} />
+        <Chip text={`~${protocol.modules.length * MINUTES_PER_MODULE + 1} min`} />
+      </View>
+      {protocol.reviewNote ? <Text style={[styles.note, { color: p.muted }]}>{protocol.reviewNote}</Text> : null}
+    </View>
+  );
+}
+
+function Message({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const p = usePalette();
+  return (
+    <Shell header={<GameHeader progress={null} xp={0} onClose={onClose} />}>
+      <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
+        Formação básica
+      </Text>
+      {children}
+    </Shell>
+  );
+}
+
+/** Formação do ponto de apoio em formato de jogo (rota /formacao). */
 export function TrainingFlow() {
   const router = useRouter();
+  const p = usePalette();
   const t = useTrainingFlow();
-  const { viewState, protocol, status, flow, module } = t;
+  const { viewState, protocol, status, flow, step, module, question } = t;
+  const close = () => router.back();
 
   if (viewState.status === "loading") {
     return (
-      <Screen title={TITLE}>
-        <Body muted>Carregando…</Body>
-      </Screen>
+      <Message onClose={close}>
+        <Text style={{ color: p.muted }}>Carregando…</Text>
+      </Message>
     );
   }
   if (viewState.status === "error") {
     return (
-      <Screen title={TITLE}>
+      <Message onClose={close}>
         <ErrorText>{viewState.message}</ErrorText>
         <ActionButton label="Tentar de novo" onPress={() => void t.reload()} />
-      </Screen>
+      </Message>
     );
   }
-  if (!status) {
+  if (!status || !protocol) {
     return (
-      <Screen title={TITLE}>
-        <Body>Cadastre seu estabelecimento em Meu estabelecimento antes de fazer a formação.</Body>
-      </Screen>
-    );
-  }
-  if (!protocol) {
-    return (
-      <Screen title={TITLE}>
-        <Body>A formação básica ainda não foi publicada pela equipe.</Body>
-      </Screen>
+      <Message onClose={close}>
+        <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto primeiro." : "A formação ainda não foi publicada."}</Text>
+      </Message>
     );
   }
 
-  // Remonta a tela a cada passo, para começar do topo.
-  const stepKey = `${flow.phase}-${flow.moduleIndex}`;
-  const inModule = module && (flow.phase === "intro" || flow.phase === "content" || flow.phase === "questions");
+  if (flow.phase === "overview") {
+    return (
+      <Shell
+        header={<GameHeader progress={null} xp={0} onClose={close} />}
+        footer={
+          <View style={[styles.bar, { borderTopColor: p.border }]}>
+            <ActionButton testID="training-start" label="Começar" variant="primary" onPress={t.start} />
+          </View>
+        }
+      >
+        {t.notice ? <Text style={{ color: p.muted }}>{t.notice}</Text> : null}
+        <Overview protocol={protocol} status={status} />
+      </Shell>
+    );
+  }
 
+  if (flow.phase === "result" && flow.result) {
+    return (
+      <Shell header={<GameHeader progress={1} xp={flow.xp} onClose={close} />}>
+        <TrainingResult protocol={protocol} result={flow.result} xp={flow.xp} bestStreak={flow.bestStreak} onRetry={t.retry} onDone={close} />
+      </Shell>
+    );
+  }
+
+  const rightAnswer = question && flow.feedback?.answer != null ? (question.options[flow.feedback.answer] ?? null) : null;
   return (
-    <Screen key={stepKey} title={TITLE}>
-      {t.notice ? <Body muted>{t.notice}</Body> : null}
-      {flow.phase === "overview" ? <Overview protocol={protocol} status={status} onStart={t.start} /> : null}
-      {inModule ? <ProgressLabel text={progressLabel(protocol, flow)} /> : null}
-      {inModule && flow.phase === "intro" ? <ModuleIntro module={module} onNext={t.next} /> : null}
-      {inModule && flow.phase === "content" ? <ModuleContent module={module} onNext={t.next} /> : null}
-      {inModule && flow.phase === "questions" ? (
-        <ModuleQuestions
-          module={module}
-          answers={flow.answers}
-          onChoose={t.choose}
-          canAdvance={t.canAdvance}
-          last={isLastModule(protocol, flow)}
-          submitting={t.submitting}
-          onNext={t.next}
-          onSubmit={() => void t.submit()}
-        />
-      ) : null}
-      <ErrorText>{t.error}</ErrorText>
-      {flow.phase === "result" && flow.result ? (
-        <TrainingResult protocol={protocol} result={flow.result} onRetry={t.retry} onDone={() => router.back()} />
-      ) : null}
-    </Screen>
+    <Shell
+      header={<GameHeader progress={progressOf(flow)} xp={flow.xp} onClose={close} />}
+      footer={
+        <>
+          <ErrorText>{t.error}</ErrorText>
+          <BottomBar
+            mode={step?.kind === "lesson" ? "lesson" : "question"}
+            feedback={flow.feedback}
+            streak={flow.streak}
+            rightAnswer={rightAnswer}
+            canCheck={flow.selected !== null}
+            busy={t.checking || t.submitting}
+            last={isLastStep(flow)}
+            onCheck={() => void t.check()}
+            onNext={t.next}
+          />
+        </>
+      }
+    >
+      <View key={flow.index}>
+        {step?.kind === "lesson" && module ? <LessonCard module={module} number={step.moduleIndex + 1} total={protocol.modules.length} /> : null}
+        {step?.kind === "question" && question ? (
+          <QuestionView question={question} retry={step.retry} selected={flow.selected} feedback={flow.feedback} onChoose={t.choose} />
+        ) : null}
+      </View>
+    </Shell>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
+  overview: { alignItems: "center", gap: spacing.md, paddingTop: spacing.md },
+  hero: { fontSize: 30, fontWeight: "800", textAlign: "center" },
+  sub: { fontSize: 17, textAlign: "center", lineHeight: 24 },
+  chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },
+  chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  chipText: { fontSize: 15, fontWeight: "700" },
+  note: { fontSize: 14, textAlign: "center", lineHeight: 20, marginTop: spacing.sm },
+  bar: { padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+});

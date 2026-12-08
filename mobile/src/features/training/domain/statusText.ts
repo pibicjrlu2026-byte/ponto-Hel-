@@ -17,18 +17,18 @@ export type StatusCardText = { tone: StatusTone; title: string; action: string }
 export function statusCardText(status: TrainingStatus): StatusCardText {
   switch (status.state) {
     case "nao_iniciada":
-      return { tone: "attention", title: "Seu ponto ainda não aparece no mapa — conclua a formação básica", action: "Fazer a formação" };
+      return { tone: "attention", title: "Faça a formação para aparecer no mapa", action: "Fazer a formação" };
     case "em_dia": {
       const done = status.completed;
-      const title = done ? `Formação em dia · v${done.version} · concluída em ${formatDayMonth(done.completedAt)}` : "Formação em dia";
+      const title = done ? `Formação em dia · v${done.version} · ${formatDayMonth(done.completedAt)}` : "Formação em dia";
       return { tone: "ok", title, action: "Rever a formação" };
     }
     case "atualizacao_pendente": {
       const when = status.dueAt ? ` até ${formatDayMonth(status.dueAt)}` : "";
-      return { tone: "warning", title: `Atualização do protocolo: conclua${when} para continuar no mapa`, action: "Fazer a atualização" };
+      return { tone: "warning", title: `Nova versão do protocolo: conclua${when}`, action: "Fazer a atualização" };
     }
     case "vencida":
-      return { tone: "attention", title: "Prazo vencido: seu ponto saiu do mapa até você concluir a nova versão", action: "Fazer a nova versão" };
+      return { tone: "attention", title: "Prazo vencido: conclua para voltar ao mapa", action: "Fazer a nova versão" };
   }
 }
 

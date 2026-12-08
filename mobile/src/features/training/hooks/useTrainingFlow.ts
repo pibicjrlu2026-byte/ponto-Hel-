@@ -3,28 +3,32 @@ import { ApiError } from "@/shared/api/client";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { apiTrainingRepository, VERSION_CHANGED_STATUS, type TrainingRepository } from "../data/trainingRepository";
 import {
-  currentModule,
+  advance,
+  applyFeedback,
+  canContinue,
+  currentStep,
   initialFlow,
-  isLastModule,
-  moduleAnswered,
-  nextStep,
+  isLastStep,
+  moduleEndingHere,
   retryFlow,
-  selectAnswer,
+  selectOption,
   startFlow,
+  stepModule,
+  stepQuestion,
   withResult,
   type FlowState,
 } from "../domain/flow";
 import type { TrainingProtocol } from "../domain/types";
 import { useTrainingView } from "./useTrainingView";
 
-const SUBMIT_ERROR = "Não foi possível enviar as respostas. Suas respostas continuam aqui; tente de novo.";
-const VERSION_CHANGED_NOTICE = "O protocolo foi atualizado enquanto você fazia a formação. Carregamos a nova versão.";
+const SUBMIT_ERROR = "Não foi possível enviar. Suas respostas continuam aqui; tente de novo.";
+const VERSION_CHANGED_NOTICE = "O protocolo foi atualizado. Carregamos a nova versão.";
 
 const isVersionChanged = (e: unknown) => e instanceof ApiError && e.status === VERSION_CHANGED_STATUS;
 
 /**
- * Formação passo a passo. As respostas ficam só na memória; o servidor recebe
- * o início, o fim de cada módulo (sem as respostas) e o envio final.
+ * Formação em formato de jogo. As respostas ficam só na memória; o servidor
+ * corrige cada pergunta na hora, recebe o início, o fim de cada módulo e o envio final.
  */
 export function useTrainingFlow(repo: TrainingRepository = apiTrainingRepository) {
   const { state: viewState, reload } = useTrainingView(repo);
@@ -44,30 +48,35 @@ export function useTrainingFlow(repo: TrainingRepository = apiTrainingRepository
   };
 
   const start = () => {
+    if (!protocol) return;
     setError(null);
-    setFlow(startFlow);
+    setNotice(null);
+    setFlow(startFlow(protocol));
     track();
   };
 
-  const choose = (questionId: string, option: number) => {
-    const module = protocol && currentModule(protocol, flow);
-    if (module) setFlow((s) => selectAnswer(s, module.id, questionId, option));
-  };
+  const choose = (option: number) => setFlow((s) => selectOption(s, option));
 
-  const module = protocol ? currentModule(protocol, flow) : undefined;
-  const canAdvance = flow.phase !== "questions" || (module !== undefined && moduleAnswered(module, flow.answers));
-  const atSubmit = protocol !== null && flow.phase === "questions" && isLastModule(protocol, flow);
+  const step = currentStep(flow);
+  const module = protocol && step ? stepModule(protocol, step) : undefined;
+  const question = protocol && step ? stepQuestion(protocol, step) : undefined;
 
-  const next = () => {
-    if (!protocol || !canAdvance || atSubmit) return;
-    if (flow.phase === "questions" && module) track(module.id);
-    setFlow((s) => nextStep(protocol, s));
-  };
+  const check = useGuardedAction(async () => {
+    if (!protocol || !module || !question || flow.selected === null || flow.feedback) return;
+    const option = flow.selected;
+    try {
+      const r = await repo.check(protocol.version, module.id, question.id, option);
+      setFlow((s) => applyFeedback(protocol, s, { correct: r.correct, answer: r.answer }));
+    } catch (e) {
+      if (isVersionChanged(e)) await restartAfterVersionChange();
+      // Sem internet ou servidor antigo: a resposta vale no envio, sem correção agora.
+      else setFlow((s) => applyFeedback(protocol, s, { correct: null, answer: null }));
+    }
+  });
 
   const submit = useGuardedAction(async () => {
-    if (!protocol || !atSubmit || !canAdvance) return;
+    if (!protocol) return;
     setError(null);
-    if (module) track(module.id);
     try {
       const result = await repo.submit(protocol.version, flow.answers);
       setFlow((s) => withResult(s, result));
@@ -77,9 +86,19 @@ export function useTrainingFlow(repo: TrainingRepository = apiTrainingRepository
     }
   });
 
+  /** Continuar: passa a lição ou a pergunta corrigida; no último passo, envia. */
+  const next = () => {
+    if (!protocol || flow.phase !== "playing" || !canContinue(flow)) return;
+    const ending = moduleEndingHere(protocol, flow);
+    if (ending) track(ending);
+    if (isLastStep(flow)) void submit.trigger();
+    else setFlow(advance);
+  };
+
   const retry = () => {
+    if (!protocol) return;
     setError(null);
-    setFlow(retryFlow());
+    setFlow(retryFlow(protocol));
     track();
   };
 
@@ -89,15 +108,16 @@ export function useTrainingFlow(repo: TrainingRepository = apiTrainingRepository
     protocol,
     status: viewState.status === "ready" ? viewState.view.status : null,
     flow,
+    step,
     module,
-    canAdvance,
-    atSubmit,
+    question,
     error,
     notice,
     start,
     choose,
+    check: check.trigger,
+    checking: check.isRunning,
     next,
-    submit: submit.trigger,
     submitting: submit.isRunning,
     retry,
   };

@@ -1,5 +1,5 @@
 import { initialCalc, press, type CalcState } from "../domain/calculator";
-import { currentChecked, redoSetup, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
+import { currentChecked, saveFailed, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
 import { disguiseCodeProblem, prettyCode } from "../domain/disguiseCode";
 
 const calc = (keys: string[]) => keys.reduce<CalcState>((s, k) => press(s, k), initialCalc);
@@ -23,17 +23,17 @@ describe("código do disfarce", () => {
     expect(calc(["1", "=", "2"]).typed).toBe("2");
   });
 
-  it("criar: digitar, repetir e revisar", () => {
+  it("criar: digitar e repetir; salva sozinho quando bate", () => {
     let s = startSetup(false);
     s = type(s, "12+12");
     expect(s.entry).toBe("12+12");
     s = setupKey(s, "=")[0];
     expect(s.step).toBe("confirm");
-    s = setupKey(type(s, "12+12"), "=")[0];
-    expect(s.step).toBe("review");
-    expect(s.first).toBe("12+12");
-    expect(setupKey(s, "5")[0]).toBe(s);
-    expect(redoSetup().step).toBe("create");
+    const [saving, effect] = setupKey(type(s, "12+12"), "=");
+    expect(saving.step).toBe("saving");
+    expect(effect).toEqual({ type: "save", code: "12+12" });
+    expect(setupKey(saving, "5")[0]).toBe(saving);
+    expect(saveFailed()).toMatchObject({ step: "create", error: expect.stringMatching(/salvar/) });
   });
 
   it("código curto ou repetição diferente mostram erro claro", () => {
@@ -43,7 +43,7 @@ describe("código do disfarce", () => {
     s = setupKey(type(s, "34"), "=")[0];
     s = setupKey(type(s, "1235"), "=")[0];
     expect(s.step).toBe("create");
-    expect(s.error).toMatch(/diferentes/);
+    expect(s.error).toMatch(/não batem/);
     expect(setupKey(type(startSetup(false), "1"), "C")[0].entry).toBe("");
     expect(type(startSetup(false), "1234567890123").error).toMatch(/máximo/);
   });

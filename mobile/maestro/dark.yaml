@@ -1,0 +1,33 @@
+# Mesmo app com o tema escuro do sistema (o workflow liga "uimode night" antes).
+# Roda depois do demo.yaml, com a usuária ainda logada e o código 2580.
+appId: io.github.pibicjrlu2026byte.pontohelo
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "calc-key-div"
+    timeout: 20000
+- tapOn:
+    id: "calc-key-2"
+- tapOn:
+    id: "calc-key-5"
+- tapOn:
+    id: "calc-key-8"
+- tapOn:
+    id: "calc-key-0"
+- tapOn:
+    id: "calc-key-equals"
+- extendedWaitUntil:
+    visible:
+      id: "account-chip"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 22-modo-escuro-mapa
+- tapOn:
+    id: "account-chip"
+- extendedWaitUntil:
+    visible:
+      id: "logout"
+    timeout: 20000
+- takeScreenshot: 23-modo-escuro-conta

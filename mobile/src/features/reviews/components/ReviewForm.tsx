@@ -12,7 +12,7 @@ export function ReviewForm({ pointId, onFinish }: { pointId: string | undefined;
 
   return (
     <>
-      <Body muted>Sua avaliação ajuda a equipe a acompanhar os pontos. Ela não aparece para outras pessoas.</Body>
+      <Body muted>Só a equipe vê sua avaliação.</Body>
       <Body>Nota de 1 a 5</Body>
       <OptionGroup options={RATING_OPTIONS} value={r.rating} onChange={r.setRating} />
       <Field label="Comentário (opcional)" value={r.comment} onChangeText={r.setComment} multiline maxLength={COMMENT_MAX_LENGTH} />

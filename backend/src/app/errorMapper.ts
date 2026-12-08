@@ -22,6 +22,7 @@ const TRAINING_PROBLEMS: Record<TrainingRejection, ProblemSpec> = {
   not_a_partner: { status: 403, title: "A formação é só para pontos de apoio cadastrados" },
   not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
   unknown_module: { status: 422, title: "Módulo inválido" },
+  unknown_question: { status: 422, title: "Pergunta inválida" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };

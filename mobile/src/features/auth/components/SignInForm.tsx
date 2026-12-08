@@ -8,7 +8,7 @@ import { useSignInForm } from "../hooks/useSignInForm";
 const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as Role[]).map((value) => ({ value, label: ROLE_LABELS[value] }));
 
 const CONSENT_TEXT =
-  "O Ponto Helô guarda seu nome e um resumo do CPF para o login. Quando você pede ajuda, sua localização vai só para quem recebe o alerta. " +
+  "Guardamos só seu nome e um resumo do CPF. Sua localização vai apenas para quem recebe seu alerta. " +
   "Você pode excluir a conta quando quiser, em Minha conta.";
 
 /** Um só login para usuárias e estabelecimentos; o papel só é escolhido ao criar a conta (issue #56). */
@@ -61,7 +61,7 @@ export function SignInForm() {
         </>
       )}
       <ErrorText>{error}</ErrorText>
-      {!signup && <Body muted>Esqueceu a senha? Peça à equipe do projeto para redefinir.</Body>}
+      {!signup && <Body muted>Esqueceu a senha? Fale com a equipe.</Body>}
       <ActionButton
         testID="enviar"
         label={signup ? "Criar conta" : "Entrar"}

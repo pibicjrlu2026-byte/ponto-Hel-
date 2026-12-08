@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { calculatorPalette as c } from "@/shared/ui/theme";
 import { prettyCode, spelled } from "../domain/disguiseCode";
@@ -7,23 +7,20 @@ import type { SetupState, SetupStep } from "../domain/setupMachine";
 import { useDisguiseSetup } from "../hooks/useDisguiseSetup";
 import { CalcButton } from "./CalcButton";
 import { CalcKeypad } from "./CalcKeypad";
-import { SetupReview } from "./SetupReview";
 
 const TITLE: Record<SetupStep, string> = {
-  current: "Digite o código atual",
-  create: "Crie seu código",
+  current: "Código atual",
+  create: "Crie um código",
   confirm: "Repita o código",
-  review: "Confira seu código",
+  saving: "Salvando…",
 };
 
-const HINT: Record<SetupStep, string | null> = {
-  current: 'Use o teclado abaixo e toque em "=".',
-  create: 'Digite de 4 a 12 teclas e toque em "=". Vale número repetido, em sequência e conta: 1111, 1234, 12+12, 7×7.',
-  confirm: 'Digite o mesmo código e toque em "=".',
-  review: null,
+const HINT: Record<SetupStep, string> = {
+  current: 'Digite e toque em "=".',
+  create: '4 a 12 teclas, depois "=".',
+  confirm: 'Digite de novo e toque em "=".',
+  saving: " ",
 };
-
-const INTRO = 'O Ponto Helô abre como uma calculadora. Para entrar, você digita seu código e toca em "=".';
 
 type Props = {
   changing?: boolean;
@@ -33,52 +30,57 @@ type Props = {
   footer?: ReactNode;
 };
 
-/** O código atual aparece mascarado; o novo aparece para a pessoa conferir. */
-function entryText({ step, entry }: SetupState): string {
+/** O código atual aparece mascarado; o novo aparece para a pessoa memorizar. */
+function entryText({ step, entry, first }: SetupState): string {
+  if (step === "saving") return prettyCode(first);
   if (!entry) return " ";
   return step === "current" ? "•".repeat(entry.length) : prettyCode(entry);
 }
 
+/** Pontinhos do passo atual (criar → repetir). */
+function Dots({ step }: { step: SetupStep }) {
+  if (step === "current") return null;
+  const at = step === "create" ? 0 : 1;
+  return (
+    <View style={styles.dots} accessibilityLabel={`Passo ${at + 1} de 2`} accessible>
+      {[0, 1].map((i) => (
+        <View key={i} style={[styles.dot, { backgroundColor: i <= at ? c.operatorKey : c.key, width: i === at ? 22 : 8 }]} />
+      ))}
+    </View>
+  );
+}
+
 /**
  * Cria (ou troca) o código do disfarce na própria calculadora (issue #57):
- * a pessoa vê exatamente as teclas que vai usar para abrir o app.
+ * criar e repetir; salva sozinho quando os dois batem.
  */
 export function DisguiseSetup({ changing = false, onDone, onCancel, footer }: Props) {
-  const { state, checking, onKey, save, saving, redo } = useDisguiseSetup(changing, onDone);
-  const hint = HINT[state.step];
+  const { state, busy, onKey } = useDisguiseSetup(changing, onDone);
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.top} keyboardShouldPersistTaps="handled">
-        <Text style={styles.step}>{changing ? "Trocar código do disfarce" : "Proteja o app"}</Text>
+      <View style={styles.top}>
+        <Dots step={state.step} />
         <Text style={styles.title} accessibilityRole="header">
           {TITLE[state.step]}
         </Text>
-        {state.step === "create" && !changing ? <Text style={styles.text}>{INTRO}</Text> : null}
-        {hint ? <Text style={styles.text}>{hint}</Text> : null}
+        <Text style={styles.text}>{HINT[state.step]}</Text>
         {state.error ? (
           <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
             {state.error}
           </Text>
         ) : null}
-      </ScrollView>
-
-      {state.step === "review" ? (
-        <SetupReview code={state.first} saving={saving} onSave={() => void save()} onRedo={redo} />
-      ) : (
-        <>
-          <Text
-            style={styles.display}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            accessibilityLabel={state.entry ? `Digitado ${spelled(state.entry)}` : "Nada digitado"}
-          >
-            {entryText(state)}
-          </Text>
-          <CalcKeypad onKey={(k) => void onKey(k)} disabled={checking} />
-        </>
-      )}
-
+      </View>
+      <View style={styles.flex} />
+      <Text
+        style={styles.display}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        accessibilityLabel={state.entry ? `Digitado ${spelled(state.entry)}` : "Nada digitado"}
+      >
+        {entryText(state)}
+      </Text>
+      <CalcKeypad onKey={(k) => void onKey(k)} disabled={busy} />
       <View style={styles.footer}>{onCancel ? <CalcButton label="Cancelar" onPress={onCancel} /> : footer}</View>
     </SafeAreaView>
   );
@@ -86,10 +88,12 @@ export function DisguiseSetup({ changing = false, onDone, onCancel, footer }: Pr
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background },
+  flex: { flex: 1 },
   top: { padding: 20, gap: 8 },
-  step: { color: c.mutedText, fontSize: 15 },
-  title: { color: c.text, fontSize: 26, fontWeight: "700" },
-  text: { color: c.secondaryText, fontSize: 16, lineHeight: 22 },
+  dots: { flexDirection: "row", gap: 6, marginBottom: 8 },
+  dot: { height: 8, borderRadius: 4 },
+  title: { color: c.text, fontSize: 28, fontWeight: "700" },
+  text: { color: c.secondaryText, fontSize: 17 },
   error: { color: c.error, fontSize: 16, fontWeight: "600" },
   display: { color: c.text, fontSize: 48, textAlign: "right", paddingHorizontal: 24, paddingVertical: 8, minHeight: 72 },
   footer: { paddingHorizontal: 12, paddingBottom: 8 },

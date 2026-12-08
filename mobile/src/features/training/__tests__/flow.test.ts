@@ -1,33 +1,78 @@
 import { routeForNotification } from "@/features/notifications/data/notificationRoutes";
-import { initialFlow, modulesToReview, type FlowState, nextStep, progressLabel, retryFlow, selectAnswer, startFlow } from "../domain/flow";
+import {
+  advance,
+  applyFeedback,
+  buildSteps,
+  canContinue,
+  firstTryCount,
+  isLastStep,
+  moduleEndingHere,
+  modulesToReview,
+  progressOf,
+  selectOption,
+  startFlow,
+  XP_PER_CORRECT,
+} from "../domain/flow";
 import { protocol } from "./fixtures";
 
-describe("passo a passo da formação", () => {
-  it("vai de apresentação a conteúdo e perguntas, e só avança com tudo respondido", () => {
-    let s = startFlow(initialFlow);
-    expect(s).toMatchObject({ phase: "intro", moduleIndex: 0 });
-    expect(progressLabel(protocol, s)).toBe("Módulo 1 de 2");
-    s = nextStep(protocol, nextStep(protocol, s));
-    expect(s.phase).toBe("questions");
-    expect(nextStep(protocol, s)).toBe(s);
-    s = nextStep(protocol, selectAnswer(s, "acolher", "q1", 1));
-    expect(s).toMatchObject({ phase: "intro", moduleIndex: 1, answers: { acolher: { q1: 1 } } });
-    expect(progressLabel(protocol, s)).toBe("Módulo 2 de 2");
+describe("formação em formato de jogo", () => {
+  it("monta lição + perguntas por módulo", () => {
+    expect(buildSteps(protocol).map((s) => (s.kind === "lesson" ? `L${s.moduleIndex}` : `Q${s.moduleIndex}.${s.questionIndex}`))).toEqual([
+      "L0",
+      "Q0.0",
+      "L1",
+      "Q1.0",
+      "Q1.1",
+    ]);
   });
 
-  it("no último módulo não avança (é a hora de enviar) e recomeçar limpa as respostas", () => {
-    let s: FlowState = { ...initialFlow, phase: "questions", moduleIndex: 1 };
-    s = selectAnswer(selectAnswer(s, "sigilo", "q2", 0), "sigilo", "q3", 1);
-    expect(nextStep(protocol, s)).toBe(s);
-    expect(retryFlow()).toEqual({ phase: "intro", moduleIndex: 0, answers: {}, result: null });
+  it("acerto: soma pontos, sequência e progresso; só segue depois de verificar", () => {
+    let s = advance(startFlow(protocol));
+    expect(canContinue(s)).toBe(false);
+    s = selectOption(s, 1);
+    s = applyFeedback(protocol, s, { correct: true, answer: 1 });
+    expect(s).toMatchObject({ xp: XP_PER_CORRECT, streak: 1, answers: { acolher: { q1: 1 } } });
+    expect(selectOption(s, 0)).toBe(s);
+    expect(progressOf(s)).toBeCloseTo(2 / 5);
+    expect(moduleEndingHere(protocol, s)).toBe("acolher");
+    s = advance(s);
+    expect(s).toMatchObject({ index: 2, selected: null, feedback: null });
   });
 
-  it("aponta os módulos para rever sem dizer as respostas", () => {
+  it("erro: guarda a 1ª resposta, zera a sequência e repete a pergunta no fim do módulo, sem pontos", () => {
+    let s = advance(startFlow(protocol));
+    s = applyFeedback(protocol, selectOption(s, 0), { correct: false, answer: 1 });
+    expect(s.steps).toHaveLength(6);
+    expect(s.steps[2]).toEqual({ kind: "question", moduleIndex: 0, questionIndex: 0, retry: true });
+    expect(moduleEndingHere(protocol, s)).toBeNull();
+    s = advance(s);
+    s = applyFeedback(protocol, selectOption(s, 1), { correct: true, answer: 1 });
+    expect(s).toMatchObject({ xp: 0, answers: { acolher: { q1: 0 } }, steps: expect.any(Array) });
+    expect(s.steps).toHaveLength(6);
+  });
+
+  it("sem conexão: registra a resposta sem corrigir e não repete", () => {
+    let s = advance(startFlow(protocol));
+    s = applyFeedback(protocol, selectOption(s, 1), { correct: null, answer: null });
+    expect(s).toMatchObject({ xp: 0, streak: 0, answers: { acolher: { q1: 1 } } });
+    expect(s.steps).toHaveLength(5);
+    expect(canContinue(s)).toBe(true);
+  });
+
+  it("no último passo não avança (é a hora de enviar)", () => {
+    const s = { ...startFlow(protocol), index: 4, feedback: { correct: true, answer: 0 } };
+    expect(isLastStep(s)).toBe(true);
+    expect(advance(s)).toBe(s);
+    expect(progressOf({ ...s, phase: "result" as const })).toBe(1);
+  });
+
+  it("aponta os módulos para rever e conta os acertos de primeira", () => {
     const result = { passed: false, score: 67, threshold: 80, alreadyCompleted: false, training: null, modules: [
       { moduleId: "acolher", correct: 1, total: 1 },
       { moduleId: "sigilo", correct: 1, total: 2 },
     ] };
     expect(modulesToReview(protocol, result)).toEqual(["Sigilo"]);
+    expect(firstTryCount(result)).toEqual({ correct: 2, total: 3 });
   });
 
   it("o push da formação abre /formacao", () => {

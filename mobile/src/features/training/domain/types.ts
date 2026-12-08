@@ -23,6 +23,9 @@ export type TrainingView = { protocol: TrainingProtocol | null; status: Training
 /** Respostas por módulo e por pergunta: índice da opção escolhida. Ficam só na memória. */
 export type Answers = Record<string, Record<string, number>>;
 
+/** Resposta de POST /api/training/check. */
+export type CheckResult = { correct: boolean; answer: number };
+
 export type ModuleScore = { moduleId: string; correct: number; total: number };
 
 export type SubmitResult = {

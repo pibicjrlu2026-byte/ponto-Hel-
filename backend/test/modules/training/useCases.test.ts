@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { CheckAnswer } from "../../../src/modules/training/checkAnswer.js";
 import { GetTrainingProtocol } from "../../../src/modules/training/getTrainingProtocol.js";
 import { protocolUpdatedMessage } from "../../../src/modules/training/notification.js";
 import { PublishProtocolVersion } from "../../../src/modules/training/publishProtocolVersion.js";
@@ -57,6 +58,22 @@ describe("RecordModuleProgress", () => {
     await progress.execute({ uid: "padaria", version: 1, moduleId: "rede" });
     assert.deepEqual(t.events.map((e) => [e.type, e.metadata.moduleId]), [["inicio", undefined], ["modulo_concluido", "rede"]]);
     await assert.rejects(progress.execute({ uid: "padaria", version: 1, moduleId: "outro" }), rejectedWith("unknown_module"));
+  });
+});
+
+describe("CheckAnswer", () => {
+  const check = () => new CheckAnswer(t, t);
+  it("diz se acertou e qual era a certa, sem gravar nada", async () => {
+    assert.deepEqual(await check().execute({ uid: "padaria", version: 1, moduleId: "rede", questionId: "q1", option: 2 }), { correct: true, answer: 2 });
+    assert.deepEqual(await check().execute({ uid: "padaria", version: 1, moduleId: "rede", questionId: "q1", option: 0 }), { correct: false, answer: 2 });
+    assert.equal(t.events.length, 0);
+  });
+  it("recusa módulo, pergunta ou opção inválidos e quem não tem ponto", async () => {
+    await assert.rejects(check().execute({ uid: "padaria", version: 1, moduleId: "x", questionId: "q1", option: 0 }), rejectedWith("unknown_module"));
+    await assert.rejects(check().execute({ uid: "padaria", version: 1, moduleId: "rede", questionId: "x", option: 0 }), rejectedWith("unknown_question"));
+    await assert.rejects(check().execute({ uid: "padaria", version: 1, moduleId: "rede", questionId: "q1", option: 9 }), rejectedWith("unknown_question"));
+    await assert.rejects(check().execute({ uid: "padaria", version: 1, moduleId: "rede", questionId: "q1", option: "1" }), rejectedWith("unknown_question"));
+    await assert.rejects(check().execute({ uid: "cliente", version: 1, moduleId: "rede", questionId: "q1", option: 0 }), rejectedWith("not_a_partner"));
   });
 });
 
