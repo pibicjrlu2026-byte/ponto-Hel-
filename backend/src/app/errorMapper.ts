@@ -1,0 +1,51 @@
+import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
+import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
+import { TrainingRejectedError, type TrainingRejection } from "../modules/training/trainingError.js";
+import { HttpError } from "../shared/http/httpError.js";
+import { problem } from "../shared/http/response.js";
+
+export type ErrorLogger = (message: string, error: unknown) => void;
+
+type ProblemSpec = { status: number; title: string };
+
+export const UNAVAILABLE_TITLE = "Não foi possível concluir o pedido agora";
+
+const ALERT_PROBLEMS: Record<AlertRejection, ProblemSpec> = {
+  profile_not_found: { status: 403, title: "Não foi possível enviar o alerta com esta conta" },
+  invalid_location: { status: 422, title: "Localização recusada" },
+  no_recipients: { status: 404, title: "Nenhum ponto aprovado por perto nem contato de confiança" },
+};
+
+const TRAINING_PROBLEMS: Record<TrainingRejection, ProblemSpec> = {
+  no_protocol: { status: 404, title: "Nenhum protocolo de formação publicado" },
+  version_mismatch: { status: 409, title: "O protocolo de formação mudou. Atualize e tente de novo" },
+  not_a_partner: { status: 403, title: "A formação é só para pontos de apoio cadastrados" },
+  not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
+  unknown_module: { status: 422, title: "Módulo inválido" },
+};
+
+const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
+
+function knownProblem(error: unknown): ProblemSpec | null {
+  if (error instanceof AlertRejectedError) return ALERT_PROBLEMS[error.reason];
+  if (error instanceof TrainingRejectedError) return TRAINING_PROBLEMS[error.reason];
+  if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
+  return null;
+}
+
+const logToConsole: ErrorLogger = (message, error) => console.error(message, error);
+
+/** Para falhas fora do ciclo da requisição (ex.: envio de push no waitUntil). */
+export const logUnexpectedError = (error: unknown, log: ErrorLogger = logToConsole) => log("[api] erro inesperado", error);
+
+/**
+ * Único lugar que traduz erros em respostas. Erros desconhecidos (Firebase,
+ * OSRM, bugs) viram 503 com título genérico; o detalhe só vai para o log.
+ */
+export function toProblemResponse(error: unknown, unavailableTitle = UNAVAILABLE_TITLE, log: ErrorLogger = logToConsole): Response {
+  if (error instanceof HttpError) return problem(error.status, error.title, error.extra, error.headers);
+  const known = knownProblem(error);
+  if (known) return problem(known.status, known.title);
+  logUnexpectedError(error, log);
+  return problem(503, unavailableTitle);
+}

@@ -1,0 +1,68 @@
+import type { Clock } from "../../shared/clock.js";
+import type { ProfileRepository } from "../account/ports.js";
+import { checkFix, type Fix } from "../locations/fix.js";
+import type { LastLocationRepository } from "../locations/ports.js";
+import { nearest, visibleOnMap } from "../points/point.js";
+import type { PointsReader } from "../points/ports.js";
+import { ALERT_RADIUS_KM, alertId, type NewAlert, type Recipient } from "./alert.js";
+import type { AlertRepository } from "./ports.js";
+
+export type AlertRejection = "profile_not_found" | "invalid_location" | "no_recipients";
+
+export class AlertRejectedError extends Error {
+  constructor(readonly reason: AlertRejection) {
+    super(reason);
+  }
+}
+
+export type CreateAlertsInput = { uid: string; key: string; fix: Fix; includeContacts: boolean; includeNearestPoint: boolean };
+export type CreateAlertsResult = { created: NewAlert[]; repeated: number; nearestPointId: string | null };
+
+/**
+ * Cria o pedido de ajuda no servidor: valida a localização, escolhe o ponto
+ * visível no mapa mais próximo (até ALERT_RADIUS_KM) e os contatos que aceitaram convite.
+ */
+export class CreateAlerts {
+  constructor(
+    private readonly profiles: ProfileRepository,
+    private readonly points: PointsReader,
+    private readonly alerts: AlertRepository,
+    private readonly locations: LastLocationRepository,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: CreateAlertsInput): Promise<CreateAlertsResult> {
+    const profile = await this.profiles.get(input.uid);
+    if (!profile) throw new AlertRejectedError("profile_not_found");
+    await this.acceptLocation(input.uid, input.fix);
+
+    const nearestPointId = input.includeNearestPoint ? await this.nearestPointId(input) : null;
+    const recipients: Recipient[] = [
+      ...(nearestPointId ? [{ toType: "company" as const, toUid: nearestPointId }] : []),
+      ...(input.includeContacts ? await this.contacts(input.uid) : []),
+    ];
+    if (recipients.length === 0) throw new AlertRejectedError("no_recipients");
+
+    const alerts = recipients.map((r): NewAlert => ({ ...r, id: alertId(input.key, r.toUid), fromUid: input.uid, fromName: profile.name, lat: input.fix.lat, lng: input.fix.lng }));
+    const created: NewAlert[] = [];
+    for (const alert of alerts) if (await this.alerts.createIfAbsent(alert)) created.push(alert);
+    return { created, repeated: alerts.length - created.length, nearestPointId };
+  }
+
+  /** Leitura fora de ordem é aceita: o pedido repetido pode trazer a mesma leitura. */
+  private async acceptLocation(uid: string, fix: Fix): Promise<void> {
+    const rejection = checkFix(fix, this.clock.now(), await this.locations.last(uid));
+    if (rejection && rejection !== "fora_de_ordem") throw new AlertRejectedError("invalid_location");
+    await this.locations.save(uid, fix);
+  }
+
+  private async nearestPointId({ uid, fix }: CreateAlertsInput): Promise<string | null> {
+    const onMap = visibleOnMap(await this.points.listApproved(), this.clock.now());
+    const [closest] = nearest(onMap, fix, ALERT_RADIUS_KM, 1);
+    return closest && closest.id !== uid ? closest.id : null;
+  }
+
+  private async contacts(uid: string): Promise<Recipient[]> {
+    return (await this.profiles.contactsOf(uid)).filter((c) => c !== uid).map((toUid) => ({ toType: "contact", toUid }));
+  }
+}

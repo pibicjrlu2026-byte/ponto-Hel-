@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { firestoreContactsRepository, type ContactsRepository } from "../data/contactsRepository";
+import { inviteErrorMessage, type Contact } from "../domain/invite";
+
+export function useContacts(repo: ContactsRepository = firestoreContactsRepository) {
+  const { user, profile } = useAuth();
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [codeInput, setCodeInput] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (user) setContacts(await repo.list(user.uid).catch(() => []));
+  }, [user, repo]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const invite = useGuardedAction(async () => {
+    if (!user || !profile) return;
+    setError(null);
+    try {
+      setInviteCode(await repo.createInvite(user.uid, profile.name));
+    } catch {
+      setError("Não foi possível criar o convite.");
+    }
+  });
+
+  const accept = useGuardedAction(async () => {
+    if (!user || !profile) return;
+    setError(null);
+    try {
+      const from = await repo.acceptInvite(codeInput, user.uid, profile.name);
+      setMessage(`Pronto: você vai receber os alertas de ${from}.`);
+      setCodeInput("");
+    } catch (e) {
+      setError(inviteErrorMessage(e));
+    }
+  });
+
+  const remove = async (contactUid: string) => {
+    if (!user) return;
+    await repo.remove(user.uid, contactUid).catch(() => setError("Não foi possível remover o contato."));
+    await refresh();
+  };
+
+  return { ready: Boolean(user && profile), contacts, inviteCode, codeInput, setCodeInput, message, error, invite, accept, remove };
+}

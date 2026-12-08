@@ -52,23 +52,35 @@ Vídeo completo (3 min): [login com CPF e acompanhamento até um ponto](mobile/d
 | [`mobile/`](mobile) | App Android | TypeScript, React Native, Expo SDK 58 |
 | [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) | TypeScript, Vercel Functions, Firebase Admin, FCM |
 | [`web/`](web) | Protótipo web original (legado, não mantido) | React, Vite, Supabase |
-| [`docs/`](docs) | Imagens e [arquitetura de dados em PostgreSQL](docs/arquitetura-dados) | PostgreSQL, PostGIS, pgvector |
+| [`database/`](database) | Banco PostgreSQL de escala e analytics, um diretório por entidade (rodando no Neon, ainda não usado pelo app) | PostgreSQL 18, PostGIS, pgvector |
+| [`docs/`](docs) | Imagem de divulgação | — |
 
 ### Arquitetura
 
-O código segue camadas com dependências apontando para dentro (princípios SOLID):
+O código é organizado por funcionalidade. Cada uma guarda suas regras puras, o acesso a dados atrás de uma interface e, no app, seus hooks e componentes. Telas e rotas HTTP só compõem as peças.
 
 ```
-mobile/src/               backend/
-  app/       telas          api/        rotas HTTP (finas)
-  ui/        componentes,   src/http/   respostas, login, composição
-             mapa, hooks    src/services/ casos de uso
-  services/  casos de uso   src/domain/ regras puras + interfaces (portas)
-  data/      Firebase, API  src/infra/  Firebase Admin, FCM, REST
-  domain/    regras puras
+mobile/src/
+  app/                  telas do Expo Router (finas)
+  features/<nome>/      auth, account, disguise, map, points, guidance, alerts,
+    domain/             contacts, reviews, partner, admin, emergency, notifications
+    data/               repositórios (Firestore, API) atrás de interfaces
+    hooks/  components/
+  shared/               cliente Firebase, cliente da API, localização, tema, acessibilidade
+
+backend/
+  api/                  rotas da Vercel (finas)
+  src/modules/<nome>/   account, alerts, devices, locations, points, route
+                        regras, portas, casos de uso e infra/ (Firestore, FCM, OSRM)
+  src/shared/           geo, http, limite de requisições, Firebase Admin
+  src/app/              composição, mapa de erros, limites por rota
+
+database/esquema/
+  base/                 extensões, tipos, utilitários, permissões de schema
+  entidades/<nome>/     tabelas, índices, funções, gatilhos, RLS e permissões
 ```
 
-As regras de negócio (CPF, código do disfarce, rota, distância, validação de GPS, lotes de localização) ficam em `domain/`, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações (Google e OpenStreetMap), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
+As regras de negócio (CPF, código do disfarce, rota, distância, validação de GPS, lotes de localização) ficam nas pastas `domain/` de cada funcionalidade, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações (Google e OpenStreetMap), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
 
 ## Baixar e testar
 

@@ -1,28 +1,25 @@
-import { parseRouteRequest } from "../src/domain/route.js";
-import { publicServices } from "../src/http/container.js";
-import { json, preflight, problem, readJson } from "../src/http/response.js";
-import { RouteError } from "../src/services/route.js";
+import { publicServices } from "../src/app/container.js";
+import { endpoint } from "../src/app/endpoint.js";
+import { rateLimiterFor } from "../src/app/rateLimits.js";
+import { parseRouteRequest } from "../src/modules/route/route.js";
+import { HttpError } from "../src/shared/http/httpError.js";
+import { enforceRateLimit } from "../src/shared/http/rateLimit.js";
+import { clientIp, readJsonBody } from "../src/shared/http/request.js";
+import { json, preflight } from "../src/shared/http/response.js";
+
+/** O corpo só tem dois pares de coordenadas. */
+const MAX_BODY_BYTES = 4 * 1024;
 
 /**
  * POST /api/route  { from: {lat, lng}, to: {lat, lng} }
  * Rota a pé até o ponto, sem login. A posição vai no corpo (não na URL) e
  * nada é guardado.
  */
-export async function POST(request: Request): Promise<Response> {
-  let body: unknown;
-  try {
-    body = await readJson(request, 4 * 1024);
-  } catch {
-    return problem(400, "JSON inválido");
-  }
-  const req = parseRouteRequest(body);
-  if (!req) return problem(422, "from e to precisam de lat e lng válidos");
-  try {
-    return json(await publicServices().planRoute.execute(req.from, req.to));
-  } catch (e) {
-    if (e instanceof RouteError) return problem(422, "O ponto está longe demais para uma rota a pé");
-    return problem(503, "Não foi possível calcular a rota agora");
-  }
-}
+export const POST = endpoint(async (request) => {
+  await enforceRateLimit(rateLimiterFor("route"), clientIp(request));
+  const route = parseRouteRequest(await readJsonBody(request, MAX_BODY_BYTES));
+  if (!route) throw new HttpError(422, "from e to precisam de lat e lng válidos");
+  return json(await publicServices().planRoute.execute(route.from, route.to));
+}, "Não foi possível calcular a rota agora");
 
 export const OPTIONS = preflight;

@@ -96,15 +96,40 @@ npm run doctor
 
 ## Estrutura do código
 
+O código é organizado por funcionalidade. Cada pasta em `src/features/` tem as mesmas camadas, só com o que precisa:
+
 ```
-src/app/        telas (rotas do Expo Router), só montam a interface
-src/ui/         componentes, hooks, tema e mapa (ui/map: Google e OpenStreetMap atrás da mesma interface)
-src/services/   casos de uso do app: pedido de ajuda, trajeto em lotes, push, configuração
-src/data/       acesso a dados: Firebase (Auth, Firestore) e cliente da API (data/api.ts)
-src/domain/     regras puras: CPF, código do disfarce, rota e progresso, distância, lotes de GPS, modelos do banco (domain/models.ts)
+src/app/           rotas do Expo Router (o nome do arquivo é a URL); só montam componentes e hooks das funcionalidades
+src/features/
+  auth/            login único com CPF (usuária ou estabelecimento), sessão e perfil (AuthProvider)
+  account/         Minha conta: menu, sair e excluir a conta
+  disguise/        calculadora do disfarce, criação e troca do código (máquina de estados)
+  emergency/       botão do 190
+  map/             mapa (Google ou OpenStreetMap), localização da pessoa, painel e ponto mais próximo
+  points/          pontos de acolhimento aprovados (API com reserva no Firestore)
+  guidance/        modo GPS até o ponto: rota, progresso e recálculo
+  alerts/          pedido de ajuda, trajeto em lotes e alertas recebidos
+  contacts/        contatos de confiança por convite
+  reviews/         avaliação de um ponto
+  partner/         cadastro do estabelecimento
+  admin/           aprovação de estabelecimentos
+  notifications/   registro do aparelho para push
+  about/           Sobre e transparência
+src/shared/        o que várias funcionalidades usam: Firebase, cliente da API, GPS único, mapas externos,
+                   tema, botões e campos, acessibilidade, configuração do build
 ```
 
-As dependências apontam para dentro: `domain` não importa nada do app; `data` e `services` não importam telas.
+Dentro de cada funcionalidade:
+
+- `domain/`: regras puras e tipos, sem React nem Firebase (as mais testadas);
+- `data/`: repositórios (interface + implementação no Firestore ou na API);
+- `hooks/`: estado da tela, que fala com os repositórios;
+- `components/`: interface;
+- `__tests__/`: testes da funcionalidade.
+
+As telas dependem de hooks, os hooks dependem das interfaces dos repositórios (que podem ser trocadas nos testes) e `domain/` não importa nada do app. Os imports usam o atalho `@/` para `src/` (configurado no `tsconfig.json`).
+
+Cores, espaçamentos e tamanhos ficam em `src/shared/ui/theme.ts`; os componentes não usam cores soltas. Um teste confere o contraste mínimo de 4,5:1 de cada par de cores nos dois temas, e outro confere que os botões têm altura mínima, não cortam o texto e têm nome acessível igual ao texto.
 
 ## Pedido de ajuda e notificações
 

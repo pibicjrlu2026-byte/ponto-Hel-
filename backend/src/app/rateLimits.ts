@@ -1,0 +1,32 @@
+import { FixedWindowRateLimiter } from "../shared/rateLimit/fixedWindowRateLimiter.js";
+import type { RateLimiter, RateLimitPolicy } from "../shared/rateLimit/ports.js";
+
+const MINUTE_MS = 60_000;
+
+/**
+ * Limites por pessoa (uid) ou, sem login, por IP. Folgados para o uso normal do
+ * app: localização vai em lotes a cada ~30 s e o alerta é um toque.
+ */
+export const RATE_LIMITS = {
+  alerts: { limit: 10, windowMs: MINUTE_MS },
+  locations: { limit: 30, windowMs: MINUTE_MS },
+  route: { limit: 20, windowMs: MINUTE_MS },
+  devices: { limit: 10, windowMs: MINUTE_MS },
+  me: { limit: 30, windowMs: MINUTE_MS },
+  trainingSubmit: { limit: 10, windowMs: MINUTE_MS },
+  trainingProgress: { limit: 30, windowMs: MINUTE_MS },
+  trainingPublish: { limit: 5, windowMs: MINUTE_MS },
+} satisfies Record<string, RateLimitPolicy>;
+
+export type RateLimitedRoute = keyof typeof RATE_LIMITS;
+
+const limiters = new Map<RateLimitedRoute, RateLimiter>();
+
+export function rateLimiterFor(route: RateLimitedRoute): RateLimiter {
+  let limiter = limiters.get(route);
+  if (!limiter) {
+    limiter = new FixedWindowRateLimiter(RATE_LIMITS[route]);
+    limiters.set(route, limiter);
+  }
+  return limiter;
+}

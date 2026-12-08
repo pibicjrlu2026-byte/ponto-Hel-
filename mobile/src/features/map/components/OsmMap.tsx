@@ -1,0 +1,68 @@
+import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
+import { useEffect, useMemo, useRef } from "react";
+import { StyleSheet } from "react-native";
+import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
+import { useMapStyle, usePalette } from "@/shared/ui/theme";
+import { boundsFor, nextFrameKey } from "../domain/framing";
+import { MeDot, PointPin } from "./pins";
+import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
+
+/** OpenStreetMap via MapLibre + OpenFreeMap: sem chave e sem cartão. */
+export function OsmMap({ me, points, nearest, padding, route, follow = false }: MapCanvasProps) {
+  const palette = usePalette();
+  const mapStyle = useMapStyle();
+  const reduceMotion = useReduceMotion();
+  const camera = useRef<CameraRef>(null);
+  const framed = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!me) return;
+    const duration = (ms: number) => (reduceMotion ? 0 : ms);
+    const center: [number, number] = [me.longitude, me.latitude];
+    if (follow) {
+      framed.current = null; // ao sair do modo GPS, enquadra de novo
+      camera.current?.easeTo({ center, zoom: ZOOM.following, duration: duration(CAMERA_MS.follow), padding });
+      return;
+    }
+    const key = nextFrameKey(framed.current, nearest?.id ?? null);
+    if (!key) return;
+    framed.current = key;
+    if (!nearest) {
+      camera.current?.easeTo({ center, zoom: ZOOM.person, duration: duration(CAMERA_MS.frame) });
+      return;
+    }
+    const { ne, sw } = boundsFor(me, nearest);
+    camera.current?.fitBounds([sw.longitude, sw.latitude, ne.longitude, ne.latitude], { padding, duration: duration(CAMERA_MS.frame) });
+  }, [me, nearest, padding, follow, reduceMotion]);
+
+  // A fonte da rota fica sempre montada (vazia sem rota) para não depender da ordem de carregamento do estilo.
+  const routeShape = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(() => {
+    const line = lineToDraw({ me, nearest, route });
+    return {
+      type: "FeatureCollection",
+      features: line.length > 1
+        ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line.map((c) => [c.longitude, c.latitude]) } }]
+        : [],
+    };
+  }, [me, nearest, route]);
+
+  return (
+    <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass accessibilityLabel="Mapa dos pontos de acolhimento">
+      <Camera ref={camera} initialViewState={{ center: [INITIAL_CENTER.longitude, INITIAL_CENTER.latitude], zoom: ZOOM.city }} />
+      <GeoJSONSource id="rota" data={routeShape}>
+        <Layer type="line" id="rota-borda" paint={{ "line-color": palette.background, "line-width": ROUTE_LINE.outline }} layout={{ "line-cap": "round" }} />
+        <Layer type="line" id="rota-linha" paint={{ "line-color": palette.primary, "line-width": ROUTE_LINE.line }} layout={{ "line-cap": "round" }} />
+      </GeoJSONSource>
+      {points.map((p) => (
+        <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom">
+          <PointPin name={p.name} />
+        </Marker>
+      ))}
+      {me && (
+        <Marker id="eu" lngLat={[me.longitude, me.latitude]} anchor="center">
+          <MeDot />
+        </Marker>
+      )}
+    </Map>
+  );
+}

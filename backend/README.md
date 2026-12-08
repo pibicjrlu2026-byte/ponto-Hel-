@@ -15,24 +15,45 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `DELETE /api/devices?deviceId=` | sim | Remove o aparelho (logout). |
 | `POST /api/alerts` | sim | Pedido de ajuda: `{ key, fix: { lat, lng, accuracy, recordedAt } }`. O servidor valida a localização, escolhe o ponto aprovado mais próximo (até 5 km) e os contatos, grava os alertas e envia o push depois da resposta. |
 | `POST /api/locations` | sim | Lote de até 50 leituras de GPS: `{ fixes: [...] }`. Leituras do futuro, antigas, imprecisas ou com salto impossível (> 250 km/h) são descartadas. |
+| `GET /api/training` | sim | Protocolo de formação atual (sem gabarito) e a situação do ponto de quem pede. |
+| `POST /api/training/progress` | sim | Registra o início (`{ version }`) ou um módulo concluído (`{ version, moduleId }`). |
+| `POST /api/training/submit` | sim | Envia as respostas `{ version, answers: { módulo: { pergunta: índice } } }`. Aprovação a partir de 80%. |
+| `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos por push. |
 
-"Login" = cabeçalho `Authorization: Bearer <ID token do Firebase>`. Erros seguem `application/problem+json` (RFC 9457).
+"Login" = cabeçalho `Authorization: Bearer <ID token do Firebase>`. Erros seguem `application/problem+json` (RFC 9457); excesso de pedidos responde `429` com `Retry-After`.
 
 ## Como funciona
 
 - **Notificações:** o token FCM fica em `users/{uid}/devices/{deviceId}` (`platform`, `token`, `updatedAt`) e é renovado a cada abertura do app. O envio roda depois da resposta (`waitUntil`), então quem pede ajuda não espera o FCM. Tokens que o FCM diz não existirem mais (`registration-token-not-registered`, o equivalente ao `DeviceNotRegistered`) são apagados. Cada envio fica registrado em `notifications`.
 - **Localização:** o app só lê o GPS a cada 25 m e manda em lotes (10 leituras ou 30 s). A última leitura válida fica em `users/{uid}/private/location`; durante um alerta aberto (até 2 h), o trajeto vai para `alerts/{id}/locations`.
+- **Formação básica:** o ponto só aparece no mapa (e só recebe alertas) se estiver `liberado` **e** com a formação em dia. Ao ser aprovado na versão atual, o servidor grava `points/{uid}.training` (`version`, `completedAt`, `score`, `dueAt`), que vira o selo do mapa. Quando a equipe publica uma nova versão, quem tinha concluída uma anterior ganha prazo (`graceDays`, padrão 30 dias) e recebe push; até o prazo o selo aparece como `atualizacao_pendente`, depois o ponto sai do mapa até concluir a versão atual. A situação é calculada a cada leitura, sem tarefa agendada. Tudo fica em `points/{uid}/trainingEvents` (só inclusão, sem IP). O conteúdo da v1 está em `src/modules/training/content/protocolo-v1.ts` e **precisa ser validado pelas especialistas do projeto** antes do uso real; para publicá-lo: `npx tsx scripts/seed-training.ts` (com a conta de serviço).
 - **Idempotência:** o ID do alerta é `{key}_{destinatário}`; repetir o pedido não duplica.
+
+## Segurança
+
+- **Limite de requisições:** `alerts` 10/min, `locations` 30/min, `devices` 10/min, `me` 30/min, `training/submit` 10/min, `training/progress` 30/min e `admin/training/publish` 5/min por conta (uid); `route` 20/min por IP (`src/app/rateLimits.ts`). Acima disso a resposta é `429` com `Retry-After`. A contagem é em memória, então vale **por instância** da função: segura rajadas de um cliente, não um ataque distribuído. Para um limite global, basta outra implementação de `RateLimiter` (ex.: Upstash/Vercel KV) no lugar de `FixedWindowRateLimiter`.
+- **Erros:** todo handler passa por `endpoint()`, e `src/app/errorMapper.ts` é o único lugar que traduz erros em status e mensagens genéricas em português. Erros inesperados (Firebase, OSRM, bugs) viram `503` sem detalhes; o erro completo só vai para o log da Vercel.
+- **Cabeçalhos** (`vercel.json`, aplicados também por `scripts/serve.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (API JSON, nada para carregar), `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (mais restrito que `strict-origin-when-cross-origin`), `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Resource-Policy: cross-origin`.
+- **HSTS sem `preload`:** entrar na lista de preload dos navegadores é difícil de desfazer e vale para o domínio inteiro (`vercel.app` não é nosso); o `max-age` de um ano já protege quem acessa.
+- **CORS `*` e CSRF:** o login vai no cabeçalho `Authorization: Bearer`, nunca em cookie, então outro site não consegue fazer pedidos autenticados em nome de ninguém (CSRF não se aplica). Por isso o CORS aberto é seguro e permite o app nativo e a web.
 
 ## Estrutura
 
+Organizado por funcionalidade. Cada módulo tem o modelo e as regras puras, as portas (`ports.ts`, interfaces), um arquivo por caso de uso e os adaptadores em `infra/`. Os casos de uso dependem só das portas.
+
 ```
-api/            rotas (só HTTP: lê a requisição, chama o caso de uso, responde)
-src/domain/     regras puras e interfaces (ports.ts)
-src/services/   casos de uso: CreateAlerts, DispatchNotifications, IngestLocations, RegisterDevice, ListPublicPoints
-src/infra/      Firebase Admin (Firestore + FCM) e leitura REST pública
-src/http/       respostas, verificação do ID token, composição (container.ts)
-test/           testes com um banco em memória que implementa as mesmas portas
+api/                    rotas da Vercel (só HTTP: lê a requisição, chama o caso de uso, responde)
+src/modules/
+  points/               pontos públicos: ListPublicPoints, GetPublicPoint; leitura REST e Admin
+  route/                rota a pé: PlanWalkingRoute; adaptador OSRM com reserva em linha reta
+  alerts/               pedido de ajuda: CreateAlerts, DispatchNotifications
+  locations/            leituras de GPS: IngestLocations; última localização no Firestore
+  devices/              tokens e envio de push: RegisterDevice, RemoveDevice, NotifyUser
+  account/              perfil, contatos e equipe (admins): GetProfile
+  training/             formação dos pontos: GetTrainingProtocol, SubmitTraining, RecordModuleProgress, PublishProtocolVersion
+src/shared/             geo, relógio, configuração, app do Firebase Admin, helpers HTTP, limitador
+src/app/                composição (container.ts), tradução de erros, endpoint() e limites por rota
+test/                   espelha src/; test/support tem o banco e o Firestore em memória
 ```
 
 ## Desenvolver

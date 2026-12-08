@@ -1,0 +1,31 @@
+import { StyleSheet, View } from "react-native";
+import { ActionButton } from "./ActionButton";
+import { spacing } from "./theme";
+
+type Option<T extends string | number> = { value: T; label: string };
+
+type Props<T extends string | number> = {
+  options: readonly Option<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  direction?: "row" | "column";
+};
+
+/** Grupo de escolha única (papel no cadastro, nota, desfecho do atendimento). */
+export function OptionGroup<T extends string | number>({ options, value, onChange, direction = "row" }: Props<T>) {
+  return (
+    <View accessibilityRole="radiogroup" style={direction === "row" ? styles.row : styles.column}>
+      {options.map((o) => (
+        <View key={String(o.value)} style={direction === "row" ? styles.flex : undefined}>
+          <ActionButton label={o.label} accessibilityRole="radio" selected={o.value === value} onPress={() => onChange(o.value)} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  column: { gap: spacing.sm },
+  flex: { flexGrow: 1, flexBasis: 0 },
+});

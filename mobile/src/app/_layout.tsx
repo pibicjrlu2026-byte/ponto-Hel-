@@ -1,53 +1,36 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
-import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Calculator } from "@/ui/components/Calculator";
-import { DisguiseSetup } from "@/ui/components/DisguiseSetup";
-import { isDisguiseConfigured } from "@/data/disguise";
-import { useIsDark, usePalette } from "@/ui/theme";
-import { AuthProvider } from "@/ui/providers/AuthProvider";
+import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
+import { DisguiseGate } from "@/features/disguise/components/DisguiseGate";
+import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
+import { registerForPush } from "@/features/notifications/data/push";
+import { useIsDark, usePalette } from "@/shared/ui/theme";
 
-type Gate = "loading" | "setup" | "locked" | "open";
+/** Token de push renovado a cada login e abertura (muda ao reinstalar ou atualizar). */
+const refreshPush = () => void registerForPush();
 
-/**
- * O app sempre abre disfarçado e volta ao disfarce ao ir para segundo plano.
- * O estado vem do armazenamento seguro, então sobrevive a reinícios (issue #9).
- */
-export default function RootLayout() {
-  const [gate, setGate] = useState<Gate>("loading");
-  const isDark = useIsDark();
+function useNavigationTheme() {
   const palette = usePalette();
-  // Cabeçalhos e fundo das telas seguem o tema do celular (antes ficavam brancos no modo escuro).
-  const base = isDark ? DarkTheme : DefaultTheme;
-  const navTheme = {
+  const base = useIsDark() ? DarkTheme : DefaultTheme;
+  return {
     ...base,
     colors: { ...base.colors, primary: palette.primary, background: palette.background, card: palette.background, text: palette.text, border: palette.border },
   };
+}
 
-  useEffect(() => {
-    void isDisguiseConfigured().then((ok) => setGate(ok ? "locked" : "setup"));
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "background") setGate((g) => (g === "open" ? "locked" : g));
-    });
-    return () => sub.remove();
-  }, []);
-
+export default function RootLayout() {
+  const navTheme = useNavigationTheme();
   return (
     <SafeAreaProvider>
-      <StatusBar style={gate === "locked" ? "light" : "auto"} />
-      {gate === "setup" && <DisguiseSetup onDone={() => setGate("open")} />}
-      {gate === "locked" && <Calculator onUnlock={() => setGate("open")} />}
-      {gate === "open" && (
+      <DisguiseGate setupFooter={<EmergencyButton />}>
         <ThemeProvider value={navTheme}>
-          <AuthProvider>
+          <AuthProvider onSignedIn={refreshPush}>
             <Stack screenOptions={{ headerShown: true, headerTitle: "", headerBackTitle: "Voltar" }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
             </Stack>
           </AuthProvider>
         </ThemeProvider>
-      )}
+      </DisguiseGate>
     </SafeAreaProvider>
   );
 }
