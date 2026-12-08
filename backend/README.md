@@ -9,6 +9,7 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `GET /api/health` | não | Estado da API. `serverFeatures: true` quando a conta de serviço está configurada. |
 | `GET /api/points?lat=&lng=&raio_km=&limite=` | não | Pontos aprovados (só campos públicos). Com `lat`/`lng`, ordenados pela distância, com `distanceM`. Cache de 60 s na CDN e `ETag`. |
 | `GET /api/points/{id}` | não | Um ponto aprovado (para o QR code do selo). |
+| `POST /api/route` | não | Rota a pé `{ from: {lat,lng}, to: {lat,lng} }` pelo OSRM/OpenStreetMap, com passos em português. A posição vai no corpo (nunca na URL), é arredondada a ~11 m antes de sair para o provedor e nada é guardado. Se o provedor cair, devolve linha reta com `approximate: true`. |
 | `GET /api/me` | sim | Perfil da conta logada. |
 | `POST /api/devices` | sim | Registra o token de push do aparelho: `{ deviceId, platform, token }`. |
 | `DELETE /api/devices?deviceId=` | sim | Remove o aparelho (logout). |
@@ -42,12 +43,14 @@ npm ci
 npm test            # testes
 npm run coverage    # cobertura
 npx vercel dev      # roda local (precisa das variáveis abaixo)
+npx tsx scripts/serve.ts  # rotas públicas sem a CLI da Vercel (usado pelo OWASP ZAP no CI)
 ```
 
 | Variável (Vercel) | Uso |
 |---|---|
 | `FIREBASE_PROJECT_ID` | ID do projeto Firebase |
 | `FIREBASE_API_KEY` | Chave web do Firebase (pública, a mesma do app) |
+| `OSRM_URL` | Opcional: servidor de rotas próprio (padrão: routing.openstreetmap.de, perfil a pé) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço **em base64**. Sem ela, só as rotas públicas funcionam. |
 
 De onde vem cada uma: wiki [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).

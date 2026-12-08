@@ -1,5 +1,7 @@
 import type { Fix } from "@/domain/locationBatch";
 import type { SafePoint } from "@/data/points";
+import type { Coordinates } from "@/domain/geo";
+import type { WalkingRoute } from "@/domain/route";
 import { API_URL } from "@/services/config";
 import { getFirebase } from "@/data/firebase";
 
@@ -36,11 +38,28 @@ async function call<T>(path: string, init: RequestInit & { auth?: boolean; timeo
 
 type ApiPoint = { id: string; name: string; activity: string | null; address: string | null; hours: string | null; lat: number; lng: number };
 
+type ApiRoute = { distanceM: number; durationS: number; approximate: boolean; path: [number, number][]; steps: { instruction: string; distanceM: number; lat: number; lng: number }[] };
+
 /** Cliente da API do Ponto Helô (backend/ na Vercel). */
 export const api = {
   async points(): Promise<SafePoint[]> {
     const { points } = await call<{ points: ApiPoint[] }>("/api/points?limite=200");
     return points.map((p) => ({ id: p.id, name: p.name, activity: p.activity, address: p.address, hours: p.hours, latitude: p.lat, longitude: p.lng }));
+  },
+  /** Rota a pé até o ponto. A posição vai no corpo, nunca na URL. */
+  async route(from: Coordinates, to: Coordinates): Promise<WalkingRoute> {
+    const r = await call<ApiRoute>("/api/route", {
+      method: "POST",
+      timeoutMs: 8000,
+      body: JSON.stringify({ from: { lat: from.latitude, lng: from.longitude }, to: { lat: to.latitude, lng: to.longitude } }),
+    });
+    return {
+      distanceM: r.distanceM,
+      durationS: r.durationS,
+      approximate: r.approximate,
+      path: r.path.map(([latitude, longitude]) => ({ latitude, longitude })),
+      steps: r.steps.map((s) => ({ instruction: s.instruction, distanceM: s.distanceM, at: { latitude: s.lat, longitude: s.lng } })),
+    };
   },
   alert(body: { key: string; fix: Fix; contacts: boolean; nearestPoint: boolean }) {
     return call<{ sent: number; repeated: number; nearestPointId: string | null }>("/api/alerts", { method: "POST", auth: true, body: JSON.stringify(body) });

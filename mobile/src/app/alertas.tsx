@@ -4,7 +4,7 @@ import { ActionButton } from "@/ui/components/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/ui/components/Screen";
 import { acknowledgeAlert, closeAlert, watchIncomingAlerts, type IncomingAlert } from "@/data/alerts";
 import { OUTCOME_TYPES, type OutcomeType } from "@/domain/models";
-import { openWalkingNavigation } from "@/services/navigation";
+import { openInMapsApp } from "@/services/navigation";
 import { usePalette } from "@/ui/theme";
 import { useAuth } from "@/ui/providers/AuthProvider";
 
@@ -55,8 +55,17 @@ function AlertCard({ alert }: { alert: IncomingAlert }) {
     <View style={[styles.card, { borderColor: alert.status === "open" ? palette.emergency : palette.border, backgroundColor: palette.surface }]}>
       <Text style={[styles.title, { color: palette.text }]}>{alert.fromName} pediu ajuda</Text>
       <Text style={{ color: palette.muted }}>{when} · {STATUS_LABEL[alert.status]}</Text>
-      {alert.lat !== null && alert.lng !== null ? (
-        <ActionButton label="Ver onde ela está" background={palette.primary} color={palette.onPrimary} onPress={() => void openWalkingNavigation({ latitude: alert.lat!, longitude: alert.lng! })} />
+      {alert.lat != null && alert.lng != null ? (
+        <ActionButton
+          label="Ver onde ela está"
+          background={palette.primary}
+          color={palette.onPrimary}
+          onPress={() =>
+            void openInMapsApp({ latitude: alert.lat!, longitude: alert.lng! }, alert.fromName).then((ok) => {
+              if (!ok) setError("Nenhum app de mapas abriu neste celular.");
+            })
+          }
+        />
       ) : null}
       {alert.status === "open" && (
         <ActionButton label="Estou atendendo" busy={busy} busyLabel="Salvando…" background={palette.surface} color={palette.text} onPress={() => void run(() => acknowledgeAlert(alert.id))} />

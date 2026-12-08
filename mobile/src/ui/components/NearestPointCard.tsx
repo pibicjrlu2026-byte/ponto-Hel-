@@ -1,20 +1,17 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import { useGuardedAction } from "@/ui/hooks/useGuardedAction";
 import { formatDistance } from "@/domain/geo";
-import { openWalkingNavigation } from "@/services/navigation";
 import type { SafePoint } from "@/data/points";
 import { usePalette } from "@/ui/theme";
 import { useAuth } from "@/ui/providers/AuthProvider";
 import { ActionButton } from "./ActionButton";
 
-type Props = { point: SafePoint; distance: number };
+type Props = { point: SafePoint; distance: number; onGuide: () => void };
 
-export function NearestPointCard({ point, distance }: Props) {
+export function NearestPointCard({ point, distance, onGuide }: Props) {
   const palette = usePalette();
   const router = useRouter();
   const { profile } = useAuth();
-  const { trigger, isRunning } = useGuardedAction(() => openWalkingNavigation(point));
 
   return (
     <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -24,12 +21,10 @@ export function NearestPointCard({ point, distance }: Props) {
       {point.hours ? <Text style={[styles.body, { color: palette.muted }]}>Horário: {point.hours}</Text> : null}
       <ActionButton
         label="Me leve até lá"
-        busyLabel="Abrindo o mapa…"
-        busy={isRunning}
         background={palette.primary}
         color={palette.onPrimary}
-        accessibilityHint="Abre a rota a pé no app de mapas do celular"
-        onPress={() => void trigger()}
+        accessibilityHint="Mostra a rota a pé no mapa e guia até o ponto"
+        onPress={onGuide}
       />
       {profile?.role === "user" ? (
         <ActionButton

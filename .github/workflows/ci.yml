@@ -17,6 +17,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: O que mudou
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            mobile:
+              - "mobile/**"
+              - ".github/workflows/ci.yml"
+
   mobile:
     name: App — tipos, testes, cobertura e regras
     runs-on: ubuntu-latest
@@ -72,6 +90,43 @@ jobs:
           path: badges/coverage-api.json
           retention-days: 14
 
+  zap:
+    name: Segurança — OWASP ZAP na API
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Sobe a API local (sem chaves de produção nem conta de serviço)
+        working-directory: backend
+        env:
+          FIREBASE_PROJECT_ID: demo-ponto-helo
+          FIREBASE_API_KEY: chave-de-teste
+        run: |
+          nohup npx tsx scripts/serve.ts > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:3000/api/health >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3000/api/health
+      - name: OWASP ZAP Baseline
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: "http://127.0.0.1:3000/api/health"
+          rules_file_name: ".zap/rules.tsv"
+          # -I: avisos não reprovam; reprovam só as regras marcadas FAIL em .zap/rules.tsv.
+          cmd_options: "-I"
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-relatorio
+
   badges:
     name: Atualizar selos de cobertura
     needs: [mobile, backend]
@@ -100,7 +155,10 @@ jobs:
 
   apk:
     name: Gerar APK
-    needs: [mobile, backend]
+    needs: [changes, mobile, backend]
+    # Só compila quando o app mudou (ou numa tag/execução manual). Mudança só na
+    # API, na wiki ou em docs não gera APK novo: o último continua nas Releases.
+    if: needs.changes.outputs.mobile == 'true' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -116,6 +174,14 @@ jobs:
       EXPO_PUBLIC_API_URL: https://ponto-helo-api.vercel.app
       # Opcional: com a chave, o mapa é Google Maps; sem ela, OpenStreetMap.
       GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+      # O CMake (3.17+) usa o ccache em toda compilação C++ do React Native:
+      # só os arquivos que mudaram são recompilados entre execuções.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 2G
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -128,6 +194,15 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # PRs leem o cache da main; só a main grava (evita cache inchado).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: ccache (C++ compilado nas execuções anteriores)
+        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: apk-${{ hashFiles('mobile/package-lock.json') }}
+          max-size: 2G
+          save: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       - name: google-services.json (push), se o secret existir
         env:
@@ -143,7 +218,12 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Compilar (assinado com a chave de debug, só para testes)
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+        # PR: só arm64-v8a (celulares) = metade do C++. Main e tags: também x86_64 (emulador).
+        run: |
+          ABIS=arm64-v8a
+          if [ "${{ github.event_name }}" != "pull_request" ]; then ABIS=arm64-v8a,x86_64; fi
+          ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=$ABIS
+          ccache --show-stats || true
       - run: cp android/app/build/outputs/apk/release/app-release.apk ponto-helo.apk
       - uses: actions/upload-artifact@v7
         with:

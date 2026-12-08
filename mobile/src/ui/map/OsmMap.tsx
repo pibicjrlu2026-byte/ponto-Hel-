@@ -7,7 +7,7 @@ import { MeDot, PointPin } from "./pins";
 import { INITIAL_CENTER, type MapCanvasProps } from "./types";
 
 /** OpenStreetMap via MapLibre + OpenFreeMap: sem chave e sem cartão. */
-export function OsmMap({ me, points, nearest, padding }: MapCanvasProps) {
+export function OsmMap({ me, points, nearest, padding, route: path, follow = false }: MapCanvasProps) {
   const palette = usePalette();
   const mapStyle = useMapStyle();
   const camera = useRef<CameraRef>(null);
@@ -15,6 +15,11 @@ export function OsmMap({ me, points, nearest, padding }: MapCanvasProps) {
 
   useEffect(() => {
     if (!me) return;
+    if (follow) {
+      framed.current = null; // ao sair do modo GPS, enquadra de novo
+      camera.current?.easeTo({ center: [me.longitude, me.latitude], zoom: 17, duration: 500, padding });
+      return;
+    }
     const key = nextFrameKey(framed.current, nearest?.id ?? null);
     if (!key) return;
     framed.current = key;
@@ -24,18 +29,19 @@ export function OsmMap({ me, points, nearest, padding }: MapCanvasProps) {
     }
     const { ne, sw } = boundsFor(me, nearest);
     camera.current?.fitBounds([sw.longitude, sw.latitude, ne.longitude, ne.latitude], { padding, duration: 600 });
-  }, [me, nearest, padding]);
+  }, [me, nearest, padding, follow]);
 
   // A fonte da rota fica sempre montada (vazia sem rota) para não depender da ordem de carregamento do estilo.
   const route = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(
     () => ({
       type: "FeatureCollection",
-      features:
-        me && nearest
+      features: path?.length
+        ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: path.map((c) => [c.longitude, c.latitude]) } }]
+        : me && nearest
           ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[me.longitude, me.latitude], [nearest.longitude, nearest.latitude]] } }]
           : [],
     }),
-    [me, nearest],
+    [me, nearest, path],
   );
 
   return (
