@@ -17,7 +17,7 @@ export class DispatchNotifications {
     for (const alert of alerts) {
       const delivery = await this.notifier.execute(alert.toUid, {
         ...notificationFor(alert.fromName, alert.toType),
-        data: { alertId: alert.id, type: "alert" },
+        data: { alertId: alert.id, type: "alert", toType: alert.toType },
       });
       await this.log.record({ alertId: alert.id, toUid: alert.toUid, ...delivery });
     }

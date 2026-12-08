@@ -6,9 +6,10 @@ import { POST as createAlert } from "../../api/alerts.js";
 import { DELETE as removeDevice, POST as registerDevice } from "../../api/devices.js";
 import { POST as sendLocations } from "../../api/locations.js";
 import { GET as me } from "../../api/me.js";
+import { GET as safetyCode } from "../../api/safety-code.js";
 import { GET as getTraining, POST as trainingAction } from "../../api/training/index.js";
 
-const handlers = { publishProtocol, createAlert, registerDevice, removeDevice, sendLocations, me, getTraining };
+const handlers = { publishProtocol, createAlert, registerDevice, removeDevice, sendLocations, me, safetyCode, getTraining };
 const trainingActions = ["progress", "submit", "check"];
 
 describe("rotas com login", () => {

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, getDocs, collection, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, getDocs, collection, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 let env;
 const ana = { uid: "ana", token: {} };
@@ -94,6 +94,13 @@ describe("pontos de acolhimento", () => {
 describe("alertas", () => {
   it("usuária verificada alerta ponto aprovado", async () => {
     await assertSucceeds(setDoc(doc(db(ana), "alerts/a1"), alerta()));
+  });
+  it("alerta para ponto vai sem o nome da vítima; para contato o nome é obrigatório", async () => {
+    const { fromName, ...semNome } = alerta();
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/s1"), semNome));
+    await seed((d) => setDoc(doc(d, "users/ana/contacts/bia"), { contactName: "Bia", inviteCode: "ABCDEFGH", createdAt: Timestamp.now() }));
+    await assertFails(setDoc(doc(db(ana), "alerts/s2"), { ...semNome, toType: "contact", toUid: "bia" }));
+    await assertFails(setDoc(doc(db(ana), "alerts/s3"), alerta({ fromName: "" })));
   });
   it("não alerta sem perfil, em nome de outra pessoa ou para ponto pendente", async () => {
     await assertFails(setDoc(doc(db(semPerfil), "alerts/a1"), alerta({ fromUid: "sem-perfil", fromName: "X" })));
@@ -188,6 +195,17 @@ describe("dados gravados só pelo servidor", () => {
     await assertFails(getDoc(doc(db(bia), "users/ana/devices/pixel")));
     await assertSucceeds(getDoc(doc(db(loja), "alerts/a1/locations/l1")));
     await assertFails(getDoc(doc(db(bia), "alerts/a1/locations/l1")));
+    // O ponto acompanha a aproximação pelo último lote (issue #107).
+    const ultimo = (who) => getDocs(query(collection(db(who), "alerts/a1/locations"), orderBy("recordedAt", "desc"), limit(1)));
+    await assertSucceeds(ultimo(loja));
+    await assertFails(ultimo(bia));
+  });
+  it("segredo do código de segurança não é lido nem gravado pelo app", async () => {
+    await seed((d) => setDoc(doc(d, "pointSecrets/loja"), { secret: "c2VncmVkbw==", createdAt: Timestamp.now() }));
+    await assertFails(getDoc(doc(db(loja), "pointSecrets/loja")));
+    await assertFails(getDoc(doc(db(ana), "pointSecrets/loja")));
+    await assertFails(getDocs(collection(db(loja), "pointSecrets")));
+    await assertFails(setDoc(doc(db(loja), "pointSecrets/loja"), { secret: "outro" }));
   });
 });
 

@@ -4,6 +4,7 @@ import { endpoint } from "../../src/app/endpoint.js";
 import { toProblemResponse } from "../../src/app/errorMapper.js";
 import { AlertRejectedError } from "../../src/modules/alerts/createAlerts.js";
 import { RouteTooFarError } from "../../src/modules/route/planWalkingRoute.js";
+import { SafetyCodeRejectedError } from "../../src/modules/safetyCode/getSafetyCode.js";
 import { HttpError } from "../../src/shared/http/httpError.js";
 
 const silent = () => undefined;
@@ -26,6 +27,8 @@ describe("tradução de erros em respostas", () => {
     assert.equal(toProblemResponse(new AlertRejectedError("invalid_location"), undefined, silent).status, 422);
     assert.equal(toProblemResponse(new AlertRejectedError("no_recipients"), undefined, silent).status, 404);
     assert.equal(toProblemResponse(new RouteTooFarError(), undefined, silent).status, 422);
+    assert.equal(toProblemResponse(new SafetyCodeRejectedError("forbidden"), undefined, silent).status, 403);
+    assert.equal(toProblemResponse(new SafetyCodeRejectedError("not_approved"), undefined, silent).status, 404);
   });
   it("HttpError mantém status, extras e cabeçalhos", async () => {
     const res = toProblemResponse(new HttpError(429, "Muitas", {}, { "Retry-After": "9" }));

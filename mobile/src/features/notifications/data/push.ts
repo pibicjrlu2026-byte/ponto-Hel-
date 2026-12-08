@@ -3,9 +3,13 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { randomId } from "@/shared/crypto";
 import { registerDevice, unregisterDevice } from "./devicesApi";
+import { playsSound } from "./notificationRoutes";
 
 const DEVICE_KEY = "ponto-helo.device-id";
+/** IDs iguais aos do servidor (backend/src/modules/devices/infra/fcmPushSender.ts). */
 const ALERT_CHANNEL = "alertas";
+/** Canal só com vibração para o estabelecimento. O Android não muda o som de um canal já criado, por isso o ID novo. */
+const POINT_ALERT_CHANNEL = "alertas-ponto";
 const ALERT_VIBRATION_MS = [0, 400, 200, 400];
 
 /** ID estável deste aparelho; o token de push muda, o ID não. */
@@ -18,15 +22,28 @@ async function deviceId(): Promise<string> {
 }
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
+  handleNotification: async (n) => ({
+    shouldPlaySound: playsSound(n.request.content.data),
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
 });
 
-async function ensureAlertChannel() {
+async function ensureAlertChannels() {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(ALERT_CHANNEL, {
     name: "Pedidos de ajuda",
     importance: Notifications.AndroidImportance.MAX,
     sound: "default",
+    vibrationPattern: ALERT_VIBRATION_MS,
+  });
+  await Notifications.setNotificationChannelAsync(POINT_ALERT_CHANNEL, {
+    name: "Pedidos de ajuda no meu ponto",
+    description: "Só vibra, sem som.",
+    importance: Notifications.AndroidImportance.MAX,
+    sound: null,
+    enableVibrate: true,
     vibrationPattern: ALERT_VIBRATION_MS,
   });
 }
@@ -37,7 +54,7 @@ async function ensureAlertChannel() {
  */
 export async function registerForPush(): Promise<boolean> {
   try {
-    await ensureAlertChannel();
+    await ensureAlertChannels();
     let perm = await Notifications.getPermissionsAsync();
     if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
     if (!perm.granted) return false;

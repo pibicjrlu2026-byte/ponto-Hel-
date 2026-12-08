@@ -35,9 +35,12 @@ describe("repositórios do Firestore", () => {
     const repo = new FirestoreAlertRepository(fake.asFirestore());
     assert.equal(await repo.createIfAbsent(alert), true);
     assert.equal(await repo.createIfAbsent(alert), false);
+    assert.equal(fake.store.get(`alerts/${alert.id}`)?.fromName, undefined, "estabelecimento não recebe o nome");
+    await repo.createIfAbsent({ ...alert, id: "pedido-0001_bia", toType: "contact", toUid: "bia" });
+    assert.equal(fake.store.get("alerts/pedido-0001_bia")?.fromName, "Ana");
     fake.store.set("alerts/antigo_bia", { fromUid: "ana", status: "open" });
     fake.store.set("alerts/fechado_bia", { ...fake.store.get(`alerts/${alert.id}`), status: "closed" });
-    assert.deepEqual(await repo.openAlertIdsFrom("ana", NOW - 1000), [alert.id]);
+    assert.deepEqual(await repo.openAlertIdsFrom("ana", NOW - 1000), [alert.id, "pedido-0001_bia"]);
     await repo.appendLocations(alert.id, [fix({ recordedAt: NOW - 2000 }), fix({ lat: -9.6 })]);
     assert.equal([...fake.store.keys()].filter((k) => k.startsWith(`alerts/${alert.id}/locations/`)).length, 2);
     assert.equal(fake.store.get(`alerts/${alert.id}`)?.lat, -9.6);

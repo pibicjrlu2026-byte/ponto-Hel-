@@ -10,8 +10,10 @@ const stringOrNull = (v: unknown) => (typeof v === "string" ? v : null);
 export function toIncomingAlert(id: string, a: RawAlert): IncomingAlert {
   return {
     id,
-    fromName: String(a.fromName),
+    // Alerta antigo para ponto ainda pode ter o nome; ele nunca é mostrado (issue #108).
+    fromName: a.toType === "company" ? null : stringOrNull(a.fromName),
     toType: a.toType as IncomingAlert["toType"],
+    toUid: String(a.toUid ?? ""),
     lat: numberOrNull(a.lat),
     lng: numberOrNull(a.lng),
     status: a.status as IncomingAlert["status"],
@@ -20,6 +22,14 @@ export function toIncomingAlert(id: string, a: RawAlert): IncomingAlert {
     createdAt: a.createdAt?.toDate() ?? null,
   };
 }
+
+/** O estabelecimento vê um texto neutro; o contato de confiança vê o nome. */
+export function alertTitle(a: Pick<IncomingAlert, "toType" | "fromName">): string {
+  if (a.toType === "company") return "Pedido de ajuda no seu ponto";
+  return a.fromName ? `${a.fromName} pediu ajuda` : "Pedido de ajuda";
+}
+
+export const newAlertAnnouncement = (a: Pick<IncomingAlert, "toType" | "fromName">) => `Novo alerta: ${alertTitle(a)}.`;
 
 export function newestFirst(alerts: IncomingAlert[]): IncomingAlert[] {
   return [...alerts].sort((x, y) => (y.createdAt?.getTime() ?? 0) - (x.createdAt?.getTime() ?? 0));
@@ -32,7 +42,7 @@ export function alertLocation(a: IncomingAlert): Coordinates | null {
 /** Um documento por destinatário; reenviar o mesmo pedido gera os mesmos IDs (issue #64). */
 export const alertIdFor = (key: string, target: AlertTarget) => `${key}_${target.uid}`;
 
-/** Ponto mais próximo primeiro, depois os contatos de confiança. */
+/** O ponto (destino do modo GPS ou o mais próximo) primeiro, depois os contatos de confiança. */
 export function helpTargets(nearestPointId: string | null, contactUids: readonly string[]): AlertTarget[] {
   return [
     ...(nearestPointId ? [{ type: "company" as const, uid: nearestPointId }] : []),

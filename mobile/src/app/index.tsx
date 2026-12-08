@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
@@ -30,6 +31,9 @@ export default function MapScreen() {
   const guidance = useGuidance(location.coords);
   const [sheetHeight, setSheetHeight] = useState(INITIAL_SHEET_HEIGHT);
   const active = guidance.state.status === "active" ? guidance.state : null;
+  // No modo GPS o alerta vai para o ponto de destino (issue #107).
+  const destination = guidance.state.status !== "idle" ? guidance.state.to : null;
+  const helpPoint = destination ?? nearest?.item ?? null;
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -52,11 +56,12 @@ export default function MapScreen() {
         onHeightChange={setSheetHeight}
         footer={
           <>
-            <HelpButton nearestPointId={nearest?.item.id ?? null} coords={location.coords} />
+            <HelpButton point={helpPoint ? { id: helpPoint.id, name: helpPoint.name } : null} toDestination={destination !== null} coords={location.coords} />
             <EmergencyButton />
           </>
         }
       >
+        <ActiveHelpCard />
         {guidance.state.status !== "idle" ? (
           <GuidanceCard guidance={guidance.state} onStop={guidance.stop} onRetry={guidance.retry} />
         ) : (

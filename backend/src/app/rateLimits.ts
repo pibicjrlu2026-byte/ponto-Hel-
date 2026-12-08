@@ -13,6 +13,7 @@ export const RATE_LIMITS = {
   route: { limit: 20, windowMs: MINUTE_MS },
   devices: { limit: 10, windowMs: MINUTE_MS },
   me: { limit: 30, windowMs: MINUTE_MS },
+  safetyCode: { limit: 30, windowMs: MINUTE_MS },
   trainingSubmit: { limit: 10, windowMs: MINUTE_MS },
   trainingProgress: { limit: 30, windowMs: MINUTE_MS },
   trainingCheck: { limit: 60, windowMs: MINUTE_MS },
