@@ -1,0 +1,15 @@
+# Revisão obrigatória (issue #78). Vale quando a proteção da main exigir
+# "Require review from Code Owners" (configuração da conta dona, issue #92).
+# A última regra que casa com o arquivo é a que vale.
+
+*                                   @pibicjrlu2026-byte
+
+# Áreas sensíveis: segurança, dados pessoais e pipeline.
+/mobile/firebase/                   @pibicjrlu2026-byte
+/backend/src/modules/retention/     @pibicjrlu2026-byte
+/backend/api/cron/                  @pibicjrlu2026-byte
+/backend/vercel.json                @pibicjrlu2026-byte
+/.github/                           @pibicjrlu2026-byte
+/SECURITY.md                        @pibicjrlu2026-byte
+/LICENSE                            @pibicjrlu2026-byte
+/docs/lgpd.md                       @pibicjrlu2026-byte
