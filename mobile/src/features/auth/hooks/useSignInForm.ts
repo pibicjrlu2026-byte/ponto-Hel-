@@ -3,12 +3,15 @@ import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { authErrorMessage } from "../domain/authErrors";
 import { formatCpf } from "../domain/cpf";
 import { credentialsProblem, emptyCredentials, type CredentialsForm } from "../domain/credentials";
+import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { useAuth } from "./AuthProvider";
 
 /** Estado e envio do formulário único de entrar/criar conta (usuária ou estabelecimento). */
 export function useSignInForm() {
   const { account, reload } = useAuth();
-  const [form, setForm] = useState<CredentialsForm>(emptyCredentials);
+  const { mode } = useAppMode();
+  // Ao criar conta, já vem marcado o tipo escolhido no tour do primeiro acesso.
+  const [form, setForm] = useState<CredentialsForm>(() => ({ ...emptyCredentials, role: mode ?? emptyCredentials.role }));
   const [error, setError] = useState<string | null>(null);
 
   const update = <K extends keyof CredentialsForm>(key: K, value: CredentialsForm[K]) =>

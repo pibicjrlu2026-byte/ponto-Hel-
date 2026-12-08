@@ -5,11 +5,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ErrorText } from "@/shared/ui/Screen";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { isLastStep, progressOf } from "../domain/flow";
+import { earnedModules, phaseBadge } from "../domain/badges";
+import { isLastStep, moduleEndingHere, progressOf } from "../domain/flow";
 import { personalText, statusCardText } from "../domain/statusText";
 import type { TrainingProtocol, TrainingStatus } from "../domain/types";
 import { useTrainingFlow } from "../hooks/useTrainingFlow";
 import { BottomBar, GameHeader, LessonCard, QuestionView } from "./GameParts";
+import { PhaseBadgeRow } from "./PhaseBadgeRow";
 import { TrainingBadge } from "./TrainingBadge";
 import { TrainingResult } from "./TrainingResult";
 import { TrainingSeal } from "./TrainingSeal";
@@ -50,10 +52,11 @@ function Overview({ protocol, status }: { protocol: TrainingProtocol; status: Tr
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
         Formação básica
       </Text>
-      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Text style={[styles.sub, { color: p.muted }]}>Ganhe o selo do seu ponto.</Text>}
+      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Text style={[styles.sub, { color: p.muted }]}>Conquiste um emblema por fase e o selo do seu ponto.</Text>}
+      <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => text.tone === "ok")} />
       {mine ? <Text style={[styles.sub, { color: p.text }]}>{mine}</Text> : null}
       <View style={styles.chips}>
-        <Chip text={`${protocol.modules.length} lições`} />
+        <Chip text={`${protocol.modules.length} fases`} />
         <Chip text={`${questions} perguntas`} />
         <Chip text={`~${protocol.modules.length * MINUTES_PER_MODULE + 1} min`} />
       </View>
@@ -124,12 +127,21 @@ export function TrainingFlow() {
   if (flow.phase === "result" && flow.result) {
     return (
       <Shell header={<GameHeader progress={1} xp={flow.xp} onClose={close} />}>
-        <TrainingResult protocol={protocol} result={flow.result} xp={flow.xp} bestStreak={flow.bestStreak} onRetry={t.retry} onDone={close} />
+        <TrainingResult
+          protocol={protocol}
+          result={flow.result}
+          xp={flow.xp}
+          bestStreak={flow.bestStreak}
+          earned={earnedModules(flow, protocol.modules.length)}
+          onRetry={t.retry}
+          onDone={close}
+        />
       </Shell>
     );
   }
 
   const rightAnswer = question && flow.feedback?.answer != null ? (question.options[flow.feedback.answer] ?? null) : null;
+  const earned = step?.kind === "question" && flow.feedback && module && moduleEndingHere(protocol, flow) ? { icon: phaseBadge(module).icon, title: module.title } : null;
   return (
     <Shell
       header={<GameHeader progress={progressOf(flow)} xp={flow.xp} onClose={close} />}
@@ -144,6 +156,7 @@ export function TrainingFlow() {
             canCheck={flow.selected !== null}
             busy={t.checking || t.submitting}
             last={isLastStep(flow)}
+            earned={earned}
             onCheck={() => void t.check()}
             onNext={t.next}
           />

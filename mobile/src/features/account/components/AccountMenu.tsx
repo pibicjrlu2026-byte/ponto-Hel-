@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
 import { useResearchMenuLinks } from "@/features/fieldwork/hooks/useResearchMenuLinks";
+import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
+import { canResetMode } from "@/features/onboarding/domain/appMode";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { useAccountActions } from "../hooks/useAccountActions";
@@ -24,10 +26,12 @@ function useMenuLinks(): Link[] {
 
 function SignedOutMenu() {
   const router = useRouter();
+  const { mode, resetMode } = useAppMode();
   return (
     <Screen title="Minha conta">
       <ActionButton testID="menu-entrar" label="Entrar" variant="primary" onPress={() => router.replace("/entrar")} />
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
+      {canResetMode(mode) ? <ActionButton testID="menu-refazer-tour" label="Trocar quem usa este celular" onPress={() => void resetMode()} /> : null}
     </Screen>
   );
 }
@@ -38,6 +42,7 @@ export function AccountMenu() {
   const links = useMenuLinks();
   const { logout, remove, error } = useAccountActions();
   const [notice, setNotice] = useState<string | null>(null);
+  const { mode } = useAppMode();
 
   if (!user) return <SignedOutMenu />;
 
@@ -51,7 +56,7 @@ export function AccountMenu() {
 
       <SectionTitle>Privacidade</SectionTitle>
       {notice ? <Body muted>{notice}</Body> : null}
-      <ChangeDisguiseCodeButton onChanged={() => setNotice("Código do disfarce alterado.")} />
+      {mode === "user" ? <ChangeDisguiseCodeButton onChanged={() => setNotice("Código do disfarce alterado.")} /> : null}
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
 
       <SectionTitle>Sessão</SectionTitle>

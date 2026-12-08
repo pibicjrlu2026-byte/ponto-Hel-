@@ -57,7 +57,7 @@ Vídeo completo (5 min, sem áudio): [tour gravado no emulador](mobile/docs/tela
 |---|---|---|
 | <img src="mobile/docs/telas/12-entrar-com-cpf.png" width="180" alt="Tela de login com CPF desfocado e senha"> | <img src="mobile/docs/telas/18-confirmar-alerta.png" width="180" alt="Confirmação antes de enviar o alerta ao ponto"> | <img src="mobile/docs/telas/19-minha-conta.png" width="180" alt="Minha conta com alertas, contatos, disfarce e exclusão da conta"> |
 
-**4. Usuária esconde o app.** *Como usuária, quero que o app pareça uma calculadora para ninguém saber que eu o uso.* No primeiro acesso ela cria o código na própria calculadora e o confere antes de salvar. Depois, o app abre como calculadora e só mostra o mapa com o código seguido de "=".
+**4. Usuária esconde o app.** *Como usuária, quero que o app pareça uma calculadora para ninguém saber que eu o uso.* No primeiro acesso, um tour pergunta quem vai usar o celular; o estabelecimento abre o app direto, sem disfarce. A usuária cria o código na própria calculadora e o confere antes de salvar. Depois, o app abre como calculadora e só mostra o mapa com o código seguido de "=".
 
 | Criar o código | Conferir | Calculadora | Desbloqueado |
 |---|---|---|---|
@@ -68,7 +68,8 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 - **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
 - **Mapa na web** ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/)), sem instalar o app: lista e mapa dos mesmos pontos, ordenados pela distância se a visitante permitir a localização (calculada só no aparelho), com "Como chegar" e o link do APK.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
-- **Modo disfarce**: o app abre como calculadora e só mostra o mapa com o código.
+- **Modo disfarce** (só para a usuária): o app abre como calculadora e só mostra o mapa com o código.
+- **Emblemas da formação**: uma medalha por fase e o emblema mestre "Ponto de Apoio Certificado", nos temas claro e escuro.
 - **Login com CPF e senha**, com consentimento registrado (LGPD).
 - **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
@@ -112,7 +113,7 @@ As regras de negócio (CPF, código do disfarce, rota, distância, validação d
 
 1. Baixe o [APK de teste](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk) (gerado a cada mudança na `main`) ou uma versão em [Releases](https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases).
 2. No Android, permita instalar apps desta origem e abra o arquivo.
-3. Crie o código do disfarce e use o mapa. Para pedir ajuda, crie uma conta com CPF.
+3. No tour, escolha quem usa o celular. Usuária: crie o código do disfarce e use o mapa. Para pedir ajuda, crie uma conta com CPF.
 
 Para desenvolver: [`mobile/README.md`](mobile/README.md) e [`backend/README.md`](backend/README.md).
 

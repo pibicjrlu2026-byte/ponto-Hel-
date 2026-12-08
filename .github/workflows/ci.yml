@@ -31,7 +31,6 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
-      database: ${{ steps.filter.outputs.database }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
@@ -40,9 +39,6 @@ jobs:
           filters: |
             mobile:
               - "mobile/**"
-              - ".github/workflows/ci.yml"
-            database:
-              - "database/**"
               - ".github/workflows/ci.yml"
 
   mobile:
@@ -113,12 +109,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner --exit-code 1
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner --exit-code 1
 
   database:
     name: Banco — esquema PostgreSQL
-    needs: changes
-    if: needs.changes.outputs.database == 'true' || github.event_name == 'workflow_dispatch'
+    # Roda em todo push e PR (o esquema é a referência dos dados do projeto).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

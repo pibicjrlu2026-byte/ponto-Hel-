@@ -1,5 +1,5 @@
 import { AA_TEXT_CONTRAST, contrastRatio } from "@/shared/a11y/contrast";
-import { calculatorPalette, palettes, type Palette } from "../theme";
+import { badgePalettes, calculatorPalette, palettes, type Palette } from "../theme";
 
 type Pair = [keyof Palette, keyof Palette];
 
@@ -48,5 +48,14 @@ describe("contraste das cores (issues #54 e #73)", () => {
     const c = calculatorPalette;
     for (const bg of [c.background, c.key, c.operatorKey, c.clearKey]) expect(contrastRatio(c.text, bg)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
     for (const fg of [c.secondaryText, c.mutedText, c.error]) expect(contrastRatio(fg, c.background)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
+  });
+
+  it("emblemas da formação: glifo passa de 7:1 sobre o fundo (AAA, como pede o guia de badges)", () => {
+    for (const theme of [badgePalettes.light, badgePalettes.dark]) {
+      for (const kind of ["phase", "master", "final"] as const) {
+        expect(contrastRatio(theme[kind].glyph, theme[kind].fill)).toBeGreaterThanOrEqual(7);
+      }
+      expect(contrastRatio(theme.locked.glyph, theme.locked.fill)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
+    }
   });
 });
