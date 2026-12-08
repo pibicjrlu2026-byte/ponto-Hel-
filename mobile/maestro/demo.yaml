@@ -23,7 +23,7 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 
 # 1. Primeiro acesso: criar o código do disfarce na própria calculadora
 - extendedWaitUntil:
-    visible: "Proteja o app"
+    visible: "Crie um código"
     timeout: 60000
 - takeScreenshot: 01-proteja-o-app
 - tapOn:
