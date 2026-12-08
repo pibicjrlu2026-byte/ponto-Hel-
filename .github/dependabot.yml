@@ -9,12 +9,23 @@ updates:
     groups:
       expo:
         patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*"]
+      # react e react-dom precisam estar na mesma versão.
+      react:
+        patterns: ["react", "react-dom"]
+    ignore:
+      # O Expo SDK fixa a versão maior do TypeScript; sobe junto com o SDK.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /backend
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # Os tipos seguem o Node da Vercel (engines.node = 22.x).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
