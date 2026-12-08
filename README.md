@@ -32,36 +32,54 @@ Cada estabelecimento credenciado recebe o selo **"Ponto de Acolhimento"** e apar
 ## O app
 
 <div align="center">
-<img src="mobile/docs/telas/demo.gif" alt="Sequência: o estabelecimento conclui a formação, o ponto aparece no mapa com o selo, a pessoa segue a rota até ele e o app volta a ser uma calculadora" width="260">
+<img src="mobile/docs/telas/demo.gif" alt="Sequência: tour do primeiro acesso, formação concluída, código de segurança, ponto com selo no mapa, rota, confirmação do alerta, contatos, calculadora do disfarce e modo escuro" width="260">
 </div>
 
-Vídeo completo (5 min, sem áudio): [tour gravado no emulador](mobile/docs/telas/demo.mp4). Todas as telas em [`mobile/docs/telas`](mobile/docs/telas). Os prints e o vídeo saem do workflow de CI (`gravar=true`), que roda o roteiro [`mobile/maestro/demo.yaml`](mobile/maestro/demo.yaml) num emulador Android com contas de teste.
+Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/telas/demo.mp4), do tour do primeiro acesso ao modo escuro. Todas as telas em [`mobile/docs/telas`](mobile/docs/telas). Os prints e o vídeo saem do workflow de CI (`gravar=true`), que roda o roteiro [`mobile/maestro/demo.yaml`](mobile/maestro/demo.yaml) num emulador Android com as [contas de teste](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Usu%C3%A1rios-de-Teste).
 
 ### Histórias de usuário em telas
 
-**1. Estabelecimento faz a formação básica.** *Como estabelecimento, quero concluir o protocolo de acolhimento para meu ponto aparecer no mapa.* Um cadastro aprovado continua fora do mapa até a formação ser concluída. São 5 módulos curtos com perguntas, e a nota é calculada no servidor (o app nunca recebe o gabarito). Ao passar, o ponto ganha o selo **"formação em dia"**. Quando sai uma versão nova do protocolo, o estabelecimento recebe uma notificação e um prazo para se atualizar; se o prazo vencer, o ponto sai do mapa. Cada passo fica registrado com data, versão e nota.
+**0. Primeiro acesso.** *Como pessoa que acabou de instalar, quero saber para que serve o app e dizer quem vai usar o celular.* Um tour curto, sem conta, explica o app e pergunta se é para a própria segurança (com disfarce) ou para um estabelecimento (sem disfarce).
 
-| Meu estabelecimento | Módulo | Perguntas | Formação concluída |
-|---|---|---|---|
-| <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Meu estabelecimento avisando que o ponto só aparece no mapa depois da formação"> | <img src="mobile/docs/telas/08-formacao-conteudo.png" width="180" alt="Texto do módulo Acolher sem julgar"> | <img src="mobile/docs/telas/09-formacao-perguntas.png" width="180" alt="Perguntas de múltipla escolha do módulo"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Formação concluída com o selo em dia, versão 1"> |
-
-**2. Usuária encontra o ponto mais próximo.** *Como usuária, quero ver o ponto de acolhimento mais próximo e ir até ele.* O mapa mostra só os pontos com formação em dia, com o selo, a distância e uma rota a pé que se recalcula se ela sair do caminho.
-
-| Ponto com selo | Detalhes | Rota | Chegando |
-|---|---|---|---|
-| <img src="mobile/docs/telas/14-ponto-mais-proximo-com-selo.png" width="180" alt="Mapa com o ponto mais próximo a 937 metros e o selo formação em dia"> | <img src="mobile/docs/telas/15-detalhes-do-ponto.png" width="180" alt="Detalhes do ponto"> | <img src="mobile/docs/telas/16-rota-ate-o-ponto.png" width="180" alt="Rota passo a passo até o ponto"> | <img src="mobile/docs/telas/17-chegando-ao-ponto.png" width="180" alt="Ponto a 125 metros"> |
-
-**3. Usuária pede ajuda.** *Como usuária, quero avisar o ponto e meus contatos com um toque.* O app confirma antes de enviar e manda a localização ao ponto mais próximo e aos contatos de confiança. O botão do 190 fica sempre visível.
-
-| Entrar com CPF | Confirmar o alerta | Minha conta |
+| Boas-vindas | Quem vai usar | Estabelecimento |
 |---|---|---|
-| <img src="mobile/docs/telas/12-entrar-com-cpf.png" width="180" alt="Tela de login com CPF desfocado e senha"> | <img src="mobile/docs/telas/18-confirmar-alerta.png" width="180" alt="Confirmação antes de enviar o alerta ao ponto"> | <img src="mobile/docs/telas/19-minha-conta.png" width="180" alt="Minha conta com alertas, contatos, disfarce e exclusão da conta"> |
+| <img src="mobile/docs/telas/00a-tour-boas-vindas.png" width="180" alt="Tour do primeiro acesso: Ponto Helô, mapa de comércios preparados para acolher mulheres"> | <img src="mobile/docs/telas/00b-tour-quem-usa.png" width="180" alt="Escolha entre usar para a própria segurança ou para um estabelecimento"> | <img src="mobile/docs/telas/00c-tour-estabelecimento.png" width="180" alt="Tela do tour para estabelecimento: alerta discreto só com vibração"> |
 
-**4. Usuária esconde o app.** *Como usuária, quero que o app pareça uma calculadora para ninguém saber que eu o uso.* No primeiro acesso, um tour pergunta quem vai usar o celular; o estabelecimento abre o app direto, sem disfarce. A usuária cria o código na própria calculadora e o confere antes de salvar. Depois, o app abre como calculadora e só mostra o mapa com o código seguido de "=".
+**1. Estabelecimento faz a formação básica.** *Como estabelecimento, quero concluir o protocolo de acolhimento para meu ponto aparecer no mapa.* Um cadastro aprovado continua fora do mapa até a formação ser concluída. São 5 fases curtas em formato de jogo, cada uma com sua medalha, e a nota é calculada no servidor (o app nunca recebe o gabarito). Ao passar, o ponto ganha o emblema **"Ponto de Apoio Certificado"** e o selo no mapa. Cada versão nova do protocolo tem prazo para atualizar.
+
+| Meu estabelecimento | Lição | Acerto | Concluída |
+|---|---|---|---|
+| <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Meu estabelecimento com a formação em dia e o botão Rever a formação"> | <img src="mobile/docs/telas/07-formacao-licao.png" width="180" alt="Lição da formação com a medalha da fase"> | <img src="mobile/docs/telas/08-formacao-acerto.png" width="180" alt="Resposta certa: Excelente decisão"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Emblema mestre: Você é um porto seguro, com as cinco medalhas das fases"> |
+
+**2. Ponto recebe o alerta e confere quem pediu ajuda.** *Como estabelecimento, quero ser avisado de forma discreta e ter certeza de que estou falando com quem pediu ajuda.* O alerta chega só com vibração, sem o nome dela. Um código de segurança que muda sozinho aparece para os dois lados: ela diz o código e o ponto confere antes de acolher. A equipe do ponto entra por convite e recebe os mesmos alertas.
+
+| Código de segurança | Equipe do ponto | Alertas recebidos |
+|---|---|---|
+| <img src="mobile/docs/telas/10a-codigo-de-seguranca.png" width="180" alt="Cartão do código de segurança 41 79 que muda sozinho"> | <img src="mobile/docs/telas/10b-equipe-do-ponto.png" width="180" alt="Convidar alguém da equipe do ponto"> | <img src="mobile/docs/telas/10c-alertas-recebidos.png" width="180" alt="Lista de alertas recebidos pelo ponto"> |
+
+**3. Usuária encontra o ponto mais próximo.** *Como usuária, quero ver o ponto de acolhimento mais próximo e ir até ele.* O mapa mostra só os pontos com formação em dia, com o selo, a distância e uma rota a pé que se recalcula se ela sair do caminho. Depois ela pode avaliar o ponto com estrelas.
+
+| Ponto com selo | Detalhes | Rota | Avaliação |
+|---|---|---|---|
+| <img src="mobile/docs/telas/14-ponto-mais-proximo-com-selo.png" width="180" alt="Mapa com o ponto mais próximo a 937 metros e o selo formação em dia"> | <img src="mobile/docs/telas/15-detalhes-do-ponto.png" width="180" alt="Detalhes do ponto"> | <img src="mobile/docs/telas/16-rota-ate-o-ponto.png" width="180" alt="Rota passo a passo até o ponto"> | <img src="mobile/docs/telas/15c-avaliacao-enviada.png" width="180" alt="Avaliação do ponto enviada"> |
+
+**4. Usuária pede ajuda.** *Como usuária, quero avisar o ponto e meus contatos com um toque.* O app confirma antes de enviar e manda a localização ao ponto mais próximo e aos contatos de confiança. O botão do 190 fica sempre visível e também pede confirmação.
+
+| Confirmar o alerta | Contatos de confiança | Emergência | Minha conta |
+|---|---|---|---|
+| <img src="mobile/docs/telas/18-confirmar-alerta.png" width="180" alt="Confirmação antes de enviar o alerta ao ponto"> | <img src="mobile/docs/telas/19a-contatos-de-confianca.png" width="180" alt="Gerar código de convite para um contato de confiança"> | <img src="mobile/docs/telas/19c-emergencia-190.png" width="180" alt="Confirmação antes de abrir o discador com o 190"> | <img src="mobile/docs/telas/19-minha-conta.png" width="180" alt="Minha conta com alertas, contatos, equipe, disfarce e exclusão da conta"> |
+
+**5. Usuária esconde o app.** *Como usuária, quero que o app pareça uma calculadora para ninguém saber que eu o uso.* Ao entrar com a conta dela, o disfarce liga na hora (mesmo num celular marcado como estabelecimento). Ela cria o código na própria calculadora e o confere antes de salvar. Depois, o app abre como calculadora e só mostra o mapa com o código seguido de "=".
 
 | Criar o código | Conferir | Calculadora | Desbloqueado |
 |---|---|---|---|
-| <img src="mobile/docs/telas/02-codigo-na-calculadora.png" width="180" alt="Código 2580 digitado na calculadora"> | <img src="mobile/docs/telas/03-confira-o-codigo.png" width="180" alt="Confirmação do código antes de salvar"> | <img src="mobile/docs/telas/20-disfarce-calculadora.png" width="180" alt="App aberto como calculadora"> | <img src="mobile/docs/telas/21-desbloqueado.png" width="180" alt="Mapa depois de digitar o código e igual"> |
+| <img src="mobile/docs/telas/02-codigo-na-calculadora.png" width="180" alt="Código 2580 digitado na calculadora"> | <img src="mobile/docs/telas/03-codigo-repetido.png" width="180" alt="Confirmação do código antes de salvar"> | <img src="mobile/docs/telas/20-disfarce-calculadora.png" width="180" alt="App aberto como calculadora"> | <img src="mobile/docs/telas/21-desbloqueado.png" width="180" alt="Mapa depois de digitar o código e igual"> |
+
+**6. Transparência, modo escuro e mais.** *Como qualquer pessoa, quero saber o que o app faz com meus dados e usá-lo do jeito que for mais confortável.* A tela Sobre mostra a versão, o commit, as permissões e os links de privacidade, termos e acessibilidade. O modo escuro tem camadas, sem preto puro, e o mapa escuro mantém ruas e nomes legíveis.
+
+| Sobre e transparência | Link inválido | Modo escuro: mapa | Modo escuro: conta |
+|---|---|---|---|
+| <img src="mobile/docs/telas/10d-sobre-e-transparencia.png" width="180" alt="Versão, commit e o que o app acessa"> | <img src="mobile/docs/telas/10f-tela-nao-encontrada.png" width="180" alt="Tela não encontrada com o botão Voltar ao mapa"> | <img src="mobile/docs/telas/22-modo-escuro-mapa.png" width="180" alt="Mapa e painel do ponto no modo escuro"> | <img src="mobile/docs/telas/23-modo-escuro-conta.png" width="180" alt="Minha conta no modo escuro"> |
 
 Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Hist%C3%B3rias-de-Usu%C3%A1rio).
 
@@ -70,6 +88,9 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce** (só para a usuária): o app abre como calculadora e só mostra o mapa com o código.
 - **Emblemas da formação**: uma medalha por fase e o emblema mestre "Ponto de Apoio Certificado", nos temas claro e escuro.
+- **Código de segurança e equipe do ponto**: o ponto confere quem pediu ajuda com um código que muda sozinho; a equipe entra por convite.
+- **Modo escuro em camadas** no app e no site, com o mapa escuro legível.
+- **Privacidade, termos e acessibilidade** em páginas próprias no site, ligadas também no app.
 - **Login com CPF e senha**, com consentimento registrado (LGPD).
 - **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
