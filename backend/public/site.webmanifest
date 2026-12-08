@@ -1,0 +1,21 @@
+{
+  "name": "Ponto Helô — mapa dos pontos de apoio",
+  "short_name": "Ponto Helô",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF8F7",
+  "theme_color": "#86366A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "type": "image/png",
+      "sizes": "180x180"
+    }
+  ]
+}

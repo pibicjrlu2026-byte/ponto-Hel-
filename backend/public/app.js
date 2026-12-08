@@ -4,6 +4,7 @@
  * login. Só usa `GET /api/points` (os mesmos campos públicos do app). Todo
  * texto vindo da API entra com textContent, nunca como HTML.
  */
+import { darkMapStyle } from "./mapStyle.js";
 import { badgeText, directionsUrl, formatDistance, NEARBY_KM, nothingNearby, parsePoints, platformOf, sortPoints, telHref } from "./lib.js";
 
 /** @typedef {import("./lib.js").Point & { distanceM?: number }} ListedPoint */
@@ -11,7 +12,8 @@ import { badgeText, directionsUrl, formatDistance, NEARBY_KM, nothingNearby, par
 const API_URL = "/api/points?limite=200";
 const MAPLIBRE_URL = "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs";
 const MAPLIBRE_CSS = "/vendor/maplibre-gl@6.21.0/maplibre-gl.css";
-const STYLES = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
+/** O escuro é o próprio "liberty" recolorido (mapStyle.js): o "dark" pronto do OpenFreeMap é quase preto. */
+const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 /** Maceió, enquanto não há pontos para enquadrar. */
 const DEFAULT_CENTER = { lng: -35.7353, lat: -9.6658 };
 const CACHE_KEY = "ponto-helo:pontos";
@@ -229,7 +231,20 @@ let popup = null;
 let styleReady = false;
 
 const cssVar = (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const styleUrl = () => (darkScheme.matches ? STYLES.dark : STYLES.light);
+/** @type {Promise<any> | null} */
+let darkStyle = null;
+/** Estilo do mapa para o tema atual: a URL no claro, o JSON recolorido no escuro. */
+async function currentStyle() {
+  if (!darkScheme.matches) return STYLE_URL;
+  darkStyle ??= fetch(STYLE_URL)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then(darkMapStyle)
+    .catch(() => {
+      darkStyle = null;
+      return STYLE_URL;
+    });
+  return darkStyle;
+}
 const move = (/** @type {object} */ camera) => (reducedMotion.matches ? map.jumpTo(camera) : map.easeTo({ ...camera, duration: 600 }));
 
 const PT_BR = {
@@ -263,7 +278,7 @@ async function initMap() {
     els.mapaSecao.hidden = false;
     map = new maplibre.Map({
       container: els.mapa,
-      style: styleUrl(),
+      style: await currentStyle(),
       center: DEFAULT_CENTER,
       zoom: 11,
       locale: PT_BR,
@@ -289,9 +304,9 @@ async function initMap() {
     });
     map.on("mouseenter", "pontos", () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", "pontos", () => (map.getCanvas().style.cursor = ""));
-    darkScheme.addEventListener("change", () => {
+    darkScheme.addEventListener("change", async () => {
       styleReady = false;
-      map.setStyle(styleUrl());
+      map.setStyle(await currentStyle());
     });
     render(); // mostra os botões "Ver no mapa"
     fitToPoints();

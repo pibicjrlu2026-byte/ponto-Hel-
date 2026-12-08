@@ -29,6 +29,7 @@ const PAGE_CSP: Record<string, string[]> = {
   "img-src": ["'self'", "data:", "blob:", TILES],
   "connect-src": ["'self'", TILES],
   "worker-src": ["'self'"],
+  "manifest-src": ["'self'"],
   "frame-ancestors": ["'none'"],
   "base-uri": ["'none'"],
   "form-action": ["'none'"],
