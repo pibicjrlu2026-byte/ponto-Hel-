@@ -31,6 +31,8 @@ describe("rotas com login", () => {
     ["team-remove (/api/team/remove)", meAction, "http://x/api/me?action=team-remove"],
     ["clear-history", meAction, "http://x/api/me?action=clear-history"],
     ["delete-account", meAction, "http://x/api/me?action=delete-account"],
+    ["recovery-email", meAction, "http://x/api/me?action=recovery-email"],
+    ["recovery-email-remove", meAction, "http://x/api/me?action=recovery-email-remove"],
     ["cancelar alerta", createAlert, "http://x/api/alerts?action=cancel"],
     ["decide-point (/api/admin/points/decide)", adminAction, "http://x/api/admin/training/publish?action=decide-point"],
     ["export-link (/api/admin/export/link)", adminAction, "http://x/api/admin/training/publish?action=export-link"],
@@ -44,6 +46,10 @@ describe("rotas com login", () => {
       assert.equal(res.status, 401);
     });
   }
+  it("e-mail de recuperação (GET) sem token responde 401", async () => {
+    const res = await me(new Request("http://x/api/me?action=recovery-email", { headers: { authorization: "Bearer token-falso" } }));
+    assert.equal(res.status, 401);
+  });
   it("ação desconhecida em /api/me e na função de admin responde 404", async () => {
     assert.equal((await meAction(new Request("http://x/api/me?action=outra", { method: "POST", body: "{}" }))).status, 404);
     assert.equal((await adminAction(new Request("http://x/api/admin/training/publish?action=outra", { method: "POST", body: "{}" }))).status, 404);
@@ -66,6 +72,31 @@ describe("rotas com login", () => {
   it("ação de formação desconhecida responde 404", async () => {
     const res = await trainingAction(new Request("http://x/api/training?action=outra", { method: "POST", body: "{}" }));
     assert.equal(res.status, 404);
+  });
+});
+
+describe("recuperação de senha sem login (issue #154)", () => {
+  const post = (action: string, body: unknown, ip: string) =>
+    meAction(new Request(`http://x/api/me?action=${action}`, { method: "POST", body: JSON.stringify(body), headers: { "x-forwarded-for": ip } }));
+
+  it("CPF inválido responde 422; sem conta de serviço, 503 igual para qualquer CPF válido", async () => {
+    assert.equal((await post("password-reset", { cpf: "123" }, "10.0.0.1")).status, 422);
+    assert.equal((await post("password-reset", {}, "10.0.0.1")).status, 422);
+    const a = await post("password-reset", { cpf: "529.982.247-25" }, "10.0.0.2");
+    const b = await post("password-reset", { cpf: "111.444.777-35" }, "10.0.0.2");
+    assert.equal(a.status, 503);
+    assert.deepEqual(await a.json(), await b.json());
+  });
+  it("limita os pedidos por IP (429 com Retry-After)", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await post("password-reset", { cpf: "529.982.247-25" }, "10.0.0.3")).status);
+    assert.deepEqual(statuses, [503, 503, 503, 503, 503, 429]);
+    assert.equal((await post("password-reset", { cpf: "529.982.247-25" }, "10.0.0.4")).status, 503, "outro IP segue");
+  });
+  it("confirmação também é limitada por IP", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await post("password-reset-confirm", { token: "x", password: "y" }, "10.0.0.5")).status);
+    assert.equal(statuses.at(-1), 429);
   });
 });
 

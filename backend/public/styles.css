@@ -487,3 +487,29 @@ a {
     color: #000;
   }
 }
+
+/* Página do link de redefinição de senha (public/redefinir.html, issue #154). */
+.redefinir {
+  max-width: 28rem;
+  padding-block: 2rem;
+}
+
+.campo {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.campo label {
+  font-weight: 600;
+}
+
+.campo input {
+  min-height: var(--toque);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-interno);
+  background: var(--elevada);
+  color: var(--texto);
+  font: inherit;
+}

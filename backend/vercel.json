@@ -6,6 +6,8 @@
     { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
     { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" },
     { "source": "/api/team/remove", "destination": "/api/me?action=team-remove" },
+    { "source": "/api/password-reset", "destination": "/api/me?action=password-reset" },
+    { "source": "/api/password-reset/confirm", "destination": "/api/me?action=password-reset-confirm" },
     { "source": "/api/admin/points/decide", "destination": "/api/admin/training/publish?action=decide-point" },
     { "source": "/api/admin/export/link", "destination": "/api/admin/training/publish?action=export-link" },
     { "source": "/api/admin/export", "destination": "/api/admin/training/publish?action=export" },

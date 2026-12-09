@@ -5,7 +5,8 @@ import { HttpError } from "./httpError.js";
 const FIREBASE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const BEARER_PREFIX = "Bearer ";
 
-export type AuthenticatedUser = { uid: string; token: string };
+/** authTimeMs: quando ela digitou a senha pela última vez (auth_time do token). */
+export type AuthenticatedUser = { uid: string; token: string; authTimeMs: number };
 
 /** Valida o ID token do Firebase Authentication e devolve o uid. */
 export async function verifyIdToken(request: Request): Promise<AuthenticatedUser | null> {
@@ -19,7 +20,9 @@ export async function verifyIdToken(request: Request): Promise<AuthenticatedUser
       audience: projectId,
       algorithms: ["RS256"],
     });
-    return typeof payload.sub === "string" && payload.sub ? { uid: payload.sub, token } : null;
+    if (typeof payload.sub !== "string" || !payload.sub) return null;
+    const authTime = typeof payload.auth_time === "number" ? payload.auth_time * 1000 : 0;
+    return { uid: payload.sub, token, authTimeMs: authTime };
   } catch {
     return null;
   }

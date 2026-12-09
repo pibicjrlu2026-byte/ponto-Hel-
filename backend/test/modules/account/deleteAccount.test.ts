@@ -22,6 +22,9 @@ beforeEach(() => {
   fake.store.set("users/ana/contacts/bia", { contactName: "Bia", inviteCode: "ABCDEFGH" });
   fake.store.set("users/ana/devices/d1", { platform: "android", token: "t1" });
   fake.store.set("users/ana/private/location", { lat: -9.5, lng: -35.7, updatedAt: ts(NOW) });
+  // E-mail de recuperação e link de redefinição pendente (issue #154).
+  fake.store.set("users/ana/private/recovery", { email: "ana.souza@gmail.com", updatedAt: ts(NOW) });
+  fake.store.set("users/ana/private/passwordReset", { secretHash: "ab", expiresAt: ts(NOW + 60_000) });
   fake.store.set("researcherRequests/ana", { name: "Ana" });
   fake.store.set("invites/ABCDEFGH", { fromUid: "ana", fromName: "Ana Souza", expiresAt: ts(NOW + DAY) });
   fake.store.set("invites/JKLMNPQR", { fromUid: "bia", fromName: "Bia", expiresAt: ts(NOW + DAY) });
@@ -69,6 +72,7 @@ describe("Excluir conta (issue #147)", () => {
     assert.deepEqual(deletedLogins, ["ana"]);
     const remaining = JSON.stringify([...fake.store.values()]);
     assert.doesNotMatch(remaining, /Ana/, "nenhum dado com o nome dela");
+    assert.doesNotMatch(remaining, /ana\.souza@/, "nem o e-mail de recuperação");
   });
   it("o login só é apagado depois dos dados: se algo falhar, ela pode tentar de novo", async () => {
     const failing = new DeleteAccount(store(), clear(), async () => {

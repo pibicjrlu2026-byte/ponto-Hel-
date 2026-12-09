@@ -1,6 +1,7 @@
 import { AccreditationRejectedError, type AccreditationRejection } from "../modules/accreditation/accreditationError.js";
 import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
 import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
+import { PasswordResetRejectedError, type PasswordResetRejection } from "../modules/passwordReset/passwordResetError.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
 import { TeamRejectedError, type TeamRejection } from "../modules/team/teamError.js";
@@ -52,6 +53,13 @@ const INSIGHTS_PROBLEMS: Record<InsightsRejection, ProblemSpec> = {
   invalid_link: { status: 403, title: "Link de download inválido ou vencido. Gere outro no app" },
 };
 
+const PASSWORD_RESET_PROBLEMS: Record<PasswordResetRejection, ProblemSpec> = {
+  invalid_link: { status: 410, title: "Este link não vale mais. Peça um novo" },
+  weak_password: { status: 422, title: "A senha precisa ter pelo menos 8 caracteres, com letras e números" },
+  invalid_email: { status: 422, title: "E-mail inválido" },
+  stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
+};
+
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
 
 function knownProblem(error: unknown): ProblemSpec | null {
@@ -61,6 +69,7 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof AccreditationRejectedError) return ACCREDITATION_PROBLEMS[error.reason];
   if (error instanceof InsightsRejectedError) return INSIGHTS_PROBLEMS[error.reason];
   if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
+  if (error instanceof PasswordResetRejectedError) return PASSWORD_RESET_PROBLEMS[error.reason];
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }
