@@ -18,6 +18,8 @@ export type MapCanvasProps = {
   route?: readonly Coordinates[] | null;
   /** Modo GPS: o mapa acompanha a pessoa de perto. */
   follow?: boolean;
+  /** Toque no marcador de um ponto: abre os detalhes (issue #186). */
+  onSelectPoint?: (point: SafePoint) => void;
 };
 
 const territory = currentTerritory();

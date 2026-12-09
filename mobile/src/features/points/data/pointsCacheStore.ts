@@ -1,16 +1,11 @@
 import * as SecureStore from "expo-secure-store";
 import { createChunkedStorage, type KeyValueBackend } from "@/shared/firebase/chunkedStorage";
 import { parsePointsCache, serializePoints, type CachedPoints } from "../domain/pointsCache";
-import type { SafePoint } from "../domain/types";
+import type { PointsCacheStore } from "../domain/ports";
 
 /** Nomes neutros: não dizem o que é guardado. */
 const POINTS_KEY = "cache.l";
 const TIME_KEY = "cache.t";
-
-export type PointsCacheStore = {
-  load(): Promise<CachedPoints | null>;
-  save(points: SafePoint[], now: number): Promise<void>;
-};
 
 /**
  * Lista de pontos no armazenamento seguro do aparelho (criptografado pelo

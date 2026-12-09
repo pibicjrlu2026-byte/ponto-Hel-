@@ -9,7 +9,7 @@ import { MeDot, PointPin } from "./pins";
 import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
 
 /** OpenStreetMap via MapLibre + OpenFreeMap: sem chave e sem cartão. */
-export function OsmMap({ me, points, nearest, padding, route, follow = false }: MapCanvasProps) {
+export function OsmMap({ me, points, nearest, padding, route, follow = false, onSelectPoint }: MapCanvasProps) {
   const palette = usePalette();
   const mapStyle = useMapStyle();
   const reduceMotion = useReduceMotion();
@@ -66,7 +66,7 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false }: 
           <Layer type="line" id="rota-linha" paint={{ "line-color": palette.primary, "line-width": ROUTE_LINE.line }} layout={{ "line-cap": "round" }} />
         </GeoJSONSource>
         {points.map((p) => (
-          <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom">
+          <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom" onPress={() => onSelectPoint?.(p)}>
             <PointPin name={p.name} />
           </Marker>
         ))}

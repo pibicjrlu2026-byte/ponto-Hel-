@@ -12,7 +12,7 @@ import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvas
 const INITIAL_DELTA = 0.06;
 
 /** Google Maps (react-native-maps). Usado quando o build tem GOOGLE_MAPS_ANDROID_KEY. */
-export function GoogleMap({ me, points, nearest, padding, route, follow = false }: MapCanvasProps) {
+export function GoogleMap({ me, points, nearest, padding, route, follow = false, onSelectPoint }: MapCanvasProps) {
   const palette = usePalette();
   const dark = useIsDark();
   const reduceMotion = useReduceMotion();
@@ -60,7 +60,7 @@ export function GoogleMap({ me, points, nearest, padding, route, follow = false 
           </>
         ) : null}
         {points.map((p) => (
-          <Marker key={p.id} coordinate={p} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
+          <Marker key={p.id} coordinate={p} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false} onPress={() => onSelectPoint?.(p)}>
             <PointPin name={p.name} />
           </Marker>
         ))}

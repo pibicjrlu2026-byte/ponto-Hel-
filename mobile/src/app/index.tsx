@@ -14,12 +14,14 @@ import { MapCanvas } from "@/features/map/components/MapCanvas";
 import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
 import { NearestPointCard } from "@/features/map/components/NearestPointCard";
+import { PointDetailsModal } from "@/features/map/components/PointDetailsModal";
 import { PointsList } from "@/features/map/components/PointsList";
 import { useMapOpened } from "@/features/map/hooks/useMapOpened";
 import { useNearestPoint } from "@/features/map/hooks/useNearestPoint";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
 import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
 import { PartnerHome } from "@/features/partner/components/PartnerHome";
+import type { SafePoint } from "@/features/points/domain/types";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -34,17 +36,24 @@ function MapScreen() {
   const { user, profile } = useAuth();
   const location = useUserLocation();
   useMapOpened();
-  const points = useSafePoints();
+  // Pontos em volta dela; sem localização, os do território (issue #177).
+  const points = useSafePoints(location.coords);
   const nearest = useNearestPoint(location.coords, points.state);
   const readyPoints = useMemo(() => (points.state.status === "ready" ? points.state.points : []), [points.state]);
   // Ponto escolhido na lista (issue #114): vale para a rota e para o alerta no lugar do mais próximo.
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  // Folha de detalhes (issue #186): marcador ou "Detalhes do ponto".
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const chosen = useMemo(() => {
     const point = chosenId ? readyPoints.find((p) => p.id === chosenId) : undefined;
     return point ? { item: point, distance: location.coords ? distanceInMeters(location.coords, point) : null } : null;
   }, [chosenId, readyPoints, location.coords]);
   const shown = chosen ?? nearest;
+  const details = detailsId ? (readyPoints.find((p) => p.id === detailsId) ?? null) : null;
+  const choose = (point: SafePoint) => setChosenId(point.id === nearest?.item.id ? null : point.id);
+  const review =
+    profile?.role === "user" ? (point: SafePoint) => router.push({ pathname: "/avaliar", params: { ponto: point.id, nome: point.name } }) : undefined;
   const guidance = useGuidance(location.coords);
   const [sheetHeight, setSheetHeight] = useState(INITIAL_SHEET_HEIGHT);
   const active = guidance.state.status === "active" ? guidance.state : null;
@@ -65,6 +74,7 @@ function MapScreen() {
         padding={{ top: MAP_EDGE.top, right: MAP_EDGE.side, bottom: sheetHeight + MAP_EDGE.aboveSheet, left: MAP_EDGE.side }}
         route={active?.route.path ?? null}
         follow={active !== null && !active.progress.arrived}
+        onSelectPoint={guidance.state.status === "idle" ? (point) => setDetailsId(point.id) : undefined}
       />
 
       {guidance.state.status === "idle" ? (
@@ -95,11 +105,7 @@ function MapScreen() {
                 distance={shown.distance}
                 chosen={chosen !== null}
                 onGuide={() => guidance.start(shown.item)}
-                onReview={
-                  profile?.role === "user"
-                    ? () => router.push({ pathname: "/avaliar", params: { ponto: shown.item.id, nome: shown.item.name } })
-                    : undefined
-                }
+                onDetails={() => setDetailsId(shown.item.id)}
               />
             ) : null}
             {chosen && nearest ? <ActionButton label="Voltar ao ponto mais próximo" onPress={() => setChosenId(null)} /> : null}
@@ -116,9 +122,29 @@ function MapScreen() {
         me={location.coords}
         onClose={() => setListOpen(false)}
         onChoose={(point) => {
-          setChosenId(point.id);
+          choose(point);
           setListOpen(false);
         }}
+        onGuide={(point) => {
+          setListOpen(false);
+          guidance.start(point);
+        }}
+        onReview={
+          review &&
+          ((point) => {
+            setListOpen(false);
+            review(point);
+          })
+        }
+      />
+
+      <PointDetailsModal
+        point={details}
+        distance={details && location.coords ? distanceInMeters(location.coords, details) : null}
+        onClose={() => setDetailsId(null)}
+        onGuide={(point) => guidance.start(point)}
+        onReview={review}
+        onChoose={details && details.id !== shown?.item.id ? choose : undefined}
       />
     </View>
   );

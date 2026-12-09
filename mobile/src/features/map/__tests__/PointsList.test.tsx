@@ -15,9 +15,9 @@ const longe = point({ id: "longe", name: "Farmácia Longe", activity: "Farmácia
 const perto = point({ id: "perto", name: "Padaria Perto", activity: "Padaria", hours: "horário comercial", latitude: -9.561 });
 const me = { latitude: -9.56, longitude: -35.78 };
 
-async function render(onChoose: (p: SafePoint) => void) {
+async function render(onChoose: (p: SafePoint) => void, onGuide: (p: SafePoint) => void = () => undefined) {
   const root = createRoot({ textComponentTypes: ["Text"] });
-  await act(async () => root.render(<PointsList visible points={[longe, perto]} me={me} onClose={() => undefined} onChoose={onChoose} />));
+  await act(async () => root.render(<PointsList visible points={[longe, perto]} me={me} onClose={() => undefined} onChoose={onChoose} onGuide={onGuide} />));
   const texts = () => root.container.queryAll((n) => n.type === "Text").map(textOf);
   const press = (match: (n: TestInstance) => boolean) => act(async () => root.container.queryAll((n) => match(n) && typeof n.props.onClick === "function")[0]!.props.onClick({ nativeEvent: {} }));
   return { root, texts, press };
@@ -35,8 +35,22 @@ describe("lista de pontos no mapa (issue #114)", () => {
     await press((n) => n.props.testID === "filter-open-now");
     expect(names()).toEqual(["Farmácia Longe"]);
 
-    await press((n) => n.props.accessibilityLabel === "Escolher este ponto");
+    // A linha abre a folha de detalhes (issue #186); escolher fica nela.
+    await press((n) => n.props.testID === "points-row-longe");
+    expect(texts()).toContain("Horário: 24h");
+    await press((n) => n.props.testID === "details-choose");
     expect(onChoose).toHaveBeenCalledWith(longe);
+    act(() => root.unmount());
+  });
+});
+
+describe("lista abre os detalhes do ponto (issue #186)", () => {
+  it("Me leve até lá na folha vai para a rota", async () => {
+    const onGuide = jest.fn();
+    const { root, press } = await render(jest.fn(), onGuide);
+    await press((n) => n.props.testID === "points-row-perto");
+    await press((n) => n.props.testID === "details-guide");
+    expect(onGuide).toHaveBeenCalledWith(perto);
     act(() => root.unmount());
   });
 });

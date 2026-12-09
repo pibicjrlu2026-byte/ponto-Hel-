@@ -1,7 +1,9 @@
 import { act } from "react";
 import { createRoot } from "test-renderer";
 import type { KeyValueBackend } from "@/shared/firebase/chunkedStorage";
-import { createPointsCacheStore, type PointsCacheStore } from "../data/pointsCacheStore";
+import type { Coordinates } from "@/shared/geo/geo";
+import { createPointsCacheStore } from "../data/pointsCacheStore";
+import type { PointsCacheStore, PointsQuery } from "../domain/ports";
 import { formatSavedAt, offlineListNotice, parsePointsCache, serializePoints } from "../domain/pointsCache";
 import type { SafePoint } from "../domain/types";
 import { useSafePoints, type SafePointsState } from "../hooks/useSafePoints";
@@ -78,16 +80,17 @@ function fakeCache(initial: { savedAt: number; points: SafePoint[] } | null): Po
   return { load: jest.fn(async () => initial), save: jest.fn(async () => undefined) };
 }
 
-function renderHook(source: () => Promise<SafePoint[]>, cache: PointsCacheStore) {
+function renderHook(source: (q?: PointsQuery) => Promise<SafePoint[]>, cache: PointsCacheStore, near: Coordinates | null = null) {
   const seen: SafePointsState[] = [];
   const now = () => 5000;
-  function Probe() {
-    seen.push(useSafePoints(source, cache, now).state);
+  function Probe({ at }: { at: Coordinates | null }) {
+    seen.push(useSafePoints(at, source, cache, now).state);
     return null;
   }
   const root = createRoot();
-  act(() => root.render(<Probe />));
-  return seen;
+  act(() => root.render(<Probe at={near} />));
+  const moveTo = (at: Coordinates | null) => act(() => root.render(<Probe at={at} />));
+  return Object.assign(seen, { moveTo });
 }
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -125,5 +128,55 @@ describe("useSafePoints sem internet (issue #75)", () => {
     const seen = renderHook(async () => Promise.reject(new Error("offline")), fakeCache(null));
     await flush();
     expect(seen.at(-1)).toEqual({ status: "error" });
+  });
+});
+
+describe("useSafePoints por proximidade (issue #177)", () => {
+  const casa = { latitude: -9.56, longitude: -35.78 };
+  // ~110 m por milésimo de grau de latitude.
+  const ali = { latitude: -9.5620, longitude: -35.78 };
+  const longe = { latitude: -9.5700, longitude: -35.78 };
+
+  it("busca em volta dela e só de novo quando ela anda mais de 500 m", async () => {
+    const source = jest.fn(async (_q?: PointsQuery) => [padaria]);
+    const seen = renderHook(source, fakeCache(null), casa);
+    await flush();
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(source).toHaveBeenLastCalledWith({ near: casa });
+    seen.moveTo(ali);
+    await flush();
+    expect(source).toHaveBeenCalledTimes(1);
+    seen.moveTo(null);
+    await flush();
+    expect(source).toHaveBeenCalledTimes(1);
+    seen.moveTo(longe);
+    await flush();
+    expect(source).toHaveBeenCalledTimes(2);
+    expect(source).toHaveBeenLastCalledWith({ near: longe });
+  });
+
+  it("sem localização busca a lista do território e, quando ela chega, busca em volta dela", async () => {
+    const source = jest.fn(async (_q?: PointsQuery) => [padaria]);
+    const seen = renderHook(source, fakeCache(null));
+    await flush();
+    expect(source).toHaveBeenLastCalledWith({ near: null });
+    seen.moveTo(casa);
+    await flush();
+    expect(source).toHaveBeenLastCalledWith({ near: casa });
+    expect(seen.at(-1)).toEqual({ status: "ready", points: [padaria] });
+  });
+
+  it("uma resposta atrasada da busca anterior não apaga a nova", async () => {
+    const resolvers: ((p: SafePoint[]) => void)[] = [];
+    const source = jest.fn(() => new Promise<SafePoint[]>((r) => resolvers.push(r)));
+    const seen = renderHook(source, fakeCache(null), casa);
+    await flush();
+    seen.moveTo(longe);
+    await flush();
+    const nova = { ...padaria, id: "nova" };
+    await act(async () => resolvers[1]!([nova]));
+    await act(async () => resolvers[0]!([padaria]));
+    await flush();
+    expect(seen.at(-1)).toEqual({ status: "ready", points: [nova] });
   });
 });

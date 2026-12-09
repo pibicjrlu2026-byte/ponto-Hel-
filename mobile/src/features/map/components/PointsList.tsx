@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { SafePoint } from "@/features/points/domain/types";
 import { TrainingBadge } from "@/features/training/components/TrainingBadge";
 import { publicBadgeText } from "@/features/training/domain/statusText";
-import { formatDistance, type Coordinates } from "@/shared/geo/geo";
+import { distanceInMeters, formatDistance, type Coordinates } from "@/shared/geo/geo";
 import { useNow } from "@/shared/hooks/useNow";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -22,6 +22,7 @@ import {
   type ListedPoint,
   type PointFilter,
 } from "../domain/pointFilters";
+import { PointDetailsModal } from "./PointDetailsModal";
 
 /** "Aberto agora" muda com o relógio; um minuto basta. */
 const CLOCK_TICK_MS = 60_000;
@@ -33,9 +34,11 @@ type Props = {
   me: Coordinates | null;
   onClose: () => void;
   onChoose: (point: SafePoint) => void;
+  onGuide: (point: SafePoint) => void;
+  onReview?: (point: SafePoint) => void;
 };
 
-function PointRow({ item, now, onChoose }: { item: ListedPoint; now: Date; onChoose: () => void }) {
+function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDetails: () => void }) {
   const palette = usePalette();
   const { point, distance } = item;
   const muted = [styles.body, { color: palette.muted }];
@@ -47,9 +50,7 @@ function PointRow({ item, now, onChoose }: { item: ListedPoint; now: Date; onCho
       </Text>
       <Text style={muted}>{meta}</Text>
       {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
-      {point.address ? <Text style={muted}>{point.address}</Text> : null}
-      {point.hours ? <Text style={muted}>Horário: {point.hours}</Text> : null}
-      <ActionButton label="Escolher este ponto" accessibilityHint="Volta ao mapa com este ponto para a rota e o pedido de ajuda" onPress={onChoose} />
+      <ActionButton testID={`points-row-${point.id}`} label="Ver detalhes" accessibilityHint={`Abre os detalhes de ${point.name}`} onPress={onDetails} />
     </Card>
   );
 }
@@ -58,7 +59,7 @@ function PointRow({ item, now, onChoose }: { item: ListedPoint; now: Date; onCho
  * Lista dos pontos com filtros (issue #114): alternativa ao mapa para leitor
  * de tela e para escolher outro ponto que não o mais próximo.
  */
-export function PointsList({ visible, points, me, onClose, onChoose }: Props) {
+export function PointsList({ visible, points, me, onClose, onChoose, onGuide, onReview }: Props) {
   const palette = usePalette();
   const reduceMotion = useReduceMotion();
   const [filter, setFilter] = useState<PointFilter>(NO_FILTER);
@@ -67,6 +68,13 @@ export function PointsList({ visible, points, me, onClose, onChoose }: Props) {
   const types = useMemo(() => [{ value: ALL_TYPES, label: "Todos" }, ...activityOptions(points)], [points]);
   const listed = useMemo(() => listByDistance(filterPoints(points, filter, now), me), [points, filter, now, me]);
   const filtered = filter.activity !== null || filter.openNow;
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const details = detailsId ? (points.find((p) => p.id === detailsId) ?? null) : null;
+  // Ao sair da lista para o mapa, a folha fecha junto.
+  const leave = (fn: (p: SafePoint) => void) => (p: SafePoint) => {
+    setDetailsId(null);
+    fn(p);
+  };
 
   return (
     <Modal visible={visible} animationType={reduceMotion ? "none" : "slide"} presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -103,11 +111,21 @@ export function PointsList({ visible, points, me, onClose, onChoose }: Props) {
           </Text>
           <View style={styles.list}>
             {listed.map((item) => (
-              <PointRow key={item.point.id} item={item} now={now} onChoose={() => onChoose(item.point)} />
+              <PointRow key={item.point.id} item={item} now={now} onDetails={() => setDetailsId(item.point.id)} />
             ))}
           </View>
         </ScrollView>
       </SafeAreaView>
+      {/* Dentro do Modal da lista: uma folha por cima da outra funciona no Android e no iOS. */}
+      <PointDetailsModal
+        point={visible ? details : null}
+        distance={details && me ? distanceInMeters(me, details) : null}
+        now={() => now}
+        onClose={() => setDetailsId(null)}
+        onGuide={leave(onGuide)}
+        onChoose={leave(onChoose)}
+        onReview={onReview ? leave(onReview) : undefined}
+      />
     </Modal>
   );
 }
