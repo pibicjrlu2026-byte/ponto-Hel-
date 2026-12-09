@@ -1,0 +1,20 @@
+{
+  "default": "maceio-parte-alta",
+  "territories": [
+    {
+      "id": "maceio-parte-alta",
+      "name": "Parte alta de Maceió (AL)",
+      "center": { "lat": -9.5605, "lng": -35.7845 },
+      "zoom": { "app": 13, "web": 11 },
+      "areaRadiusKm": 25,
+      "alertRadiusKm": 5,
+      "timeZone": "America/Maceio",
+      "timeZoneLabel": "Horário de Maceió (UTC−3)",
+      "services": [
+        { "name": "Polícia Militar", "phone": "190" },
+        { "name": "Central de Atendimento à Mulher", "phone": "180" },
+        { "name": "SAMU", "phone": "192" }
+      ]
+    }
+  ]
+}

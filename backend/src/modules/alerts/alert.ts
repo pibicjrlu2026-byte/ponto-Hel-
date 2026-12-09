@@ -1,6 +1,3 @@
-/** Raio em que o servidor procura o ponto aprovado mais próximo. */
-export const ALERT_RADIUS_KM = 5;
-
 const ALERT_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 export type RecipientType = "company" | "contact";

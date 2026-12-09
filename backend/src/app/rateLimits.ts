@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   trainingPublish: { limit: 5, windowMs: MINUTE_MS },
   team: { limit: 10, windowMs: MINUTE_MS },
   pointDecision: { limit: 30, windowMs: MINUTE_MS },
+  insights: { limit: 20, windowMs: MINUTE_MS },
+  usage: { limit: 30, windowMs: MINUTE_MS },
 } satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

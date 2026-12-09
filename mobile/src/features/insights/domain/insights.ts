@@ -1,0 +1,104 @@
+/**
+ * Painel de indicadores e exportação da equipe (issues #115 e #116). Os números
+ * vêm prontos da API (GET /api/admin/metrics), com fórmula e fonte.
+ */
+export type Indicator = {
+  id: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  formula: string;
+  source: string;
+  breakdown?: Record<string, number | null>;
+};
+
+export type MetricsReport = {
+  generatedAt: string;
+  period: { de: string | null; ate: string | null; timeZone: string };
+  territory: string | null;
+  territories: { id: string; name: string }[];
+  indicators: Indicator[];
+};
+
+export type PeriodPreset = "7d" | "30d" | "90d" | "tudo";
+export const PERIOD_OPTIONS: readonly { value: PeriodPreset; label: string }[] = [
+  { value: "7d", label: "7 dias" },
+  { value: "30d", label: "30 dias" },
+  { value: "90d", label: "90 dias" },
+  { value: "tudo", label: "Tudo" },
+];
+const PRESET_DAYS: Record<Exclude<PeriodPreset, "tudo">, number> = { "7d": 7, "30d": 30, "90d": 90 };
+const DAY_MS = 24 * 60 * 60_000;
+
+/** "AAAA-MM-DD" no fuso dado. */
+export function dayKey(ms: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+export type Period = { de: string | null; ate: string | null };
+
+/** Últimos N dias contando hoje, no fuso do território. */
+export function periodFor(preset: PeriodPreset, now: number, timeZone: string): Period {
+  if (preset === "tudo") return { de: null, ate: null };
+  return { de: dayKey(now - (PRESET_DAYS[preset] - 1) * DAY_MS, timeZone), ate: dayKey(now, timeZone) };
+}
+
+export function metricsQuery(period: Period, territory: string | null): string {
+  const params = [
+    ...(period.de ? [`de=${period.de}`] : []),
+    ...(period.ate ? [`ate=${period.ate}`] : []),
+    ...(territory ? [`territorio=${encodeURIComponent(territory)}`] : []),
+  ];
+  return params.length ? `?${params.join("&")}` : "";
+}
+
+const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+export function formatValue(value: number | null, unit: string): string {
+  if (value === null) return "sem dados";
+  if (unit === "%") return `${NUMBER.format(value)}%`;
+  return `${NUMBER.format(value)} ${unit}`;
+}
+
+const BREAKDOWN_LABEL: Record<string, string> = {
+  pending: "pendentes",
+  liberado: "liberados",
+  bloqueado: "bloqueados",
+  validated: "validados",
+  rejected: "recusados",
+  mapeados: "mapeados",
+  cadastraram_ponto: "cadastraram o ponto",
+  credenciados: "credenciados",
+  aprovadas: "aprovadas",
+  reprovadas: "reprovadas",
+  com_ponto: "com ponto avisado",
+  so_contatos: "só contatos",
+  acolhida: "acolhida",
+  policia: "polícia",
+  saude: "saúde",
+  familia: "família",
+  sem_contato: "sem contato",
+  outro: "outro",
+  sem_registro: "sem registro",
+  em_aberto: "em aberto",
+  amostra: "amostra",
+  avaliacoes: "avaliações",
+  usuaria: "usuárias",
+  estabelecimento: "estabelecimentos",
+  estudante: "estudantes",
+};
+
+/** "liberados: 3 · pendentes: 1". */
+export function formatBreakdown(breakdown: Record<string, number | null> | undefined): string | null {
+  if (!breakdown) return null;
+  const parts = Object.entries(breakdown).map(([k, v]) => `${BREAKDOWN_LABEL[k] ?? k}: ${v === null ? "—" : NUMBER.format(v)}`);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+export type ExportDataset = "pontos" | "comercios" | "alertas";
+export type ExportFormat = "csv" | "geojson";
+export const EXPORT_OPTIONS: readonly { dataset: ExportDataset; label: string }[] = [
+  { dataset: "pontos", label: "Pontos de acolhimento" },
+  { dataset: "comercios", label: "Comércios mapeados" },
+  { dataset: "alertas", label: "Pedidos de ajuda por área (agregados)" },
+];

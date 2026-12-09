@@ -26,9 +26,13 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 | CNPJ `companies/{uid}` | Firestore (dona e equipe) | Conferir o estabelecimento | Até a dona excluir |
 | Avaliações `points/{uid}/reviews/{uid}`: nota e comentário | Firestore (autora, ponto e equipe) | Qualidade da rede | Até a autora ou a equipe excluírem |
 | Trilha da formação `points/{uid}/trainingEvents`: tipo de evento, versão, nota, data, quem fez (sem IP) | Firestore (dona e equipe) | Auditoria do selo | Enquanto o ponto existir |
-| No celular: código do disfarce, sessão do Firebase, último perfil carregado (nome e papel, para o botão de alerta aparecer logo depois do disfarce, issue #156) | Armazenamento seguro do aparelho | Disfarce e login | Perfil: até sair ou excluir a conta; o resto até desinstalar; **backup automático do Android desligado** |
+| Questionário de usabilidade `usabilitySurveys`: perfil (usuária, estabelecimento ou estudante), versão do app, território, 10 notas de 1 a 5, duas respostas abertas opcionais, data. **Sem uid nem nome** | Firestore (ninguém lê pelo app; a equipe vê só totais em `GET /api/admin/metrics`) | Medir a usabilidade na fase de testes (issue #117) | Até o fim da fase de testes |
+| Contadores de uso `usageDaily/{dia}_{território}`: só números (aberturas do mapa, rotas iniciadas) | Firestore (só a API) | Indicadores do MVP (issue #116) | Enquanto o projeto existir (não são dados pessoais) |
+| No celular: código do disfarce, sessão do Firebase, último perfil carregado (nome e papel, para o botão de alerta aparecer logo depois do disfarce, issue #156), quantas vezes o mapa abriu e se a pessoa já respondeu o questionário de usabilidade | Armazenamento seguro do aparelho | Disfarce, login e convite do questionário | Perfil: até sair ou excluir a conta; o resto até desinstalar; **backup automático do Android desligado** |
 | Rota a pé: origem e destino **arredondados a ~11 m** | Enviados ao OSRM da FOSSGIS (Alemanha), nada é guardado | Calcular a rota | Não guardado pelo projeto |
 | Logs da API (IP, rota, horário) | Vercel | Diagnóstico e segurança (Marco Civil, art. 15) | Retenção curta do plano da Vercel; o projeto não exporta logs |
+
+Exportação da base territorial (`GET /api/admin/export`, só a equipe): pontos, comércios mapeados e pedidos de ajuda **agregados** por território, mês e célula de ~1 km, sem nomes, CPF, telefones, endereços, uids ou trajeto. Dicionário em [dados-exportacao.md](dados-exportacao.md).
 
 Limite de requisições: contagem em memória por uid ou IP, apagada quando a função da Vercel reinicia.
 

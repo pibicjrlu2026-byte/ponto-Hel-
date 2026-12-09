@@ -536,3 +536,73 @@ describe("credenciamento (issue #112)", () => {
     await assertFails(getDoc(doc(db(loja), "users/ana")));
   });
 });
+
+describe("território (issue #119)", () => {
+  it("ponto e visita de campo gravam o território, só com id válido", async () => {
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    const nova = { uid: "nova-loja", token: {} };
+    const base = { name: "Nova", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() };
+    await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, territory: "Maceió Centro" }));
+    await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, territory: "maceio-parte-alta" }));
+    await assertSucceeds(updateDoc(doc(db(nova), "points/nova-loja"), { territory: "arapiraca-teste" }));
+    await seed((d) => setDoc(doc(d, "researchers/ana"), { name: "Ana", grantedBy: "chefe", createdAt: Timestamp.now() }));
+    const visita = { createdBy: "ana", createdByName: "Ana", lat: -9.62, lng: -35.73, shopType: "mercadinho", hours: "comercial", staff: "2a5",
+      womenOnStaff: "sim", adhesion: 4, visitedAt: Timestamp.now(), status: "pending", createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(ana), "mappedShops/t1"), { ...visita, territory: "maceio-parte-alta" }));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/t2"), { ...visita, territory: 42 }));
+  });
+});
+
+describe("indicadores (issue #116)", () => {
+  it("\"Estou atendendo\" grava a hora do servidor uma vez só", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "acknowledged", acknowledgedAt: Timestamp.fromMillis(0) }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "open", acknowledgedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "acknowledged", acknowledgedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { acknowledgedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcomeType: "acolhida", closedAt: serverTimestamp() }));
+  });
+  it("contadores de uso são só do servidor", async () => {
+    await assertFails(setDoc(doc(db(ana), "usageDaily/2026-12-08_maceio-parte-alta"), { mapOpens: 1 }));
+    await assertFails(getDoc(doc(db(chefe), "usageDaily/2026-12-08_maceio-parte-alta")));
+  });
+});
+
+describe("questionário de usabilidade (issue #117)", () => {
+  const resposta = (over = {}) => ({ profile: "usuaria", appVersion: "0.3.0", territory: "maceio-parte-alta", answers: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+    liked: "Fácil de achar o ponto.", createdAt: serverTimestamp(), ...over });
+
+  it("quem tem conta responde, sem nada que a identifique", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "usabilitySurveys/r1"), resposta()));
+    const { liked, ...semElogio } = resposta({ profile: "estabelecimento", improve: "Letra maior." });
+    await assertSucceeds(setDoc(doc(db(loja), "usabilitySurveys/r2"), semElogio));
+    await assertFails(setDoc(doc(db(null), "usabilitySurveys/r3"), resposta()));
+    await assertFails(setDoc(doc(db(semPerfil), "usabilitySurveys/r4"), resposta()));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/r5"), resposta({ uid: "ana" })));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/r6"), resposta({ name: "Ana" })));
+  });
+  it("o perfil tem de bater com a conta", async () => {
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/p1"), resposta({ profile: "estabelecimento" })));
+    await assertFails(setDoc(doc(db(loja), "usabilitySurveys/p2"), resposta()));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/p3"), resposta({ profile: "estudante" })));
+    await seed((d) => setDoc(doc(d, "researchers/ana"), { name: "Ana", grantedBy: "chefe", createdAt: Timestamp.now() }));
+    await assertSucceeds(setDoc(doc(db(ana), "usabilitySurveys/p4"), resposta({ profile: "estudante" })));
+    // Equipe do ponto responde como estabelecimento.
+    await assertSucceeds(setDoc(doc(db(ze), "usabilitySurveys/p5"), resposta({ profile: "estabelecimento" })));
+  });
+  it("respostas: 10 itens de 1 a 5", async () => {
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x1"), resposta({ answers: [4, 2, 4, 2, 4, 2, 4, 2, 4] })));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x2"), resposta({ answers: [4, 2, 4, 2, 4, 2, 4, 2, 4, 6] })));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x3"), resposta({ answers: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2.5] })));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x4"), resposta({ liked: "x".repeat(501) })));
+    await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x5"), resposta({ createdAt: Timestamp.fromMillis(0) })));
+  });
+  it("ninguém lê, edita nem apaga pelo app (nem a equipe)", async () => {
+    await seed((d) => setDoc(doc(d, "usabilitySurveys/r1"), { ...resposta(), createdAt: Timestamp.now() }));
+    await assertFails(getDoc(doc(db(ana), "usabilitySurveys/r1")));
+    await assertFails(getDoc(doc(db(chefe), "usabilitySurveys/r1")));
+    await assertFails(getDocs(collection(db(chefe), "usabilitySurveys")));
+    await assertFails(updateDoc(doc(db(ana), "usabilitySurveys/r1"), { answers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }));
+    await assertFails(deleteDoc(doc(db(chefe), "usabilitySurveys/r1")));
+  });
+});

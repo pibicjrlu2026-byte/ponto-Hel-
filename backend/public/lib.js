@@ -27,6 +27,25 @@ export function isValidCoords(lat, lng) {
   return typeof lat === "number" && typeof lng === "number" && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 }
 
+/** Último recurso se /territorios.json não carregar: o padrão de hoje (parte alta de Maceió). */
+export const FALLBACK_VIEW = { center: { lat: -9.5605, lng: -35.7845 }, zoom: 11 };
+
+/**
+ * Centro e zoom iniciais do mapa a partir de /territorios.json (issue #119), a
+ * mesma configuração da API e do app. Arquivo malformado volta ao FALLBACK_VIEW.
+ * @param {unknown} body
+ * @returns {{ center: Coords, zoom: number }}
+ */
+export function territoryView(body) {
+  const config = body && typeof body === "object" ? /** @type {{ default?: unknown, territories?: unknown }} */ (body) : null;
+  const list = Array.isArray(config?.territories) ? config.territories : [];
+  const territory = list.find((t) => t && typeof t === "object" && t.id === config?.default) ?? list[0];
+  const center = territory?.center;
+  const zoom = territory?.zoom?.web;
+  if (!center || !isValidCoords(center.lat, center.lng) || typeof zoom !== "number") return FALLBACK_VIEW;
+  return { center: { lat: center.lat, lng: center.lng }, zoom };
+}
+
 /**
  * Lê a resposta de `GET /api/points` e guarda só os campos que a página mostra.
  * Itens malformados são descartados em vez de quebrar a lista.

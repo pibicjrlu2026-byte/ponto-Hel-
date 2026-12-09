@@ -2,6 +2,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { CallButton } from "@/features/emergency/components/CallButton";
 import { EMERGENCY_NUMBER, WOMEN_HELPLINE } from "@/features/emergency/emergencyNumber";
 import { API_URL } from "@/shared/config/env";
+import { currentTerritory, localServices } from "@/shared/config/territory";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, SectionTitle } from "@/shared/ui/Screen";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
@@ -39,6 +40,12 @@ export function HowToHelpGuide() {
         label={`Orientação: ligar ${WOMEN_HELPLINE}`}
         message="O discador abre com a Central de Atendimento à Mulher (24 h, gratuita e sigilosa)."
       />
+
+      {localServices().length ? <SectionTitle>{`Rede local: ${currentTerritory().name}`}</SectionTitle> : null}
+      {/* Serviços do território (backend/public/territorios.json, issue #119). */}
+      {localServices().map((s) => (
+        <CallButton key={s.phone} testID={`guide-call-${s.phone}`} number={s.phone} label={`${s.name}: ligar ${s.phone}`} message={`O discador abre com ${s.name}.`} />
+      ))}
 
       <SectionTitle>Passo a passo</SectionTitle>
       {HOW_TO_HELP_STEPS.map((s, i) => (

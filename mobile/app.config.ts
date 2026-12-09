@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 // Google Maps só entra no build quando há chave; sem ela, o mapa usa OpenStreetMap.
@@ -23,6 +24,28 @@ const build = {
   signing: "Chave de debug do React Native (APK de teste, não é da Play Store)",
 };
 
+// Território (issue #119): centro do mapa, zoom, fuso e serviços locais vêm da
+// configuração única em backend/public/territorios.json (a mesma da API e do
+// site). TERRITORIO escolhe qual entra no build; sem ele, o padrão do arquivo.
+const TERRITORIES_FILE = join(typeof __dirname === "string" ? __dirname : process.cwd(), "..", "backend/public/territorios.json");
+function territoryFromConfig(): unknown {
+  try {
+    const config = JSON.parse(readFileSync(TERRITORIES_FILE, "utf8")) as { default?: string; territories?: { id?: string }[] };
+    const wanted = process.env.TERRITORIO?.trim() || config.default;
+    const territory = config.territories?.find((t) => t.id === wanted);
+    if (!territory) throw new Error(`Território "${wanted}" não está em backend/public/territorios.json`);
+    return territory;
+  } catch (e) {
+    // Território pedido e não encontrado é erro de build; arquivo ausente cai no padrão embutido no app.
+    if (process.env.TERRITORIO) throw e;
+    return null;
+  }
+}
+
+// Questionário de usabilidade (issue #117): só nos APKs da fase de testes.
+// FASE_DE_TESTES=0 tira o convite do build.
+const usabilitySurvey = process.env.FASE_DE_TESTES?.trim() !== "0";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Ponto Helô",
@@ -32,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
-  extra: { mapProvider: googleMapsKey ? "google" : "osm", build },
+  extra: { mapProvider: googleMapsKey ? "google" : "osm", build, territory: territoryFromConfig(), usabilitySurvey },
   android: {
     ...(hasGoogleServices ? { googleServicesFile } : {}),
     // Provisório: confirmar o identificador definitivo antes do primeiro APK distribuído.

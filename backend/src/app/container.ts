@@ -22,6 +22,8 @@ import { RegisterDevice } from "../modules/devices/registerDevice.js";
 import { RemoveDevice } from "../modules/devices/removeDevice.js";
 import { FirestoreLastLocationRepository } from "../modules/locations/infra/firestoreLastLocationRepository.js";
 import { IngestLocations } from "../modules/locations/ingestLocations.js";
+import { FirestoreInsightsSource, FirestoreUsageCounter } from "../modules/insights/infra/firestoreInsightsSource.js";
+import { ExportTerritorialBase, GetMetrics, RecordUsage } from "../modules/insights/useCases.js";
 import { GetPublicPoint } from "../modules/points/getPublicPoint.js";
 import { FirestorePointsReader } from "../modules/points/infra/firestorePointsReader.js";
 import { RestPointsReader } from "../modules/points/infra/restPointsReader.js";
@@ -47,6 +49,7 @@ import { RemoveStaffMember } from "../modules/team/removeStaffMember.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
 import { HttpError } from "../shared/http/httpError.js";
+import { territories } from "../shared/territory/config.js";
 
 /** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
 export function publicServices() {
@@ -82,6 +85,7 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
   const leaveTeam = async (uid: string) => {
     if (await team.member(uid)) await removeStaffMember.execute(uid, uid);
   };
+  const insights = new FirestoreInsightsSource(db);
   return {
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
@@ -101,6 +105,9 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     removeStaffMember,
     decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
+    exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
+    getMetrics: new GetMetrics(admins, insights, territories, clock),
+    recordUsage: new RecordUsage(new FirestoreUsageCounter(db), territories, clock),
   };
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { restoreFetch } from "../support/env.js";
+import { POST as health } from "../../api/health.js";
 import { GET as listPoints } from "../../api/points/index.js";
 import { POST as planRoute } from "../../api/route.js";
 import { RATE_LIMITS } from "../../src/app/rateLimits.js";
@@ -13,6 +14,22 @@ const routeRequest = (ip: string) =>
     headers: { "x-forwarded-for": ip },
     body: JSON.stringify({ from: { lat: -9.55, lng: -35.77 }, to: { lat: -9.556, lng: -35.776 } }),
   });
+
+const usage = (body: unknown, ip = "203.0.113.20", action = "usage") =>
+  health(new Request(`http://x/api/health?action=${action}`, { method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify(body) }));
+
+describe("contagem anônima de uso (POST /api/usage)", () => {
+  it("aceita só os eventos conhecidos e responde 204 mesmo sem a conta de serviço", async () => {
+    assert.equal((await usage({ evento: "mapa_aberto", territorio: "maceio-parte-alta" })).status, 204);
+    assert.equal((await usage({ evento: "rota_iniciada" })).status, 204);
+    assert.equal((await usage({ evento: "outro" })).status, 422);
+    assert.equal((await usage({ evento: "mapa_aberto" }, "203.0.113.21", "outra")).status, 404);
+  });
+  it("limita por IP", async () => {
+    for (let i = 0; i < RATE_LIMITS.usage.limit; i++) await usage({ evento: "mapa_aberto" }, "203.0.113.22");
+    assert.equal((await usage({ evento: "mapa_aberto" }, "203.0.113.22")).status, 429);
+  });
+});
 
 describe("rotas públicas", () => {
   it("POST /api/route responde 429 com Retry-After depois do limite por IP", async () => {

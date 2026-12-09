@@ -1,10 +1,12 @@
 import type { Clock } from "../../shared/clock.js";
+import { territories as configuredTerritories } from "../../shared/territory/config.js";
+import type { Territories } from "../../shared/territory/territory.js";
 import type { ProfileRepository } from "../account/ports.js";
 import { checkFix, type Fix } from "../locations/fix.js";
 import type { LastLocationRepository } from "../locations/ports.js";
 import { nearest, visibleOnMap } from "../points/point.js";
 import type { PointsReader } from "../points/ports.js";
-import { ALERT_RADIUS_KM, alertId, type NewAlert, type Recipient } from "./alert.js";
+import { alertId, type NewAlert, type Recipient } from "./alert.js";
 import type { AlertRepository } from "./ports.js";
 
 export type AlertRejection = "profile_not_found" | "invalid_location" | "no_recipients";
@@ -29,7 +31,8 @@ export type CreateAlertsResult = { created: NewAlert[]; repeated: number; pointI
 
 /**
  * Cria o pedido de ajuda no servidor: valida a localização, escolhe o ponto
- * (o destino do modo GPS ou o visível no mapa mais próximo, até ALERT_RADIUS_KM)
+ * (o destino do modo GPS ou o visível no mapa mais próximo, dentro do raio de
+ * alerta do território onde a pessoa está, issue #119)
  * e os contatos que aceitaram convite.
  */
 export class CreateAlerts {
@@ -39,6 +42,7 @@ export class CreateAlerts {
     private readonly alerts: AlertRepository,
     private readonly locations: LastLocationRepository,
     private readonly clock: Clock,
+    private readonly territories: Territories = configuredTerritories,
   ) {}
 
   async execute(input: CreateAlertsInput): Promise<CreateAlertsResult> {
@@ -68,7 +72,7 @@ export class CreateAlerts {
 
   /** O destino do modo GPS, se for válido; senão o ponto mais próximo. Nunca a própria conta. */
   private async pointId({ uid, fix, destinationPointId }: CreateAlertsInput): Promise<string | null> {
-    const inRange = nearest(visibleOnMap(await this.points.listApproved(), this.clock.now()), fix, ALERT_RADIUS_KM, Infinity).filter((p) => p.id !== uid);
+    const inRange = nearest(visibleOnMap(await this.points.listApproved(), this.clock.now()), fix, this.territories.at(fix).alertRadiusKm, Infinity).filter((p) => p.id !== uid);
     const destination = destinationPointId ? inRange.find((p) => p.id === destinationPointId) : undefined;
     return (destination ?? inRange[0])?.id ?? null;
   }

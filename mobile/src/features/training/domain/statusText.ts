@@ -1,13 +1,9 @@
 import type { TrainingBadge, TrainingStatus } from "./types";
+import { currentTerritory } from "@/shared/config/territory";
 
-/** Maceió fica em UTC−3 o ano todo (sem horário de verão). */
-const MACEIO_OFFSET_MS = -3 * 60 * 60 * 1000;
-
-/** "DD/MM" no horário de Maceió, igual ao texto do push. */
+/** "DD/MM" no fuso do território (issue #119), igual ao texto do push. */
 export function formatDayMonth(iso: string): string {
-  const local = new Date(Date.parse(iso) + MACEIO_OFFSET_MS);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(local.getUTCDate())}/${pad(local.getUTCMonth() + 1)}`;
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: currentTerritory().timeZone }).format(new Date(iso));
 }
 
 export type StatusTone = "attention" | "ok" | "warning";

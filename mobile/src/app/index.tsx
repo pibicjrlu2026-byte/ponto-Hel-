@@ -14,6 +14,7 @@ import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
 import { NearestPointCard } from "@/features/map/components/NearestPointCard";
 import { PointsList } from "@/features/map/components/PointsList";
+import { useMapOpened } from "@/features/map/hooks/useMapOpened";
 import { useNearestPoint } from "@/features/map/hooks/useNearestPoint";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
 import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
@@ -31,6 +32,7 @@ function MapScreen() {
   const router = useRouter();
   const { user, profile } = useAuth();
   const location = useUserLocation();
+  useMapOpened();
   const points = useSafePoints();
   const nearest = useNearestPoint(location.coords, points.state);
   const readyPoints = useMemo(() => (points.state.status === "ready" ? points.state.points : []), [points.state]);

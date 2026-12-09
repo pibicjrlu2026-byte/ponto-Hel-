@@ -1,5 +1,6 @@
 import { AccreditationRejectedError, type AccreditationRejection } from "../modules/accreditation/accreditationError.js";
 import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
+import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
 import { TeamRejectedError, type TeamRejection } from "../modules/team/teamError.js";
@@ -45,6 +46,12 @@ const ACCREDITATION_PROBLEMS: Record<AccreditationRejection, ProblemSpec> = {
   missing_reason: { status: 422, title: "Para bloquear, escreva o motivo" },
 };
 
+const INSIGHTS_PROBLEMS: Record<InsightsRejection, ProblemSpec> = {
+  not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
+  invalid_filter: { status: 422, title: "Período ou território inválido" },
+  invalid_link: { status: 403, title: "Link de download inválido ou vencido. Gere outro no app" },
+};
+
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
 
 function knownProblem(error: unknown): ProblemSpec | null {
@@ -52,6 +59,7 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof TrainingRejectedError) return TRAINING_PROBLEMS[error.reason];
   if (error instanceof TeamRejectedError) return TEAM_PROBLEMS[error.reason];
   if (error instanceof AccreditationRejectedError) return ACCREDITATION_PROBLEMS[error.reason];
+  if (error instanceof InsightsRejectedError) return INSIGHTS_PROBLEMS[error.reason];
   if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;

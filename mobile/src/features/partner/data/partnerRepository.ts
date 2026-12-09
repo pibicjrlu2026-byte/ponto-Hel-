@@ -3,6 +3,7 @@ import { loadDecisions } from "@/features/admin/data/adminRepository";
 import { getFirebase } from "@/shared/firebase/client";
 import type { PointDoc } from "@/features/points/domain/types";
 import type { MyPoint, PointInput } from "../domain/pointForm";
+import { currentTerritory } from "@/shared/config/territory";
 
 /** companies/{uid}: privado, só o próprio estabelecimento e admins leem. */
 type CompanyDoc = { cnpj: string };
@@ -45,7 +46,7 @@ export const firestorePartnerRepository: PartnerRepository = {
     if (exists) {
       await updateDoc(ref, data);
     } else {
-      const created: WithFieldValue<PointDoc> = { ...data, status: "pending", createdAt: serverTimestamp() };
+      const created: WithFieldValue<PointDoc> = { ...data, territory: currentTerritory().id, status: "pending", createdAt: serverTimestamp() };
       await setDoc(ref, created);
     }
     const company: CompanyDoc = { cnpj: input.cnpj };

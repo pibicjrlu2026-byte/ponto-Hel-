@@ -8,8 +8,9 @@ import type { AdminPoint } from "../data/adminRepository";
 import { ACCREDITATION_CRITERIA, criterionLabel } from "../domain/criteria";
 import { describeDecision, REASON_MAX_LENGTH } from "../domain/decision";
 import { usePointReview } from "../hooks/usePointReview";
+import { currentTerritory } from "@/shared/config/territory";
 
-const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Maceio" });
+const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: currentTerritory().timeZone });
 
 function Row({ label, value }: { label: string; value: string | null }) {
   const palette = usePalette();

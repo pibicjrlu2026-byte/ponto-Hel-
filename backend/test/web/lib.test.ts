@@ -134,3 +134,16 @@ describe("página pública: selo e links", () => {
     assert.equal(telHref("sem número"), null);
   });
 });
+
+describe("página pública: território (issue #119)", () => {
+  it("centro e zoom do território padrão do territorios.json", async () => {
+    const { territoryView, FALLBACK_VIEW } = await import("../../public/lib.js");
+    const { readFileSync } = await import("node:fs");
+    const config = JSON.parse(readFileSync(new URL("../../public/territorios.json", import.meta.url), "utf8"));
+    assert.deepEqual(territoryView(config), { center: { lat: -9.5605, lng: -35.7845 }, zoom: 11 });
+    const outro = { default: "b", territories: [{ id: "a", center: { lat: 1, lng: 2 }, zoom: { web: 9 } }, { id: "b", center: { lat: -3, lng: -4 }, zoom: { web: 10 } }] };
+    assert.deepEqual(territoryView(outro), { center: { lat: -3, lng: -4 }, zoom: 10 });
+    assert.deepEqual(territoryView(null), FALLBACK_VIEW);
+    assert.deepEqual(territoryView({ territories: [{ center: { lat: 999, lng: 0 }, zoom: { web: 3 } }] }), FALLBACK_VIEW);
+  });
+});

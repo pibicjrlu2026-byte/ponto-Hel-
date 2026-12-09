@@ -25,6 +25,8 @@ export type PointDoc = {
   hours?: string;
   lat: number;
   lng: number;
+  /** Território do build em que o ponto se cadastrou (issue #119). */
+  territory?: string;
   status: PointStatus;
   createdAt: Date;
   /** Gravado só pelo servidor ao concluir a formação básica. */
