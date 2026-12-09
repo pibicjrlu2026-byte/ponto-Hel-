@@ -9,7 +9,10 @@
  * - Conta de serviço: FIREBASE_SERVICE_ACCOUNT (base64, como na Vercel) ou --key
  *   com o JSON baixado do Firebase. Nunca coloque o arquivo no repositório.
  * - --projeto é obrigatório e precisa ser igual ao project_id da conta: evita
- *   rodar no projeto errado. NÃO use no projeto de produção.
+ *   rodar no projeto errado.
+ * - Atenção: os pontos de teste aparecem no mapa público (app e site) para
+ *   qualquer pessoa. Precisam ser removidos com "delete" antes do lançamento
+ *   (issue #89).
  * - create: grava 8 pontos com nome terminado em " (teste)", aprovados
  *   (status "liberado" + registro em decisions) e com a formação da versão
  *   vigente (a formação precisa estar publicada: scripts/seed-training.ts).
