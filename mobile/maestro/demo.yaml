@@ -53,6 +53,23 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "documento"
     timeout: 20000
+- takeScreenshot: 04a-entrar
+# Cadastro em tela própria (issue #183): o celular está no modo estabelecimento, então
+# o tipo já vem marcado e pede CNPJ ou CPF e e-mail (issue #181). Nada é enviado.
+- tapOn:
+    id: "criar-conta"
+- extendedWaitUntil:
+    visible:
+      id: "cadastro-email"
+    timeout: 20000
+- takeScreenshot: 04b-criar-conta-estabelecimento
+- tapOn: "Usuária"
+- takeScreenshot: 04c-criar-conta-usuaria
+- back
+- extendedWaitUntil:
+    visible:
+      id: "documento"
+    timeout: 20000
 - tapOn:
     id: "documento"
 - inputText: ${PARTNER_CPF}
@@ -485,6 +502,22 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 03-codigo-repetido
 - tapOn:
     id: "calc-key-equals"
+# Código salvo: a calculadora pede o código uma terceira vez para entrar (issue #180).
+- extendedWaitUntil:
+    visible:
+      id: "calculator-hint"
+    timeout: 30000
+- takeScreenshot: 03a-digite-para-entrar
+- tapOn:
+    id: "calc-key-2"
+- tapOn:
+    id: "calc-key-5"
+- tapOn:
+    id: "calc-key-8"
+- tapOn:
+    id: "calc-key-0"
+- tapOn:
+    id: "calc-key-equals"
 - extendedWaitUntil:
     visible:
       id: "account-chip"
@@ -504,6 +537,19 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       - waitForAnimationToEnd:
           timeout: 8000
       - takeScreenshot: 14-ponto-mais-proximo-com-selo
+      # Lista dos pontos em volta dela, do mais perto ao mais longe (issue #177).
+      - runFlow:
+          when:
+            visible:
+              id: "points-list-open"
+          commands:
+            - tapOn:
+                id: "points-list-open"
+            - waitForAnimationToEnd:
+                timeout: 5000
+            - takeScreenshot: 14a-lista-de-pontos
+            - tapOn:
+                id: "points-list-close"
       - scrollUntilVisible:
           element:
             id: "point-details"
@@ -619,6 +665,21 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 10000
 - tapOn:
     id: "menu-contatos"
+- runFlow:
+    when:
+      visible:
+        id: "calc-key-div"
+    commands:
+      - tapOn:
+          id: "calc-key-2"
+      - tapOn:
+          id: "calc-key-5"
+      - tapOn:
+          id: "calc-key-8"
+      - tapOn:
+          id: "calc-key-0"
+      - tapOn:
+          id: "calc-key-equals"
 - extendedWaitUntil:
     visible: "Contatos de confiança"
     timeout: 20000
@@ -626,7 +687,36 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 5000
 - takeScreenshot: 19a-contatos-de-confianca
 - back
-# Pesquisa fica em "Outros acessos" no menu da usuária.
+# Histórico de alertas: os que ela enviou (com avaliação do atendimento) e os que recebeu (issue #185).
+- scrollUntilVisible:
+    element:
+      id: "menu-alertas"
+    timeout: 10000
+- tapOn:
+    id: "menu-alertas"
+- runFlow:
+    when:
+      visible:
+        id: "calc-key-div"
+    commands:
+      - tapOn:
+          id: "calc-key-2"
+      - tapOn:
+          id: "calc-key-5"
+      - tapOn:
+          id: "calc-key-8"
+      - tapOn:
+          id: "calc-key-0"
+      - tapOn:
+          id: "calc-key-equals"
+- extendedWaitUntil:
+    visible: "Enviados por você"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19b-historico-de-alertas
+- back
+# "Outros acessos" fica recolhido no fim do menu da usuária.
 - scrollUntilVisible:
     element:
       id: "menu-outros"
