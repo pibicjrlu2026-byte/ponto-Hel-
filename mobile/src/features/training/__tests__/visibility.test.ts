@@ -66,10 +66,10 @@ describe("textos da formação", () => {
   });
 });
 
-describe("formação por pessoa (issue #111)", () => {
+describe("formação da conta do ponto", () => {
   const base = { state: "em_dia" as const, visibleOnMap: true, dueAt: null, completed: null };
   it("diz se a pessoa já fez a própria formação", () => {
-    expect(personalText({ ...base, mine: null, role: "staff" }, 1)).toBe("Você ainda não fez a sua formação.");
+    expect(personalText({ ...base, mine: null, role: "owner" }, 1)).toBe("Você ainda não fez a sua formação.");
     expect(personalText({ ...base, mine: { version: 1, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação é da v1: faça a versão nova.");
     expect(personalText({ ...base, mine: { version: 2, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação: em dia · v2 · 03/12");
   });

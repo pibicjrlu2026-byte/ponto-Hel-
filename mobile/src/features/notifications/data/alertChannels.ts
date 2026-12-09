@@ -6,7 +6,7 @@ import { channelPlan } from "../domain/channels";
 const RECEIVER_KEY = "ponto-helo.recebe-avisos";
 const ALERT_VIBRATION_MS = [0, 400, 200, 400];
 
-/** Este aparelho recebe alertas (contato de confiança ou equipe de um ponto). */
+/** Este aparelho recebe alertas (contato de confiança ou estabelecimento). */
 export async function receivesAlerts(): Promise<boolean> {
   return (await SecureStore.getItemAsync(RECEIVER_KEY).catch(() => null)) === "1";
 }

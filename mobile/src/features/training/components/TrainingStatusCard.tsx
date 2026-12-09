@@ -31,7 +31,6 @@ export function TrainingStatusCard({ state, card, reload }: Props) {
   return (
     <Card highlighted={card.tone !== "ok"}>
       {card.tone === "ok" ? <TrainingBadge label={card.title} /> : <Body>{card.title}</Body>}
-      {card.detail && status.role === "staff" ? <Body muted>{card.detail}</Body> : null}
       <ActionButton
         testID="training-open"
         label={card.action}

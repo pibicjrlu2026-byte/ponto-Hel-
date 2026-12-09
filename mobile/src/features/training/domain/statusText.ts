@@ -43,29 +43,14 @@ export function personalText(status: TrainingStatus, currentVersion: number): st
 }
 
 export type HomeTrainingCard = StatusCardText & {
-  /** Linha sobre a formação de quem usa o app (equipe), ou null. */
-  detail: string | null;
   /** Vai para o topo do início: falta fazer (ou atualizar) a formação. */
   first: boolean;
 };
 
 /**
- * Cartão da formação no início do ponto (issue #150). A dona vê a situação do
- * ponto; quem é da equipe vê também a própria formação, que vale por pessoa.
+ * Cartão da formação no início do ponto (issue #150). A formação é da conta do
+ * ponto (quem atende usa essa conta, issue #182).
  */
-export function homeTrainingCard(status: TrainingStatus, currentVersion: number): HomeTrainingCard {
-  const card = statusCardText(status);
-  const detail = personalText(status, currentVersion);
-  if (status.role === "staff") {
-    const mine = status.mine;
-    const pending = !mine || mine.version < currentVersion;
-    return {
-      ...card,
-      tone: pending ? "attention" : card.tone,
-      action: pending ? "Fazer a minha formação" : "Rever a formação",
-      detail,
-      first: pending,
-    };
-  }
-  return { ...card, detail, first: status.state !== "em_dia" };
+export function homeTrainingCard(status: TrainingStatus): HomeTrainingCard {
+  return { ...statusCardText(status), first: status.state !== "em_dia" };
 }

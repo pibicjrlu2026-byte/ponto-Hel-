@@ -121,7 +121,7 @@ export function TrainingFlow() {
   if (!status || !protocol) {
     return (
       <Message onClose={close}>
-        <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto ou entre na equipe de um ponto." : "A formação ainda não foi publicada."}</Text>
+        <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto para fazer a formação." : "A formação ainda não foi publicada."}</Text>
       </Message>
     );
   }

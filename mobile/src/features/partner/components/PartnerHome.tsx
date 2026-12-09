@@ -5,7 +5,6 @@ import { IncomingAlertsList } from "@/features/alerts/components/IncomingAlertsL
 import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { AccountChip } from "@/features/map/components/AccountChip";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
-import { TeamPanel } from "@/features/team/components/TeamPanel";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -62,8 +61,6 @@ function PointHome({ uid, point }: { uid: string; point: MyPoint }) {
           <TrainingStatusCard {...training} />
         </>
       ) : null}
-
-      <TeamPanel pointName={point.name} />
 
       <SectionTitle>Cadastro</SectionTitle>
       <ActionButton testID="home-dados" label="Dados do ponto" onPress={() => router.push("/estabelecimento")} />

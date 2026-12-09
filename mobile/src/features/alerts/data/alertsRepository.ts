@@ -16,8 +16,6 @@ export interface AlertsRepository {
   /** Ela encerra os próprios alertas e tira a posição deles (issue #146). sent = quantos encerrou. */
   cancelOwn(alertIds: string[]): Promise<SendResult>;
   watchIncoming(uid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
-  /** Alertas do ponto em que a pessoa trabalha (equipe, issue #111). */
-  watchPoint(pointUid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
   acknowledge(id: string): Promise<void>;
   /** Encerra o atendimento com o tipo de desfecho (obrigatório) e observações. */
   close(id: string, outcomeType: OutcomeType, notes: string): Promise<void>;
@@ -78,12 +76,6 @@ export const firestoreAlertsRepository: AlertsRepository = {
 
   watchIncoming(uid, onChange, onError) {
     const q = query(collection(getFirebase().db, "alerts"), where("toUid", "==", uid));
-    return onSnapshot(q, (snap) => onChange(newestFirst(snap.docs.map((d) => toIncomingAlert(d.id, d.data())))), onError);
-  },
-
-  watchPoint(pointUid, onChange, onError) {
-    // As regras exigem os dois filtros: a equipe só lê alertas do tipo ponto.
-    const q = query(collection(getFirebase().db, "alerts"), where("toUid", "==", pointUid), where("toType", "==", "company"));
     return onSnapshot(q, (snap) => onChange(newestFirst(snap.docs.map((d) => toIncomingAlert(d.id, d.data())))), onError);
   },
 

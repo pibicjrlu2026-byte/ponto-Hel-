@@ -10,7 +10,7 @@ const bia = { uid: "bia", token: {} };
 const loja = { uid: "loja", token: {} };
 const semPerfil = { uid: "sem-perfil", token: {} };
 const chefe = { uid: "chefe", token: {} };
-// Equipe (issue #111): Zé trabalha na Padaria; Rui trabalha no Mercado (pendente).
+// Contas da antiga equipe do ponto (removida na issue #182): documentos staff/ que sobraram não dão acesso a nada.
 const ze = { uid: "ze", token: {} };
 const rui = { uid: "rui", token: {} };
 const db = (who) => (who ? env.authenticatedContext(who.uid, who.token) : env.unauthenticatedContext()).firestore();
@@ -68,6 +68,18 @@ describe("perfis", () => {
     await assertFails(updateDoc(doc(db(ana), "users/ana"), { role: "company" }));
     await assertSucceeds(updateDoc(doc(db(ana), "users/ana"), { name: "Ana Maria" }));
   });
+  it("ninguém marca o próprio e-mail como confirmado pelo app (issue #181)", async () => {
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil({ role: "company", emailVerifiedAt: serverTimestamp() })));
+    await assertFails(updateDoc(doc(db(loja), "users/loja"), { emailVerifiedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(loja), "users/loja"), { name: "Padaria Nova", emailVerifiedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(loja), "users/loja/private/recovery"), { email: "x@y.com", verifiedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(loja), "users/loja/private/emailVerification"), { email: "x@y.com" }));
+    await assertFails(getDoc(doc(db(loja), "users/loja/private/emailVerification")));
+  });
+  it("estabelecimento grava o CNPJ do cadastro em companies (issue #181)", async () => {
+    await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
+    await assertFails(setDoc(doc(db(ana), "companies/ana"), { cnpj: "11222333000181" }));
+  });
   it("não lê perfil de outra pessoa", async () => {
     await assertFails(getDoc(doc(db(bia), "users/ana")));
   });
@@ -80,14 +92,14 @@ describe("pontos de acolhimento", () => {
     await assertFails(getDoc(doc(db(null), "points/pendente")));
   });
   it("estabelecimento se cadastra só como pendente", async () => {
-    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now(), emailVerifiedAt: Timestamp.now() }));
     const nova = { uid: "nova-loja", token: {} };
     const base = { name: "Nova", hours: "Seg a sáb, 7h às 20h", lat: -9.5, lng: -35.7, createdAt: serverTimestamp() };
     await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "liberado" }));
     await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "pending" }));
   });
   it("horário estruturado: grava schedule válido junto do CNPJ, num lote (issues #178 e #179)", async () => {
-    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now(), emailVerifiedAt: Timestamp.now() }));
     const nova = { uid: "nova-loja", token: {} };
     const novaDb = db(nova);
     const ref = doc(novaDb, "points/nova-loja");
@@ -111,6 +123,11 @@ describe("pontos de acolhimento", () => {
   it("ponto aprovado: a dona não muda os dados públicos, mas atualiza o CNPJ", async () => {
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
     await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
+  });
+  it("estabelecimento sem e-mail confirmado não cadastra ponto (issue #181)", async () => {
+    await seed((d) => setDoc(doc(d, "users/sem-email"), { name: "Sem", role: "company", createdAt: Timestamp.now() }));
+    const semEmail = { uid: "sem-email", token: {} };
+    await assertFails(setDoc(doc(db(semEmail), "points/sem-email"), { name: "Sem", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() }));
   });
   it("usuária comum não cadastra ponto", async () => {
     await assertFails(setDoc(doc(db(ana), "points/ana"), { name: "X", lat: 0, lng: 0, status: "pending", createdAt: serverTimestamp() }));
@@ -193,7 +210,7 @@ describe("alerta sem identificador fixo para o ponto (issue #149)", () => {
       await setDoc(doc(d, "alertSenders/n1"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
     });
     await assertSucceeds(getDoc(doc(db(loja), "alerts/n1")));
-    await assertSucceeds(getDoc(doc(db(ze), "alerts/n1")));
+    await assertFails(getDoc(doc(db(ze), "alerts/n1")), "staff/ antigo não lê (issue #182)");
     await assertFails(getDoc(doc(db(loja), "alertSenders/n1")));
     await assertFails(getDoc(doc(db(ze), "alertSenders/n1")));
     await assertFails(getDocs(collection(db(loja), "alertSenders")));
@@ -226,12 +243,10 @@ describe("cancelar o alerta (issue #146)", () => {
     await assertSucceeds(updateDoc(doc(db(ana), "alerts/a1"), cancelar), "alerta antigo, com fromUid");
     await assertFails(updateDoc(doc(db(ana), "alerts/n1"), { status: "open" }));
   });
-  it("depois de encerrado, o ponto e a equipe não veem mais o trajeto", async () => {
+  it("depois de encerrado, o ponto não vê mais o trajeto", async () => {
     await assertSucceeds(getDoc(doc(db(loja), "alerts/n1/locations/l1")));
-    await assertSucceeds(getDoc(doc(db(ze), "alerts/n1/locations/l1")));
     await updateDoc(doc(db(ana), "alerts/n1"), cancelar);
     await assertFails(getDoc(doc(db(loja), "alerts/n1/locations/l1")));
-    await assertFails(getDoc(doc(db(ze), "alerts/n1/locations/l1")));
     await assertFails(getDocs(query(collection(db(loja), "alerts/n1/locations"), orderBy("recordedAt", "desc"), limit(1))));
     await assertSucceeds(getDoc(doc(db(ana), "alerts/n1/locations/l1")));
     // O alerta encerrado pelo ponto também fecha o trajeto.
@@ -522,83 +537,30 @@ describe("coleta em campo", () => {
   });
 });
 
-describe("equipe do ponto (issue #111)", () => {
-  const convite = (over = {}) => ({ pointUid: "loja", pointName: "Padaria", createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), ...over });
-  const entrada = (over = {}) => ({ pointUid: "loja", name: "Bia", inviteCode: "EQUPE244", createdAt: serverTimestamp(), ...over });
-  const seedConvites = () => seed(async (d) => {
-    await setDoc(doc(d, "staffInvites/EQUPE244"), { pointUid: "loja", pointName: "Padaria", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000) });
-    await setDoc(doc(d, "staffInvites/VENCIDO2"), { pointUid: "loja", pointName: "Padaria", createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+describe("sem contas de equipe do ponto (issue #182)", () => {
+  const convite = { pointUid: "loja", pointName: "Padaria", createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000) };
+  it("não há mais convites nem entrada na equipe pelo app", async () => {
+    await assertFails(setDoc(doc(db(loja), "staffInvites/EQUPE244"), convite));
+    await assertFails(getDoc(doc(db(ana), "staffInvites/EQUPE244")));
+    await assertFails(setDoc(doc(db(bia), "staff/bia"), { pointUid: "loja", name: "Bia", inviteCode: "EQUPE244", createdAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(db(ze), "staff/ze")));
+    await assertFails(getDocs(query(collection(db(loja), "staff"), where("pointUid", "==", "loja"))));
   });
-
-  it("só a dona de um ponto cria convite para a equipe, com validade curta", async () => {
-    await assertSucceeds(setDoc(doc(db(loja), "staffInvites/EQUPE244"), convite()));
-    await assertFails(setDoc(doc(db(loja), "staffInvites/EQUPE245"), convite({ expiresAt: Timestamp.fromMillis(Date.now() + 5 * 86400_000) })));
-    await assertFails(setDoc(doc(db(ana), "staffInvites/EQUPE246"), convite({ pointUid: "ana" })));
-    await assertFails(setDoc(doc(db(ana), "staffInvites/EQUPE247"), convite()));
-    await assertFails(getDocs(collection(db(bia), "staffInvites")));
-  });
-  it("funcionária entra com convite válido, mas não com vencido, de outro ponto ou em nome de outra pessoa", async () => {
-    await seedConvites();
-    await assertFails(setDoc(doc(db(bia), "staff/bia"), entrada({ inviteCode: "VENCIDO2" })));
-    await assertFails(setDoc(doc(db(bia), "staff/bia"), entrada({ pointUid: "pendente" })));
-    await assertFails(setDoc(doc(db(ana), "staff/bia"), entrada()));
-    await assertFails(setDoc(doc(db(loja), "staff/loja"), entrada({ name: "Padaria" })));
-    await assertSucceeds(setDoc(doc(db(bia), "staff/bia"), entrada()));
-  });
-  it("quem já está numa equipe não troca de ponto sozinho, e ninguém se remove pelo app", async () => {
-    await seedConvites();
-    await assertFails(setDoc(doc(db(rui), "staff/rui"), entrada({ name: "Rui" })));
-    await assertFails(deleteDoc(doc(db(loja), "staff/ze")));
-    await assertFails(deleteDoc(doc(db(ze), "staff/ze")));
-  });
-  it("a dona lista a própria equipe; outro ponto não", async () => {
-    await assertSucceeds(getDocs(query(collection(db(loja), "staff"), where("pointUid", "==", "loja"))));
-    await assertFails(getDocs(query(collection(db(loja), "staff"), where("pointUid", "==", "pendente"))));
-    await assertFails(getDocs(collection(db(loja), "staff")));
-    await assertSucceeds(getDoc(doc(db(ze), "staff/ze")));
-    await assertFails(getDoc(doc(db(rui), "staff/ze")));
-  });
-  it("equipe lê o próprio ponto, mas não edita nem lê outros pontos", async () => {
-    await assertSucceeds(getDoc(doc(db(rui), "points/pendente")));
-    await assertFails(updateDoc(doc(db(rui), "points/pendente"), { name: "Outro nome" }));
-    await assertFails(getDoc(doc(db(ze), "points/pendente")));
-    await assertFails(getDoc(doc(db(ze), "points/loja/trainingEvents/e1")));
-  });
-  it("equipe vê e atende os alertas do ponto, inclusive em consulta, e o trajeto", async () => {
+  it("documento staff/ antigo não dá acesso ao ponto pendente nem aos alertas do ponto", async () => {
     await seed(async (d) => {
       await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
       await setDoc(doc(d, "alerts/a1/locations/l1"), { lat: -9.56, lng: -35.78, accuracy: 10, recordedAt: Timestamp.now() });
     });
-    await assertSucceeds(getDocs(query(collection(db(loja), "alerts"), where("toUid", "==", "loja"))));
-    await assertSucceeds(getDocs(query(collection(db(ana), "alerts"), where("fromUid", "==", "ana"))));
-    await assertSucceeds(getDoc(doc(db(ze), "alerts/a1")));
-    await assertSucceeds(getDocs(query(collection(db(ze), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
-    await assertSucceeds(getDoc(doc(db(ze), "alerts/a1/locations/l1")));
-    await assertSucceeds(updateDoc(doc(db(ze), "alerts/a1"), { status: "acknowledged" }));
-    await assertFails(getDoc(doc(db(rui), "alerts/a1")));
-    await assertFails(getDocs(query(collection(db(rui), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
-  });
-  it("equipe não lê alerta pessoal da dona como contato de confiança", async () => {
-    await seed((d) => setDoc(doc(d, "alerts/c1"), { ...alerta({ toType: "contact" }), createdAt: Timestamp.now() }));
-    await assertSucceeds(getDoc(doc(db(loja), "alerts/c1")));
-    await assertFails(getDoc(doc(db(ze), "alerts/c1")));
-  });
-  it("quem foi removida perde o acesso", async () => {
-    await seed(async (d) => {
-      await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
-      await deleteDoc(doc(d, "staff/ze"));
-    });
+    await assertFails(getDoc(doc(db(rui), "points/pendente")));
     await assertFails(getDoc(doc(db(ze), "alerts/a1")));
     await assertFails(getDocs(query(collection(db(ze), "alerts"), where("toUid", "==", "loja"), where("toType", "==", "company"))));
+    await assertFails(getDoc(doc(db(ze), "alerts/a1/locations/l1")));
     await assertFails(updateDoc(doc(db(ze), "alerts/a1"), { status: "acknowledged" }));
   });
-  it("formação por pessoa: só a API grava; a pessoa, a dona e admins leem", async () => {
-    await seed((d) => setDoc(doc(d, "points/loja/trainees/ze"), { version: 1, completedAt: Timestamp.now(), score: 90 }));
-    await assertSucceeds(getDoc(doc(db(ze), "points/loja/trainees/ze")));
-    await assertSucceeds(getDoc(doc(db(loja), "points/loja/trainees/ze")));
-    await assertSucceeds(getDoc(doc(db(chefe), "points/loja/trainees/ze")));
-    await assertFails(getDoc(doc(db(rui), "points/loja/trainees/ze")));
-    await assertFails(setDoc(doc(db(ze), "points/loja/trainees/ze"), { version: 2, completedAt: Timestamp.now(), score: 100 }));
+  it("a conta do ponto continua vendo e atendendo os alertas dele", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
+    await assertSucceeds(getDocs(query(collection(db(loja), "alerts"), where("toUid", "==", "loja"))));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "acknowledged" }));
   });
 });
 
@@ -621,7 +583,7 @@ describe("credenciamento (issue #112)", () => {
 
 describe("território (issue #119)", () => {
   it("ponto e visita de campo gravam o território, só com id válido", async () => {
-    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now(), emailVerifiedAt: Timestamp.now() }));
     const nova = { uid: "nova-loja", token: {} };
     const base = { name: "Nova", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() };
     await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, territory: "Maceió Centro" }));
@@ -669,8 +631,8 @@ describe("questionário de usabilidade (issue #117)", () => {
     await assertFails(setDoc(doc(db(ana), "usabilitySurveys/p3"), resposta({ profile: "estudante" })));
     await seed((d) => setDoc(doc(d, "researchers/ana"), { name: "Ana", grantedBy: "chefe", createdAt: Timestamp.now() }));
     await assertSucceeds(setDoc(doc(db(ana), "usabilitySurveys/p4"), resposta({ profile: "estudante" })));
-    // Equipe do ponto responde como estabelecimento.
-    await assertSucceeds(setDoc(doc(db(ze), "usabilitySurveys/p5"), resposta({ profile: "estabelecimento" })));
+    // Sem equipe do ponto (issue #182): documento staff/ antigo não vale como estabelecimento.
+    await assertFails(setDoc(doc(db(ze), "usabilitySurveys/p5"), resposta({ profile: "estabelecimento" })));
   });
   it("respostas: 10 itens de 1 a 5", async () => {
     await assertFails(setDoc(doc(db(ana), "usabilitySurveys/x1"), resposta({ answers: [4, 2, 4, 2, 4, 2, 4, 2, 4] })));

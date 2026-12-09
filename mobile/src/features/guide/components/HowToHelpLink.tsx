@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { ActionButton } from "@/shared/ui/ActionButton";
 
-/** Atalho de um toque para o cartão "Como atender" (do alerta recebido, do início do ponto e da equipe). */
+/** Atalho de um toque para o cartão "Como atender" (do alerta recebido e do início do ponto). */
 export function HowToHelpLink() {
   const router = useRouter();
   return (
