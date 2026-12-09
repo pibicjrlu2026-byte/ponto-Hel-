@@ -1,0 +1,122 @@
+import { useMemo, useState } from "react";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { SafePoint } from "@/features/points/domain/types";
+import { TrainingBadge } from "@/features/training/components/TrainingBadge";
+import { publicBadgeText } from "@/features/training/domain/statusText";
+import { formatDistance, type Coordinates } from "@/shared/geo/geo";
+import { useNow } from "@/shared/hooks/useNow";
+import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
+import { ActionButton } from "@/shared/ui/ActionButton";
+import { OptionGroup } from "@/shared/ui/OptionGroup";
+import { Card, SectionTitle } from "@/shared/ui/Screen";
+import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
+import {
+  activityOptions,
+  filterPoints,
+  listByDistance,
+  listSummary,
+  NO_FILTER,
+  OPEN_STATUS_TEXT,
+  openStatus,
+  type ListedPoint,
+  type PointFilter,
+} from "../domain/pointFilters";
+
+/** "Aberto agora" muda com o relógio; um minuto basta. */
+const CLOCK_TICK_MS = 60_000;
+const ALL_TYPES = "__todos__";
+
+type Props = {
+  visible: boolean;
+  points: readonly SafePoint[];
+  me: Coordinates | null;
+  onClose: () => void;
+  onChoose: (point: SafePoint) => void;
+};
+
+function PointRow({ item, now, onChoose }: { item: ListedPoint; now: Date; onChoose: () => void }) {
+  const palette = usePalette();
+  const { point, distance } = item;
+  const muted = [styles.body, { color: palette.muted }];
+  const meta = [distance !== null ? formatDistance(distance) : null, point.activity, OPEN_STATUS_TEXT[openStatus(point.hours, now)]].filter(Boolean).join(" · ");
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={[styles.name, { color: palette.text }]}>
+        {point.name}
+      </Text>
+      <Text style={muted}>{meta}</Text>
+      {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
+      {point.address ? <Text style={muted}>{point.address}</Text> : null}
+      {point.hours ? <Text style={muted}>Horário: {point.hours}</Text> : null}
+      <ActionButton label="Escolher este ponto" accessibilityHint="Volta ao mapa com este ponto para a rota e o pedido de ajuda" onPress={onChoose} />
+    </Card>
+  );
+}
+
+/**
+ * Lista dos pontos com filtros (issue #114): alternativa ao mapa para leitor
+ * de tela e para escolher outro ponto que não o mais próximo.
+ */
+export function PointsList({ visible, points, me, onClose, onChoose }: Props) {
+  const palette = usePalette();
+  const reduceMotion = useReduceMotion();
+  const [filter, setFilter] = useState<PointFilter>(NO_FILTER);
+  const nowMs = useNow(CLOCK_TICK_MS, visible);
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const types = useMemo(() => [{ value: ALL_TYPES, label: "Todos" }, ...activityOptions(points)], [points]);
+  const listed = useMemo(() => listByDistance(filterPoints(points, filter, now), me), [points, filter, now, me]);
+  const filtered = filter.activity !== null || filter.openNow;
+
+  return (
+    <Modal visible={visible} animationType={reduceMotion ? "none" : "slide"} presentationStyle="fullScreen" onRequestClose={onClose}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.background }]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
+            Pontos de acolhimento
+          </Text>
+          <ActionButton testID="points-list-close" label="Voltar ao mapa" onPress={onClose} />
+
+          <SectionTitle>Filtros</SectionTitle>
+          <ActionButton
+            testID="filter-open-now"
+            label="Só os abertos agora"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: filter.openNow }}
+            selected={filter.openNow}
+            onPress={() => setFilter((f) => ({ ...f, openNow: !f.openNow }))}
+          />
+          {types.length > 1 ? (
+            <>
+              <Text style={[styles.body, { color: palette.text }]}>Tipo de comércio</Text>
+              <OptionGroup
+                options={types}
+                value={filter.activity ?? ALL_TYPES}
+                onChange={(value) => setFilter((f) => ({ ...f, activity: value === ALL_TYPES ? null : value }))}
+              />
+            </>
+          ) : null}
+
+          <Text accessibilityLiveRegion="polite" style={[styles.body, { color: palette.muted }]}>
+            {listSummary(listed.length, me !== null, filtered)}
+            {filter.openNow ? " Pontos sem horário informado ficam de fora." : ""}
+          </Text>
+          <View style={styles.list}>
+            {listed.map((item) => (
+              <PointRow key={item.point.id} item={item} now={now} onChoose={() => onChoose(item.point)} />
+            ))}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
+  title: { fontSize: fontSize.title, fontWeight: "800" },
+  list: { gap: spacing.sm },
+  name: { fontSize: 18, fontWeight: "700" },
+  body: { fontSize: 16, lineHeight: 22 },
+});

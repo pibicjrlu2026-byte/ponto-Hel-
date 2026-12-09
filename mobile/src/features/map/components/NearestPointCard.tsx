@@ -8,7 +8,15 @@ import { formatDistance } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
 
-type Props = { point: SafePoint; distance: number; onGuide: () => void; onReview?: () => void };
+type Props = {
+  point: SafePoint;
+  /** null sem localização (ponto escolhido na lista). */
+  distance: number | null;
+  /** O ponto veio da lista (issue #114), não é o mais próximo. */
+  chosen?: boolean;
+  onGuide: () => void;
+  onReview?: () => void;
+};
 
 const dialable = (phone: string) => phone.replace(/[^\d+]/g, "");
 
@@ -32,12 +40,14 @@ function PointDetails({ point, onReview }: Pick<Props, "point" | "onReview">) {
 }
 
 /** Só o essencial à vista (nome, distância, "Me leve até lá"); o resto fica em "Detalhes" (issue #54). */
-export function NearestPointCard({ point, distance, onGuide, onReview }: Props) {
+export function NearestPointCard({ point, distance, chosen = false, onGuide, onReview }: Props) {
   const palette = usePalette();
   const [expanded, setExpanded] = useState(false);
   return (
     <View style={styles.card}>
-      <Text style={[styles.overline, { color: palette.muted }]}>Ponto mais próximo · {formatDistance(distance)}</Text>
+      <Text style={[styles.overline, { color: palette.muted }]}>
+        {[chosen ? "Ponto escolhido" : "Ponto mais próximo", distance !== null ? formatDistance(distance) : null].filter(Boolean).join(" · ")}
+      </Text>
       <Text style={[styles.title, { color: palette.text }]}>{point.name}</Text>
       {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
       <ActionButton testID="guide-start" label="Me leve até lá" variant="primary" accessibilityHint="Mostra a rota a pé no mapa e guia até o ponto" onPress={onGuide} />
