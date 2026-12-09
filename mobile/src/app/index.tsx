@@ -16,6 +16,7 @@ import { NearestPointCard } from "@/features/map/components/NearestPointCard";
 import { PointsList } from "@/features/map/components/PointsList";
 import { useNearestPoint } from "@/features/map/hooks/useNearestPoint";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
+import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
 import { PartnerHome } from "@/features/partner/components/PartnerHome";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
@@ -47,6 +48,8 @@ function MapScreen() {
   // No modo GPS o alerta vai para o ponto de destino (issue #107).
   const destination = guidance.state.status !== "idle" ? guidance.state.to : null;
   const helpPoint = destination ?? shown?.item ?? null;
+  // Durante a rota ela só olha o mapa: não volta para a calculadora por tempo sem uso.
+  useKeepUnlocked(guidance.state.status !== "idle");
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>

@@ -32,6 +32,21 @@ const els = {
   mapa: $("mapa"),
 };
 
+/**
+ * Saída rápida (issue #141): troca a página por um site neutro sem deixar esta
+ * no "voltar" do navegador. Também com a tecla Esc.
+ * Sem JavaScript, o link ainda leva ao site neutro.
+ */
+const sair = /** @type {HTMLAnchorElement} */ ($("sair-rapido"));
+function quickExit(/** @type {Event} */ event) {
+  event.preventDefault();
+  location.replace(sair.href);
+}
+sair.addEventListener("click", quickExit);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") quickExit(event);
+});
+
 const platform = platformOf(navigator.userAgent);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const darkScheme = matchMedia("(prefers-color-scheme: dark)");

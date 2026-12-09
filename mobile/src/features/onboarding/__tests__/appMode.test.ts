@@ -1,4 +1,4 @@
-import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, resolveMode } from "../domain/appMode";
+import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
 import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
 
 describe("primeiro acesso e modo do aparelho", () => {
@@ -16,6 +16,15 @@ describe("primeiro acesso e modo do aparelho", () => {
     expect(gateOnBackground("open", "user")).toBe("locked");
     expect(gateOnBackground("open", "company")).toBe("open");
     expect(gateOnBackground("setup", "user")).toBe("setup");
+  });
+
+  it("tranca também no estado inactive (recentes), não só em segundo plano (issue #140)", () => {
+    expect(locksOn("background")).toBe(true);
+    expect(locksOn("inactive")).toBe(true);
+    expect(locksOn("active")).toBe(false);
+    expect(isDisguised("user")).toBe(true);
+    expect(isDisguised("company")).toBe(false);
+    expect(isDisguised(null)).toBe(false);
   });
 
   it("login de usuária num celular de estabelecimento liga o disfarce na hora", () => {

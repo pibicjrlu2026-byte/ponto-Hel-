@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
+import { DuressCodeSection } from "@/features/disguise/components/DuressCodeSection";
 import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { canResetMode } from "@/features/onboarding/domain/appMode";
@@ -76,6 +77,7 @@ export function AccountMenu() {
       <SectionTitle>Privacidade</SectionTitle>
       {notice ? <Body muted>{notice}</Body> : null}
       {mode === "user" ? <ChangeDisguiseCodeButton onChanged={() => setNotice("Código do disfarce alterado.")} /> : null}
+      {mode === "user" ? <DuressCodeSection onNotice={setNotice} /> : null}
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
 
       <SectionTitle>Sessão</SectionTitle>

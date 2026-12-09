@@ -54,6 +54,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.CAMERA",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      // Vêm com o expo-screen-capture, mas só usamos o bloqueio de print (issue #140), não a detecção.
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.DETECT_SCREEN_CAPTURE",
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.READ_CONTACTS",
@@ -90,8 +93,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "O Ponto Helô usa sua localização para mostrar o ponto de acolhimento mais próximo.",
+        // Texto neutro, sem o nome do app nem "ajuda" (issue #139).
+        locationWhenInUsePermission: "Sua localização é usada para mostrar os lugares mais perto de você.",
         isAndroidBackgroundLocationEnabled: false,
       },
     ],

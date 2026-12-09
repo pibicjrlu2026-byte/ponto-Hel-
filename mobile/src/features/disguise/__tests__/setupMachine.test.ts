@@ -1,17 +1,39 @@
 import { initialCalc, press, type CalcState } from "../domain/calculator";
 import { currentChecked, saveFailed, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
-import { disguiseCodeProblem, prettyCode } from "../domain/disguiseCode";
+import { disguiseCodeProblem, isObviousCode, prettyCode } from "../domain/disguiseCode";
 
 const calc = (keys: string[]) => keys.reduce<CalcState>((s, k) => press(s, k), initialCalc);
 const type = (state: SetupState, keys: string) => [...keys].reduce<SetupState>((s, k) => setupKey(s, k)[0], state);
 
 describe("código do disfarce", () => {
-  it("aceita repetidos, sequências e operadores", () => {
-    for (const ok of ["1111", "1234", "4321", "12+12", "7×7÷7", "0,5-1", "2026"]) expect(disguiseCodeProblem(ok)).toBeNull();
+  it("aceita números e operadores", () => {
+    for (const ok of ["2580", "4821", "12+12", "7×7÷7", "0,5-1", "2026", "1235", "10+20"]) expect(disguiseCodeProblem(ok)).toBeNull();
     expect(disguiseCodeProblem("12")).not.toBeNull();
     expect(disguiseCodeProblem("1234567890123")).not.toBeNull();
     expect(disguiseCodeProblem("++++")).not.toBeNull();
     expect(disguiseCodeProblem("12a4")).not.toBeNull();
+  });
+
+  it("recusa códigos óbvios: repetidos e sequências (issue #143)", () => {
+    for (const obvious of ["1111", "99999", "1212", "123123", "1234", "4321", "6789", "98765", "+1+1"]) {
+      expect(isObviousCode(obvious)).toBe(true);
+      expect(disguiseCodeProblem(obvious)).toMatch(/adivinhar/);
+    }
+    for (const ok of ["1235", "2580", "12+12", "1221"]) expect(isObviousCode(ok)).toBe(false);
+  });
+
+  it("recusa número com zero à esquerda, que some do visor (issue #159)", () => {
+    for (const bad of ["0304", "0123", "00+5", "12+05", "7×08"]) expect(disguiseCodeProblem(bad)).toMatch(/0/);
+    for (const ok of ["0,58", "10+20", "3040", "5-0,5"]) expect(disguiseCodeProblem(ok)).toBeNull();
+    // Ao digitar, a calculadora não mostra o zero: por isso a regra.
+    expect(calc(["0", "3", "0", "4"]).display).toBe("304");
+  });
+
+  it("a mesma regra vale ao trocar o código", () => {
+    const s = currentChecked(type(startSetup(true), "4821"), true, 0);
+    const after = setupKey(type(s, "0304"), "=")[0];
+    expect(after.step).toBe("create");
+    expect(after.error).toMatch(/0/);
   });
 
   it("a calculadora guarda as teclas do código e continua fazendo a conta", () => {
@@ -40,8 +62,8 @@ describe("código do disfarce", () => {
     let s = setupKey(type(startSetup(false), "12"), "=")[0];
     expect(s.step).toBe("create");
     expect(s.error).toMatch(/pelo menos/);
-    s = setupKey(type(s, "34"), "=")[0];
-    s = setupKey(type(s, "1235"), "=")[0];
+    s = setupKey(type(s, "35"), "=")[0];
+    s = setupKey(type(s, "1236"), "=")[0];
     expect(s.step).toBe("create");
     expect(s.error).toMatch(/não batem/);
     expect(setupKey(type(startSetup(false), "1"), "C")[0].entry).toBe("");

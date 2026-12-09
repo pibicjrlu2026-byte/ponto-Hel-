@@ -31,16 +31,17 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** Nomes neutros: aparecem em Configurações > Apps > Notificações (issue #139). */
 async function ensureAlertChannels() {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(ALERT_CHANNEL, {
-    name: "Pedidos de ajuda",
+    name: "Avisos",
     importance: Notifications.AndroidImportance.MAX,
     sound: "default",
     vibrationPattern: ALERT_VIBRATION_MS,
   });
   await Notifications.setNotificationChannelAsync(POINT_ALERT_CHANNEL, {
-    name: "Pedidos de ajuda no meu ponto",
+    name: "Avisos que só vibram",
     description: "Só vibra, sem som.",
     importance: Notifications.AndroidImportance.MAX,
     sound: null,
