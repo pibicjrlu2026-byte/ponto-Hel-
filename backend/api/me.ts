@@ -4,8 +4,7 @@ import { requireServerServices } from "../src/app/container.js";
 import { endpoint } from "../src/app/endpoint.js";
 import { logUnexpectedError } from "../src/app/errorMapper.js";
 import { rateLimiterFor } from "../src/app/rateLimits.js";
-import { isValidCpf, loginIdFromCpf } from "../src/modules/passwordReset/recovery.js";
-import { isValidPointId } from "../src/modules/points/point.js";
+import { documentKind, loginIdFromDocument } from "../src/modules/passwordReset/recovery.js";
 import { HttpError } from "../src/shared/http/httpError.js";
 import { enforceRateLimit } from "../src/shared/http/rateLimit.js";
 import { clientIp, readJsonBody } from "../src/shared/http/request.js";
@@ -17,9 +16,15 @@ export const RESET_REQUESTED = { ok: true } as const;
 /**
  * GET /api/me: confere o login no servidor e devolve o perfil.
  * GET /api/me?action=recovery-email: e-mail de recuperação mascarado ({ email: "m***@g***.com" | null }).
+ * GET /api/email-verification: situação da confirmação do e-mail do estabelecimento (issue #181).
  */
 export const GET = endpoint(async (request) => {
-  if (new URL(request.url).searchParams.get("action") === "recovery-email") {
+  const action = new URL(request.url).searchParams.get("action");
+  if (action === "email-verification") {
+    const uid = await authorize(request, "emailVerification");
+    return json(await requireServerServices().verificationStatus.execute(uid));
+  }
+  if (action === "recovery-email") {
     const uid = await authorize(request, "recoveryEmail");
     return json(await requireServerServices().recoveryEmail.status(uid));
   }
@@ -30,8 +35,9 @@ export const GET = endpoint(async (request) => {
 
 /**
  * Ações da conta numa função só (o plano Hobby da Vercel aceita até 12 funções).
- * O vercel.json reescreve /api/team/remove (team-remove), /api/password-reset
- * (password-reset) e /api/password-reset/confirm (password-reset-confirm) para cá.
+ * O vercel.json reescreve /api/password-reset (password-reset),
+ * /api/password-reset/confirm (password-reset-confirm) e /api/email-verification
+ * (email-verification) para cá.
  */
 const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
   /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
@@ -44,13 +50,20 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     const uid = await authorize(request, "me");
     return json(await requireServerServices().deleteAccount.execute(uid));
   },
-  /** POST /api/team/remove { staffUid }: a dona tira alguém da equipe (ou a pessoa sai). Recalcula o selo. */
-  async "team-remove"(request, body) {
-    const uid = await authorize(request, "team");
+  /**
+   * POST /api/email-verification { action: "send", email } | { action: "confirm", code }:
+   * código de 6 números para o e-mail do estabelecimento (15 min, 5 tentativas).
+   * Sem SMTP configurado, "send" responde 503 com o texto que o app mostra.
+   */
+  async "email-verification"(request, body) {
+    const user = await authorizeUser(request, "emailVerification");
     const services = requireServerServices();
-    if (typeof body.staffUid !== "string" || !isValidPointId(body.staffUid)) throw new HttpError(422, "staffUid inválido");
-    await services.removeStaffMember.execute(uid, body.staffUid);
-    return json({ ok: true });
+    if (body.action === "send") {
+      await enforceRateLimit(rateLimiterFor("emailVerificationSend"), user.uid);
+      return json(await services.sendVerificationCode.execute(user.uid, user.authTimeMs, body.email));
+    }
+    if (body.action === "confirm") return json(await services.confirmVerificationCode.execute(user.uid, body.code));
+    throw new HttpError(422, "Ação inválida");
   },
   /** POST /api/me?action=recovery-email { email }: cadastra ou troca. Pede login recente (senha digitada de novo). */
   async "recovery-email"(request, body) {
@@ -63,18 +76,19 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     return json(await requireServerServices().recoveryEmail.remove(user.uid, user.authTimeMs));
   },
   /**
-   * POST /api/password-reset { cpf }: "Esqueceu a senha?", sem login. Responde
-   * sempre 202 { ok: true }; a busca e o envio rodam depois da resposta, então
-   * nem o conteúdo nem o tempo dizem se o CPF tem conta ou e-mail cadastrado.
+   * POST /api/password-reset { document } (CPF ou CNPJ; apps antigos mandam { cpf }):
+   * "Esqueceu a senha?", sem login. Responde sempre 202 { ok: true }; a busca e
+   * o envio rodam depois da resposta, então nem o conteúdo nem o tempo dizem se
+   * o documento tem conta ou e-mail cadastrado.
    */
   async "password-reset"(request, body) {
     await enforceRateLimit(rateLimiterFor("passwordResetIp"), clientIp(request));
-    if (typeof body.cpf !== "string" || !isValidCpf(body.cpf)) throw new HttpError(422, "CPF inválido");
+    const document = body.document ?? body.cpf;
+    if (typeof document !== "string" || !documentKind(document)) throw new HttpError(422, "CPF ou CNPJ inválido");
     const services = requireServerServices();
-    const cpf = body.cpf;
-    // Limite por CPF (pelo login interno, nunca o número) sem avisar: só deixa de enviar.
-    if ((await rateLimiterFor("passwordResetCpf").hit(loginIdFromCpf(cpf))).allowed) {
-      waitUntil(services.requestPasswordReset.execute(cpf).catch((e) => logUnexpectedError(e)));
+    // Limite por documento (pelo login interno, nunca o número) sem avisar: só deixa de enviar.
+    if ((await rateLimiterFor("passwordResetCpf").hit(loginIdFromDocument(document))).allowed) {
+      waitUntil(services.requestPasswordReset.execute(document).catch((e) => logUnexpectedError(e)));
     }
     return json(RESET_REQUESTED, { status: 202 });
   },

@@ -1,9 +1,6 @@
 import type { ClearHistory } from "./clearHistory.js";
 import type { AuthAccounts, PersonalDataStore } from "./ports.js";
 
-/** Sai da equipe de um ponto, se fizer parte de uma (recalcula o selo do ponto). */
-export type LeaveTeam = (uid: string) => Promise<void>;
-
 export type DeleteAccountResult = { alertsAnonymized: number; contactsDeleted: number; invitesDeleted: number; devicesDeleted: number };
 
 /**
@@ -16,7 +13,6 @@ export class DeleteAccount {
   constructor(
     private readonly store: PersonalDataStore,
     private readonly clearHistory: ClearHistory,
-    private readonly leaveTeam: LeaveTeam,
     private readonly auth: AuthAccounts,
   ) {}
 
@@ -25,7 +21,6 @@ export class DeleteAccount {
     const contactsDeleted = await this.store.deleteContacts(uid);
     const invitesDeleted = await this.store.deleteInvitesFrom(uid);
     const devicesDeleted = await this.store.deleteDevices(uid);
-    await this.leaveTeam(uid);
     await this.store.deleteProfile(uid);
     await this.auth.deleteUser(uid);
     return { alertsAnonymized, contactsDeleted, invitesDeleted, devicesDeleted };

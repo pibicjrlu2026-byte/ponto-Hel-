@@ -65,7 +65,7 @@ describe("protocolo v2 (Manual do Funcionário, issue #110)", () => {
     const t = new MemoryTraining();
     t.protocol = publish(PROTOCOL_V1, 1, NOW - DAY_MS);
     t.partners.set("padaria", { version: 1, completedAt: NOW - DAY_MS, score: 100, dueAt: null });
-    const result = await new PublishProtocolVersion(t, t, t, t, t, t, fixedClock).execute("equipe", PROTOCOL_V2);
+    const result = await new PublishProtocolVersion(t, t, t, t, t, fixedClock).execute("equipe", PROTOCOL_V2);
     assert.equal(result.version, 2);
     assert.equal(result.pointsToUpdate, 1);
     assert.equal(t.partners.get("padaria")?.dueAt, NOW + PROTOCOL_V2.graceDays * DAY_MS);

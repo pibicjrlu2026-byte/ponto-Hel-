@@ -11,13 +11,11 @@ const ts = (ms: number) => Timestamp.fromMillis(ms);
 
 let fake: FakeFirestore;
 let deletedLogins: string[];
-let leftTeam: string[];
 
 /** Ana enviou um alerta novo (sem fromUid, issue #149) e um antigo (com fromUid); Bia também enviou um. */
 beforeEach(() => {
   fake = new FakeFirestore(() => NOW);
   deletedLogins = [];
-  leftTeam = [];
   fake.store.set("users/ana", { name: "Ana Souza", role: "user" });
   fake.store.set("users/ana/contacts/bia", { contactName: "Bia", inviteCode: "ABCDEFGH" });
   fake.store.set("users/ana/devices/d1", { platform: "android", token: "t1" });
@@ -39,7 +37,7 @@ beforeEach(() => {
 const store = () => new FirestorePersonalDataStore(fake.asFirestore());
 const clear = () => new ClearHistory(store());
 const remove = () =>
-  new DeleteAccount(store(), clear(), async (uid) => void leftTeam.push(uid), { deleteUser: async (uid) => void deletedLogins.push(uid) });
+  new DeleteAccount(store(), clear(), { deleteUser: async (uid) => void deletedLogins.push(uid) });
 
 describe("Limpar meu histórico (issue #147)", () => {
   it("tira o comentário da avaliação do atendimento e mantém a nota (issue #185)", async () => {
@@ -82,16 +80,18 @@ describe("Excluir conta (issue #147)", () => {
     const left = [...fake.store.keys()].filter((k) => k.includes("ana"));
     assert.deepEqual(left, [], `sobrou: ${left.join(", ")}`);
     assert.equal(fake.store.has("invites/JKLMNPQR"), true);
-    assert.deepEqual(leftTeam, ["ana"]);
     assert.deepEqual(deletedLogins, ["ana"]);
     const remaining = JSON.stringify([...fake.store.values()]);
     assert.doesNotMatch(remaining, /Ana/, "nenhum dado com o nome dela");
     assert.doesNotMatch(remaining, /ana\.souza@/, "nem o e-mail de recuperação");
   });
   it("o login só é apagado depois dos dados: se algo falhar, ela pode tentar de novo", async () => {
-    const failing = new DeleteAccount(store(), clear(), async () => {
-      throw new Error("rede");
-    }, { deleteUser: async (uid) => void deletedLogins.push(uid) });
+    const failingStore = Object.assign(Object.create(store()) as FirestorePersonalDataStore, {
+      deleteDevices: async (): Promise<number> => {
+        throw new Error("rede");
+      },
+    });
+    const failing = new DeleteAccount(failingStore, clear(), { deleteUser: async (uid) => void deletedLogins.push(uid) });
     await assert.rejects(failing.execute("ana"));
     assert.deepEqual(deletedLogins, []);
     assert.equal(fake.store.has("users/ana"), true);
