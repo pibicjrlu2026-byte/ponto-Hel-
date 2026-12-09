@@ -33,7 +33,15 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos (dona e equipe) por push. |
 | `POST /api/admin/points/decide` | equipe | Aprova ou bloqueia um ponto: `{ pointId, status, criteria, reason? }`. Aprovar exige todos os critérios; bloquear, o motivo. Grava em `points/{id}/decisions` e avisa o estabelecimento. Reescrita para `/api/admin/training/publish?action=decide-point`. |
 | `POST /api/team/remove` | sim | `{ staffUid }`: a dona tira alguém da equipe, ou a pessoa sai. Recalcula o selo do ponto. Reescrita para `/api/me?action=team-remove`. |
-| `GET /api/cron/retention` | `CRON_SECRET` | Rotina diária de retenção (LGPD), chamada pelo Vercel Cron às 06:00 UTC (`vercel.json`). Responde só contagens. |
+| `GET /api/me?action=recovery-email` | sim | E-mail de recuperação **mascarado** (`{ email: "m***@g***.com" \| null }`); o app nunca recebe o e-mail inteiro (issue #154). |
+| `POST /api/me?action=recovery-email` | sim, recente | `{ email }`: cadastra ou troca o e-mail de recuperação. Exige login de até 5 min (`auth_time`): o app pede a senha atual e reautentica antes. |
+| `POST /api/me?action=recovery-email-remove` | sim, recente | Remove o e-mail de recuperação (e invalida um link pendente). |
+| `POST /api/password-reset` | não | `{ cpf }`: "Esqueceu a senha?". Responde **sempre** `202 { ok: true }` (exista ou não a conta, tenha ou não e-mail); a busca e o envio rodam depois da resposta (`waitUntil`). Limite por IP (5/min, 429) e por CPF (3 a cada 15 min, silencioso). Reescrita para `/api/me?action=password-reset`. |
+| `POST /api/password-reset/confirm` | não | `{ token, password }`: troca a senha com o link do e-mail (uso único, 30 min) e encerra as outras sessões. Link inválido/vencido → 410; senha fraca → 422. Reescrita para `/api/me?action=password-reset-confirm`. Usada pela página `public/redefinir.html`. |
+| `GET /api/cron/retention` | `SMTP_URL` | Opcional (recuperação de senha, issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai. |
+| `MAIL_FROM` | Remetente neutro, ex.: `"Redefinição de senha" <conta@gmail.com>`. Não use o nome do app nem um endereço que o revele. |
+| `PASSWORD_RESET_URL` | Opcional: endereço da página do link, ex.: `https://dominio-neutro.com.br/redefinir.html` (um domínio apontado para este projeto na Vercel). Sem ela, usa `https://<domínio de produção da Vercel>/redefinir.html`, que contém o nome do projeto. |
+| `CRON_SECRET` | Rotina diária de retenção (LGPD), chamada pelo Vercel Cron às 06:00 UTC (`vercel.json`). Responde só contagens. |
 
 **Limite de funções:** o plano Hobby da Vercel aceita até 12 funções por deploy. Rotas parecidas ficam na mesma função e o `vercel.json` reescreve a URL (ex.: `/api/training/{progress,submit,check}` → `/api/training?action=`). Um teste falha se `api/` passar de 12 arquivos.
 
@@ -74,6 +82,7 @@ src/modules/
   account/              perfil, contatos e equipe (admins): GetProfile
   training/             formação dos pontos: GetTrainingProtocol, SubmitTraining, RecordModuleProgress, PublishProtocolVersion
   retention/            retenção e anonimização (LGPD): ApplyRetention
+  passwordReset/        e-mail de recuperação e "Esqueceu a senha?": ManageRecoveryEmail, RequestPasswordReset, ConfirmPasswordReset; envio por SMTP
 src/shared/             geo, relógio, configuração, app do Firebase Admin, helpers HTTP, limitador
 src/app/                composição (container.ts), tradução de erros, endpoint() e limites por rota
 test/                   espelha src/; test/support tem o banco e o Firestore em memória
@@ -96,6 +105,9 @@ npx tsx scripts/serve.ts  # rotas públicas e a página de public/ sem a CLI da 
 | `FIREBASE_API_KEY` | Chave web do Firebase (pública, a mesma do app) |
 | `OSRM_URL` | Opcional: servidor de rotas próprio (padrão: routing.openstreetmap.de, perfil a pé) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço **em base64**. Sem ela, só as rotas públicas funcionam. |
+| `SMTP_URL` | Opcional (recuperação de senha, issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai. |
+| `MAIL_FROM` | Remetente neutro, ex.: `"Redefinição de senha" <conta@gmail.com>`. Não use o nome do app nem um endereço que o revele. |
+| `PASSWORD_RESET_URL` | Opcional: endereço da página do link, ex.: `https://dominio-neutro.com.br/redefinir.html` (um domínio apontado para este projeto na Vercel). Sem ela, usa `https://<domínio de produção da Vercel>/redefinir.html`, que contém o nome do projeto. |
 | `CRON_SECRET` | Valor aleatório (`openssl rand -hex 32`) que o Vercel Cron envia como `Authorization: Bearer`. Sem ela, a rotina de retenção fica fechada (503). |
 
 Rotação de cada uma: [`docs/operacao.md`](../docs/operacao.md#segredos-e-rotação). De onde vem cada uma: wiki [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).

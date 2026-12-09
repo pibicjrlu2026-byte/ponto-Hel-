@@ -33,6 +33,8 @@ describe("CPF e senha", () => {
     expect(a).toMatch(/^[0-9a-f]{40}@cpf\.pontohelo\.invalid$/);
     expect(a).not.toContain("52998224725");
     await expect(loginIdFromCpf("111.111.111-11", sha)).rejects.toThrow();
+    // Mesmo valor do teste da API (backend/test/modules/passwordReset): o servidor acha a conta pelo CPF (issue #154).
+    expect(a).toBe("34ef98e717ebf24227be74dc277e4e411b66d30a@cpf.pontohelo.invalid");
   });
 
   it("valida senha", () => {

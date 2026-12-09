@@ -18,6 +18,9 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 | Convites `invites/{código}`: uid e nome de quem convidou, validade | Firestore | Aceitar um contato de confiança | 2 dias de validade; a rotina diária apaga os vencidos |
 | Aparelhos `users/{uid}/devices`: plataforma, token de push | Firestore | Enviar a notificação de alerta (FCM) | Até sair da conta, o token ficar inválido ou a conta ser excluída |
 | Última localização `users/{uid}/private/location`: latitude, longitude, precisão, horário | Firestore (só a API lê) | Conferir se a próxima leitura de GPS é plausível (antifraude) | **24 h** sem atualização; a rotina diária apaga |
+| E-mail de recuperação `users/{uid}/private/recovery`: e-mail e data da última troca. **Opcional**: só existe se ela cadastrar em Minha conta (issue #154) | Firestore (só a API lê; as regras negam leitura e escrita pelo app, inclusive para a dona). O app recebe só a versão mascarada (`m***@g***.com`) | Enviar o link de "Esqueceu a senha?" | Até ela remover ou trocar, ou excluir a conta |
+| Pedido de redefinição de senha `users/{uid}/private/passwordReset`: resumo SHA-256 do segredo do link (nunca o link), validade, data | Firestore (só a API) | Link de uso único para criar nova senha | **30 minutos** de validade; apagado ao usar o link, ao pedir outro (substitui), ao remover o e-mail ou ao excluir a conta |
+| E-mail de redefinição enviado: endereço de recuperação, assunto neutro "Redefinição de senha" e o link | Provedor SMTP configurado pela equipe (`SMTP_URL`) e a caixa de e-mail dela | Entregar o link | Fora do controle do projeto depois do envio (o link expira em 30 min) |
 | Alertas `alerts/{id}`: destino (ponto ou contato), coordenadas, situação, relato livre do desfecho (`outcome`), tipo de desfecho, horários. O alerta para **contato** leva também o uid e o nome de quem pediu; o alerta para **ponto** não leva nenhum dos dois (issues #108 e #149) | Firestore | Atender o pedido de ajuda e registrar o desfecho | **12 meses**; depois a rotina diária **anonimiza** (seção 2). Na hora, se ela usar "Limpar meu histórico" ou excluir a conta |
 | Quem enviou cada alerta `alertSenders/{id}`: uid de quem pediu, tipo de destino, data | Firestore (só a própria pessoa e a API leem; o ponto não) | Ligar o alerta a quem pediu sem que o ponto consiga ligar dois alertas da mesma mulher (issue #149) | Apagado junto com a anonimização do alerta |
 | Trajeto do alerta `alerts/{id}/locations` | Firestore | Mostrar ao ponto e aos contatos onde a pessoa está **enquanto o alerta está aberto** (até 2 h). Encerrado o alerta, só ela lê | Apagado quando ela cancela o alerta (issue #146) ou na anonimização |
@@ -37,13 +40,13 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 
 Exportação da base territorial (`GET /api/admin/export`, só a equipe): pontos, comércios mapeados e pedidos de ajuda **agregados** por território, mês e célula de ~1 km, sem nomes, CPF, telefones, endereços, uids ou trajeto. Dicionário em [dados-exportacao.md](dados-exportacao.md).
 
-Limite de requisições: contagem em memória por uid ou IP, apagada quando a função da Vercel reinicia.
+Limite de requisições: contagem em memória por uid ou IP (e, em "Esqueceu a senha?", pelo login interno derivado do CPF, nunca o número), apagada quando a função da Vercel reinicia.
 
 O banco PostgreSQL em `database/` (Neon) **ainda não recebe dados do app**; quando receber, este inventário precisa ser atualizado.
 
 ### Operadores e transferência internacional
 
-Google (Firebase Authentication, Firestore, FCM e, se o build tiver a chave, Google Maps), Vercel (API, EUA) e FOSSGIS (rotas, Alemanha). O Firestore fica em São Paulo, mas autenticação, push e logs da Vercel podem ser processados fora do Brasil (LGPD, art. 33). Os termos de serviço desses provedores trazem cláusulas de proteção de dados; a revisão jurídica deve confirmar se bastam.
+Google (Firebase Authentication, Firestore, FCM e, se o build tiver a chave, Google Maps), Vercel (API, EUA), FOSSGIS (rotas, Alemanha) e o provedor de e-mail escolhido pela equipe para o link de redefinição de senha (variável `SMTP_URL`; por exemplo Gmail ou Brevo). O Firestore fica em São Paulo, mas autenticação, push e logs da Vercel podem ser processados fora do Brasil (LGPD, art. 33). Os termos de serviço desses provedores trazem cláusulas de proteção de dados; a revisão jurídica deve confirmar se bastam.
 
 ## 2. Retenção e anonimização (rotina diária)
 
@@ -78,7 +81,7 @@ Dados sobre violência contra a mulher podem revelar informações sensíveis (a
 |---|---|
 | Confirmação e acesso | No app: Minha conta mostra os alertas e os contatos (pedem o código do disfarce de novo antes de abrir, issue #147). Cópia completa: canal abaixo. |
 | Correção | Ponto pendente: a dona edita no app. Nome do perfil e ponto aprovado: canal abaixo (as regras já permitem trocar o nome; falta a tela). |
-| Eliminação | **No app: Minha conta → Excluir conta.** Pelo servidor (`POST /api/me?action=delete-account`): anonimiza na hora os alertas que ela enviou (com trajeto e `alertSenders`), apaga contatos de confiança, convites, aparelhos, última localização, pedido de pesquisadora, perfil e, por último, o login. Se cair no meio, ela entra de novo e repete. Veja o que ainda fica abaixo. |
+| Eliminação | **No app: Minha conta → Excluir conta.** Pelo servidor (`POST /api/me?action=delete-account`): anonimiza na hora os alertas que ela enviou (com trajeto e `alertSenders`), apaga contatos de confiança, convites, aparelhos, última localização, e-mail de recuperação e link de redefinição pendente (issue #154), pedido de pesquisadora, perfil e, por último, o login. Se cair no meio, ela entra de novo e repete. Veja o que ainda fica abaixo. |
 | Anonimização | **No app: Minha conta → Limpar meu histórico** (`POST /api/me?action=clear-history`): os alertas que ela enviou viram, na hora, o mesmo resumo da rotina de 12 meses, e a última localização é apagada. |
 | Revogação do consentimento | Excluir a conta. |
 | Informação sobre compartilhamento | Este documento (operadores, seção 1). |

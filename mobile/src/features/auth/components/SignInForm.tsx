@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { CPF_MASK_LENGTH } from "../domain/cpf";
 import { ROLE_LABELS, type Role } from "../domain/types";
 import { useSignInForm } from "../hooks/useSignInForm";
+import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as Role[]).map((value) => ({ value, label: ROLE_LABELS[value] }));
 
@@ -15,6 +17,15 @@ const CONSENT_TEXT =
 export function SignInForm() {
   const { form, update, toggleMode, error, submit, submitting } = useSignInForm();
   const signup = form.mode === "signup";
+  const [forgot, setForgot] = useState(false);
+
+  if (forgot) {
+    return (
+      <Screen title="Esqueceu a senha?">
+        <ForgotPasswordForm initialCpf={form.cpf} onBack={() => setForgot(false)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen title={signup ? "Criar conta" : "Entrar"}>
@@ -61,7 +72,7 @@ export function SignInForm() {
         </>
       )}
       <ErrorText>{error}</ErrorText>
-      {!signup && <Body muted>Esqueceu a senha? Fale com a equipe.</Body>}
+      {!signup && <ActionButton testID="esqueci-senha" label="Esqueceu a senha?" onPress={() => setForgot(true)} />}
       <ActionButton
         testID="enviar"
         label={signup ? "Criar conta" : "Entrar"}

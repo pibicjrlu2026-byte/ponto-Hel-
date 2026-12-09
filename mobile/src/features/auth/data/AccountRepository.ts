@@ -13,6 +13,15 @@ export interface AccountRepository {
   deleteAccount(): Promise<void>;
   /** "Limpar meu histórico": anonimiza os alertas que ela enviou (issue #147). */
   clearHistory(): Promise<void>;
+  /** E-mail de recuperação mascarado (m***@g***.com) ou null; o app nunca recebe o e-mail inteiro (issue #154). */
+  recoveryEmail(): Promise<string | null>;
+  /**
+   * Cadastra, troca (email) ou remove (null) o e-mail de recuperação. Pede a
+   * senha atual: o servidor só aceita com login recente. Devolve o novo valor mascarado.
+   */
+  setRecoveryEmail(currentPassword: string, email: string | null): Promise<string | null>;
+  /** "Esqueceu a senha?": o servidor responde igual exista ou não a conta ou o e-mail. */
+  requestPasswordReset(cpf: string): Promise<void>;
   currentUser(): AuthUser | null;
   onUserChanged(listener: (user: AuthUser | null) => void): () => void;
   loadProfile(uid: string): Promise<Profile | null>;

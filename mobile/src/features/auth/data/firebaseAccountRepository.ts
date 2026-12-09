@@ -1,8 +1,17 @@
-import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc, type WithFieldValue } from "firebase/firestore";
 import { apiRequest } from "@/shared/api/client";
 import { sha256Hex } from "@/shared/crypto";
 import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
+import { onlyDigits } from "@/shared/validation/text";
 import { loginIdFromCpf } from "../domain/cpfLogin";
 import { CONSENT_VERSION, type Profile, type UserDoc } from "../domain/types";
 import type { AccountRepository } from "./AccountRepository";
@@ -61,6 +70,28 @@ export const firebaseAccountRepository: AccountRepository = {
 
   async clearHistory() {
     await apiRequest<unknown>("/api/me?action=clear-history", { method: "POST", auth: true, timeoutMs: ACCOUNT_TIMEOUT_MS });
+  },
+
+  async recoveryEmail() {
+    const res = await apiRequest<{ email: string | null }>("/api/me?action=recovery-email", { auth: true });
+    return res?.email ?? null;
+  },
+
+  async setRecoveryEmail(currentPassword, email) {
+    const { auth } = getFirebase();
+    const user = auth.currentUser;
+    if (!user?.email) throw Object.assign(new Error("Sem login"), { code: "auth/requires-recent-login" });
+    // O login (e-mail interno derivado do CPF) já está na sessão; ela só digita a senha.
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+    await user.getIdToken(true);
+    const res = email
+      ? await apiRequest<{ email: string | null }>("/api/me?action=recovery-email", { method: "POST", auth: true, body: { email } })
+      : await apiRequest<{ email: string | null }>("/api/me?action=recovery-email-remove", { method: "POST", auth: true });
+    return res?.email ?? null;
+  },
+
+  async requestPasswordReset(cpf) {
+    await apiRequest<unknown>("/api/password-reset", { method: "POST", body: { cpf: onlyDigits(cpf) } });
   },
 
   currentUser() {

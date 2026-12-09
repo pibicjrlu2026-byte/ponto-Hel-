@@ -12,6 +12,7 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { ACCOUNT_TITLE, accountMenu, type MenuLink } from "../domain/menu";
 import { useAccountActions } from "../hooks/useAccountActions";
+import { RecoveryEmailSection } from "./RecoveryEmailSection";
 
 function useMenuLinks() {
   const { profile, admin } = useAuth();
@@ -92,6 +93,13 @@ export function AccountMenu() {
         />
       ) : null}
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
+
+      {verified ? (
+        <>
+          <SectionTitle>Acesso</SectionTitle>
+          <RecoveryEmailSection />
+        </>
+      ) : null}
 
       <SectionTitle>Sessão</SectionTitle>
       <ErrorText>{error}</ErrorText>
