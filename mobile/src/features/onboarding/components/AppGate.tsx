@@ -5,7 +5,6 @@ import { Calculator } from "@/features/disguise/components/Calculator";
 import { DisguiseSetup } from "@/features/disguise/components/DisguiseSetup";
 import { QuickExitButton } from "@/features/disguise/components/QuickExitButton";
 import { RestartWithAccount } from "@/features/disguise/components/RestartWithAccount";
-import { useScreenCaptureGuard } from "@/features/disguise/hooks/useScreenCaptureGuard";
 import { isDisguised } from "../domain/appMode";
 import { AppModeContext } from "../hooks/AppModeContext";
 import { useAppGate } from "../hooks/useAppGate";
@@ -24,8 +23,6 @@ export function AppGate({ children, setupFooter }: Props) {
   const ctx = useMemo(() => ({ mode, chooseMode, resetMode }), [mode, chooseMode, resetMode]);
   const disguisedOpen = gate === "open" && isDisguised(mode);
   const onActivity = useIdleLock(disguisedOpen, lock);
-  // Telas reais, criação do código e recomeço não aparecem em print nem nos recentes (issue #140).
-  useScreenCaptureGuard(isDisguised(mode) && (gate === "open" || gate === "setup" || restarting));
 
   return (
     <AppModeContext.Provider value={ctx}>

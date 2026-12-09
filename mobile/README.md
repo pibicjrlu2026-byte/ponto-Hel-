@@ -14,7 +14,6 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - **Primeiro acesso, sem conta:** um tour curto pergunta quem vai usar o celular. O estabelecimento abre o app direto, sem código nem disfarce; a usuária segue para criar o código. Se uma conta de usuária entra num celular marcado como estabelecimento, o disfarce liga na hora. Só o celular do estabelecimento pode refazer o tour (Minha conta, sem login).
 - **Modo disfarce** obrigatório para a usuária: o app abre como calculadora e volta a se travar quando sai da tela, quando vai para os apps recentes e depois de 3 minutos sem uso (menos durante a rota ou um alerta). O código é criado na própria calculadora, com 4 a 12 teclas, números e contas (ex.: `2580`, `12+12`, `7×7÷7`); códigos óbvios (`1111`, `1234`) e números com zero à esquerda (que somem do visor) são recusados. Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
   - Contas comuns de outro tamanho não contam como erro; depois de erros seguidos a espera dobra, com teto de 2 minutos, e a contagem zera com o tempo.
-  - Print, gravação de tela e miniatura dos recentes ficam bloqueados nas telas do app da usuária.
   - Saída rápida: o botão de calculadora no canto de qualquer tela volta ao disfarce na hora. No mapa web, "Sair rápido" (ou Esc) troca a página por um site neutro.
   - Código de coação (Minha conta): um segundo código que só faz a conta, sem abrir o app e sem contar como erro.
   - Emergência da calculadora travada: `190` e "=" (ou `180` e "=") abre o discador.
