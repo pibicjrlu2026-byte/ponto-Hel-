@@ -1,4 +1,5 @@
 import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
+import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { TeamPanel } from "@/features/team/components/TeamPanel";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
@@ -36,6 +37,7 @@ export function PartnerPointForm() {
         />
       ) : null}
       {point?.status === "liberado" && uid ? <SafetyCodeCard pointId={uid} audience="ponto" /> : null}
+      {point ? <HowToHelpLink /> : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} editable={editable} />

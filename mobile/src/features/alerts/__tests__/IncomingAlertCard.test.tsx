@@ -6,6 +6,8 @@ import { IncomingAlertCard } from "../components/IncomingAlertCard";
 import type { IncomingAlert } from "../domain/types";
 
 jest.mock("@/shared/firebase/client", () => ({ getFirebase: jest.fn() }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@/features/safetyCode/data/safetyCodeApi", () => ({
   fetchSafetyCode: jest.fn(async () => ({ code: "4821", previousCode: null, previousExpiresInS: 0, expiresInS: 600, rotatesEveryS: 1800 })),
 }));
@@ -56,8 +58,11 @@ async function render(element: React.ReactElement) {
   const root = createRoot({ textComponentTypes: ["Text"] });
   mounted.push(root);
   await act(async () => root.render(element));
+  lastRoot = root;
   return () => root.container.queryAll((n) => n.type === "Text").map(textOf).join("\n");
 }
+let lastRoot: ReturnType<typeof createRoot> | null = null;
+const howToHelpButton = () => lastRoot!.container.queryAll((n) => n.props.testID === "how-to-help" && typeof n.props.onClick === "function")[0];
 
 describe("alerta recebido pelo estabelecimento", () => {
   it("não mostra o nome e mostra o código de segurança", async () => {
@@ -66,6 +71,13 @@ describe("alerta recebido pelo estabelecimento", () => {
     expect(text()).toContain("Pedido de ajuda no seu ponto");
     expect(text()).not.toMatch(/Ana/);
     expect(text()).toContain("48 21");
+  });
+
+  it("abre o cartão \"Como atender\" em um toque (issue #109)", async () => {
+    const { repo } = fakeRepo();
+    await render(<IncomingAlertCard alert={alert()} repo={repo} />);
+    await act(async () => howToHelpButton()!.props.onClick({ nativeEvent: {} }));
+    expect(mockPush).toHaveBeenCalledWith("/como-atender");
   });
 
   it("mostra a distância e vibra ao entrar no raio de 150 m e ao chegar", async () => {
@@ -93,5 +105,6 @@ describe("alerta recebido pelo estabelecimento", () => {
     expect(contact.repo.watchLatestFix).not.toHaveBeenCalled();
     expect(text()).toContain("Ana pediu ajuda");
     expect(text()).not.toContain("Código de segurança");
+    expect(howToHelpButton()).toBeUndefined();
   });
 });
