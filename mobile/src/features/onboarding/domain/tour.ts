@@ -23,7 +23,7 @@ export const MODE_SLIDES: Record<AppMode, TourSlide[]> = {
   ],
   company: [
     { icon: "vibrate", title: "Alerta discreto", text: "Só vibração, sem o nome dela e com código de segurança." },
-    { icon: "award", title: "Formação e selo", text: "Conclua a formação para o ponto aparecer no mapa." },
+    { icon: "award", title: "Formação e selo", text: "Faça a formação. Depois que a equipe aprovar, o ponto aparece no mapa com o selo." },
   ],
 };
 

@@ -23,7 +23,7 @@ function fieldProps(type: AccountType, field: SignUpField): FieldProps {
     case "email":
       return { label: "E-mail", keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" };
     case "password":
-      return { label: "Senha", secureTextEntry: true, autoComplete: "new-password" };
+      return { label: "Senha", placeholder: "8 ou mais, com letras e números", secureTextEntry: true, autoComplete: "new-password" };
   }
 }
 
