@@ -30,4 +30,13 @@ describe("DispatchNotifications", () => {
     assert.deepEqual(push.sent.map((s) => s.tokens[0]), ["token-loja-1234567890", "token-func-1234567890"]);
     assert.deepEqual(db.logs.map((l) => [l.alertId.split("_")[1], l.toUid]), [["loja", "loja"], ["loja", "func"], ["bia", "bia"]]);
   });
+  it("ponto sem dona (ponto de teste, issue #177): registra sem push e não falha", async () => {
+    const db = seededDb();
+    const push = new FakePush();
+    const r = await new CreateAlerts(db, db, db, db, fixedClock).execute({ uid: "ana", key: "pedido-0007", fix: fix(), includeContacts: false, includeNearestPoint: true });
+    assert.equal(r.pointId, "loja");
+    await new DispatchNotifications(new NotifyUser(db, push), db, { staffOf: async () => [] }).execute(r.created);
+    assert.equal(push.sent.length, 0);
+    assert.deepEqual(db.logs.map((l) => [l.toUid, l.sent, l.failed]), [["loja", 0, 0]]);
+  });
 });

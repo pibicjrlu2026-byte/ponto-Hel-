@@ -1,6 +1,6 @@
 import { unregisterDevice } from "@/features/notifications/data/devicesApi";
 import { fetchSafePoints } from "../data/safePointsSource";
-import { fetchPointsFromApi } from "../data/pointsApi";
+import { createApiPointsSource, fetchPointsFromApi, pointsPath } from "../data/pointsApi";
 import { fetchPointsFromFirestore } from "../data/firestorePoints";
 
 jest.mock("@/shared/firebase/client", () => ({
@@ -25,6 +25,32 @@ describe("pontos pela API", () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError("offline"));
     await expect(fetchSafePoints()).resolves.toEqual([{ id: "fs" }]);
     expect(fetchPointsFromFirestore).toHaveBeenCalled();
+  });
+  it("sem localização pede a lista do território, sem posição na consulta", async () => {
+    const f = reply(200, { points: [] });
+    global.fetch = f;
+    await fetchPointsFromApi();
+    expect(f.mock.calls[0][0]).toMatch(/\/api\/points\?limite=200$/);
+  });
+  it("com localização envia a posição arredondada e o raio", () => {
+    expect(pointsPath({ near: { latitude: -9.561234, longitude: -35.784567 } }, 10)).toBe("/api/points?limite=200&lat=-9.561&lng=-35.785&raio_km=10");
+    expect(pointsPath({ near: null }, 10)).toBe("/api/points?limite=200");
+  });
+  it("amplia para o raio do território quando vêm poucos pontos", async () => {
+    const one = { id: "a", name: "A", activity: null, address: null, hours: null, lat: -9.5, lng: -35.7 };
+    const f = jest.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ points: [one] }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ points: [one, { ...one, id: "b" }] }) });
+    global.fetch = f;
+    const points = await createApiPointsSource(() => 25)({ near: { latitude: -9.56, longitude: -35.78 } });
+    expect(points.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(f.mock.calls.map((c) => String(c[0]).match(/raio_km=(\d+)/)?.[1])).toEqual(["10", "25"]);
+  });
+  it("a reserva do Firestore recebe a mesma posição", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("offline"));
+    const near = { latitude: -9.56, longitude: -35.78 };
+    await fetchSafePoints({ near });
+    expect(fetchPointsFromFirestore).toHaveBeenLastCalledWith({ near });
   });
   it("remove o aparelho no logout", async () => {
     const f = reply(200, { ok: true });
