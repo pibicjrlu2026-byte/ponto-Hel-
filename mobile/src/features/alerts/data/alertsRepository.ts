@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp, type WithFieldValue } from "firebase/firestore";
+import { collection, deleteField, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Timestamp, type WithFieldValue } from "firebase/firestore";
 import { getFirebase } from "@/shared/firebase/client";
 import type { Coordinates } from "@/shared/geo/geo";
 import { trimmedOrNull } from "@/shared/validation/text";
@@ -13,6 +13,8 @@ export type TrailFix = { coords: Coordinates; recordedAt: number };
 export interface AlertsRepository {
   /** Grava um alerta por destinatário; só quem recebe consegue ler (issues #39, #40, #46 e #47). */
   send(alert: DirectAlert): Promise<SendResult>;
+  /** Ela encerra os próprios alertas e tira a posição deles (issue #146). sent = quantos encerrou. */
+  cancelOwn(alertIds: string[]): Promise<SendResult>;
   watchIncoming(uid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
   /** Alertas do ponto em que a pessoa trabalha (equipe, issue #111). */
   watchPoint(pointUid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
@@ -29,20 +31,46 @@ const alertRef = (id: string) => doc(getFirebase().db, "alerts", id);
 
 export const firestoreAlertsRepository: AlertsRepository = {
   async send({ key, fromUid, fromName, targets, coords }) {
+    const { db } = getFirebase();
     const results = await Promise.allSettled(
       targets.map((t) => {
-        const data: WithFieldValue<AlertDoc> = {
-          fromUid,
-          // O nome vai só para contatos (issue #108).
-          ...(t.type === "contact" ? { fromName } : {}),
+        const id = alertIdFor(key, t);
+        const base = {
           toType: t.type,
           toUid: t.uid,
-          status: "open",
+          status: "open" as const,
           createdAt: serverTimestamp(),
           ...(coords ? { lat: coords.latitude, lng: coords.longitude } : {}),
         };
-        return setDoc(alertRef(alertIdFor(key, t)), data);
+        if (t.type === "contact") {
+          // O contato de confiança recebe o nome (issue #108).
+          const data: WithFieldValue<AlertDoc> = { ...base, fromUid, fromName };
+          return setDoc(alertRef(id), data);
+        }
+        // O ponto não recebe nome nem uid; quem enviou fica em alertSenders, no mesmo lote (issue #149).
+        const batch = writeBatch(db);
+        const data: WithFieldValue<AlertDoc> = base;
+        batch.set(alertRef(id), data);
+        batch.set(doc(db, "alertSenders", id), { fromUid, toType: t.type, createdAt: serverTimestamp() });
+        return batch.commit();
       }),
+    );
+    const sent = results.filter((r) => r.status === "fulfilled").length;
+    return { sent, failed: results.length - sent };
+  },
+
+  async cancelOwn(alertIds) {
+    const results = await Promise.allSettled(
+      alertIds.map((id) =>
+        updateDoc(alertRef(id), {
+          status: "closed",
+          closedBy: "sender",
+          closedAt: serverTimestamp(),
+          lat: deleteField(),
+          lng: deleteField(),
+          locationAt: deleteField(),
+        }),
+      ),
     );
     const sent = results.filter((r) => r.status === "fulfilled").length;
     return { sent, failed: results.length - sent };

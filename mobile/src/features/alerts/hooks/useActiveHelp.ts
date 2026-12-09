@@ -1,12 +1,36 @@
 import { useSyncExternalStore } from "react";
+import { Alert } from "react-native";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { announce } from "@/shared/a11y/announce";
+import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { useNow } from "@/shared/hooks/useNow";
+import { confirmDialog } from "@/shared/ui/confirm";
 import { activeHelpStore, isHelpActive, type ActiveHelp } from "../domain/activeHelp";
+import { CANCEL_CONFIRM, cancelNotice } from "../domain/helpMessages";
+import { cancelHelp } from "../useCases/helpService";
 
 const CHECK_MS = 30_000;
 
-/** Pedido de ajuda em andamento; null depois dos 30 min do trajeto ou ao fechar. */
-export function useActiveHelp(): { help: ActiveHelp | null; dismiss: () => void } {
+/**
+ * Pedido de ajuda em andamento; null depois dos 30 min do trajeto ou ao cancelar.
+ * cancel: "Cancelar alerta / estou bem" (issue #146), em um toque e uma confirmação.
+ */
+export function useActiveHelp() {
+  const { user } = useAuth();
   const help = useSyncExternalStore(activeHelpStore.subscribe, activeHelpStore.get);
   const now = useNow(CHECK_MS, help !== null);
-  return { help: isHelpActive(help, now) ? help : null, dismiss: () => activeHelpStore.set(null) };
+
+  const cancel = useGuardedAction(async () => {
+    const current = activeHelpStore.get();
+    if (!current || !user) return;
+    if (!(await confirmDialog(CANCEL_CONFIRM))) return;
+    const result = await cancelHelp(user.uid, current);
+    activeHelpStore.set(null);
+    const notice = cancelNotice(result);
+    announce(notice.title);
+    Alert.alert(notice.title, notice.message);
+  });
+
+  const active: ActiveHelp | null = isHelpActive(help, now) ? help : null;
+  return { help: active, cancel: cancel.trigger, cancelling: cancel.isRunning };
 }

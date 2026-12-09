@@ -18,7 +18,7 @@ export class DispatchNotifications {
 
   async execute(alerts: NewAlert[]): Promise<void> {
     for (const alert of alerts) {
-      const message = { ...notificationFor(alert.fromName, alert.toType), data: { alertId: alert.id, type: "alert", toType: alert.toType } };
+      const message = { ...notificationFor(alert.toType), data: { alertId: alert.id, type: "alert", toType: alert.toType } };
       const team = alert.toType === "company" ? await this.staff.staffOf(alert.toUid) : [];
       for (const uid of [alert.toUid, ...team]) {
         const delivery = await this.notifier.execute(uid, message);

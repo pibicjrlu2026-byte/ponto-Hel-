@@ -19,6 +19,7 @@ export function toIncomingAlert(id: string, a: RawAlert): IncomingAlert {
     status: a.status as IncomingAlert["status"],
     outcome: stringOrNull(a.outcome),
     outcomeType: stringOrNull(a.outcomeType) as OutcomeType | null,
+    closedBySender: a.closedBy === "sender",
     createdAt: a.createdAt?.toDate() ?? null,
   };
 }
@@ -35,8 +36,16 @@ export function newestFirst(alerts: IncomingAlert[]): IncomingAlert[] {
   return [...alerts].sort((x, y) => (y.createdAt?.getTime() ?? 0) - (x.createdAt?.getTime() ?? 0));
 }
 
+/** Onde ela está; nunca num alerta encerrado (issue #146). */
 export function alertLocation(a: IncomingAlert): Coordinates | null {
+  if (a.status === "closed") return null;
   return a.lat != null && a.lng != null ? { latitude: a.lat, longitude: a.lng } : null;
+}
+
+/** Resumo do alerta encerrado; quando ela cancelou, não há desfecho do ponto. */
+export function closedSummary(a: Pick<IncomingAlert, "closedBySender" | "outcomeType">, labels: Record<OutcomeType, string>): string | null {
+  if (a.closedBySender) return "Ela cancelou o alerta. A localização não é mais compartilhada.";
+  return a.outcomeType ? labels[a.outcomeType] : null;
 }
 
 /** Um documento por destinatário; reenviar o mesmo pedido gera os mesmos IDs (issue #64). */

@@ -11,7 +11,7 @@ import { ModeSync } from "@/features/onboarding/components/ModeSync";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
 
 /** Token de push renovado a cada login e abertura (muda ao reinstalar ou atualizar). */
-const refreshPush = () => void registerForPush();
+const refreshPush = (profile: { role: string }) => void registerForPush(profile);
 
 function useNavigationTheme() {
   const palette = usePalette();

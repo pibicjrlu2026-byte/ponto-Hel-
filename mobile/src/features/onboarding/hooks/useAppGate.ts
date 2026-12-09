@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { sensitiveAccess } from "@/features/disguise/domain/sensitiveAccess";
 import { secureDisguiseCodeStore, type DisguiseCodeStore } from "@/features/disguise/data/disguiseCodeStore";
 import { systemDialogs } from "@/shared/system/systemDialog";
 import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
@@ -29,7 +30,11 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: D
     });
     const sub = AppState.addEventListener("change", (s) => {
       // Caixa de permissão aberta pelo próprio app não conta como sair do app (issue #158).
-      if (locksOn(s) && !systemDialogs.isOpen()) setGate((g) => gateOnBackground(g, modeRef.current));
+      if (locksOn(s) && !systemDialogs.isOpen()) {
+        // Voltou o disfarce: contatos e alertas pedem o código de novo (issue #147).
+        sensitiveAccess.reset();
+        setGate((g) => gateOnBackground(g, modeRef.current));
+      }
     });
     return () => {
       alive = false;
@@ -56,7 +61,10 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: D
   }, [modes]);
 
   // Saída rápida e tempo sem uso (issues #140 e #141): mesma regra de ir para segundo plano.
-  const lock = useCallback(() => setGate((g) => gateOnBackground(g, modeRef.current)), []);
+  const lock = useCallback(() => {
+    sensitiveAccess.reset();
+    setGate((g) => gateOnBackground(g, modeRef.current));
+  }, []);
   // Esqueceu o código (issue #144): o código antigo já foi apagado, cria outro.
   const restart = useCallback(() => setGate("setup"), []);
 

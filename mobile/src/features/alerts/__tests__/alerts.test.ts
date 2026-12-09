@@ -1,5 +1,5 @@
-import { alertIdFor, alertLocation, alertTitle, helpTargets, newAlertAnnouncement, newestFirst, toIncomingAlert } from "../domain/incomingAlert";
-import { describeRecipients, helpResultAnnouncement, helpResultNotice } from "../domain/helpMessages";
+import { alertIdFor, alertLocation, alertTitle, closedSummary, helpTargets, newAlertAnnouncement, newestFirst, toIncomingAlert } from "../domain/incomingAlert";
+import { cancelNotice, describeRecipients, FAR_POINT_METERS, helpConfirmMessage, helpResultAnnouncement, helpResultNotice } from "../domain/helpMessages";
 import { LocationBatcher } from "../domain/locationBatch";
 import { OUTCOME_TYPES } from "../domain/types";
 
@@ -33,7 +33,8 @@ describe("alertas recebidos", () => {
     const newer = toIncomingAlert("b", { fromName: "Bia", toType: "company", status: "closed", lat: -9.5, lng: -35.7, outcome: "ok", outcomeType: "acolhida", createdAt: { toDate: () => new Date(2000) } });
     expect(older).toMatchObject({ lat: null, lng: null, outcome: null, outcomeType: null });
     expect(newestFirst([older, newer]).map((a) => a.id)).toEqual(["b", "a"]);
-    expect(alertLocation(newer)).toEqual({ latitude: -9.5, longitude: -35.7 });
+    expect(alertLocation({ ...newer, status: "acknowledged" })).toEqual({ latitude: -9.5, longitude: -35.7 });
+    expect(alertLocation(newer)).toBeNull(); // encerrado: ninguém mais vê onde ela está (issue #146)
     expect(alertLocation(older)).toBeNull();
     expect(toIncomingAlert("c", { fromName: "C", createdAt: null }).createdAt).toBeNull();
   });
@@ -50,6 +51,17 @@ describe("alertas recebidos", () => {
     expect(alertTitle({ toType: "contact", fromName: null })).toBe("Pedido de ajuda");
   });
 
+  it("alerta cancelado por ela: sem posição e com o aviso no resumo (issue #146)", () => {
+    const cancelado = toIncomingAlert("f", { toType: "company", toUid: "loja", status: "closed", closedBy: "sender", lat: -9.5, lng: -35.7 });
+    expect(cancelado.closedBySender).toBe(true);
+    expect(alertLocation(cancelado)).toBeNull();
+    expect(closedSummary(cancelado, OUTCOME_TYPES)).toMatch(/Ela cancelou/);
+    const atendido = toIncomingAlert("g", { toType: "company", toUid: "loja", status: "closed", outcomeType: "acolhida" });
+    expect(atendido.closedBySender).toBe(false);
+    expect(closedSummary(atendido, OUTCOME_TYPES)).toBe("Acolhida no local");
+    expect(closedSummary({ closedBySender: false, outcomeType: null }, OUTCOME_TYPES)).toBeNull();
+  });
+
   it("monta destinatários e IDs idempotentes", () => {
     const targets = helpTargets("loja", ["bia"]);
     expect(targets).toEqual([{ type: "company", uid: "loja" }, { type: "contact", uid: "bia" }]);
@@ -64,6 +76,25 @@ describe("mensagens do pedido de ajuda", () => {
     expect(describeRecipients(false, 1)).toBe("1 contato");
     expect(describeRecipients(true, 0)).toBe("o ponto mais próximo");
     expect(describeRecipients(true, 1, true)).toBe("o ponto para onde você está indo e 1 contato");
+  });
+  it("a confirmação diz qual ponto e a que distância (issue #162)", () => {
+    const perto = { name: "Padaria Central", distance: 300 };
+    expect(describeRecipients(perto, 2)).toBe("Padaria Central (a 300 m), o ponto mais próximo, e 2 contatos");
+    expect(helpConfirmMessage(perto, 2)).toBe("Vamos avisar Padaria Central (a 300 m), o ponto mais próximo, e 2 contatos com a sua localização.");
+    expect(helpConfirmMessage(perto, 0)).toBe("Vamos avisar Padaria Central (a 300 m), o ponto mais próximo, com a sua localização.");
+    expect(helpConfirmMessage({ name: "Farmácia", distance: null }, 0, true)).toBe("Vamos avisar Farmácia, o ponto para onde você está indo, com a sua localização.");
+    expect(helpConfirmMessage(null, 1)).toBe("Vamos avisar 1 contato com a sua localização.");
+    expect(helpConfirmMessage(perto, 1)).not.toMatch(/190/);
+  });
+  it("ponto longe: sugere também o 190", () => {
+    const longe = { name: "Mercado", distance: 4100 };
+    expect(helpConfirmMessage(longe, 0)).toMatch(/Mercado \(a 4,1 km\)/);
+    expect(helpConfirmMessage(longe, 0)).toMatch(/ligue também para o 190/);
+    expect(helpConfirmMessage({ name: "Limite", distance: FAR_POINT_METERS }, 0)).not.toMatch(/190/);
+  });
+  it("cancelamento: avisa se o alerta não pôde ser encerrado (issue #146)", () => {
+    expect(cancelNotice({ closed: true }).title).toBe("Alerta cancelado");
+    expect(cancelNotice({ closed: false }).message).toMatch(/parou de enviar sua localização.*190/);
   });
   it("conta o resultado na tela e no leitor de tela", () => {
     expect(helpResultNotice({ sent: 0, failed: 0 }).title).toBe("Ninguém para avisar");

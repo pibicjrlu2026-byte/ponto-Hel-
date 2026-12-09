@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, getDocs, collection, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 let env;
 const ana = { uid: "ana", token: {} };
@@ -139,6 +139,79 @@ describe("alertas", () => {
     await assertFails(setDoc(doc(db(ana), "alerts/c1"), alerta({ toType: "contact", toUid: "bia" })));
     await seed((d) => setDoc(doc(d, "users/ana/contacts/bia"), { contactName: "Bia", inviteCode: "ABCDEFGH", createdAt: Timestamp.now() }));
     await assertSucceeds(setDoc(doc(db(ana), "alerts/c1"), alerta({ toType: "contact", toUid: "bia" })));
+  });
+});
+
+describe("alerta sem identificador fixo para o ponto (issue #149)", () => {
+  const { fromUid, fromName, ...semDona } = alerta();
+  const envioDireto = (who, id, remetente = who.uid) => {
+    const d = db(who);
+    const batch = writeBatch(d);
+    batch.set(doc(d, `alerts/${id}`), semDona);
+    batch.set(doc(d, `alertSenders/${id}`), { fromUid: remetente, toType: "company", createdAt: serverTimestamp() });
+    return batch.commit();
+  };
+  it("envio direto grava o alerta sem uid junto com alertSenders", async () => {
+    await assertSucceeds(envioDireto(ana, "n1"));
+    await assertFails(setDoc(doc(db(ana), "alerts/n2"), semDona));
+    await assertFails(envioDireto(ana, "n3", "bia"));
+  });
+  it("ninguém se declara remetente de um alerta que já existe", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() }));
+    await assertFails(setDoc(doc(db(bia), "alertSenders/a1"), { fromUid: "bia", toType: "company", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db(ana), "alertSenders/a1"), { fromUid: "ana", toType: "company", createdAt: serverTimestamp() }));
+  });
+  it("o ponto lê o alerta, mas não quem enviou; ela continua lendo o próprio alerta", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "alerts/n1"), { ...semDona, createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alertSenders/n1"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
+    });
+    await assertSucceeds(getDoc(doc(db(loja), "alerts/n1")));
+    await assertSucceeds(getDoc(doc(db(ze), "alerts/n1")));
+    await assertFails(getDoc(doc(db(loja), "alertSenders/n1")));
+    await assertFails(getDoc(doc(db(ze), "alertSenders/n1")));
+    await assertFails(getDocs(collection(db(loja), "alertSenders")));
+    await assertFails(getDocs(query(collection(db(ana), "alertSenders"), where("fromUid", "==", "ana"))));
+    await assertSucceeds(getDoc(doc(db(ana), "alertSenders/n1")));
+    await assertSucceeds(getDoc(doc(db(ana), "alerts/n1")));
+    await assertFails(getDoc(doc(db(bia), "alerts/n1")));
+    await assertFails(setDoc(doc(db(ana), "alertSenders/n1"), { fromUid: "ana", toType: "contact", createdAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(db(ana), "alertSenders/n1")));
+  });
+});
+
+describe("cancelar o alerta (issue #146)", () => {
+  const { fromUid, fromName, ...semDona } = alerta();
+  const cancelar = { status: "closed", closedBy: "sender", closedAt: serverTimestamp(), lat: deleteField(), lng: deleteField() };
+  beforeEach(async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "alerts/n1"), { ...semDona, createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alertSenders/n1"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/n1/locations/l1"), { lat: -9.56, lng: -35.78, accuracy: 10, recordedAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/a1"), { ...alerta(), createdAt: Timestamp.now() });
+    });
+  });
+  it("ela encerra o próprio alerta e a posição sai do documento", async () => {
+    await assertFails(updateDoc(doc(db(ana), "alerts/n1"), { status: "closed", closedBy: "sender", closedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(ana), "alerts/n1"), { ...cancelar, closedBy: "loja" }));
+    await assertFails(updateDoc(doc(db(bia), "alerts/n1"), cancelar));
+    await assertFails(updateDoc(doc(db(loja), "alerts/n1"), cancelar));
+    await assertSucceeds(updateDoc(doc(db(ana), "alerts/n1"), cancelar));
+    await assertSucceeds(updateDoc(doc(db(ana), "alerts/a1"), cancelar), "alerta antigo, com fromUid");
+    await assertFails(updateDoc(doc(db(ana), "alerts/n1"), { status: "open" }));
+  });
+  it("depois de encerrado, o ponto e a equipe não veem mais o trajeto", async () => {
+    await assertSucceeds(getDoc(doc(db(loja), "alerts/n1/locations/l1")));
+    await assertSucceeds(getDoc(doc(db(ze), "alerts/n1/locations/l1")));
+    await updateDoc(doc(db(ana), "alerts/n1"), cancelar);
+    await assertFails(getDoc(doc(db(loja), "alerts/n1/locations/l1")));
+    await assertFails(getDoc(doc(db(ze), "alerts/n1/locations/l1")));
+    await assertFails(getDocs(query(collection(db(loja), "alerts/n1/locations"), orderBy("recordedAt", "desc"), limit(1))));
+    await assertSucceeds(getDoc(doc(db(ana), "alerts/n1/locations/l1")));
+    // O alerta encerrado pelo ponto também fecha o trajeto.
+    await updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcomeType: "acolhida", closedAt: serverTimestamp() });
+    await seed((d) => setDoc(doc(d, "alerts/a1/locations/l1"), { lat: -9.56, lng: -35.78, accuracy: 10, recordedAt: Timestamp.now() }));
+    await assertFails(getDoc(doc(db(loja), "alerts/a1/locations/l1")));
   });
 });
 

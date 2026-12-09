@@ -3,15 +3,17 @@ import type { AndroidConfig, ApnsConfig } from "firebase-admin/messaging";
 import type { PushMessage, PushResult, PushSender, PushStyle } from "../ports.js";
 
 /**
- * Canais criados pelo app Android (features/notifications/data/push.ts). O
- * Android não deixa mudar o som de um canal já criado, por isso o canal só com
- * vibração tem ID próprio.
+ * Canais criados pelo app Android (features/notifications/data/push.ts), com
+ * nomes neutros e conteúdo escondido na tela bloqueada (issue #142). O Android
+ * não deixa mudar som nem visibilidade de um canal já criado, por isso os IDs
+ * novos no lugar de "alertas" e "alertas-ponto".
  */
-export const ANDROID_CHANNELS: Record<PushStyle, string> = { som: "alertas", vibracao: "alertas-ponto" };
+export const ANDROID_CHANNELS: Record<PushStyle, string> = { som: "avisos", vibracao: "avisos-discretos" };
 
+/** "private": na tela bloqueada aparece só que chegou algo, sem título nem texto. */
 const ANDROID: Record<PushStyle, AndroidConfig> = {
-  som: { priority: "high", notification: { channelId: ANDROID_CHANNELS.som, sound: "default" } },
-  vibracao: { priority: "high", notification: { channelId: ANDROID_CHANNELS.vibracao, defaultVibrateTimings: true } },
+  som: { priority: "high", notification: { channelId: ANDROID_CHANNELS.som, sound: "default", visibility: "private" } },
+  vibracao: { priority: "high", notification: { channelId: ANDROID_CHANNELS.vibracao, defaultVibrateTimings: true, visibility: "private" } },
 };
 
 /** No iPhone, sem o campo sound a notificação chega em silêncio. */

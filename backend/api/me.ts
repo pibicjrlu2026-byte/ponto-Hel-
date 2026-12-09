@@ -18,6 +18,16 @@ export const GET = endpoint(async (request) => {
  * O vercel.json reescreve /api/team/remove para cá com ?action=team-remove.
  */
 const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
+  /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
+  async "clear-history"(request) {
+    const uid = await authorize(request, "me");
+    return json(await requireServerServices().clearHistory.execute(uid));
+  },
+  /** POST /api/me?action=delete-account: apaga a conta e tudo ligado a ela (LGPD, issue #147). */
+  async "delete-account"(request) {
+    const uid = await authorize(request, "me");
+    return json(await requireServerServices().deleteAccount.execute(uid));
+  },
   /** POST /api/team/remove { staffUid }: a dona tira alguém da equipe (ou a pessoa sai). Recalcula o selo. */
   async "team-remove"(request, body) {
     const uid = await authorize(request, "team");

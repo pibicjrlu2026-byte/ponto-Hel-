@@ -7,9 +7,9 @@ import { announce } from "@/shared/a11y/announce";
 import type { Coordinates } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { confirmDialog } from "@/shared/ui/confirm";
-import { activeHelpStore } from "../domain/activeHelp";
+import { activeHelpFrom, activeHelpStore } from "../domain/activeHelp";
 import {
-  describeRecipients,
+  helpConfirmMessage,
   HELP_FAILED,
   HELP_FAILED_ANNOUNCEMENT,
   helpResultAnnouncement,
@@ -30,7 +30,8 @@ function showFailure(retry: () => void) {
   ]);
 }
 
-export type HelpPoint = { id: string; name: string };
+/** distance: metros até o ponto, para a confirmação dizer a que distância ele está (issue #162). */
+export type HelpPoint = { id: string; name: string; distance?: number | null };
 
 /**
  * Confirma quem será avisado, envia o pedido e conta o resultado (também ao
@@ -38,16 +39,15 @@ export type HelpPoint = { id: string; name: string };
  * "Enviando…" só aparece depois da confirmação, e erro nunca fica em silêncio (issue #157).
  */
 export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, coords: Coordinates | null) {
-  const { user, profile, verified } = useAuth();
+  const { user, profile, profileLoading, ensureProfile } = useAuth();
   const [sending, setSending] = useState(false);
 
   const deliver = async (uid: string, name: string) => {
     setSending(true);
     try {
       const result = await requestHelp({ uid, name, coords, pointId: point?.id ?? null, toDestination });
-      if (result.pointId && result.sent > 0) {
-        activeHelpStore.set({ pointId: result.pointId, pointName: result.pointId === point?.id ? point.name : null, startedAt: Date.now() });
-      }
+      const active = activeHelpFrom(result, point, Date.now());
+      if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
       show(helpResultNotice(result));
     } catch {
@@ -59,17 +59,20 @@ export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, 
   };
 
   const { trigger } = useGuardedAction(async () => {
-    if (!user || !profile) return;
+    // Logo depois do disfarce o perfil pode ainda estar chegando (issue #156): espera por ele.
+    const sender = profile ?? (await ensureProfile());
+    if (!user || !sender) return;
     const contacts = await firestoreContactsRepository.list(user.uid).catch(() => []);
     if (!point && contacts.length === 0) return show(NO_ONE_TO_NOTIFY);
     const ok = await confirmDialog({
       title: "Enviar alerta?",
-      message: `Vamos avisar ${describeRecipients(Boolean(point), contacts.length, toDestination)} com a sua localização.`,
+      message: helpConfirmMessage(point, contacts.length, toDestination),
       confirmLabel: "Enviar",
     });
     if (!ok) return;
-    await deliver(user.uid, profile.name);
+    await deliver(user.uid, sender.name);
   });
 
-  return { available: Boolean(user && profile && verified), send: trigger, sending };
+  // O botão aparece já com o perfil guardado no aparelho ou enquanto ele carrega (issue #156).
+  return { available: Boolean(user && (profile || profileLoading)), send: trigger, sending };
 }

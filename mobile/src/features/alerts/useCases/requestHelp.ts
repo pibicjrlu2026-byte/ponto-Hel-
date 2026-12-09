@@ -9,8 +9,11 @@ import type { SendResult } from "../domain/types";
  * GPS (issue #107); senão é o mais próximo e o servidor confere qual é.
  */
 export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; toDestination?: boolean };
-/** pointId: o ponto que recebeu o alerta, para mostrar o código de segurança dele (issue #106). */
-export type HelpResult = SendResult & { via: "servidor" | "direto"; pointId: string | null };
+/**
+ * pointId: o ponto que recebeu o alerta, para mostrar o código de segurança dele (issue #106).
+ * key: chave do pedido, para ela poder cancelar depois (issue #146).
+ */
+export type HelpResult = SendResult & { via: "servidor" | "direto"; pointId: string | null; key: string };
 
 export type RequestHelpDeps = {
   newKey: () => string;
@@ -42,18 +45,18 @@ export function createRequestHelp(deps: RequestHelpDeps) {
         ...(req.toDestination && req.pointId ? { destinationPointId: req.pointId } : {}),
       });
       void deps.startTracking();
-      return { sent: r.sent + r.repeated, failed: 0, via: "servidor", pointId: r.pointId ?? r.nearestPointId ?? null };
+      return { sent: r.sent + r.repeated, failed: 0, via: "servidor", pointId: r.pointId ?? r.nearestPointId ?? null, key };
     } catch (e) {
-      return deps.isNoRecipientsError(e) ? { sent: 0, failed: 0, via: "servidor", pointId: null } : null;
+      return deps.isNoRecipientsError(e) ? { sent: 0, failed: 0, via: "servidor", pointId: null, key } : null;
     }
   }
 
   async function direct(key: string, req: HelpRequest): Promise<HelpResult> {
     const contacts = await deps.listContactUids(req.uid).catch(() => []);
     const targets = helpTargets(req.pointId, contacts);
-    if (targets.length === 0) return { sent: 0, failed: 0, via: "direto", pointId: null };
+    if (targets.length === 0) return { sent: 0, failed: 0, via: "direto", pointId: null, key };
     const r = await deps.sendDirect({ key, fromUid: req.uid, fromName: req.name, targets, coords: req.coords });
-    return { ...r, via: "direto", pointId: req.pointId };
+    return { ...r, via: "direto", pointId: req.pointId, key };
   }
 
   return async function requestHelp(req: HelpRequest): Promise<HelpResult> {

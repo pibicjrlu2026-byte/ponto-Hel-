@@ -55,9 +55,9 @@ function SignedOutMenu() {
 
 export function AccountMenu() {
   const router = useRouter();
-  const { user, verified } = useAuth();
+  const { user, profile, verified } = useAuth();
   const links = useMenuLinks();
-  const { logout, remove, error } = useAccountActions();
+  const { logout, remove, clearHistory, error, notice: accountNotice } = useAccountActions();
   const [notice, setNotice] = useState<string | null>(null);
   const { mode } = useAppMode();
 
@@ -76,8 +76,19 @@ export function AccountMenu() {
 
       <SectionTitle>Privacidade</SectionTitle>
       {notice ? <Body muted>{notice}</Body> : null}
+      {accountNotice ? <Body muted>{accountNotice}</Body> : null}
       {mode === "user" ? <ChangeDisguiseCodeButton onChanged={() => setNotice("Código do disfarce alterado.")} /> : null}
       {mode === "user" ? <DuressCodeSection onNotice={setNotice} /> : null}
+      {profile?.role === "user" ? (
+        <ActionButton
+          testID="clear-history"
+          label="Limpar meu histórico"
+          busy={clearHistory.isRunning}
+          busyLabel="Limpando…"
+          onPress={() => void clearHistory.trigger()}
+          accessibilityHint="Tira seu nome, sua localização e o trajeto dos alertas que você enviou"
+        />
+      ) : null}
       <ActionButton label="Sobre e transparência" onPress={() => router.push("/sobre")} />
 
       <SectionTitle>Sessão</SectionTitle>

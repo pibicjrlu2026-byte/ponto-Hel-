@@ -1,5 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, type WithFieldValue } from "firebase/firestore";
 import { randomBytes } from "@/shared/crypto";
+import { markAlertReceiver } from "@/features/notifications/data/alertChannels";
 import { getFirebase } from "@/shared/firebase/client";
 import {
   INVITE_CLOCK_MARGIN_MS,
@@ -47,6 +48,8 @@ export const firestoreContactsRepository: ContactsRepository = {
     if (fromUid === myUid) throw new InviteError("Esse código é seu. Envie para a pessoa de confiança.");
     const contact: WithFieldValue<ContactDoc> = { contactName: myName, inviteCode: normalized, createdAt: serverTimestamp() };
     await setDoc(doc(db, "users", fromUid, "contacts", myUid), contact);
+    // Agora este aparelho recebe alertas: cria os canais de aviso (issue #142).
+    void markAlertReceiver();
     return fromName;
   },
 

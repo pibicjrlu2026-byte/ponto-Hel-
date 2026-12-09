@@ -19,6 +19,7 @@ type AlertBody = { key?: unknown; fix?: unknown; contacts?: unknown; nearestPoin
  * resposta (waitUntil), sem atrasar quem pede ajuda.
  */
 export const POST = endpoint(async (request) => {
+  if (new URL(request.url).searchParams.get("action") === "cancel") return cancel(request);
   const uid = await authorize(request, "alerts");
   const services = requireServerServices();
   const body = ((await readJsonBody(request)) ?? {}) as AlertBody;
@@ -39,5 +40,17 @@ export const POST = endpoint(async (request) => {
   // nearestPointId fica para apps antigos; é o mesmo ponto de pointId.
   return json({ sent: result.created.length, repeated: result.repeated, pointId: result.pointId, nearestPointId: result.pointId }, { status: 201 });
 }, "Não foi possível registrar o alerta agora");
+
+/**
+ * POST /api/alerts?action=cancel { key? }: ela encerra os próprios alertas
+ * (issue #146). Com key, só os daquele pedido; sem key, todos os abertos.
+ */
+async function cancel(request: Request): Promise<Response> {
+  const uid = await authorize(request, "alerts");
+  const body = ((await readJsonBody(request)) ?? {}) as { key?: unknown };
+  if (body.key !== undefined && !isValidAlertKey(body.key)) throw new HttpError(422, "key inválida");
+  const result = await requireServerServices().cancelAlerts.execute(uid, body.key ?? null);
+  return json(result);
+}
 
 export const OPTIONS = preflight;

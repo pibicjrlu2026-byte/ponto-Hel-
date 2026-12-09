@@ -2,22 +2,28 @@ import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore"
 import type { Fix } from "../../locations/fix.js";
 import { toFixDocument } from "../../locations/infra/fixDocument.js";
 import type { NewAlert } from "../alert.js";
-import type { AlertRepository, AlertTrail } from "../ports.js";
+import type { AlertRepository, AlertTrail, SenderAlerts } from "../ports.js";
+import { deleteTrack, SENDERS, sentAlertDocs } from "./sentAlerts.js";
 
 /** Código gRPC ALREADY_EXISTS devolvido por `create()` quando o documento já existe. */
 const GRPC_ALREADY_EXISTS = 6;
-/** Teto de alertas lidos por pessoa ao procurar os abertos. */
-const MAX_ALERTS_SCANNED = 200;
 
-export class FirestoreAlertRepository implements AlertRepository, AlertTrail {
+export class FirestoreAlertRepository implements AlertRepository, AlertTrail, SenderAlerts {
   constructor(private readonly db: Firestore) {}
 
+  /**
+   * O alerta para o ponto não leva nome nem uid de quem pediu (issues #108 e #149):
+   * a ligação fica em alertSenders, que o ponto não lê. O contato de confiança
+   * continua recebendo o nome. Os dois documentos nascem juntos no mesmo lote.
+   */
   async createIfAbsent(alert: NewAlert): Promise<boolean> {
-    // O nome da vítima só vai para contatos de confiança; o estabelecimento não precisa dele (issue #108).
-    const { id, fromName, ...fields } = alert;
-    const name = alert.toType === "contact" ? { fromName } : {};
+    const { id, fromName, fromUid, ...fields } = alert;
+    const sender = alert.toType === "contact" ? { fromUid, fromName } : {};
+    const batch = this.db.batch();
+    batch.create(this.db.doc(`alerts/${id}`), { ...fields, ...sender, status: "open", source: "api", createdAt: FieldValue.serverTimestamp() });
+    batch.create(this.db.doc(`${SENDERS}/${id}`), { fromUid, toType: alert.toType, createdAt: FieldValue.serverTimestamp() });
     try {
-      await this.db.doc(`alerts/${id}`).create({ ...fields, ...name, status: "open", source: "api", createdAt: FieldValue.serverTimestamp() });
+      await batch.commit();
       return true;
     } catch (e) {
       if ((e as { code?: number }).code === GRPC_ALREADY_EXISTS) return false;
@@ -26,11 +32,25 @@ export class FirestoreAlertRepository implements AlertRepository, AlertTrail {
   }
 
   async openAlertIdsFrom(uid: string, sinceMs: number): Promise<string[]> {
-    // Só igualdade na consulta (dispensa índice composto); a janela de tempo é filtrada aqui.
-    const snap = await this.db.collection("alerts").where("fromUid", "==", uid).limit(MAX_ALERTS_SCANNED).get();
-    return snap.docs
+    return (await sentAlertDocs(this.db, uid))
       .filter((d) => d.get("status") !== "closed" && ((d.get("createdAt") as Timestamp | undefined)?.toMillis() ?? 0) >= sinceMs)
       .map((d) => d.id);
+  }
+
+  /**
+   * Ela encerrou o alerta (issue #146): some a posição do documento e o trajeto
+   * é apagado. O ponto continua vendo que houve um pedido, sem onde ela estava.
+   */
+  async closeBySender(alertId: string): Promise<void> {
+    await this.db.doc(`alerts/${alertId}`).update({
+      status: "closed",
+      closedBy: "sender",
+      closedAt: FieldValue.serverTimestamp(),
+      lat: FieldValue.delete(),
+      lng: FieldValue.delete(),
+      locationAt: FieldValue.delete(),
+    });
+    await deleteTrack(this.db, alertId);
   }
 
   async appendLocations(alertId: string, fixes: Fix[]): Promise<void> {

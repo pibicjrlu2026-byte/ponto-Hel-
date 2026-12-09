@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Times
 import { INVITE_CLOCK_MARGIN_MS, INVITE_CODE_LENGTH, INVITE_TTL_MS, InviteError, normalizeInviteCode, randomInviteCode } from "@/features/contacts/domain/invite";
 import { apiRequest } from "@/shared/api/client";
 import { randomBytes } from "@/shared/crypto";
+import { markAlertReceiver } from "@/features/notifications/data/alertChannels";
 import { getFirebase } from "@/shared/firebase/client";
 import { checkStaffInvite, sortByName, type Membership, type StaffDoc, type StaffInviteDoc, type StaffMember } from "../domain/team";
 
@@ -44,6 +45,8 @@ export const firestoreTeamRepository: TeamRepository = {
     } catch {
       throw new InviteError("Não foi possível entrar. Se você já está em outra equipe, saia dela antes.");
     }
+    // Agora este aparelho recebe alertas do ponto: cria os canais de aviso (issue #142).
+    void markAlertReceiver();
     return invite.pointName;
   },
 

@@ -8,13 +8,16 @@ describe("alertas", () => {
     assert.ok(isValidAlertKey("abc12345-x"));
     assert.ok(!isValidAlertKey("curta"));
     assert.equal(alertId("k1234567", "loja"), "k1234567_loja");
-    const n = notificationFor("Ana Maria Souza", "contact");
-    assert.match(n.body, /^Ana pediu ajuda/);
-    assert.doesNotMatch(n.body, /-?\d+\.\d+/);
+    const n = notificationFor("contact");
     assert.equal(n.style, "som");
-    const loja = notificationFor("Ana Maria Souza", "company");
-    assert.equal(loja.title, "Pedido de ajuda no seu ponto");
-    assert.doesNotMatch(`${loja.title} ${loja.body}`, /Ana/);
+    const loja = notificationFor("company");
     assert.equal(loja.style, "vibracao");
+  });
+  it("push neutro na tela bloqueada: sem app, motivo, nome nem localização (issue #142)", () => {
+    for (const n of [notificationFor("contact"), notificationFor("company")]) {
+      const text = `${n.title} ${n.body}`;
+      assert.doesNotMatch(text, /Ponto Hel|ajuda|alerta|socorro|perigo|onde ela/i);
+      assert.doesNotMatch(text, /-?\d+\.\d+/);
+    }
   });
 });
