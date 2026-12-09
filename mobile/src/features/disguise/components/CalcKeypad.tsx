@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { calculatorPalette as c } from "@/shared/ui/theme";
+import { RESTART_HOLD_SECONDS } from "../domain/disguiseHelp";
 
 const KEYS = [
   ["C", "÷", "×", "-"],
@@ -17,8 +18,17 @@ const KEY_IDS: Record<string, string> = { "÷": "div", "×": "mul", "-": "sub", 
 
 const isOperatorKey = (k: string) => /[÷×+\-=]/.test(k);
 
+type Props = {
+  onKey: (key: string) => void;
+  disabled?: boolean;
+  /** Segurar a tecla C (sem nada visível): recomeçar quando ela esquece o código (issue #144). */
+  onHoldClear?: () => void;
+};
+
+const MS_PER_SECOND = 1000;
+
 /** Teclado da calculadora, usado no disfarce e na criação do código. */
-export function CalcKeypad({ onKey, disabled = false }: { onKey: (key: string) => void; disabled?: boolean }) {
+export function CalcKeypad({ onKey, disabled = false, onHoldClear }: Props) {
   return (
     <View style={styles.pad}>
       {KEYS.map((row, i) => (
@@ -32,6 +42,8 @@ export function CalcKeypad({ onKey, disabled = false }: { onKey: (key: string) =
               accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() => onKey(k)}
+              onLongPress={k === "C" && onHoldClear ? onHoldClear : undefined}
+              delayLongPress={k === "C" && onHoldClear ? RESTART_HOLD_SECONDS * MS_PER_SECOND : undefined}
               style={({ pressed }) => [styles.key, isOperatorKey(k) && styles.op, k === "C" && styles.clear, pressed && styles.pressed]}
             >
               <Text style={styles.keyText}>{k}</Text>

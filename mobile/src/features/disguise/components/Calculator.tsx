@@ -4,15 +4,17 @@ import { calculatorPalette as c } from "@/shared/ui/theme";
 import { useCalculatorUnlock } from "../hooks/useCalculatorUnlock";
 import { CalcKeypad } from "./CalcKeypad";
 
+type Props = { onUnlock: () => void; onForgot?: () => void };
+
 /** Tela de disfarce: calculadora funcional; o código seguido de "=" abre o app. */
-export function Calculator({ onUnlock }: { onUnlock: () => void }) {
+export function Calculator({ onUnlock, onForgot }: Props) {
   const { display, onKey } = useCalculatorUnlock(onUnlock);
   return (
     <SafeAreaView style={styles.safe}>
       <Text style={styles.display} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Visor ${display}`}>
         {display}
       </Text>
-      <CalcKeypad onKey={(k) => void onKey(k)} />
+      <CalcKeypad onKey={(k) => void onKey(k)} onHoldClear={onForgot} />
     </SafeAreaView>
   );
 }
