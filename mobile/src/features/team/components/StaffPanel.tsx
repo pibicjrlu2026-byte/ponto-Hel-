@@ -25,7 +25,7 @@ function MemberHome({ membership }: { membership: Membership }) {
       {trainingFirst ? <TrainingStatusCard {...training} /> : null}
       <SectionTitle>Alertas</SectionTitle>
       <IncomingAlertsList />
-      <SafetyCodeCard pointId={membership.pointUid} audience="ponto" unavailableText="O código de segurança aparece no celular da responsável pelo ponto." />
+      <SafetyCodeCard pointId={membership.pointUid} audience="ponto" unavailableText="Não deu para mostrar o código agora. Confira a internet ou peça à responsável pelo ponto." />
       <HowToHelpLink />
       {!trainingFirst ? (
         <>
