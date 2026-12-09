@@ -15,6 +15,10 @@ const store = (configured: boolean, ok = true): DisguiseCodeStore => ({
   isConfigured: async () => configured,
   save: jest.fn(),
   check: async () => (ok ? { ok: true } : { ok: false, waitMs: 0 }),
+  hasDuress: async () => false,
+  saveDuress: jest.fn(),
+  clearDuress: jest.fn(),
+  reset: jest.fn(),
 });
 
 async function render(mode: AppMode | null, s: DisguiseCodeStore, access = createSensitiveAccess()) {
