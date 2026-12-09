@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { secureDisguiseCodeStore, type DisguiseCodeStore } from "@/features/disguise/data/disguiseCodeStore";
+import { systemDialogs } from "@/shared/system/systemDialog";
 import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
 import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, resolveMode, type AppMode, type Gate } from "../domain/appMode";
 
@@ -27,7 +28,8 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: D
       setGate(initialGate(m, configured));
     });
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "background") setGate((g) => gateOnBackground(g, modeRef.current));
+      // Caixa de permissão aberta pelo próprio app não conta como sair do app (issue #158).
+      if (s === "background" && !systemDialogs.isOpen()) setGate((g) => gateOnBackground(g, modeRef.current));
     });
     return () => {
       alive = false;

@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { randomId } from "@/shared/crypto";
 import { registerDevice, unregisterDevice } from "./devicesApi";
 import { playsSound } from "./notificationRoutes";
+import { withSystemDialog } from "@/shared/system/systemDialog";
 
 const DEVICE_KEY = "ponto-helo.device-id";
 /** IDs iguais aos do servidor (backend/src/modules/devices/infra/fcmPushSender.ts). */
@@ -56,7 +57,7 @@ export async function registerForPush(): Promise<boolean> {
   try {
     await ensureAlertChannels();
     let perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = await withSystemDialog(() => Notifications.requestPermissionsAsync());
     if (!perm.granted) return false;
     const { data: token } = await Notifications.getDevicePushTokenAsync();
     await registerDevice({ deviceId: await deviceId(), platform: Platform.OS === "ios" ? "ios" : "android", token: String(token) });
