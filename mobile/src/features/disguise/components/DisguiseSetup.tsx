@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { calculatorPalette as c } from "@/shared/ui/theme";
 import { prettyCode, spelled } from "../domain/disguiseCode";
-import type { SetupState, SetupStep } from "../domain/setupMachine";
+import { DURESS_HINT, HOW_IT_WORKS, NO_RECOVERY_NOTE } from "../domain/disguiseHelp";
+import type { SetupPurpose, SetupState, SetupStep } from "../domain/setupMachine";
 import { useDisguiseSetup } from "../hooks/useDisguiseSetup";
 import { CalcButton } from "./CalcButton";
 import { CalcKeypad } from "./CalcKeypad";
@@ -22,8 +23,12 @@ const HINT: Record<SetupStep, string> = {
   saving: " ",
 };
 
+/** No código de coação, o primeiro passo confere o código principal. */
+const DURESS_TITLE: Record<SetupStep, string> = { ...TITLE, current: "Seu código atual", create: "Código de coação" };
+
 type Props = {
   changing?: boolean;
+  purpose?: SetupPurpose;
   onDone: () => void;
   onCancel?: () => void;
   /** Rodapé quando não há "Cancelar" (no primeiro acesso, o botão de emergência). */
@@ -50,21 +55,42 @@ function Dots({ step }: { step: SetupStep }) {
   );
 }
 
+/** Aviso de que o código não tem recuperação e o que fazer se esquecer (issues #141 e #144). */
+function NoRecoveryNote() {
+  return (
+    <View style={styles.note}>
+      <Text style={styles.noteText}>{NO_RECOVERY_NOTE}</Text>
+      <Pressable
+        testID="disguise-how-it-works"
+        accessibilityRole="button"
+        hitSlop={12}
+        onPress={() => Alert.alert(HOW_IT_WORKS.title, HOW_IT_WORKS.message)}
+      >
+        <Text style={styles.link}>Como funciona e se eu esquecer?</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /**
  * Cria (ou troca) o código do disfarce na própria calculadora (issue #57):
  * criar e repetir; salva sozinho quando os dois batem.
  */
-export function DisguiseSetup({ changing = false, onDone, onCancel, footer }: Props) {
-  const { state, busy, onKey } = useDisguiseSetup(changing, onDone);
+export function DisguiseSetup({ changing = false, purpose = "main", onDone, onCancel, footer }: Props) {
+  const { state, busy, onKey } = useDisguiseSetup(changing || purpose === "duress", onDone, purpose);
+  const duress = purpose === "duress";
+  const title = (duress ? DURESS_TITLE : TITLE)[state.step];
+  const hint = duress && state.step === "create" ? DURESS_HINT : HINT[state.step];
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.top}>
         <Dots step={state.step} />
         <Text style={styles.title} accessibilityRole="header">
-          {TITLE[state.step]}
+          {title}
         </Text>
-        <Text style={styles.text}>{HINT[state.step]}</Text>
+        <Text style={styles.text}>{hint}</Text>
+        {!duress && state.step === "create" ? <NoRecoveryNote /> : null}
         {state.error ? (
           <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
             {state.error}
@@ -95,6 +121,9 @@ const styles = StyleSheet.create({
   title: { color: c.text, fontSize: 28, fontWeight: "700" },
   text: { color: c.secondaryText, fontSize: 17 },
   error: { color: c.error, fontSize: 16, fontWeight: "600" },
+  note: { gap: 6, marginTop: 4 },
+  noteText: { color: c.secondaryText, fontSize: 15 },
+  link: { color: c.text, fontSize: 15, fontWeight: "600", textDecorationLine: "underline", paddingVertical: 6 },
   display: { color: c.text, fontSize: 48, textAlign: "right", paddingHorizontal: 24, paddingVertical: 8, minHeight: 72 },
   footer: { paddingHorizontal: 12, paddingBottom: 8 },
 });

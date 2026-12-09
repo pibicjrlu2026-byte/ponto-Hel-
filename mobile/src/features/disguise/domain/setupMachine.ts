@@ -5,6 +5,8 @@ import { CODE_KEYS, CODE_MAX, disguiseCodeProblem, TOO_LONG_MESSAGE } from "./di
  * calculadora: [código atual] → digitar o novo e "=" → repetir e "=" → salva sozinho.
  */
 export type SetupStep = "current" | "create" | "confirm" | "saving";
+/** Código principal (abre o app) ou de coação (abre só a calculadora comum, issue #141). */
+export type SetupPurpose = "main" | "duress";
 export type SetupState = { step: SetupStep; entry: string; first: string; error: string | null };
 /** O que a tela precisa fazer depois da tecla (conferir o código atual é assíncrono). */
 export type SetupEffect = { type: "checkCurrent"; code: string } | { type: "save"; code: string } | null;
@@ -49,3 +51,11 @@ export function currentChecked(state: SetupState, ok: boolean, waitMs: number): 
 
 /** Não deu para salvar: volta para criar, com a mensagem. */
 export const saveFailed = (): SetupState => ({ ...startSetup(false), error: "Não foi possível salvar. Tente de novo." });
+
+const SAME_CODE: Record<SetupPurpose, string> = {
+  main: "Esse é o código de coação. Escolha outro.",
+  duress: "Esse é o código que abre o app. Escolha outro.",
+};
+
+/** O código novo é igual ao outro código (principal × coação): volta para criar. */
+export const sameCodeFailed = (purpose: SetupPurpose): SetupState => ({ ...startSetup(false), error: SAME_CODE[purpose] });

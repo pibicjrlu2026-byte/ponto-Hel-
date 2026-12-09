@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { secureDisguiseCodeStore, safeCheck, type DisguiseCodeStore } from "../data/disguiseCodeStore";
-import { currentChecked, saveFailed, setupKey, startSetup, type SetupState } from "../domain/setupMachine";
+import { secureDisguiseCodeStore, safeCheck, SameCodeError, type DisguiseCodeStore } from "../data/disguiseCodeStore";
+import { currentChecked, sameCodeFailed, saveFailed, setupKey, startSetup, type SetupPurpose, type SetupState } from "../domain/setupMachine";
 
 /** Liga a máquina de estados do código ao armazenamento seguro. Salva assim que a repetição confere. */
-export function useDisguiseSetup(changing: boolean, onDone: () => void, store: DisguiseCodeStore = secureDisguiseCodeStore) {
+export function useDisguiseSetup(changing: boolean, onDone: () => void, purpose: SetupPurpose = "main", store: DisguiseCodeStore = secureDisguiseCodeStore) {
   const [state, setState] = useState<SetupState>(() => startSetup(changing));
   const [checking, setChecking] = useState(false);
 
@@ -13,10 +13,10 @@ export function useDisguiseSetup(changing: boolean, onDone: () => void, store: D
     if (!effect) return;
     if (effect.type === "save") {
       try {
-        await store.save(effect.code);
+        await (purpose === "duress" ? store.saveDuress(effect.code) : store.save(effect.code));
         onDone();
-      } catch {
-        setState(saveFailed());
+      } catch (e) {
+        setState(e instanceof SameCodeError ? sameCodeFailed(purpose) : saveFailed());
       }
       return;
     }
