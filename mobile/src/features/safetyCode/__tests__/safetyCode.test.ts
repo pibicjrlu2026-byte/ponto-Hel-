@@ -18,8 +18,11 @@ describe("código de segurança", () => {
   it("formata para a tela e para o leitor de tela", () => {
     expect(displayCode("4821")).toBe("48 21");
     expect(spokenCode("0937")).toBe("0 9 3 7");
-    expect(formatCountdown(725)).toBe("12:05");
-    expect(formatCountdown(-3)).toBe("0:00");
+    expect(formatCountdown(725)).toBe("13 min");
+    expect(formatCountdown(780)).toBe("13 min");
+    expect(formatCountdown(60)).toBe("menos de 1 min");
+    expect(formatCountdown(-3)).toBe("menos de 1 min");
+    expect(formatCountdown(725)).not.toMatch(/\d:\d/);
     expect(spokenCountdown(725)).toBe("Muda em 13 minutos");
     expect(spokenCountdown(40)).toBe("Muda em menos de 1 minuto");
   });

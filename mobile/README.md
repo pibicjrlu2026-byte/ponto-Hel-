@@ -15,7 +15,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - **Modo disfarce** obrigatório para a usuária: o app abre como calculadora e volta a se travar quando sai da tela. O código é criado na própria calculadora, com 4 a 12 teclas: vale número repetido, em sequência e conta (ex.: `1111`, `12+12`, `7×7`). Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
 - **Alertas** para o ponto aprovado mais próximo e para os contatos de confiança, sem duplicar em toques repetidos.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
-- **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, em Meu estabelecimento > Formação). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
+- **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, a um toque no início do ponto). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
 - **Equipe do ponto:** a dona convida funcionárias com um código (vale 48 h). Cada pessoa da equipe recebe os alertas do ponto no próprio celular e faz a própria formação; o selo exige ao menos uma pessoa do ponto com a formação em dia. A dona remove quem sai.
 - **Credenciamento:** antes de aprovar, a equipe do projeto vê todos os dados do cadastro e marca os critérios (dados conferidos, horário, telefone, local reservado, visita, responsável ciente do protocolo). Cada decisão fica registrada com quem decidiu, quando, os critérios e o motivo da recusa, e o estabelecimento é avisado.
 - Exclusão da conta pela própria pessoa.
@@ -37,7 +37,7 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 
 ### Estabelecimento: formação, código de segurança e equipe
 
-| Entrar | Meu estabelecimento | Início da formação |
+| Entrar | Início do ponto | Início da formação |
 |---|---|---|
 | <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com CPF desfocado"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Formação em dia"> | <img src="docs/telas/06-formacao-inicio.png" width="200" alt="As cinco fases com suas medalhas"> |
 

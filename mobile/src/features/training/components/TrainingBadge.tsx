@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { HeloBadge } from "./HeloBadge";
 
-/** Selo compacto de formação, usado no mapa público e em "Meu estabelecimento". */
+/** Selo compacto de formação, usado no mapa público e no início do ponto. */
 export function TrainingBadge({ label }: { label: string }) {
   const p = usePalette();
   return (

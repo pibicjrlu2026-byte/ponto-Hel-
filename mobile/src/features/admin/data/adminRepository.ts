@@ -46,7 +46,7 @@ export function toDecisionRecord(data: Record<string, unknown>): DecisionRecord 
   };
 }
 
-/** Últimas decisões do ponto; a dona também lê (aparece em "Meu estabelecimento"). */
+/** Últimas decisões do ponto; a dona também lê (aparece no início do ponto e em "Dados do ponto"). */
 export async function loadDecisions(pointId: string, max = HISTORY_SIZE): Promise<DecisionRecord[]> {
   const snap = await getDocs(query(collection(getFirebase().db, "points", pointId, "decisions"), orderBy("at", "desc"), limit(max)));
   return snap.docs.map((d) => toDecisionRecord(d.data()));

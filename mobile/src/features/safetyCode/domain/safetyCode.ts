@@ -36,14 +36,20 @@ export const displayCode = (code: string) => (code.length === 4 ? `${code.slice(
 /** Dígito a dígito para o leitor de tela ("4 8 2 1"), em vez de "quatro mil...". */
 export const spokenCode = (code: string) => code.split("").join(" ");
 
-/** "12:05" para a contagem até a troca. */
+/** Minutos inteiros até a troca, arredondados para cima (12:05 vira 13). */
+const minutesLeft = (seconds: number) => Math.ceil(Math.max(0, seconds) / SECONDS_PER_MINUTE);
+
+/**
+ * "13 min" para a contagem até a troca (issue #153). Em minutos:segundos ("13:14")
+ * o texto parecia um horário do dia.
+ */
 export function formatCountdown(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  return `${Math.floor(s / SECONDS_PER_MINUTE)}:${String(s % SECONDS_PER_MINUTE).padStart(2, "0")}`;
+  const min = minutesLeft(seconds);
+  return min <= 1 ? "menos de 1 min" : `${min} min`;
 }
 
-/** Versão para o leitor de tela, em minutos (não lê os segundos a cada mudança). */
+/** O mesmo texto da tela, por extenso para o leitor de tela (não lê os segundos a cada mudança). */
 export function spokenCountdown(seconds: number): string {
-  const min = Math.ceil(Math.max(0, seconds) / SECONDS_PER_MINUTE);
+  const min = minutesLeft(seconds);
   return min <= 1 ? "Muda em menos de 1 minuto" : `Muda em ${min} minutos`;
 }

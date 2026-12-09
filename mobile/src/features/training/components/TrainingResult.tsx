@@ -4,7 +4,7 @@ import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { FEEDBACK_TEXT, MASTER_BADGE } from "../domain/badges";
-import { firstTryCount, modulesToReview } from "../domain/flow";
+import { modulesToReview, type FirstTry } from "../domain/flow";
 import { formatDayMonth } from "../domain/statusText";
 import type { SubmitResult, TrainingProtocol } from "../domain/types";
 import { PhaseBadgeRow } from "./PhaseBadgeRow";
@@ -15,6 +15,8 @@ type Props = {
   result: SubmitResult;
   xp: number;
   bestStreak: number;
+  /** Acertos de primeira (null: nada para mostrar). */
+  firstTry: FirstTry | null;
   /** Medalhas de fase conquistadas nesta rodada. */
   earned?: boolean[];
   onRetry: () => void;
@@ -81,7 +83,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRetry" | "earned">) {
+function Passed({ protocol, result, xp, bestStreak, firstTry, onDone }: Omit<Props, "onRetry" | "earned">) {
   const p = usePalette();
   const reduce = useReduceMotion();
   const pop = useRef(new Animated.Value(reduce ? 1 : 0.3)).current;
@@ -89,7 +91,6 @@ function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRet
     if (!reduce) Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }).start();
   }, [pop, reduce]);
   const date = result.training ? formatDayMonth(result.training.completedAt) : null;
-  const { correct, total } = firstTryCount(result);
   return (
     <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
       {reduce ? null : <Confetti />}
@@ -100,10 +101,13 @@ function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRet
         {MASTER_BADGE.motto}
       </Text>
       <Text style={[styles.sub, { color: p.muted }]}>{FEEDBACK_TEXT.passed}</Text>
+      {result.alreadyCompleted ? (
+        <Text style={[styles.sub, { color: p.muted }]}>Você já tinha concluído esta versão. A nota registrada continua a mesma.</Text>
+      ) : null}
       <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => true)} size={40} />
       <View style={styles.stats}>
-        <Stat value={`${result.score}%`} label="Nota" />
-        <Stat value={total ? `${correct}/${total}` : "—"} label="De primeira" />
+        <Stat value={`${result.score}%`} label={result.alreadyCompleted ? "Nota registrada" : "Nota"} />
+        {firstTry ? <Stat value={`${firstTry.correct}/${firstTry.total}`} label="De primeira" /> : null}
         <Stat value={`★ ${xp}`} label={bestStreak >= 2 ? `${bestStreak} seguidas` : "Pontos"} />
       </View>
       <View style={styles.full}>
@@ -113,7 +117,7 @@ function Passed({ protocol, result, xp, bestStreak, onDone }: Omit<Props, "onRet
   );
 }
 
-function Failed({ protocol, result, earned, onRetry, onDone }: Omit<Props, "xp" | "bestStreak">) {
+function Failed({ protocol, result, earned, onRetry, onDone }: Omit<Props, "xp" | "bestStreak" | "firstTry">) {
   const p = usePalette();
   const review = modulesToReview(protocol, result);
   return (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { inviteExpiresAt, type CreatedInvite } from "@/features/contacts/domain/invite";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { firestoreTeamRepository, type TeamRepository } from "../data/teamRepository";
@@ -9,7 +10,7 @@ import type { StaffMember } from "../domain/team";
 export function useTeam(pointName: string, repo: TeamRepository = firestoreTeamRepository) {
   const { user } = useAuth();
   const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedInvite | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -24,7 +25,8 @@ export function useTeam(pointName: string, repo: TeamRepository = firestoreTeamR
     if (!user) return;
     setError(null);
     try {
-      setInviteCode(await repo.createInvite(user.uid, pointName));
+      const code = await repo.createInvite(user.uid, pointName);
+      setCreated({ code, expiresAt: inviteExpiresAt(Date.now()) });
     } catch {
       setError("Não foi possível criar o convite.");
     }
@@ -42,5 +44,5 @@ export function useTeam(pointName: string, repo: TeamRepository = firestoreTeamR
     await refresh();
   };
 
-  return { staff, inviteCode, error, invite, remove };
+  return { staff, created, error, invite, remove };
 }
