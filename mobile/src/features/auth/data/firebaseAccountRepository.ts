@@ -81,13 +81,16 @@ export const firebaseAccountRepository: AccountRepository = {
     return res?.email ?? null;
   },
 
-  async setRecoveryEmail(currentPassword, email) {
-    const { auth } = getFirebase();
-    const user = auth.currentUser;
+  async confirmPassword(currentPassword) {
+    const user = getFirebase().auth.currentUser;
     if (!user?.email) throw Object.assign(new Error("Sem login"), { code: "auth/requires-recent-login" });
-    // O login (e-mail interno derivado do CPF) já está na sessão; ela só digita a senha.
+    // O login (e-mail interno derivado do CPF ou CNPJ) já está na sessão; ela só digita a senha.
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
     await user.getIdToken(true);
+  },
+
+  async setRecoveryEmail(currentPassword, email) {
+    await firebaseAccountRepository.confirmPassword(currentPassword);
     const res = email
       ? await apiRequest<{ email: string | null }>("/api/me?action=recovery-email", { method: "POST", auth: true, body: { email } })
       : await apiRequest<{ email: string | null }>("/api/me?action=recovery-email-remove", { method: "POST", auth: true });

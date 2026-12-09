@@ -123,7 +123,7 @@ export function createServerServices(
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
     getMetrics: new GetMetrics(admins, insights, territories, clock),
     recordUsage: new RecordUsage(new FirestoreUsageCounter(db), territories, clock),
-    recoveryEmail: new ManageRecoveryEmail(recovery, clock),
+    recoveryEmail: new ManageRecoveryEmail(recovery, profiles, clock),
     requestPasswordReset: new RequestPasswordReset(logins, recovery, mailer, clock, passwordResetPageUrl()),
     confirmPasswordReset: new ConfirmPasswordReset(logins, recovery, clock),
     sendVerificationCode: new SendVerificationCode(profiles, emailVerification, mailer, clock),

@@ -98,6 +98,18 @@ describe("Confirme seu e-mail (casos de uso)", () => {
     assert.deepEqual(await status().execute("padaria"), { verified: true, email: "c***@p***.com.br", resendInS: 0 });
     await assert.rejects(confirm().execute("padaria", "000042"), rejected("no_code"), "uso único");
   });
+  it("trocar o e-mail já confirmado (Minha conta): o antigo vale até o código do novo ser confirmado", async () => {
+    await send().execute("padaria", NOW, "contato@padaria.com.br");
+    await confirm().execute("padaria", "000042");
+    await send().execute("padaria", NOW, "novo@padaria.com.br");
+    assert.equal(sent[1]?.to, "novo@padaria.com.br");
+    assert.equal(fake.store.get("users/padaria/private/recovery")?.email, "contato@padaria.com.br", "sem o código, nada muda");
+    assert.equal((await status().execute("padaria")).verified, true);
+    await assert.rejects(confirm().execute("padaria", "000043"), rejected("wrong_code"));
+    assert.equal(fake.store.get("users/padaria/private/recovery")?.email, "contato@padaria.com.br");
+    assert.deepEqual(await confirm().execute("padaria", "000042"), { verified: true, email: "n***@p***.com.br" });
+    assert.equal(fake.store.get("users/padaria/private/recovery")?.email, "novo@padaria.com.br");
+  });
   it("código errado conta tentativa; na 5ª o código deixa de valer", async () => {
     await send().execute("padaria", NOW, "contato@padaria.com.br");
     for (let i = 1; i < MAX_CODE_ATTEMPTS; i++) {

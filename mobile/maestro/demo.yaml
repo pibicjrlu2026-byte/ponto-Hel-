@@ -612,7 +612,7 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 20000
 - takeScreenshot: 19-minha-conta
 
-# 8b. Contatos de confiança e equipe de um ponto (funcionária que entra pelo convite)
+# 8b. Contatos de confiança e outros acessos
 - scrollUntilVisible:
     element:
       id: "menu-contatos"

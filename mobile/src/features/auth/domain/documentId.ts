@@ -1,6 +1,6 @@
-import { isValidCnpj } from "@/features/partner/domain/cnpj";
+import { CNPJ_MASK_LENGTH, isValidCnpj, maskCnpj } from "@/shared/format/cnpj";
+import { CPF_MASK_LENGTH, formatCpf, isValidCpf } from "@/shared/format/cpf";
 import { onlyDigits } from "@/shared/validation/text";
-import { formatCpf, isValidCpf } from "./cpf";
 
 export type DocumentKind = "cpf" | "cnpj";
 export type Sha256Hex = (text: string) => Promise<string>;
@@ -18,9 +18,6 @@ const LOGIN_SCHEMES: Record<DocumentKind, { salt: string; domain: string }> = {
 };
 
 const VALIDATORS: Record<DocumentKind, (digits: string) => boolean> = { cpf: isValidCpf, cnpj: isValidCnpj };
-
-/** "00.000.000/0000-00" */
-export const CNPJ_MASK_LENGTH = 18;
 
 /** CPF ou CNPJ já validado. O login do Firebase Auth sai daqui, sem guardar o número. */
 export class DocumentId {
@@ -44,24 +41,15 @@ export class DocumentId {
   }
 }
 
-function formatCnpjTyping(digits: string): string {
-  return digits
-    .slice(0, DIGITS.cnpj)
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
-}
-
 /** Máscara enquanto digita: CPF até 11 números; com mais, CNPJ (se aceito). */
 export function formatDocument(value: string, accepted: readonly DocumentKind[] = ["cpf", "cnpj"]): string {
   const digits = onlyDigits(value);
-  if (accepted.includes("cnpj") && (digits.length > DIGITS.cpf || !accepted.includes("cpf"))) return formatCnpjTyping(digits);
+  if (accepted.includes("cnpj") && (digits.length > DIGITS.cpf || !accepted.includes("cpf"))) return maskCnpj(digits);
   return formatCpf(digits);
 }
 
 /** Tamanho máximo do campo com máscara. */
-export const documentMaskLength = (accepted: readonly DocumentKind[]) => (accepted.includes("cnpj") ? CNPJ_MASK_LENGTH : 14);
+export const documentMaskLength = (accepted: readonly DocumentKind[]) => (accepted.includes("cnpj") ? CNPJ_MASK_LENGTH : CPF_MASK_LENGTH);
 
 /** Rótulo do campo: "CPF", "CNPJ" ou "CPF ou CNPJ". */
 export const documentLabel = (accepted: readonly DocumentKind[]) => accepted.map((k) => k.toUpperCase()).join(" ou ");

@@ -53,6 +53,7 @@ const PASSWORD_RESET_PROBLEMS: Record<PasswordResetRejection, ProblemSpec> = {
   weak_password: { status: 422, title: "A senha precisa ter pelo menos 8 caracteres, com letras e números" },
   invalid_email: { status: 422, title: "E-mail inválido" },
   stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
+  verification_required: { status: 409, title: "O e-mail do estabelecimento só muda depois de confirmar o código enviado para ele" },
 };
 
 /** Mesmo texto que o app mostra quando o envio não está configurado ou falha (issue #181). */

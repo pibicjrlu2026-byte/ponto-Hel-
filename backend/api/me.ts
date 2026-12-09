@@ -65,7 +65,7 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     if (body.action === "confirm") return json(await services.confirmVerificationCode.execute(user.uid, body.code));
     throw new HttpError(422, "Ação inválida");
   },
-  /** POST /api/me?action=recovery-email { email }: cadastra ou troca. Pede login recente (senha digitada de novo). */
+  /** POST /api/me?action=recovery-email { email }: cadastra ou troca. Pede login recente (senha digitada de novo). Estabelecimento: 409, troca pelo código. */
   async "recovery-email"(request, body) {
     const user = await authorizeUser(request, "recoveryEmail");
     return json(await requireServerServices().recoveryEmail.set(user.uid, user.authTimeMs, body.email));

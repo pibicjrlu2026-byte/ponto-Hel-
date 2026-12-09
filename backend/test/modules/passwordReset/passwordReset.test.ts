@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { ConfirmPasswordReset } from "../../../src/modules/passwordReset/confirmPasswordReset.js";
+import { FirestoreProfileRepository } from "../../../src/modules/account/infra/firestoreProfileRepository.js";
 import { FirebaseLoginAccounts } from "../../../src/modules/passwordReset/infra/firebaseLoginAccounts.js";
 import { FirestoreRecoveryStore } from "../../../src/modules/passwordReset/infra/firestoreRecoveryStore.js";
 import { disabledEmailSender, emailSenderFromEnv, SmtpEmailSender } from "../../../src/modules/passwordReset/infra/smtpEmailSender.js";
@@ -62,7 +63,7 @@ beforeEach(() => {
 const store = () => new FirestoreRecoveryStore(fake.asFirestore());
 const request = (sender = mailer, page: string | null = PAGE) => new RequestPasswordReset(logins, store(), sender, clock, page, () => undefined);
 const confirm = () => new ConfirmPasswordReset(logins, store(), clock);
-const manage = () => new ManageRecoveryEmail(store(), clock);
+const manage = () => new ManageRecoveryEmail(store(), new FirestoreProfileRepository(fake.asFirestore()), clock);
 const tokenFrom = (m: EmailMessage) => /#([A-Za-z0-9_.-]+)/.exec(m.text)![1]!;
 const rejected = (reason: PasswordResetRejection) => (e: unknown) => e instanceof PasswordResetRejectedError && e.reason === reason;
 
@@ -213,6 +214,13 @@ describe("E-mail de recuperação em Minha conta", () => {
 
   it("recusa e-mail inválido", async () => {
     await assert.rejects(manage().set("ana", NOW, "não é e-mail"), rejected("invalid_email"));
+  });
+
+  it("estabelecimento não troca nem remove sem o código: o e-mail novo só vale confirmado (issue #181)", async () => {
+    await assert.rejects(manage().set("padaria", NOW, "golpe@gmail.com"), rejected("verification_required"));
+    await assert.rejects(manage().remove("padaria", NOW), rejected("verification_required"));
+    assert.equal(fake.store.get("users/padaria/private/recovery")?.email, "contato@padaria.com.br");
+    assert.deepEqual(await manage().status("padaria"), { email: "c***@p***.com.br" });
   });
 
   it("remover apaga o e-mail e invalida um link já pedido", async () => {
