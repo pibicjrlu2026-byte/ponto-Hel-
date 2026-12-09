@@ -1,6 +1,7 @@
 import type { TrainingBadge } from "@/features/training/domain/types";
 import { badgeFor, parsePointTraining } from "@/features/training/domain/visibility";
 import type { Coordinates } from "@/shared/geo/geo";
+import { parseSchedule, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 
 export type PointStatus = "pending" | "liberado" | "bloqueado";
 
@@ -11,6 +12,8 @@ export type SafePoint = Coordinates & {
   activity: string | null;
   address: string | null;
   hours: string | null;
+  /** Horário estruturado (issue #179); quando há, o "aberto agora" usa ele em vez do texto. */
+  schedule: WeeklySchedule | null;
   phone: string | null;
   /** Só pontos com formação válida aparecem no mapa; o selo diz se ela está em dia ou em atualização. */
   training: TrainingBadge | null;
@@ -23,6 +26,8 @@ export type PointDoc = {
   address?: string;
   phone?: string;
   hours?: string;
+  /** [{days, open, close}], validado nas regras; lido com parseSchedule. */
+  schedule?: unknown;
   lat: number;
   lng: number;
   /** Território do build em que o ponto se cadastrou (issue #119). */
@@ -43,6 +48,7 @@ export function visibleSafePoint(id: string, p: PointDoc, now: number): SafePoin
     activity: p.activity ?? null,
     address: p.address ?? null,
     hours: p.hours ?? null,
+    schedule: parseSchedule(p.schedule),
     phone: p.phone ?? null,
     latitude: p.lat,
     longitude: p.lng,

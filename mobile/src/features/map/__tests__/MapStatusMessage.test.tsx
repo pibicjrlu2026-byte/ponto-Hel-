@@ -5,7 +5,7 @@ import { MapStatusMessage } from "../components/MapStatusMessage";
 const texts = (root: ReturnType<typeof createRoot>) =>
   root.container.queryAll((n: TestInstance) => typeof n.props.children === "string").map((n) => n.props.children as string);
 
-const point = { id: "p1", name: "Padaria", activity: null, address: null, hours: null, phone: null, latitude: -9.6, longitude: -35.7, training: null };
+const point = { id: "p1", name: "Padaria", activity: null, address: null, hours: null, schedule: null, phone: null, latitude: -9.6, longitude: -35.7, training: null };
 const now = () => new Date(2026, 11, 9, 18, 0).getTime();
 
 function render(props: Partial<Parameters<typeof MapStatusMessage>[0]>) {

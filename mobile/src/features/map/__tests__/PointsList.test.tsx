@@ -8,7 +8,7 @@ function textOf(node: TestInstance): string {
 }
 
 const point = (over: Partial<SafePoint>): SafePoint => ({
-  id: "p", name: "Ponto", activity: null, address: null, hours: null, phone: null, training: null, latitude: -9.56, longitude: -35.78, ...over,
+  id: "p", name: "Ponto", activity: null, address: null, hours: null, schedule: null, phone: null, training: null, latitude: -9.56, longitude: -35.78, ...over,
 });
 
 const longe = point({ id: "longe", name: "Farmácia Longe", activity: "Farmácia", hours: "24h", latitude: -9.6 });
@@ -24,6 +24,14 @@ async function render(onChoose: (p: SafePoint) => void, onGuide: (p: SafePoint) 
 }
 
 describe("lista de pontos no mapa (issue #114)", () => {
+  it("mostra aberto agora pelo horário estruturado (issue #179)", async () => {
+    const sempre = point({ id: "sempre", name: "Sempre Aberto", schedule: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "00:00", close: "24:00" }] });
+    const root = createRoot({ textComponentTypes: ["Text"] });
+    await act(async () => root.render(<PointsList visible points={[sempre]} me={me} onClose={() => undefined} onChoose={() => undefined} onGuide={() => undefined} />));
+    expect(root.container.queryAll((n) => n.type === "Text").map(textOf).join("\n")).toContain("Aberto agora");
+    act(() => root.unmount());
+  });
+
   it("lista por distância, filtra por aberto agora e escolhe um ponto para a rota", async () => {
     const onChoose = jest.fn();
     const { root, texts, press } = await render(onChoose);

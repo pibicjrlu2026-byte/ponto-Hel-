@@ -42,7 +42,7 @@ function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDe
   const palette = usePalette();
   const { point, distance } = item;
   const muted = [styles.body, { color: palette.muted }];
-  const meta = [distance !== null ? formatDistance(distance) : null, point.activity, OPEN_STATUS_TEXT[openStatus(point.hours, now)]].filter(Boolean).join(" · ");
+  const meta = [distance !== null ? formatDistance(distance) : null, point.activity, OPEN_STATUS_TEXT[openStatus(point.hours, now, point.schedule)]].filter(Boolean).join(" · ");
   return (
     <Card>
       <Text accessibilityRole="header" style={[styles.name, { color: palette.text }]}>

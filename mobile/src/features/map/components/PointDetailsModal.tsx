@@ -73,7 +73,7 @@ export function PointDetailsModal({ point, distance, onClose, onGuide, onReview,
                 {shown.name}
               </Text>
               <Text style={muted}>
-                {[distance !== null ? formatDistance(distance) : null, shown.activity, OPEN_STATUS_TEXT[openStatus(shown.hours, now())]].filter(Boolean).join(" · ")}
+                {[distance !== null ? formatDistance(distance) : null, shown.activity, OPEN_STATUS_TEXT[openStatus(shown.hours, now(), shown.schedule)]].filter(Boolean).join(" · ")}
               </Text>
               {shown.training ? <TrainingBadge label={publicBadgeText(shown.training)} /> : null}
               {shown.address ? <Text style={muted}>{shown.address}</Text> : null}

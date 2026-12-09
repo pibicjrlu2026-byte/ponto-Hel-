@@ -1,11 +1,12 @@
 import { apiRequest } from "@/shared/api/client";
 import { currentTerritory } from "@/shared/config/territory";
 import type { TrainingBadge } from "@/features/training/domain/types";
+import { parseSchedule } from "@/shared/schedule/weeklySchedule";
 import type { PointsQuery, SafePointsSource } from "../domain/ports";
 import { PROXIMITY, roundForPrivacy, searchRadii, widenUntilEnough } from "../domain/proximity";
 import type { SafePoint } from "../domain/types";
 
-type ApiPoint = { id: string; name: string; activity: string | null; address: string | null; hours: string | null; phone?: string | null; lat: number; lng: number; training?: TrainingBadge | null };
+type ApiPoint = { id: string; name: string; activity: string | null; address: string | null; hours: string | null; schedule?: unknown; phone?: string | null; lat: number; lng: number; training?: TrainingBadge | null };
 
 /**
  * Caminho da consulta. Com a posição: arredondada (cerca de 100 m) e com raio,
@@ -28,6 +29,7 @@ const toSafePoint = (p: ApiPoint): SafePoint => ({
   activity: p.activity,
   address: p.address,
   hours: p.hours,
+  schedule: parseSchedule(p.schedule),
   phone: p.phone ?? null,
   latitude: p.lat,
   longitude: p.lng,

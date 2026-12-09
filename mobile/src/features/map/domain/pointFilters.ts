@@ -151,12 +151,9 @@ export function activityOptions(points: readonly SafePoint[]): ActivityOption[] 
 export type PointFilter = { activity: string | null; openNow: boolean };
 export const NO_FILTER: PointFilter = { activity: null, openNow: false };
 
-/** O ponto pode trazer o horário estruturado (schedule) quando a lista passar a carregá-lo. */
-const structuredSchedule = (p: SafePoint): unknown => ("schedule" in p ? p.schedule : undefined);
-
 export function filterPoints(points: readonly SafePoint[], filter: PointFilter, at: Date): SafePoint[] {
   return points.filter(
-    (p) => (filter.activity === null || activityKey(p.activity) === filter.activity) && (!filter.openNow || openStatus(p.hours, at, structuredSchedule(p)) === "aberto"),
+    (p) => (filter.activity === null || activityKey(p.activity) === filter.activity) && (!filter.openNow || openStatus(p.hours, at, p.schedule) === "aberto"),
   );
 }
 
