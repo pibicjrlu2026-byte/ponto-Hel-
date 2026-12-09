@@ -20,10 +20,10 @@ describe("mapa escuro a partir do estilo claro (mesmo algoritmo do mapa web)", (
   });
 
   it("terreno escuro, rua mais clara que o terreno, texto claro e contorno escuro", () => {
-    expect(L(darkColor("#f8f4f0", "area"))).toBeLessThan(0.3);
+    expect(L(darkColor("#f8f4f0", "area"))).toBeLessThan(0.38);
     expect(L(darkColor("#ffffff", "linha"))).toBeGreaterThan(L(darkColor("#f8f4f0", "area")) + 0.15);
     expect(L(darkColor("#333333", "texto"))).toBeGreaterThan(0.8);
-    expect(L(darkColor("#ffffff", "contorno"))).toBeLessThan(0.25);
+    expect(L(darkColor("#ffffff", "contorno"))).toBeLessThan(0.35);
   });
 
   it("recolore expressões e stops e troca o fundo", () => {
@@ -37,7 +37,7 @@ describe("mapa escuro a partir do estilo claro (mesmo algoritmo do mapa web)", (
     });
     const layers = style.layers as { paint?: Record<string, any> }[];
     expect(layers[0]!.paint!["background-color"]).toBe(DARK_BACKGROUND);
-    expect(L(layers[1]!.paint!["line-color"][4])).toBeGreaterThan(0.45);
+    expect(L(layers[1]!.paint!["line-color"][4])).toBeGreaterThan(0.55);
     expect(layers[1]!.paint!["line-width"]).toBe(2);
     expect(L(layers[2]!.paint!["text-color"].stops[0][1])).toBeGreaterThan(0.8);
     expect(layers[3]!.paint).toBeUndefined();

@@ -10,7 +10,7 @@
  */
 
 /** Fundo do mapa: mesmo tom da superfície do app no modo escuro. */
-export const DARK_BACKGROUND = "#27222a";
+export const DARK_BACKGROUND = "#383135";
 
 const HUE_NEUTRO = 340; // ameixa, o tom do projeto
 const CROMA_NEUTRO = 0.012;
@@ -89,13 +89,13 @@ export type Papel = "area" | "linha" | "texto" | "contorno";
 export function darkLightness(papel: Papel, L: number): number {
   switch (papel) {
     case "area":
-      return 0.2 + (1 - L) * 0.45; // terreno claro (≈0,95) vira ≈0,22; água e parques um pouco acima
+      return 0.31 + (1 - L) * 0.4; // terreno claro (≈0,95) vira ≈0,33; água e parques um pouco acima
     case "linha":
-      return 0.3 + L * 0.22; // rua branca ≈0,52, contorno de rua mais escuro
+      return 0.44 + L * 0.22; // rua branca ≈0,66, contorno de rua mais escuro
     case "texto":
       return Math.max(0.84, 0.95 - L * 0.15);
     case "contorno":
-      return 0.2;
+      return 0.3;
   }
 }
 

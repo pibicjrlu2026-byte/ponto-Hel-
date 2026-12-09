@@ -3,7 +3,7 @@ import type { MapStyleElement } from "react-native-maps";
 /** Estilo escuro do Google Maps para o modo escuro do celular (issue #1). */
 export const DARK_GOOGLE_STYLE: MapStyleElement[] = [
   // Mesmos tons do app e do mapa web no escuro: neutros com leve tom de ameixa, sem preto puro.
-  { elementType: "geometry", stylers: [{ color: "#27222a" }] },
+  { elementType: "geometry", stylers: [{ color: "#383135" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#d9cfd6" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#1d191e" }] },
   { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#5a505d" }] },
