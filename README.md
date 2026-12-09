@@ -169,18 +169,18 @@ Validar um MVP que identifique, credencie e conecte comércios locais numa rede 
 
 ## Equipe
 
-| Estudante | Área de atuação |
-|---|---|
-| Alex Yara A. S. | Não definido |
-| Paulo Ricardo A. S. | Não definido |
-| Erick Emanoel O. | Não definido |
-| Gustavo Henrique C. S. | Não definido |
-| Jonathan A. S. | Não definido |
-| Klarissy Bianca L. S. | Não definido |
-| Maria Yara S. A. | Não definido |
-| Mike | Não definido |
-| Samara Dany A. S. | Não definido |
-| Yasmin Esther F. L. | Não definido |
+| Estudante | Área de Atuação |
+| :--- | :--- |
+| **Erick Emanoel O.** | Desenvolvimento |
+| **Mike Ramalho Martins** | Desenvolvimento |
+| **Alex Yara A. S.** | Pesquisa |
+| **Gustavo Henrique C. S.** | Pesquisa |
+| **Klarissy Bianca L. S.** | Pesquisa |
+| **Paulo Ricardo A. S.** | Pesquisa |
+| **Samara Dany A. S.** | Pesquisa |
+| **Yasmin Esther F. L.** | Pesquisa |
+| **Maria Yara S. A.** | Marketing |
+| **Jonathan A. S.** | Multimídia |
 
 ## Privacidade e segurança
 
