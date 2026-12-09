@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { openInMapsApp } from "@/shared/maps/externalMaps";
+import { openInMapsAppAfterWarning } from "@/shared/maps/externalMaps";
 import type { AlertsRepository } from "../data/alertsRepository";
-import { alertLocation, alertTitle } from "../domain/incomingAlert";
+import { alertLocation } from "../domain/incomingAlert";
 import type { IncomingAlert, OutcomeType } from "../domain/types";
 
 /** Ações de quem recebeu um alerta: ver no mapa, assumir e encerrar o atendimento. */
@@ -25,7 +25,7 @@ export function useAlertCase(alert: IncomingAlert, repo: AlertsRepository) {
   }
 
   async function showOnMap() {
-    if (location && !(await openInMapsApp(location, alertTitle(alert)))) setError("Nenhum app de mapas abriu neste celular.");
+    if (location && (await openInMapsAppAfterWarning(location)) === "failed") setError("Nenhum app de mapas abriu neste celular.");
   }
 
   return {

@@ -1,4 +1,5 @@
 import { StyleSheet, Text } from "react-native";
+import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
@@ -35,6 +36,7 @@ export function IncomingAlertCard({ alert, repo }: { alert: IncomingAlert; repo:
       </Text>
       {atMyPoint ? <ApproachStatus alert={alert} repo={repo} /> : null}
       {atMyPoint && alert.toUid ? <SafetyCodeCard pointId={alert.toUid} audience="ponto" /> : null}
+      {atMyPoint ? <HowToHelpLink /> : null}
       {c.location ? <ActionButton label="Ver onde ela está" variant="primary" onPress={() => void c.showOnMap()} /> : null}
       {alert.status === "open" && <ActionButton label="Estou atendendo" busy={c.busy} busyLabel="Salvando…" onPress={() => void c.acknowledge()} />}
       {alert.status === "closed" ? (

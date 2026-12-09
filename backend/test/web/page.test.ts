@@ -110,6 +110,30 @@ describe("página pública (public/)", () => {
     });
   }
 
+  it("não deixa rastro no aparelho: títulos neutros, nada guardado no navegador e dica de aba anônima (issue #148)", () => {
+    for (const page of ["index.html", "privacidade.html", "termos.html", "acessibilidade.html", "404.html", "como-atender.html"]) {
+      const title = /<title>([^<]*)<\/title>/.exec(read(page).toString("utf8"))?.[1] ?? "";
+      assert.ok(title.length > 0, page);
+      assert.doesNotMatch(title, /Ponto Hel|mulher|violência/i, `${page}: título vai para o histórico`);
+    }
+    assert.doesNotMatch(app, /localStorage\.setItem|sessionStorage|indexedDB/);
+    assert.match(app, /localStorage\.removeItem/);
+    assert.match(html, /aba anônima/);
+  });
+
+  it("cartão de bolso \"Como atender\" para imprimir, sem script e fora da busca (issue #109)", () => {
+    const doc = read("como-atender.html").toString("utf8");
+    assert.match(doc, /<html lang="pt-BR">/);
+    assert.match(doc, /noindex/);
+    assert.doesNotMatch(doc, /<script|<style\b|\sstyle=|\son[a-z]+=/i);
+    assert.equal(doc.match(/<ol class="passos">[\s\S]*?<\/ol>/)?.[0].match(/<li>/g)?.length, 6);
+    assert.match(doc, /tel:190/);
+    assert.match(doc, /tel:180/);
+    assert.match(doc, /código de segurança/);
+    assert.match(doc, /revisão pelas especialistas/);
+    assert.match(read("styles.css").toString("utf8"), /@media print/);
+  });
+
   it("o site não usa cookies nem scripts de rastreamento", () => {
     assert.doesNotMatch(app, /document\.cookie|gtag|googletagmanager|analytics|fbq\(/);
   });

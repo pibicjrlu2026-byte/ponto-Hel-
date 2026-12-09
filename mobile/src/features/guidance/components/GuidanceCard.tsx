@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type AccessibilityProps } from "react-native";
 import { formatDistance } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
-import { openInMapsApp } from "@/shared/maps/externalMaps";
+import { openInMapsAppAfterWarning } from "@/shared/maps/externalMaps";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { formatDuration, isOffRoute, remainingSeconds } from "../domain/route";
@@ -33,8 +33,8 @@ function OpenElsewhere({ guidance }: { guidance: Active }) {
   const t = useTextStyles();
   const [error, setError] = useState<string | null>(null);
   const open = useGuardedAction(async () => {
-    const ok = await openInMapsApp(guidance.to, guidance.to.name);
-    setError(ok ? null : "Nenhum app de mapas abriu neste celular. Siga a rota por aqui.");
+    const result = await openInMapsAppAfterWarning(guidance.to);
+    setError(result === "failed" ? "Nenhum app de mapas abriu neste celular. Siga a rota por aqui." : null);
   });
   return (
     <>

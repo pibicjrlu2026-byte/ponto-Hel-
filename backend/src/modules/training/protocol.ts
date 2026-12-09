@@ -67,3 +67,7 @@ export function parseProtocolDraft(raw: unknown): ProtocolDraft | null {
   if (modules.some((m) => m === null) || !hasUniqueIds(modules as TrainingModule[])) return null;
   return { graceDays: graceDays as number, reviewNote: (d.reviewNote as string | undefined) ?? null, modules: modules as TrainingModule[] };
 }
+
+/** Só publica de novo se o conteúdo (com gabarito) mudou: rodar o script duas vezes não cria versão nem prazo. */
+export const needsPublish = (current: Pick<Protocol, "contentHash"> | null, draft: ProtocolDraft) =>
+  current?.contentHash !== contentHash(draft.modules);

@@ -437,3 +437,30 @@ a {
   line-height: 1;
   color: var(--primaria);
 }
+
+/* Cartão de bolso "Como atender" (public/como-atender.html, issue #109). */
+.cartao-bolso .passos li {
+  margin-bottom: 0.75rem;
+}
+
+.cartao-bolso .ligar {
+  font-size: 1.125rem;
+}
+
+@media print {
+  .nao-imprimir {
+    display: none;
+  }
+
+  .cartao-bolso {
+    max-width: none;
+    padding: 0;
+    color: #000;
+    background: #fff;
+    font-size: 11pt;
+  }
+
+  .cartao-bolso a {
+    color: #000;
+  }
+}
