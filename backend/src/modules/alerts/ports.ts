@@ -1,5 +1,6 @@
 import type { Fix } from "../locations/fix.js";
 import type { NewAlert } from "./alert.js";
+import type { SentAlertRecord } from "./history.js";
 
 export interface AlertRepository {
   /** Cria se não existir; devolve false se o ID já existia (pedido repetido). */
@@ -18,6 +19,12 @@ export interface SenderAlerts {
   openAlertIdsFrom(uid: string, sinceMs: number): Promise<string[]>;
   /** Encerra pela remetente: tira a posição do alerta e apaga o trajeto. */
   closeBySender(alertId: string): Promise<void>;
+}
+
+/** Histórico de quem pediu ajuda (issue #185), com a avaliação do atendimento. */
+export interface SentAlertHistory {
+  /** Alertas enviados pela pessoa e ainda não anonimizados. */
+  sentAlerts(uid: string): Promise<SentAlertRecord[]>;
 }
 
 export type DeliveryRecord = { alertId: string; toUid: string; sent: number; failed: number; invalidated: number };

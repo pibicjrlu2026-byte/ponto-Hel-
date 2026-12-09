@@ -1,4 +1,5 @@
-import type { Firestore, QuerySnapshot } from "firebase-admin/firestore";
+import { FieldValue, type Firestore, type QuerySnapshot } from "firebase-admin/firestore";
+import { RATING_DOC } from "../../alerts/infra/firestoreAlertRepository.js";
 import { sentAlertDocs } from "../../alerts/infra/sentAlerts.js";
 import { FirestoreRetentionStore, toAlertRecord } from "../../retention/infra/firestoreRetentionStore.js";
 import type { AlertRecord, AnonymizedAlert } from "../../retention/retention.js";
@@ -18,7 +19,13 @@ export class FirestorePersonalDataStore implements PersonalDataStore {
     return (await sentAlertDocs(this.db, uid)).filter((d) => d.get("anonymized") !== true).map((d) => toAlertRecord(d));
   }
 
+  /**
+   * Antes do resumo, sai o comentário da avaliação do atendimento (issue #185):
+   * é texto livre dela. A nota fica, sem nada que a identifique.
+   */
   async anonymizeAlert(alertId: string, summary: AnonymizedAlert): Promise<void> {
+    const rating = this.db.doc(`alerts/${alertId}/${RATING_DOC}`);
+    if ((await rating.get()).get("comment") !== undefined) await rating.update({ comment: FieldValue.delete() });
     await this.retention.replaceWithSummary(alertId, summary);
   }
 

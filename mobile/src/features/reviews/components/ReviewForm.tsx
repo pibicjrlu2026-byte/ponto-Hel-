@@ -1,40 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field } from "@/shared/ui/Screen";
-import { MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { COMMENT_MAX_LENGTH, RATINGS, type Rating } from "../domain/review";
+import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { COMMENT_MAX_LENGTH } from "../domain/review";
 import { usePointReview } from "../hooks/usePointReview";
-
-const RATING_WORDS: Record<Rating, string> = { 1: "Ruim", 2: "Regular", 3: "Bom", 4: "Muito bom", 5: "Excelente" };
-
-/** Estrelas grandes de 1 a 5 (cada uma é uma opção de rádio). */
-function Stars({ value, onChange }: { value: Rating | null; onChange: (r: Rating) => void }) {
-  const p = usePalette();
-  return (
-    <View style={styles.starsBlock}>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Nota de 1 a 5" style={styles.stars}>
-        {RATINGS.map((r) => {
-          const on = value !== null && r <= value;
-          return (
-            <Pressable
-              key={r}
-              testID={`review-star-${r}`}
-              accessibilityRole="radio"
-              accessibilityLabel={`${r} de 5, ${RATING_WORDS[r]}`}
-              accessibilityState={{ checked: value === r }}
-              hitSlop={4}
-              onPress={() => onChange(r)}
-              style={({ pressed }) => [styles.star, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Text style={[styles.starText, { color: on ? p.primary : p.border }]}>★</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Text style={[styles.word, { color: value ? p.primary : p.muted }]}>{value ? RATING_WORDS[value] : "Toque nas estrelas"}</Text>
-    </View>
-  );
-}
+import { RatingStars } from "./RatingStars";
 
 function Thanks({ onFinish }: { onFinish: () => void }) {
   const p = usePalette();
@@ -59,7 +29,7 @@ export function ReviewForm({ pointId, onFinish }: { pointId: string | undefined;
 
   return (
     <>
-      <Stars value={r.rating} onChange={r.setRating} />
+      <RatingStars value={r.rating} onChange={r.setRating} />
       <Field label="Comentário (opcional)" value={r.comment} onChangeText={r.setComment} multiline maxLength={COMMENT_MAX_LENGTH} testID="review-comment" />
       <Body muted>Só a equipe vê.</Body>
       <ErrorText>{r.error}</ErrorText>
@@ -77,11 +47,6 @@ export function ReviewForm({ pointId, onFinish }: { pointId: string | undefined;
 }
 
 const styles = StyleSheet.create({
-  starsBlock: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.sm },
-  stars: { flexDirection: "row", gap: spacing.xs },
-  star: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
-  starText: { fontSize: 44, lineHeight: 52 },
-  word: { fontSize: 17, fontWeight: "700" },
   thanks: { alignItems: "center", gap: spacing.sm, borderWidth: 1, borderRadius: radius.xl, padding: spacing.lg },
   check: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   checkText: { fontSize: 34, fontWeight: "800" },

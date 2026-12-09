@@ -42,6 +42,20 @@ const remove = () =>
   new DeleteAccount(store(), clear(), async (uid) => void leftTeam.push(uid), { deleteUser: async (uid) => void deletedLogins.push(uid) });
 
 describe("Limpar meu histórico (issue #147)", () => {
+  it("tira o comentário da avaliação do atendimento e mantém a nota (issue #185)", async () => {
+    fake.store.set("alerts/k1_loja/ratings/sender", { rating: 4, comment: "Fui acolhida pela Joana.", createdAt: ts(NOW) });
+    fake.store.set("alerts/k9_loja/ratings/sender", { rating: 2, comment: "De outra pessoa.", createdAt: ts(NOW) });
+    await clear().execute("ana");
+    const mine = fake.store.get("alerts/k1_loja/ratings/sender")!;
+    assert.equal(mine.rating, 4);
+    assert.equal("comment" in mine, false);
+    assert.equal(fake.store.get("alerts/k9_loja/ratings/sender")?.comment, "De outra pessoa.");
+    fake.store.set("alerts/k2_loja", { toType: "company", toUid: "loja", status: "closed", createdAt: ts(NOW - 60_000) });
+    fake.store.set("alertSenders/k2_loja", { fromUid: "ana", toType: "company", createdAt: ts(NOW - 60_000) });
+    fake.store.set("alerts/k2_loja/ratings/sender", { rating: 5, comment: "Obrigada.", createdAt: ts(NOW) });
+    await remove().execute("ana");
+    assert.deepEqual(Object.keys(fake.store.get("alerts/k2_loja/ratings/sender")!).sort(), ["createdAt", "rating"], "excluir a conta também tira");
+  });
   it("anonimiza na hora os alertas que ela enviou, novos e antigos, e apaga a última localização", async () => {
     assert.deepEqual(await clear().execute("ana"), { alertsAnonymized: 2 });
     for (const id of ["k1_loja", "k0_bia"]) {

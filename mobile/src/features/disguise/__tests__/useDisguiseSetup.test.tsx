@@ -1,6 +1,8 @@
 import { act } from "react";
 import { createRoot } from "test-renderer";
-import { SameCodeError, type DisguiseCodeStore } from "../data/codeVault";
+import { SameCodeError, type DisguiseCodeStore } from "../domain/codeStore";
+import { createLockService } from "../domain/lockService";
+import { createSensitiveAccess } from "../domain/sensitiveAccess";
 import { sameCodeFailed, type SetupPurpose } from "../domain/setupMachine";
 import { useDisguiseSetup } from "../hooks/useDisguiseSetup";
 
@@ -21,11 +23,12 @@ const store = (): DisguiseCodeStore => ({
 const mounted: { unmount(): void }[] = [];
 afterEach(() => act(() => mounted.splice(0).forEach((r) => r.unmount())));
 
-async function mount(purpose: SetupPurpose, s: DisguiseCodeStore) {
+async function mount(purpose: SetupPurpose, s: DisguiseCodeStore, access = createSensitiveAccess()) {
   const onDone = jest.fn();
+  const lock = createLockService(s, access);
   const api: { current: Api | null } = { current: null };
   function Harness() {
-    api.current = useDisguiseSetup(true, onDone, purpose, s);
+    api.current = useDisguiseSetup(true, onDone, purpose, lock);
     return null;
   }
   const root = createRoot();
@@ -45,6 +48,16 @@ describe("código de coação (issue #141)", () => {
     expect(s.saveDuress).toHaveBeenCalledWith("7395");
     expect(s.save).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("criar o código principal salva sem destrancar (issue #180)", async () => {
+    const s = store();
+    const access = createSensitiveAccess();
+    const { onDone, type } = await mount("main", s, access);
+    await type("4821=2580=2580=");
+    expect(s.save).toHaveBeenCalledWith("2580");
+    expect(onDone).toHaveBeenCalled();
+    expect(access.needsCode()).toBe(true);
   });
 
   it("mensagens claras quando os dois códigos são iguais", () => {

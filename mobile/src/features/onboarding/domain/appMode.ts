@@ -47,3 +47,9 @@ export const isDisguised = (mode: AppMode | null): boolean => mode === "user";
 
 /** Só o celular do estabelecimento pode refazer o tour: o da usuária perderia o disfarce. */
 export const canResetMode = (mode: AppMode | null): boolean => mode === "company";
+
+/**
+ * Código principal criado ou trocado (issue #180): o app não abre sozinho.
+ * A usuária volta à calculadora e entra digitando o código (a 3ª vez).
+ */
+export const gateAfterNewCode = (mode: AppMode | null): Gate => (mode === "company" ? "open" : "locked");

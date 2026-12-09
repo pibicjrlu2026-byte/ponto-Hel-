@@ -242,6 +242,12 @@ service cloud.firestore {
     function sentBy(alert, alertId) {
       return signedIn() && (alert.get('fromUid', null) == request.auth.uid || senderUid(alertId) == request.auth.uid);
     }
+    // Atendimento do ponto que ela pode avaliar (issue #185): encerrado ou sem
+    // desfecho há 24 h (igual a ALERT_EXPIRES_MS da API).
+    function rateable(alert, alertId) {
+      return sentBy(alert, alertId) && alert.toType == 'company'
+        && (alert.status == 'closed' || alert.createdAt < request.time - duration.value(24, 'h'));
+    }
     // O ponto e a equipe só veem o trajeto enquanto o alerta está aberto (issue #146).
     function canSeeTrack(alertId) {
       let alert = get(/databases/$(database)/documents/alerts/$(alertId)).data;
@@ -306,6 +312,24 @@ service cloud.firestore {
       match /locations/{locationId} {
         allow read: if canSeeTrack(alertId);
         allow write: if false;
+      }
+
+      // Avaliação do atendimento pela mulher que pediu ajuda (issue #185). Um
+      // documento só por alerta, com ID fixo "sender": nem o ID nem os campos
+      // levam o uid dela, e o ponto não lê (não liga a avaliação a ninguém).
+      // Só depois de encerrado (pelo ponto, por ela ou 24 h sem desfecho) e só uma vez.
+      match /ratings/{ratingId} {
+        allow get: if ratingId == 'sender'
+          && (sentBy(get(/databases/$(database)/documents/alerts/$(alertId)).data, alertId) || isAdmin());
+        allow list: if isAdmin();
+        allow create: if ratingId == 'sender' && verified()
+          && rateable(get(/databases/$(database)/documents/alerts/$(alertId)).data, alertId)
+          && request.resource.data.keys().hasOnly(['rating', 'comment', 'createdAt'])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && optText(request.resource.data, 'comment', 500)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
       }
     }
 

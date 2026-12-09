@@ -10,6 +10,7 @@ const MINUTE_MS = 60_000;
 export const RATE_LIMITS = {
   alerts: { limit: 10, windowMs: MINUTE_MS },
   locations: { limit: 30, windowMs: MINUTE_MS },
+  alertHistory: { limit: 20, windowMs: MINUTE_MS },
   route: { limit: 20, windowMs: MINUTE_MS },
   devices: { limit: 10, windowMs: MINUTE_MS },
   me: { limit: 30, windowMs: MINUTE_MS },

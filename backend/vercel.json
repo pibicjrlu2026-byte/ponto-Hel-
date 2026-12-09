@@ -12,7 +12,8 @@
     { "source": "/api/admin/export/link", "destination": "/api/admin/training/publish?action=export-link" },
     { "source": "/api/admin/export", "destination": "/api/admin/training/publish?action=export" },
     { "source": "/api/admin/metrics", "destination": "/api/admin/training/publish?action=metrics" },
-    { "source": "/api/usage", "destination": "/api/health?action=usage" }
+    { "source": "/api/usage", "destination": "/api/health?action=usage" },
+    { "source": "/api/alerts/history", "destination": "/api/alerts?action=history" }
   ],
   "headers": [
     {

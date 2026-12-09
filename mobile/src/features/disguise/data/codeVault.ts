@@ -1,28 +1,7 @@
+import { SameCodeError, type CodeCheck, type DisguiseCodeStore } from "../domain/codeStore";
 import { countsAsAttempt, derivePinHash, failuresAfter, lockoutMs, PIN_ITERATIONS, remainingWait, safeEqual, type Digest } from "../domain/pin";
 
-export type CodeCheck = { ok: true } | { ok: false; waitMs: number };
-
-export interface DisguiseCodeStore {
-  isConfigured(): Promise<boolean>;
-  /** Salva o código principal. Recusa (SameCodeError) se for igual ao de coação. */
-  save(code: string): Promise<void>;
-  /** Confere o código e aplica a espera depois de erros seguidos. */
-  check(code: string): Promise<CodeCheck>;
-  hasDuress(): Promise<boolean>;
-  /** Salva o código de coação (issue #141). Recusa (SameCodeError) se for igual ao principal. */
-  saveDuress(code: string): Promise<void>;
-  clearDuress(): Promise<void>;
-  /** Esqueceu o código: apaga tudo para criar outro depois de entrar na conta (issue #144). */
-  reset(): Promise<void>;
-}
-
-/** O código novo é igual ao outro (principal × coação). */
-export class SameCodeError extends Error {
-  constructor() {
-    super("same_code");
-    this.name = "SameCodeError";
-  }
-}
+export { SameCodeError, type CodeCheck, type DisguiseCodeStore } from "../domain/codeStore";
 
 /** Armazenamento chave-valor (no app, o SecureStore). */
 export interface KeyValue {

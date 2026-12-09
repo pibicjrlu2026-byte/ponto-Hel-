@@ -1,31 +1,25 @@
 import { act } from "react";
 import { createRoot } from "test-renderer";
-import type { DisguiseCodeStore } from "../data/codeVault";
+import type { DisguiseCodeStore } from "../domain/codeStore";
+import { createLockService } from "../domain/lockService";
+import { createSensitiveAccess } from "../domain/sensitiveAccess";
 import { useCalculatorUnlock } from "../hooks/useCalculatorUnlock";
+import { fakeCodeStore } from "./fixtures";
+
+jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 
 type Api = ReturnType<typeof useCalculatorUnlock>;
-
-function fakeStore(code: string): DisguiseCodeStore {
-  return {
-    isConfigured: async () => true,
-    save: async () => undefined,
-    check: jest.fn(async (typed: string) => (typed === code ? { ok: true as const } : { ok: false as const, waitMs: 0 })),
-    hasDuress: async () => false,
-    saveDuress: async () => undefined,
-    clearDuress: async () => undefined,
-    reset: async () => undefined,
-  };
-}
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => act(() => mounted.splice(0).forEach((r) => r.unmount())));
 
-async function mount(store: DisguiseCodeStore) {
+async function mount(store: DisguiseCodeStore, access = createSensitiveAccess()) {
   const onUnlock = jest.fn();
   const dial = jest.fn();
+  const lock = createLockService(store, access);
   const api: { current: Api | null } = { current: null };
   function Harness() {
-    api.current = useCalculatorUnlock(onUnlock, { store, dial });
+    api.current = useCalculatorUnlock(onUnlock, { lock, dial });
     return null;
   }
   const root = createRoot();
@@ -38,22 +32,26 @@ async function mount(store: DisguiseCodeStore) {
 }
 
 describe("calculadora travada", () => {
-  it('abre o app com o código e "="', async () => {
-    const { onUnlock, type, api } = await mount(fakeStore("4821"));
+  it('abre o app com o código e "=" e já vale para contatos e alertas (issue #180)', async () => {
+    const access = createSensitiveAccess();
+    const { onUnlock, type, api } = await mount(fakeCodeStore({ code: "4821" }), access);
     await type("4821=");
     expect(onUnlock).toHaveBeenCalledTimes(1);
     expect(api.current!.display).toBe("0");
+    expect(access.needsCode()).toBe(false);
   });
 
   it("conta errada só mostra o resultado", async () => {
-    const { onUnlock, type, api } = await mount(fakeStore("4821"));
+    const access = createSensitiveAccess();
+    const { onUnlock, type, api } = await mount(fakeCodeStore({ code: "4821" }), access);
     await type("12+34=");
     expect(onUnlock).not.toHaveBeenCalled();
     expect(api.current!.display).toBe("46");
+    expect(access.needsCode()).toBe(true);
   });
 
   it('190 ou 180 e "=" abre o discador sem conferir código nem mudar o visor (issue #145)', async () => {
-    const store = fakeStore("4821");
+    const store = fakeCodeStore({ code: "4821" });
     const { dial, type, api, onUnlock } = await mount(store);
     await type("190=");
     expect(dial).toHaveBeenLastCalledWith("190");

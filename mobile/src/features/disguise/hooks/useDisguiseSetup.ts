@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { secureDisguiseCodeStore, safeCheck, SameCodeError, type DisguiseCodeStore } from "../data/disguiseCodeStore";
+import { SameCodeError } from "../domain/codeStore";
+import type { LockService } from "../domain/lockService";
 import { currentChecked, sameCodeFailed, saveFailed, setupKey, startSetup, type SetupPurpose, type SetupState } from "../domain/setupMachine";
+import { useLockService } from "./LockServiceContext";
 
-/** Liga a máquina de estados do código ao armazenamento seguro. Salva assim que a repetição confere. */
-export function useDisguiseSetup(changing: boolean, onDone: () => void, purpose: SetupPurpose = "main", store: DisguiseCodeStore = secureDisguiseCodeStore) {
+/**
+ * Liga a máquina de estados do código ao LockService. Salva assim que a
+ * repetição confere; salvar não destranca (issue #180): quem chama decide
+ * levar à calculadora para ela entrar com o código.
+ */
+export function useDisguiseSetup(changing: boolean, onDone: () => void, purpose: SetupPurpose = "main", lock?: LockService) {
+  const fromContext = useLockService();
+  const service = lock ?? fromContext;
   const [state, setState] = useState<SetupState>(() => startSetup(changing));
   const [checking, setChecking] = useState(false);
 
@@ -13,7 +21,7 @@ export function useDisguiseSetup(changing: boolean, onDone: () => void, purpose:
     if (!effect) return;
     if (effect.type === "save") {
       try {
-        await (purpose === "duress" ? store.saveDuress(effect.code) : store.save(effect.code));
+        await service.save(effect.code, purpose);
         onDone();
       } catch (e) {
         setState(e instanceof SameCodeError ? sameCodeFailed(purpose) : saveFailed());
@@ -21,7 +29,7 @@ export function useDisguiseSetup(changing: boolean, onDone: () => void, purpose:
       return;
     }
     setChecking(true);
-    const r = await safeCheck(store, effect.code);
+    const r = await service.checkCurrent(effect.code);
     setChecking(false);
     setState((s) => currentChecked(s, r.ok, r.ok ? 0 : r.waitMs));
   }
