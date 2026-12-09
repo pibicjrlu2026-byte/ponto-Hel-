@@ -77,7 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.CAMERA",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
-      // Vêm com o expo-screen-capture, mas só usamos o bloqueio de print (issue #140), não a detecção.
+      // Sem acesso a fotos nem detecção de print (o bloqueio de gravação de tela foi descartado, issue #140).
       "android.permission.READ_MEDIA_IMAGES",
       "android.permission.DETECT_SCREEN_CAPTURE",
       "android.permission.SYSTEM_ALERT_WINDOW",
