@@ -74,7 +74,7 @@ function MapScreen() {
         onHeightChange={setSheetHeight}
         footer={
           <>
-            <HelpButton point={helpPoint ? { id: helpPoint.id, name: helpPoint.name, distance: helpDistance } : null} toDestination={destination !== null} coords={location.coords} />
+            <HelpButton point={helpPoint ? { id: helpPoint.id, name: helpPoint.name, distance: helpDistance } : null} role={destination ? "destination" : chosen ? "chosen" : "nearest"} coords={location.coords} />
             <EmergencyButton />
           </>
         }

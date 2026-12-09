@@ -29,7 +29,7 @@ describe("HelpButton (issue #157)", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     (requestHelp as jest.Mock).mockRejectedValueOnce(new Error("sem internet"));
     const root = createRoot();
-    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} toDestination={false} coords={null} />));
+    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} />));
     press(root);
     await flush();
     await flush();
@@ -43,7 +43,7 @@ describe("HelpButton (issue #157)", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     (requestHelp as jest.Mock).mockResolvedValueOnce({ sent: 1, failed: 0, pointId: "p1" });
     const root = createRoot();
-    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} toDestination={false} coords={null} />));
+    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} />));
     press(root);
     await flush();
     await flush();

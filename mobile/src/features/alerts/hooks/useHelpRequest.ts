@@ -10,6 +10,7 @@ import { confirmDialog } from "@/shared/ui/confirm";
 import { activeHelpFrom, activeHelpStore } from "../domain/activeHelp";
 import {
   helpConfirmMessage,
+  type PointRole,
   HELP_FAILED,
   HELP_FAILED_ANNOUNCEMENT,
   helpResultAnnouncement,
@@ -38,14 +39,14 @@ export type HelpPoint = { id: string; name: string; distance?: number | null };
  * leitor de tela). No modo GPS o ponto é o destino escolhido (issue #107).
  * "Enviando…" só aparece depois da confirmação, e erro nunca fica em silêncio (issue #157).
  */
-export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, coords: Coordinates | null) {
+export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords: Coordinates | null) {
   const { user, profile, profileLoading, ensureProfile } = useAuth();
   const [sending, setSending] = useState(false);
 
   const deliver = async (uid: string, name: string) => {
     setSending(true);
     try {
-      const result = await requestHelp({ uid, name, coords, pointId: point?.id ?? null, toDestination });
+      const result = await requestHelp({ uid, name, coords, pointId: point?.id ?? null, role });
       const active = activeHelpFrom(result, point, Date.now());
       if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
@@ -66,7 +67,7 @@ export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, 
     if (!point && contacts.length === 0) return show(NO_ONE_TO_NOTIFY);
     const ok = await confirmDialog({
       title: "Enviar alerta?",
-      message: helpConfirmMessage(point, contacts.length, toDestination),
+      message: helpConfirmMessage(point, contacts.length, role),
       confirmLabel: "Enviar",
     });
     if (!ok) return;

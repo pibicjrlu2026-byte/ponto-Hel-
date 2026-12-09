@@ -1,14 +1,16 @@
 import type { Coordinates } from "@/shared/geo/geo";
 import type { ApiAlertRequest, ApiAlertResponse } from "../data/alertsApi";
 import type { DirectAlert } from "../data/alertsRepository";
+import type { PointRole } from "../domain/helpMessages";
 import { helpTargets } from "../domain/incomingAlert";
 import type { SendResult } from "../domain/types";
 
 /**
- * pointId: o ponto a avisar, visto no app. toDestination: é o destino do modo
- * GPS (issue #107); senão é o mais próximo e o servidor confere qual é.
+ * pointId: o ponto a avisar, visto no app. role: destino do modo GPS (issue #107)
+ * ou escolhido na lista vão ao servidor como destino; senão é o mais próximo e o
+ * servidor confere qual é.
  */
-export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; toDestination?: boolean };
+export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; role?: PointRole };
 /**
  * pointId: o ponto que recebeu o alerta, para mostrar o código de segurança dele (issue #106).
  * key: chave do pedido, para ela poder cancelar depois (issue #146).
@@ -42,7 +44,7 @@ export function createRequestHelp(deps: RequestHelpDeps) {
         fix: { lat: coords.latitude, lng: coords.longitude, accuracy: ASSUMED_ACCURACY_M, recordedAt: deps.now() },
         contacts: true,
         nearestPoint: true,
-        ...(req.toDestination && req.pointId ? { destinationPointId: req.pointId } : {}),
+        ...(req.role && req.role !== "nearest" && req.pointId ? { destinationPointId: req.pointId } : {}),
       });
       void deps.startTracking();
       return { sent: r.sent + r.repeated, failed: 0, via: "servidor", pointId: r.pointId ?? r.nearestPointId ?? null, key };
