@@ -9,7 +9,7 @@ import { TeamPanel } from "@/features/team/components/TeamPanel";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, Card, SectionTitle } from "@/shared/ui/Screen";
+import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import { decisionNote, STATUS_TEXT, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
@@ -78,13 +78,24 @@ function PointHome({ uid, point }: { uid: string; point: MyPoint }) {
  */
 export function PartnerHome() {
   const palette = usePalette();
-  const { uid, state } = useMyPoint();
+  const { uid, state, retry } = useMyPoint();
   const point = state.status === "ready" ? state.point : null;
   return (
     <SafeAreaView testID="partner-home" edges={["top", "bottom", "left", "right"]} style={[styles.safe, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Header title={point?.name || "Meu ponto"} />
-        {state.status === "loading" || !uid ? <Body muted>Carregando…</Body> : point ? <PointHome uid={uid} point={point} /> : <NoPoint />}
+        {state.status === "loading" || !uid ? (
+          <Body muted>Carregando…</Body>
+        ) : state.status === "error" ? (
+          <>
+            <ErrorText>{state.message}</ErrorText>
+            <ActionButton testID="home-retry" label="Tentar de novo" onPress={retry} />
+          </>
+        ) : point ? (
+          <PointHome uid={uid} point={point} />
+        ) : (
+          <NoPoint />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

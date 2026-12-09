@@ -63,7 +63,7 @@ export const DAY = 24 * 60 * 60_000;
 
 /** Ponto liberado com a formação v1 em dia, salvo indicação em contrário. */
 export const point = (id: string, lat: number, lng: number, over: Partial<ApprovedPoint> = {}): ApprovedPoint => ({
-  id, name: id, activity: null, address: null, hours: null, phone: null, lat, lng,
+  id, name: id, activity: null, address: null, hours: null, schedule: null, phone: null, lat, lng,
   training: { version: 1, completedAt: NOW - DAY, score: 90, dueAt: null },
   ...over,
 });

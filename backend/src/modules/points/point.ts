@@ -9,12 +9,16 @@ export const MAX_APPROVED_POINTS = 500;
 const POINT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const METERS_PER_KM = 1000;
 
+/** Horário estruturado do cadastro (issue #179): dias 0 = domingo … 6 = sábado, horas "HH:MM". */
+export type ScheduleGroup = { days: number[]; open: string; close: string };
+
 type PointDetails = {
   id: string;
   name: string;
   activity: string | null;
   address: string | null;
   hours: string | null;
+  schedule: ScheduleGroup[] | null;
   phone: string | null;
   lat: number;
   lng: number;
@@ -30,6 +34,23 @@ export const isValidPointId = (id: string) => POINT_ID_PATTERN.test(id);
 
 const optionalText = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
 
+const MAX_SCHEDULE_GROUPS = 7;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
+
+/** Repassa o horário estruturado só se estiver no formato das regras; senão null (o texto em hours segue valendo). */
+export function parseSchedule(value: unknown): ScheduleGroup[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_SCHEDULE_GROUPS) return null;
+  const groups: ScheduleGroup[] = [];
+  for (const item of value) {
+    const { days, open, close } = (item ?? {}) as Record<string, unknown>;
+    if (!Array.isArray(days) || !days.length || !days.every(isDay)) return null;
+    if (typeof open !== "string" || !TIME.test(open) || typeof close !== "string" || !(TIME.test(close) || close === "24:00")) return null;
+    groups.push({ days: days as number[], open, close });
+  }
+  return groups;
+}
+
 export function toApprovedPoint(id: string, fields: Record<string, unknown>): ApprovedPoint | null {
   const { status, name, lat, lng } = fields;
   if (status !== APPROVED_STATUS || typeof lat !== "number" || typeof lng !== "number" || typeof name !== "string") return null;
@@ -39,6 +60,7 @@ export function toApprovedPoint(id: string, fields: Record<string, unknown>): Ap
     activity: optionalText(fields.activity),
     address: optionalText(fields.address),
     hours: optionalText(fields.hours),
+    schedule: parseSchedule(fields.schedule),
     phone: optionalText(fields.phone),
     lat,
     lng,

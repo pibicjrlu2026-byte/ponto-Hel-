@@ -8,9 +8,17 @@ import { DAY, fixedClock, NOW, point, seededDb } from "../../support/fakes.js";
 describe("pontos públicos", () => {
   it("expõe os campos públicos de ponto aprovado, inclusive o telefone do ponto", () => {
     assert.deepEqual(toApprovedPoint("a", { name: "Padaria", status: "liberado", phone: "8299", lat: -9.5, lng: -35.7, hours: "7h" }), {
-      id: "a", name: "Padaria", activity: null, address: null, hours: "7h", phone: "8299", lat: -9.5, lng: -35.7, training: null,
+      id: "a", name: "Padaria", activity: null, address: null, hours: "7h", schedule: null, phone: "8299", lat: -9.5, lng: -35.7, training: null,
     });
     assert.equal(toApprovedPoint("b", { name: "X", status: "pending", lat: 0, lng: 0 }), null);
+  });
+  it("repassa o horário estruturado só no formato das regras (issue #179)", () => {
+    const schedule = [{ days: [1, 2, 3, 4, 5], open: "08:00", close: "18:00" }, { days: [6], open: "08:00", close: "24:00" }];
+    const base = { name: "Padaria", status: "liberado", lat: -9.5, lng: -35.7 };
+    assert.deepEqual(toApprovedPoint("a", { ...base, schedule })?.schedule, schedule);
+    assert.equal(toApprovedPoint("a", { ...base, schedule: [{ days: [7], open: "08:00", close: "18:00" }] })?.schedule, null);
+    assert.equal(toApprovedPoint("a", { ...base, schedule: [{ days: [1], open: "8h", close: "18:00" }] })?.schedule, null);
+    assert.equal(toApprovedPoint("a", { ...base, schedule: "seg a sex" })?.schedule, null);
   });
   it("ordena pela distância, aplica raio e limite", () => {
     const pts = visibleOnMap([point("longe", -9.7, -35.776), point("perto", -9.5561, -35.776), point("meio", -9.57, -35.776)], NOW);
