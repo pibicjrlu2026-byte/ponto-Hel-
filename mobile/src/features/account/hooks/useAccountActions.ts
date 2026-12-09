@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { pendingHelpStore } from "@/features/alerts/data/pendingHelpStore";
 import { activeHelpStore } from "@/features/alerts/domain/activeHelp";
 import { stopTracking } from "@/features/alerts/useCases/tracking";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
@@ -22,6 +23,8 @@ export function useAccountActions() {
   const stopSharing = async () => {
     await stopTracking();
     activeHelpStore.set(null);
+    // Alerta que ainda não saiu também some do aparelho (issue #75).
+    await pendingHelpStore.clear();
   };
 
   const logout = useGuardedAction(async () => {

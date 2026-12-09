@@ -1,5 +1,8 @@
 import type { QueuedVisit } from "../domain/visit";
+import { withTimeout } from "@/shared/async/withTimeout";
 import type { VisitQueue } from "../data/visitQueue";
+
+export { withTimeout };
 
 export type VisitSender = {
   create(visit: QueuedVisit): Promise<void>;
@@ -10,23 +13,6 @@ export type VisitSender = {
 export type SyncResult = { sent: number; pending: number };
 
 export const SEND_TIMEOUT_MS = 15_000;
-
-/** Sem internet, o Firestore segura a gravação sem responder; o tempo-limite devolve o controle. */
-export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timeout")), ms);
-    promise.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      (e: unknown) => {
-        clearTimeout(timer);
-        reject(e);
-      },
-    );
-  });
-}
 
 /**
  * Envia a fila em ordem. Cada visita tem ID próprio, então reenviar é seguro:

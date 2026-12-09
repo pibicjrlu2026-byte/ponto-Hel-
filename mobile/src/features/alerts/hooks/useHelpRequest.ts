@@ -4,6 +4,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { firestoreContactsRepository } from "@/features/contacts/data/contactsRepository";
 import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { announce } from "@/shared/a11y/announce";
+import { withTimeout } from "@/shared/async/withTimeout";
 import type { Coordinates } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { confirmDialog } from "@/shared/ui/confirm";
@@ -18,11 +19,14 @@ import {
   NO_ONE_TO_NOTIFY,
   type Notice,
 } from "../domain/helpMessages";
-import { requestHelp } from "../useCases/helpService";
+import { CONTACTS_TIMEOUT_MS, helpQueue } from "../useCases/helpService";
 
 const show = ({ title, message }: Notice) => Alert.alert(title, message);
 
-/** Falhou: oferece tentar de novo ou ligar para o 190 na mesma caixa (issue #157). */
+/**
+ * Falhou: oferece tentar de novo ou ligar para o 190 na mesma caixa (issue #157).
+ * O pedido já está guardado; "Tentar de novo" reenvia o mesmo, com a mesma chave (issue #75).
+ */
 function showFailure(retry: () => void) {
   Alert.alert(HELP_FAILED.title, HELP_FAILED.message, [
     { text: "Fechar", style: "cancel" },
@@ -46,14 +50,14 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
   const deliver = async (uid: string, name: string) => {
     setSending(true);
     try {
-      const result = await requestHelp({ uid, name, coords, pointId: point?.id ?? null, role });
+      const result = await helpQueue.send({ uid, name, coords, pointId: point?.id ?? null, role });
       const active = activeHelpFrom(result, point, Date.now());
       if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
       show(helpResultNotice(result));
     } catch {
       announce(HELP_FAILED_ANNOUNCEMENT);
-      showFailure(() => void deliver(uid, name));
+      showFailure(() => void helpQueue.flush());
     } finally {
       setSending(false);
     }
@@ -63,11 +67,12 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
     // Logo depois do disfarce o perfil pode ainda estar chegando (issue #156): espera por ele.
     const sender = profile ?? (await ensureProfile());
     if (!user || !sender) return;
-    const contacts = await firestoreContactsRepository.list(user.uid).catch(() => []);
-    if (!point && contacts.length === 0) return show(NO_ONE_TO_NOTIFY);
+    // Sem internet a lista pode não vir: a confirmação não espera por ela (issue #75).
+    const contacts = await withTimeout(firestoreContactsRepository.list(user.uid), CONTACTS_TIMEOUT_MS).catch(() => null);
+    if (!point && contacts?.length === 0) return show(NO_ONE_TO_NOTIFY);
     const ok = await confirmDialog({
       title: "Enviar alerta?",
-      message: helpConfirmMessage(point, contacts.length, role),
+      message: helpConfirmMessage(point, contacts ? contacts.length : null, role),
       confirmLabel: "Enviar",
     });
     if (!ok) return;

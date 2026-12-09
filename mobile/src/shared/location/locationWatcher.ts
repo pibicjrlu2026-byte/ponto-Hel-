@@ -60,6 +60,9 @@ export function subscribeLocation(listener: Listener): () => void {
   };
 }
 
+/** Última posição recebida nesta sessão do app (só na memória); null se ainda não houve. */
+export const lastKnownPosition = (): Position | null => last;
+
 /** Liga o GPS de novo (depois que a permissão foi concedida). */
 export function restartLocation(): Promise<void> {
   subscription?.remove();

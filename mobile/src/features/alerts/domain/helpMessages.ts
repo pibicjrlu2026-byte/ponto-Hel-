@@ -12,13 +12,16 @@ export const NO_ONE_TO_NOTIFY: Notice = {
   message: `Ainda não há ponto próximo nem contato de confiança. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
 };
 
-/** O envio deu erro (sem internet, servidor fora…): nunca ficar em silêncio (issue #157). */
+/**
+ * O envio deu erro (sem internet, servidor fora…): nunca ficar em silêncio
+ * (issue #157). O pedido fica guardado e sai sozinho quando a rede voltar (issue #75).
+ */
 export const HELP_FAILED: Notice = {
   title: "Não conseguimos enviar o alerta",
-  message: `Confira a internet e tente de novo. Se estiver em perigo, ligue para o ${EMERGENCY_NUMBER}.`,
+  message: `O alerta ainda não saiu. Ele fica guardado e sai sozinho quando a internet voltar. Se estiver em perigo, ligue para o ${EMERGENCY_NUMBER}.`,
 };
 
-export const HELP_FAILED_ANNOUNCEMENT = `Alerta não enviado. Tente de novo ou ligue para o ${EMERGENCY_NUMBER}.`;
+export const HELP_FAILED_ANNOUNCEMENT = `Alerta não enviado ainda. Ele sai quando a internet voltar. Tente de novo ou ligue para o ${EMERGENCY_NUMBER}.`;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -52,10 +55,11 @@ function describePoint(point: RecipientPoint | true, role: PointRole): string {
 /**
  * "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar.
  * Com o ponto (nome e distância), diz qual é: "Padaria (a 300 m), o ponto mais próximo, e 2 contatos".
+ * contactCount null: sem internet não deu para contar os contatos (issue #75).
  */
-export function describeRecipients(point: RecipientPoint | boolean | null, contactCount: number, role: PointRole = "nearest"): string {
+export function describeRecipients(point: RecipientPoint | boolean | null, contactCount: number | null, role: PointRole = "nearest"): string {
   const pointText = point ? describePoint(point, role) : null;
-  const contacts = contactCount ? plural(contactCount, "contato", "contatos") : null;
+  const contacts = contactCount === null ? "os seus contatos de confiança" : contactCount ? plural(contactCount, "contato", "contatos") : null;
   if (pointText && contacts) return `${pointText} e ${contacts}`;
   return (pointText ?? contacts ?? "").replace(/,$/, "");
 }
@@ -67,7 +71,7 @@ export const isFarPoint = (point: RecipientPoint | null): boolean => point?.dist
  * Texto da confirmação "Enviar alerta?" (issue #162): qual ponto, a que
  * distância e, se estiver longe, a sugestão de ligar também para o 190.
  */
-export function helpConfirmMessage(point: RecipientPoint | null, contactCount: number, role: PointRole = "nearest"): string {
+export function helpConfirmMessage(point: RecipientPoint | null, contactCount: number | null, role: PointRole = "nearest"): string {
   const who = point && contactCount === 0 ? describePoint(point, role) : describeRecipients(point, contactCount, role);
   const base = `Vamos avisar ${who} com a sua localização.`;
   if (!isFarPoint(point)) return base;

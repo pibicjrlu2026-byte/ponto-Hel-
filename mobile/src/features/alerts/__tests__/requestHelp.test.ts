@@ -69,4 +69,17 @@ describe("requestHelp", () => {
     await expect(requestHelp({ ...base, coords: null, pointId: null })).resolves.toEqual({ sent: 0, failed: 0, via: "direto", pointId: null, key: "pedido-uuid-0001" });
     expect(deps.sendViaApi).not.toHaveBeenCalled();
   });
+  it("reenvio usa a mesma chave e a hora real da posição (issue #75)", async () => {
+    const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 0, repeated: 2, nearestPointId: "loja" })) });
+    await expect(requestHelp({ ...base, key: "pedido-antigo-01", recordedAt: 500 })).resolves.toMatchObject({ sent: 2, key: "pedido-antigo-01" });
+    expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ key: "pedido-antigo-01", fix: expect.objectContaining({ recordedAt: 500 }) }));
+  });
+  it("sem a lista de contatos o erro sobe, para o pedido ficar na fila (issue #75)", async () => {
+    const { deps, requestHelp } = setup({
+      sendViaApi: jest.fn(async () => Promise.reject(new FakeApiError(0))),
+      listContactUids: jest.fn(async () => Promise.reject(new Error("timeout"))),
+    });
+    await expect(requestHelp({ ...base, pointId: null })).rejects.toThrow("timeout");
+    expect(deps.sendDirect).not.toHaveBeenCalled();
+  });
 });

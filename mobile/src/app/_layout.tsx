@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PendingHelpSync } from "@/features/alerts/components/PendingHelpSync";
 import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { NotificationRouter } from "@/features/notifications/components/NotificationRouter";
@@ -30,6 +31,8 @@ export default function RootLayout() {
   const navTheme = useNavigationTheme();
   return (
     <SafeAreaProvider>
+      {/* Fora do disfarce: o alerta guardado sai mesmo com a calculadora na tela (issue #75). */}
+      <PendingHelpSync />
       <AppGate setupFooter={<EmergencyButton />}>
         <ThemeProvider value={navTheme}>
           <AuthProvider onSignedIn={refreshPush}>
