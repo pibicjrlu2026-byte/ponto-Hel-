@@ -1,4 +1,4 @@
-import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
+import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
 import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
 
 describe("primeiro acesso e modo do aparelho", () => {
@@ -52,5 +52,10 @@ describe("primeiro acesso e modo do aparelho", () => {
     expect(nextStep(last, "company")).toBe("finish");
     expect(previousStep({ kind: "slide", mode: "user", index: 0 })).toEqual({ kind: "choice" });
     expect(previousStep({ kind: "choice" })).toEqual({ kind: "welcome" });
+  });
+
+  it("código novo não abre o app: volta à calculadora (issue #180)", () => {
+    expect(gateAfterNewCode("user")).toBe("locked");
+    expect(gateAfterNewCode("company")).toBe("open");
   });
 });

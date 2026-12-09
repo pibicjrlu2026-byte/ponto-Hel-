@@ -1,49 +1,38 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { calculatorPalette as c } from "@/shared/ui/theme";
-import { secureDisguiseCodeStore, type DisguiseCodeStore } from "../data/disguiseCodeStore";
-import { sensitiveAccess, type SensitiveAccess } from "../domain/sensitiveAccess";
+import { SENSITIVE_HINT } from "../domain/lockService";
+import { useLockService } from "../hooks/LockServiceContext";
 import { Calculator } from "./Calculator";
-
-type Props = { children: ReactNode; store?: DisguiseCodeStore; access?: SensitiveAccess };
 
 /**
  * Pede o código do disfarce de novo antes de mostrar contatos e alertas
- * (issue #147). Só no celular da usuária com disfarce; o estabelecimento abre direto.
+ * (issue #147). Só no celular da usuária com disfarce; o estabelecimento abre
+ * direto. Quem acabou de entrar pela calculadora não digita de novo (issue #180).
  */
-export function SensitiveGate({ children, store = secureDisguiseCodeStore, access = sensitiveAccess }: Props) {
+export function SensitiveGate({ children }: { children: ReactNode }) {
   const { mode } = useAppMode();
-  const [state, setState] = useState<"checking" | "locked" | "open">(() => (mode !== "user" || !access.needsCode() ? "open" : "checking"));
+  const lock = useLockService();
+  const [state, setState] = useState<"checking" | "locked" | "open">(() => (mode !== "user" || !lock.needsConfirmation() ? "open" : "checking"));
 
   useEffect(() => {
     if (state !== "checking") return;
     let alive = true;
-    void store
-      .isConfigured()
-      .catch(() => true)
-      .then((configured) => alive && setState(configured ? "locked" : "open"));
+    void lock.isConfigured(true).then((configured) => alive && setState(configured ? "locked" : "open"));
     return () => {
       alive = false;
     };
-  }, [state, store]);
+  }, [state, lock]);
 
   if (state === "open") return <>{children}</>;
   if (state === "checking") return <View style={styles.fill} />;
+  // Acertar o código já confirma no LockService (janela de 2 min).
   return (
     <View style={styles.fill}>
-      <Text style={styles.hint}>Digite o código e = para abrir.</Text>
-      <Calculator
-        onUnlock={() => {
-          access.confirm();
-          setState("open");
-        }}
-      />
+      <Calculator hint={SENSITIVE_HINT} onUnlock={() => setState("open")} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: c.background },
-  hint: { color: c.text, fontSize: 16, textAlign: "center", paddingTop: 24, paddingHorizontal: 24 },
-});
+const styles = StyleSheet.create({ fill: { flex: 1, backgroundColor: c.background } });
