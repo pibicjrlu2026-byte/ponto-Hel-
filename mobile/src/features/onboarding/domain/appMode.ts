@@ -53,3 +53,17 @@ export const canResetMode = (mode: AppMode | null): boolean => mode === "company
  * A usuária volta à calculadora e entra digitando o código (a 3ª vez).
  */
 export const gateAfterNewCode = (mode: AppMode | null): Gate => (mode === "company" ? "open" : "locked");
+
+export type Home = "partner" | "signIn" | "loading" | "map";
+
+/**
+ * O que o início mostra. Celular do estabelecimento: Entrar enquanto não há
+ * conta (o mapa não aparece antes do login) e espera o perfil depois de entrar.
+ * Uma usuária que entra nele vai para o mapa (o ModeSync liga o disfarce).
+ */
+export function homeFor(mode: AppMode | null, signedIn: boolean, role: AppMode | null): Home {
+  if (role === "company") return "partner";
+  if (role === "user") return "map";
+  if (mode !== "company") return "map";
+  return signedIn ? "loading" : "signIn";
+}

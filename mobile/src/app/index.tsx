@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
 import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
+import { SignInForm } from "@/features/auth/components/SignInForm";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
@@ -20,6 +21,8 @@ import { PointsList } from "@/features/map/components/PointsList";
 import { useMapOpened } from "@/features/map/hooks/useMapOpened";
 import { useNearestPoint } from "@/features/map/hooks/useNearestPoint";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
+import { homeFor } from "@/features/onboarding/domain/appMode";
+import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
 import { PartnerHome } from "@/features/partner/components/PartnerHome";
 import type { SafePoint } from "@/features/points/domain/types";
@@ -151,23 +154,47 @@ function MapScreen() {
   );
 }
 
+function Loading() {
+  const palette = usePalette();
+  return (
+    <View style={[styles.center, { backgroundColor: palette.background }]}>
+      <ActivityIndicator color={palette.primary} accessibilityLabel="Carregando" />
+    </View>
+  );
+}
+
 /**
  * Início: o estabelecimento tem a própria tela (alertas, código e formação,
- * issue #150), depois de confirmar o e-mail (issue #181). Usuária e quem não
- * entrou continuam no mapa.
+ * issue #150), depois de confirmar o e-mail (issue #181). No celular do
+ * estabelecimento é preciso entrar antes de qualquer coisa: sem conta abre
+ * direto o Entrar, nunca o mapa. A usuária continua no mapa.
  */
 export default function HomeScreen() {
-  const { profile } = useAuth();
-  return profile?.role === "company" ? (
-    <EmailVerificationGate>
-      <PartnerHome />
-    </EmailVerificationGate>
-  ) : (
-    <MapScreen />
-  );
+  const { user, profile } = useAuth();
+  const { mode, resetMode } = useAppMode();
+  switch (homeFor(mode, Boolean(user), profile?.role ?? null)) {
+    case "partner":
+      return (
+        <EmailVerificationGate>
+          <PartnerHome />
+        </EmailVerificationGate>
+      );
+    case "signIn":
+      return (
+        <SignInForm
+          edges={["top", "bottom", "left", "right"]}
+          footer={<ActionButton testID="menu-refazer-tour" label="Não é um estabelecimento? Trocar" variant="link" onPress={() => void resetMode()} />}
+        />
+      );
+    case "loading":
+      return <Loading />;
+    case "map":
+      return <MapScreen />;
+  }
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   top: { position: "absolute", top: 0, right: 0 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

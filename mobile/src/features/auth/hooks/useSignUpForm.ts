@@ -11,8 +11,8 @@ import type { Role } from "../domain/types";
 import { useAuth } from "./AuthProvider";
 
 /**
- * Criar conta (issue #183). O tipo escolhido no tour vem marcado, mas ela pode
- * trocar. Estabelecimento: depois de criar, o código vai para o e-mail
+ * Criar conta (issue #183). O tipo é o escolhido no primeiro acesso; a escolha
+ * só aparece se o celular ainda não tem modo. Estabelecimento: depois de criar, o código vai para o e-mail
  * (issue #181); se o envio falhar, a tela "Confirme seu e-mail" deixa reenviar.
  */
 export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier) {

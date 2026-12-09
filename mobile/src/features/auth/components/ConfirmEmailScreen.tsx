@@ -7,12 +7,15 @@ import { useEmailVerification } from "../hooks/useEmailVerification";
  * "Confirme seu e-mail" (issue #181): o estabelecimento só segue para o
  * cadastro do ponto depois de digitar o código que chegou no e-mail.
  */
+/** Abre no lugar do início (sem cabeçalho): respeita a barra de status. */
+const TOP_EDGES = ["top", "bottom", "left", "right"] as const;
+
 export function ConfirmEmailScreen({ verifier, onSignOut }: { verifier?: EmailVerifier; onSignOut?: () => void }) {
   const v = useEmailVerification(verifier);
 
   if (v.loading) {
     return (
-      <Screen title="Confirme seu e-mail">
+      <Screen title="Confirme seu e-mail" edges={[...TOP_EDGES]}>
         <Body muted>Carregando…</Body>
       </Screen>
     );
@@ -20,7 +23,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut }: { verifier?: EmailVe
 
   if (v.askingEmail) {
     return (
-      <Screen title="Confirme seu e-mail">
+      <Screen title="Confirme seu e-mail" edges={[...TOP_EDGES]}>
         <Body>Para cadastrar o ponto, confirme o e-mail do estabelecimento. Ele também serve para recuperar a senha.</Body>
         <Field label="E-mail" testID="confirmar-email" value={v.email} onChangeText={v.setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
         <ErrorText>{v.error}</ErrorText>
@@ -33,7 +36,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut }: { verifier?: EmailVe
 
   const resendLabel = v.cooldown > 0 ? `Reenviar em ${v.cooldown} s` : "Reenviar código";
   return (
-    <Screen title="Confirme seu e-mail">
+    <Screen title="Confirme seu e-mail" edges={[...TOP_EDGES]}>
       <Body>Enviamos um código de 6 números para {v.sentTo}. Ele vale por 15 minutos.</Body>
       <Field label="Código" testID="codigo" value={v.code} onChangeText={v.setCode} keyboardType="number-pad" maxLength={7} autoComplete="one-time-code" />
       <ErrorText>{v.error}</ErrorText>

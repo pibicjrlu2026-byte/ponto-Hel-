@@ -1,4 +1,4 @@
-import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
+import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, homeFor, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
 import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
 
 describe("primeiro acesso e modo do aparelho", () => {
@@ -57,5 +57,22 @@ describe("primeiro acesso e modo do aparelho", () => {
   it("código novo não abre o app: volta à calculadora (issue #180)", () => {
     expect(gateAfterNewCode("user")).toBe("locked");
     expect(gateAfterNewCode("company")).toBe("open");
+  });
+});
+
+describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
+  it("celular do estabelecimento sem conta abre Entrar, nunca o mapa", () => {
+    expect(homeFor("company", false, null)).toBe("signIn");
+  });
+  it("depois de entrar espera o perfil e abre o início do ponto", () => {
+    expect(homeFor("company", true, null)).toBe("loading");
+    expect(homeFor("company", true, "company")).toBe("partner");
+  });
+  it("usuária que entra no celular do estabelecimento vai para o mapa", () => {
+    expect(homeFor("company", true, "user")).toBe("map");
+  });
+  it("celular da usuária continua no mapa, com ou sem conta", () => {
+    expect(homeFor("user", false, null)).toBe("map");
+    expect(homeFor("user", true, "user")).toBe("map");
   });
 });

@@ -29,8 +29,9 @@ describe("LockService (issue #180)", () => {
 
   it("conta curta nem chega ao armazenamento (não é tentativa)", async () => {
     const { lock, store } = setup();
-    expect(lock.isAttempt("12")).toBe(false);
-    expect(await lock.unlock("12")).toEqual({ ok: false, waitMs: 0 });
+    expect(lock.isAttempt("7")).toBe(false);
+    expect(lock.isAttempt("12")).toBe(true);
+    expect(await lock.unlock("7")).toEqual({ ok: false, waitMs: 0 });
     expect(store.check).not.toHaveBeenCalled();
   });
 

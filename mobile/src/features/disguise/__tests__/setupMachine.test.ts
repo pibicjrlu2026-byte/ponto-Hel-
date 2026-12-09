@@ -8,18 +8,26 @@ const type = (state: SetupState, keys: string) => [...keys].reduce<SetupState>((
 describe("código do disfarce", () => {
   it("aceita números e operadores", () => {
     for (const ok of ["2580", "4821", "12+12", "7×7÷7", "0,5-1", "2026", "1235", "10+20"]) expect(disguiseCodeProblem(ok)).toBeNull();
-    expect(disguiseCodeProblem("12")).not.toBeNull();
+    expect(disguiseCodeProblem("7")).not.toBeNull();
     expect(disguiseCodeProblem("1234567890123")).not.toBeNull();
     expect(disguiseCodeProblem("++++")).not.toBeNull();
     expect(disguiseCodeProblem("12a4")).not.toBeNull();
   });
 
-  it("recusa códigos óbvios: repetidos e sequências (issue #143)", () => {
-    for (const obvious of ["1111", "99999", "1212", "123123", "1234", "4321", "6789", "98765", "+1+1"]) {
+  it("aceita a partir de 2 dígitos e números repetidos", () => {
+    for (const ok of ["25", "11", "1111", "99999", "1212", "123123", "+1+1", "12", "21"]) expect(disguiseCodeProblem(ok)).toBeNull();
+  });
+
+  it("recusa sequências de 3 ou mais dígitos (issue #143)", () => {
+    for (const obvious of ["123", "1234", "4321", "6789", "98765"]) {
       expect(isObviousCode(obvious)).toBe(true);
       expect(disguiseCodeProblem(obvious)).toMatch(/adivinhar/);
     }
-    for (const ok of ["1235", "2580", "12+12", "1221"]) expect(isObviousCode(ok)).toBe(false);
+    for (const ok of ["1235", "2580", "12+12", "1221", "12", "1111"]) expect(isObviousCode(ok)).toBe(false);
+  });
+
+  it("recusa 190 e 180, que abrem o discador (issue #145)", () => {
+    for (const dial of ["190", "180"]) expect(disguiseCodeProblem(dial)).toMatch(/discador/);
   });
 
   it("recusa número com zero à esquerda, que some do visor (issue #159)", () => {
@@ -59,7 +67,7 @@ describe("código do disfarce", () => {
   });
 
   it("código curto ou repetição diferente mostram erro claro", () => {
-    let s = setupKey(type(startSetup(false), "12"), "=")[0];
+    let s = setupKey(type(startSetup(false), "7"), "=")[0];
     expect(s.step).toBe("create");
     expect(s.error).toMatch(/pelo menos/);
     s = setupKey(type(s, "35"), "=")[0];

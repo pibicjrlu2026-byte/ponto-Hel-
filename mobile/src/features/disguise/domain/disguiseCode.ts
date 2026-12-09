@@ -1,9 +1,11 @@
+import { EMERGENCY_NUMBER, WOMEN_HELPLINE } from "@/features/emergency/emergencyNumber";
+
 export const OPERATORS = ["+", "-", "×", "÷"] as const;
 export type Operator = (typeof OPERATORS)[number];
 
 /** Teclas que podem fazer parte do código do disfarce. */
 export const CODE_KEYS = /^[0-9+\-×÷,]$/;
-export const CODE_MIN = 4;
+export const CODE_MIN = 2;
 export const CODE_MAX = 12;
 export const TOO_LONG_MESSAGE = `Use no máximo ${CODE_MAX} teclas.`;
 
@@ -14,28 +16,27 @@ export const TOO_LONG_MESSAGE = `Use no máximo ${CODE_MAX} teclas.`;
  */
 const LEADING_ZERO = /(^|[+\-×÷])0\d/;
 
-/** Só a mesma tecla, ou um pedaço repetido: "1111", "1212", "123123". */
-function isRepeated(code: string): boolean {
-  for (let size = 1; size <= code.length / 2; size++) {
-    if (code.length % size === 0 && code.slice(0, size).repeat(code.length / size) === code) return true;
-  }
-  return false;
-}
-
-/** Dígitos em sequência, para cima ou para baixo: "1234", "6789", "9876". */
+/**
+ * Dígitos em sequência, de 3 ou mais, para cima ou para baixo: "123", "6789",
+ * "9876". Números repetidos ("11", "2222") valem: ela escolhe o que lembra.
+ */
 function isRun(code: string): boolean {
-  if (!/^\d+$/.test(code)) return false;
+  if (code.length < 3 || !/^\d+$/.test(code)) return false;
   const steps = new Set([...code].slice(1).map((d, i) => Number(d) - Number(code[i])));
   return steps.size === 1 && (steps.has(1) || steps.has(-1));
 }
 
 /** Códigos que qualquer pessoa tentaria primeiro (issue #143). */
-export const isObviousCode = (code: string): boolean => isRepeated(code) || isRun(code);
+export const isObviousCode = (code: string): boolean => isRun(code);
+
+/** "190" e "180" com "=" abrem o discador (issue #145), então não podem ser o código. */
+const DIAL_NUMBERS: readonly string[] = [EMERGENCY_NUMBER, WOMEN_HELPLINE];
 
 /**
- * Código do disfarce: de 4 a 12 teclas da calculadora, com números e, se
- * quiser, operadores (ex.: "2580", "12+12", "7×7÷7"). Recusa os óbvios
- * ("1111", "1234") e números com zero à esquerda, que somem do visor.
+ * Código do disfarce: de 2 a 12 teclas da calculadora, com números e, se
+ * quiser, operadores (ex.: "25", "1111", "12+12", "7×7÷7"). Números repetidos
+ * valem. Recusa sequências ("123", "9876"), os números do discador (190 e 180)
+ * e números com zero à esquerda, que somem do visor.
  * A proteção vem do hash com sal e da espera depois de erros.
  */
 export function disguiseCodeProblem(code: string): string | null {
@@ -44,7 +45,8 @@ export function disguiseCodeProblem(code: string): string | null {
   if (![...code].every((k) => CODE_KEYS.test(k))) return "Use só números, operadores (+ − × ÷) e vírgula.";
   if (!/\d/.test(code)) return "Inclua pelo menos um número.";
   if (LEADING_ZERO.test(code)) return "Não comece um número com 0: a calculadora não mostra esse zero.";
-  if (isObviousCode(code)) return "Código fácil de adivinhar. Misture outros números.";
+  if (DIAL_NUMBERS.includes(code)) return "Esse número abre o discador. Escolha outro código.";
+  if (isObviousCode(code)) return "Sequência fácil de adivinhar. Misture os números.";
   return null;
 }
 
