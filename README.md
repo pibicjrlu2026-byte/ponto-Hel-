@@ -53,7 +53,7 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 
 **2. Ponto recebe o alerta e confere quem pediu ajuda.** *Como estabelecimento, quero ser avisado de forma discreta e ter certeza de que estou falando com quem pediu ajuda.* O alerta chega só com vibração, sem o nome dela. Um código de segurança que muda sozinho aparece para os dois lados: ela diz o código e o ponto confere antes de acolher. A equipe do ponto entra por convite e recebe os mesmos alertas.
 
-| Código de segurança | Equipe do ponto | Alertas recebidos |
+| Código de segurança | Equipe do ponto | Histórico de alertas |
 |---|---|---|
 | <img src="mobile/docs/telas/10a-codigo-de-seguranca.png" width="180" alt="Cartão do código de segurança 41 79 que muda sozinho"> | <img src="mobile/docs/telas/10b-equipe-do-ponto.png" width="180" alt="Convidar alguém da equipe do ponto"> | <img src="mobile/docs/telas/10c-alertas-recebidos.png" width="180" alt="Lista de alertas recebidos pelo ponto"> |
 

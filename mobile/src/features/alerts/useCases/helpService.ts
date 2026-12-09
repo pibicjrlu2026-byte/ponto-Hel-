@@ -4,10 +4,10 @@ import { securePointsCache } from "@/features/points/data/pointsCacheStore";
 import { ApiError } from "@/shared/api/client";
 import { withTimeout } from "@/shared/async/withTimeout";
 import { randomId } from "@/shared/crypto";
-import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
 import { lastKnownPosition } from "@/shared/location/locationWatcher";
 import { cancelAlertsViaApi, sendAlertViaApi } from "../data/alertsApi";
 import { firestoreAlertsRepository } from "../data/alertsRepository";
+import { currentUid } from "../data/currentUser";
 import { pendingHelpStore } from "../data/pendingHelpStore";
 import { activeHelpFrom, activeHelpStore } from "../domain/activeHelp";
 import { createCancelHelp } from "./cancelHelp";
@@ -52,7 +52,7 @@ export const helpQueue = createPendingHelp({
   requestHelp,
   newKey: randomId,
   now: Date.now,
-  currentUid: () => (firebaseConfigured ? (getFirebase().auth.currentUser?.uid ?? null) : null),
+  currentUid,
   senderName: async (uid) => (await secureProfileCache.load(uid))?.name ?? null,
   latestPosition: lastKnownPosition,
   onDelivered: (result) => {
