@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { secureDisguiseCodeStore, type DisguiseCodeStore } from "@/features/disguise/data/disguiseCodeStore";
 import { systemDialogs } from "@/shared/system/systemDialog";
 import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
-import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, resolveMode, type AppMode, type Gate } from "../domain/appMode";
+import { canResetMode, gateAfterModeChange, gateOnBackground, initialGate, locksOn, resolveMode, type AppMode, type Gate } from "../domain/appMode";
 
 /**
  * Porta de entrada do app: tour no primeiro acesso; depois, para a usuária,
@@ -29,7 +29,7 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: D
     });
     const sub = AppState.addEventListener("change", (s) => {
       // Caixa de permissão aberta pelo próprio app não conta como sair do app (issue #158).
-      if (s === "background" && !systemDialogs.isOpen()) setGate((g) => gateOnBackground(g, modeRef.current));
+      if (locksOn(s) && !systemDialogs.isOpen()) setGate((g) => gateOnBackground(g, modeRef.current));
     });
     return () => {
       alive = false;
@@ -55,5 +55,10 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, disguise: D
     setGate("tour");
   }, [modes]);
 
-  return { gate, mode, open: useCallback(() => setGate("open"), []), chooseMode, resetMode };
+  // Saída rápida e tempo sem uso (issues #140 e #141): mesma regra de ir para segundo plano.
+  const lock = useCallback(() => setGate((g) => gateOnBackground(g, modeRef.current)), []);
+  // Esqueceu o código (issue #144): o código antigo já foi apagado, cria outro.
+  const restart = useCallback(() => setGate("setup"), []);
+
+  return { gate, mode, open: useCallback(() => setGate("open"), []), chooseMode, resetMode, lock, restart };
 }

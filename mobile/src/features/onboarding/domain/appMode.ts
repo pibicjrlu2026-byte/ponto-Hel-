@@ -20,6 +20,13 @@ export function initialGate(mode: AppMode | null, disguiseConfigured: boolean): 
   return disguiseConfigured ? "locked" : "setup";
 }
 
+/**
+ * Estados do app que voltam para a calculadora: segundo plano e também
+ * "inactive" (apps recentes, central de notificações), para a miniatura não
+ * mostrar a tela real (issue #140).
+ */
+export const locksOn = (appState: string): boolean => appState === "background" || appState === "inactive";
+
 /** Ao ir para segundo plano, só o app da usuária volta para a calculadora. */
 export function gateOnBackground(gate: Gate, mode: AppMode | null): Gate {
   return mode === "user" && gate === "open" ? "locked" : gate;
@@ -34,6 +41,9 @@ export function gateAfterModeChange(gate: Gate, mode: AppMode, disguiseConfigure
   if (!disguiseConfigured) return "setup";
   return gate === "open" ? "open" : "locked";
 }
+
+/** Só o app da usuária tem disfarce, saída rápida e proteção de tela. */
+export const isDisguised = (mode: AppMode | null): boolean => mode === "user";
 
 /** Só o celular do estabelecimento pode refazer o tour: o da usuária perderia o disfarce. */
 export const canResetMode = (mode: AppMode | null): boolean => mode === "company";
