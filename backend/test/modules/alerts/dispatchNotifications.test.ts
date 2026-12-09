@@ -34,7 +34,7 @@ describe("DispatchNotifications", () => {
     const push = new FakePush();
     const r = await new CreateAlerts(db, db, db, db, fixedClock).execute({ uid: "ana", key: "pedido-0007", fix: fix(), includeContacts: false, includeNearestPoint: true });
     assert.equal(r.pointId, "loja");
-    await new DispatchNotifications(new NotifyUser(db, push), db, { staffOf: async () => [] }).execute(r.created);
+    await new DispatchNotifications(new NotifyUser(db, push), db).execute(r.created);
     assert.equal(push.sent.length, 0);
     assert.deepEqual(db.logs.map((l) => [l.toUid, l.sent, l.failed]), [["loja", 0, 0]]);
   });
