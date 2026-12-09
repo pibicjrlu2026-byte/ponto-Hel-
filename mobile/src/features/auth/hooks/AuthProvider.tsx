@@ -9,6 +9,8 @@ type AuthState = {
   profile: Profile | null;
   /** O perfil está sendo buscado no servidor (pode já haver um guardado no aparelho). */
   profileLoading: boolean;
+  /** Já houve uma busca do perfil para este login (com ou sem resultado). */
+  profileChecked: boolean;
   /** Perfil atual ou, se ainda estiver carregando, o que chegar (issue #156). */
   ensureProfile: () => Promise<Profile | null>;
   admin: boolean;
@@ -37,6 +39,7 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
   const [user, setUser] = useState<AuthUser | null>(() => (account.available ? account.currentUser() : null));
   const [profile, setProfile] = useState<Profile | null>(() => (user ? profileCache.peek(user.uid) : null));
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileChecked, setProfileChecked] = useState(false);
   const [admin, setAdmin] = useState(false);
   const pending = useRef<Promise<Profile | null> | null>(null);
   const profileRef = useRef(profile);
@@ -47,6 +50,7 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
   const hydrate = useCallback(
     async (u: AuthUser | null) => {
       setUser(u);
+      setProfileChecked(false);
       if (!u) {
         setProfile(null);
         setAdmin(false);
@@ -73,6 +77,7 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
       setProfile(p);
       setAdmin(a);
       setProfileLoading(false);
+      setProfileChecked(true);
       if (p) onSignedIn?.(p);
     },
     [account, profileCache, onSignedIn],
@@ -87,8 +92,8 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
   const ensureProfile = useCallback(async () => profileRef.current ?? (pending.current ? await pending.current : null), []);
 
   const value = useMemo(
-    () => ({ user, profile, profileLoading, ensureProfile, admin, verified: Boolean(user && profile), reload, account }),
-    [user, profile, profileLoading, ensureProfile, admin, reload, account],
+    () => ({ user, profile, profileLoading, profileChecked, ensureProfile, admin, verified: Boolean(user && profile), reload, account }),
+    [user, profile, profileLoading, profileChecked, ensureProfile, admin, reload, account],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
