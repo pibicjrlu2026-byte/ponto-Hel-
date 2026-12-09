@@ -2,7 +2,7 @@ import type { PartnerTrainingRepository, ProtocolRepository, Trainee } from "./p
 import type { Protocol } from "./protocol.js";
 import { TrainingRejectedError } from "./trainingError.js";
 
-/** Pré-condições comuns a quem envia algo da formação: protocolo publicado, mesma versão e ponto (como dona ou equipe). */
+/** Pré-condições comuns a quem envia algo da formação: protocolo publicado, mesma versão e ponto (a conta dona dele). */
 export async function requireCurrentProtocol(
   protocols: ProtocolRepository,
   partners: PartnerTrainingRepository,

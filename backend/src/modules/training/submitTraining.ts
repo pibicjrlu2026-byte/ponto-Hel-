@@ -16,8 +16,8 @@ export type SubmitTrainingResult = {
 };
 
 /**
- * Corrige as respostas da versão atual. A formação é por pessoa (dona ou equipe);
- * quem passa grava a própria conclusão e o ponto ganha o selo e volta (ou entra) no mapa.
+ * Corrige as respostas da versão atual. A formação é da conta do ponto (issue #182):
+ * se passar, grava a conclusão e o ponto ganha o selo e volta (ou entra) no mapa.
  */
 export class SubmitTraining {
   constructor(

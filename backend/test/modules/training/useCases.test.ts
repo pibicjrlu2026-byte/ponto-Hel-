@@ -5,8 +5,7 @@ import { GetTrainingProtocol } from "../../../src/modules/training/getTrainingPr
 import { protocolUpdatedMessage } from "../../../src/modules/training/notification.js";
 import { PublishProtocolVersion } from "../../../src/modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../../../src/modules/training/recordModuleProgress.js";
-import { RefreshPointTraining } from "../../../src/modules/training/refreshPointTraining.js";
-import { DAY_MS, pointTrainingFromPeople } from "../../../src/modules/training/status.js";
+import { DAY_MS } from "../../../src/modules/training/status.js";
 import { SubmitTraining } from "../../../src/modules/training/submitTraining.js";
 import { TrainingRejectedError } from "../../../src/modules/training/trainingError.js";
 import { trainingViewJson, submitResultJson, publishResultJson } from "../../../src/modules/training/trainingJson.js";
@@ -21,7 +20,7 @@ beforeEach(() => {
 
 const rejectedWith = (reason: string) => (e: unknown) => e instanceof TrainingRejectedError && e.reason === reason;
 const submit = () => new SubmitTraining(t, t, t, fixedClock);
-const publishVersion = () => new PublishProtocolVersion(t, t, t, t, t, t, fixedClock);
+const publishVersion = () => new PublishProtocolVersion(t, t, t, t, t, fixedClock);
 
 describe("SubmitTraining", () => {
   it("aprovado: grava a formação e o evento concluida", async () => {
@@ -52,44 +51,17 @@ describe("SubmitTraining", () => {
   });
 });
 
-describe("formação por pessoa (equipe, issue #111)", () => {
-  beforeEach(() => {
-    t.staff.set("ze", "padaria");
-    t.staff.set("rita", "padaria");
-  });
-
-  it("cada pessoa da equipe grava a própria formação; eventos ficam no ponto com o uid de quem fez", async () => {
-    const ze = await submit().execute({ uid: "ze", version: 1, answers: ALL_RIGHT });
-    assert.deepEqual([ze.passed, ze.alreadyCompleted], [true, false]);
-    assert.deepEqual(t.partners.get("padaria"), { version: 1, completedAt: NOW, score: 100, dueAt: null }, "o ponto ganha o selo");
-    const rita = await submit().execute({ uid: "rita", version: 1, answers: ALL_RIGHT });
-    assert.equal(rita.alreadyCompleted, false, "a formação de um não vale pelo outro");
-    assert.deepEqual([...t.people.get("padaria")!.keys()], ["ze", "rita"]);
-    assert.deepEqual(t.events.map((e) => [e.uid, e.actorUid, e.type]), [["padaria", "ze", "concluida"], ["padaria", "rita", "concluida"]]);
-    assert.equal((await submit().execute({ uid: "ze", version: 1, answers: {} })).alreadyCompleted, true);
-  });
-  it("a situação mostra o selo do ponto e a formação de quem pede", async () => {
-    await submit().execute({ uid: "ze", version: 1, answers: ALL_RIGHT });
-    const get = new GetTrainingProtocol(t, t, t, fixedClock);
-    const ze = trainingViewJson(await get.execute("ze")).status;
-    assert.deepEqual([ze?.state, ze?.role, ze?.mine?.version], ["em_dia", "staff", 1]);
-    const dona = trainingViewJson(await get.execute("padaria")).status;
-    assert.deepEqual([dona?.state, dona?.role, dona?.mine], ["em_dia", "owner", null]);
-  });
-  it("selo recalculado: sem ninguém formado no ponto, ele sai do mapa", async () => {
-    await submit().execute({ uid: "ze", version: 1, answers: ALL_RIGHT });
-    t.staff.delete("ze");
-    assert.equal(await new RefreshPointTraining(t, t).execute("padaria"), null);
+describe("selo só da conta do ponto (issue #182)", () => {
+  it("outra conta não faz a formação por um ponto nem muda o selo dele", async () => {
+    await assert.rejects(submit().execute({ uid: "ze", version: 1, answers: ALL_RIGHT }), rejectedWith("not_a_partner"));
     assert.equal(t.partners.get("padaria"), null);
+    assert.equal((await new GetTrainingProtocol(t, t, t, fixedClock).execute("ze")).status, null);
   });
-  it("selo recalculado: vale a formação mais nova de quem ficou", () => {
-    const current = { version: 2, publishedAt: NOW - 10 * DAY_MS, graceDays: 30 };
-    const v1 = { version: 1, completedAt: NOW - 50 * DAY_MS, score: 90 };
-    const v2 = { version: 2, completedAt: NOW - DAY_MS, score: 80 };
-    assert.deepEqual(pointTrainingFromPeople([v1, v2], current, null), { ...v2, dueAt: null });
-    assert.deepEqual(pointTrainingFromPeople([v1], current, null), { ...v1, dueAt: NOW + 20 * DAY_MS });
-    assert.equal(pointTrainingFromPeople([v1], current, { ...v1, dueAt: NOW - DAY_MS })?.dueAt, NOW - DAY_MS, "prazo já gravado é mantido");
-    assert.equal(pointTrainingFromPeople([], current, null), null);
+  it("a situação mostra o selo e a formação da conta do ponto", async () => {
+    await submit().execute({ uid: "padaria", version: 1, answers: ALL_RIGHT });
+    const dona = trainingViewJson(await new GetTrainingProtocol(t, t, t, fixedClock).execute("padaria")).status;
+    assert.deepEqual([dona?.state, dona?.role, dona?.mine?.version], ["em_dia", "owner", 1]);
+    assert.deepEqual(t.events.map((e) => [e.uid, e.actorUid, e.type]), [["padaria", "padaria", "concluida"]]);
   });
 });
 
@@ -154,12 +126,11 @@ describe("PublishProtocolVersion", () => {
     t.devicesByUid.set("em-dia", 1);
   });
 
-  it("avisa também a equipe do ponto", async () => {
-    t.staff.set("ze", "ja-vencida");
-    t.devicesByUid.set("ze", 1);
+  it("avisa só a conta de cada ponto", async () => {
+    t.devicesByUid.set("ja-vencida", 1);
     const r = await publishVersion().execute("equipe", DRAFT);
     assert.equal(r.notified, 2);
-    assert.ok(t.pushes.some((p) => p.uid === "ze"));
+    assert.deepEqual(t.pushes.map((p) => p.uid).sort(), ["em-dia", "ja-vencida"]);
     assert.equal(t.events.find((e) => e.uid === "ja-vencida" && e.type === "notificada")?.metadata.sent, 1);
   });
 

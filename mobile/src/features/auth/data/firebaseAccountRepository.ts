@@ -12,26 +12,26 @@ import { apiRequest } from "@/shared/api/client";
 import { sha256Hex } from "@/shared/crypto";
 import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
 import { onlyDigits } from "@/shared/validation/text";
-import { loginIdFromCpf } from "../domain/cpfLogin";
+import type { DocumentId } from "../domain/documentId";
 import { CONSENT_VERSION, type Profile, type UserDoc } from "../domain/types";
 import type { AccountRepository } from "./AccountRepository";
 
 /** Apagar tudo pode levar mais que uma chamada comum. */
 const ACCOUNT_TIMEOUT_MS = 30_000;
 
-const loginId = (cpf: string) => loginIdFromCpf(cpf, sha256Hex);
+const loginId = (document: DocumentId) => document.loginId(sha256Hex);
 const userRef = (uid: string) => doc(getFirebase().db, "users", uid);
 
 /**
- * Conta só pelo Firebase Auth com CPF e senha: sem contas de demonstração nem
- * login local paralelo (issues #34 e #36).
+ * Conta só pelo Firebase Auth com CPF ou CNPJ e senha: sem contas de
+ * demonstração nem login local paralelo (issues #34, #36 e #181).
  */
 export const firebaseAccountRepository: AccountRepository = {
   available: firebaseConfigured,
 
-  async signUp({ name, cpf, password, role }) {
-    const { auth } = getFirebase();
-    const { user } = await createUserWithEmailAndPassword(auth, await loginId(cpf), password);
+  async signUp({ name, document, password, role }) {
+    const { auth, db } = getFirebase();
+    const { user } = await createUserWithEmailAndPassword(auth, await loginId(document), password);
     const profile: WithFieldValue<UserDoc> = {
       name: name.trim(),
       role,
@@ -46,10 +46,14 @@ export const firebaseAccountRepository: AccountRepository = {
       await deleteUser(user).catch(() => undefined);
       throw e;
     }
+    // Cadastro com CNPJ: o formulário do ponto já vem com ele (companies/{uid}, só a dona e admins leem).
+    if (role === "company" && document.kind === "cnpj") {
+      await setDoc(doc(db, "companies", user.uid), { cnpj: document.digits }).catch(() => undefined);
+    }
   },
 
-  async signIn(cpf, password) {
-    await signInWithEmailAndPassword(getFirebase().auth, await loginId(cpf), password);
+  async signIn(document, password) {
+    await signInWithEmailAndPassword(getFirebase().auth, await loginId(document), password);
   },
 
   async signOut() {
@@ -77,21 +81,24 @@ export const firebaseAccountRepository: AccountRepository = {
     return res?.email ?? null;
   },
 
-  async setRecoveryEmail(currentPassword, email) {
-    const { auth } = getFirebase();
-    const user = auth.currentUser;
+  async confirmPassword(currentPassword) {
+    const user = getFirebase().auth.currentUser;
     if (!user?.email) throw Object.assign(new Error("Sem login"), { code: "auth/requires-recent-login" });
-    // O login (e-mail interno derivado do CPF) já está na sessão; ela só digita a senha.
+    // O login (e-mail interno derivado do CPF ou CNPJ) já está na sessão; ela só digita a senha.
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
     await user.getIdToken(true);
+  },
+
+  async setRecoveryEmail(currentPassword, email) {
+    await firebaseAccountRepository.confirmPassword(currentPassword);
     const res = email
       ? await apiRequest<{ email: string | null }>("/api/me?action=recovery-email", { method: "POST", auth: true, body: { email } })
       : await apiRequest<{ email: string | null }>("/api/me?action=recovery-email-remove", { method: "POST", auth: true });
     return res?.email ?? null;
   },
 
-  async requestPasswordReset(cpf) {
-    await apiRequest<unknown>("/api/password-reset", { method: "POST", body: { cpf: onlyDigits(cpf) } });
+  async requestPasswordReset(document) {
+    await apiRequest<unknown>("/api/password-reset", { method: "POST", body: { document: onlyDigits(document) } });
   },
 
   currentUser() {
@@ -106,8 +113,8 @@ export const firebaseAccountRepository: AccountRepository = {
   async loadProfile(uid) {
     const snap = await getDoc(userRef(uid));
     if (!snap.exists()) return null;
-    const { name, role } = snap.data() as UserDoc;
-    return { name, role } satisfies Profile;
+    const { name, role, emailVerifiedAt } = snap.data() as UserDoc;
+    return (role === "company" ? { name, role, emailVerified: Boolean(emailVerifiedAt) } : { name, role }) satisfies Profile;
   },
 
   /** admins/{uid} é gerenciado só pelo console; sem permissão de leitura, não é admin. */

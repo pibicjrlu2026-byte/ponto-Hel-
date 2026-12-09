@@ -1,0 +1,62 @@
+import { useRouter } from "expo-router";
+import type { TextInputProps } from "react-native";
+import { ActionButton } from "@/shared/ui/ActionButton";
+import { OptionGroup } from "@/shared/ui/OptionGroup";
+import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
+import { ACCOUNT_TYPE_LIST, documentFieldLabel, type AccountType, type SignUpField, type SignUpForm as Form } from "../domain/accountTypes";
+import { documentMaskLength } from "../domain/documentId";
+import { useSignUpForm } from "../hooks/useSignUpForm";
+
+const TYPE_OPTIONS = ACCOUNT_TYPE_LIST.map((t) => ({ value: t.role, label: t.label }));
+
+type FieldProps = Omit<TextInputProps, "accessibilityLabel"> & { label: string };
+
+/** Cada campo do cadastro, montado a partir do tipo de conta (issue #187). */
+function fieldProps(type: AccountType, field: SignUpField): FieldProps {
+  switch (field) {
+    case "name":
+      return { label: type.nameLabel, autoComplete: "name" };
+    case "document":
+      return { label: documentFieldLabel(type), keyboardType: "number-pad", maxLength: documentMaskLength(type.documents), autoComplete: "off" };
+    case "email":
+      return { label: "E-mail", keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" };
+    case "password":
+      return { label: "Senha", secureTextEntry: true, autoComplete: "new-password" };
+  }
+}
+
+const FIELD_KEYS: Record<SignUpField, keyof Form> = { name: "name", document: "document", email: "email", password: "password" };
+
+/** Criar conta, em tela própria (issue #183): escolhe o tipo e preenche o que ele pede. */
+export function SignUpForm() {
+  const router = useRouter();
+  const { form, type, update, chooseRole, error, submit, submitting } = useSignUpForm();
+
+  return (
+    <Screen title="Criar conta">
+      <Body muted>Você é:</Body>
+      <OptionGroup options={TYPE_OPTIONS} value={form.role} onChange={chooseRole} />
+      {type.fields.map((field) => (
+        <Field
+          key={`${type.role}-${field}`}
+          testID={`cadastro-${field}`}
+          {...fieldProps(type, field)}
+          value={String(form[FIELD_KEYS[field]])}
+          onChangeText={(v) => update(FIELD_KEYS[field], v)}
+        />
+      ))}
+      {type.requiresVerifiedEmail ? <Body muted>Vamos mandar um código para confirmar o e-mail.</Body> : null}
+      <Body muted>{type.consentText}</Body>
+      <ActionButton
+        label="Li e concordo"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: form.consent }}
+        selected={form.consent}
+        onPress={() => update("consent", !form.consent)}
+      />
+      <ErrorText>{error}</ErrorText>
+      <ActionButton testID="enviar" label="Criar conta" busyLabel="Aguarde…" busy={submitting} variant="primary" onPress={() => void submit()} />
+      <ActionButton label="Já tenho conta" onPress={() => (router.canGoBack() ? router.back() : router.replace("/entrar"))} />
+    </Screen>
+  );
+}

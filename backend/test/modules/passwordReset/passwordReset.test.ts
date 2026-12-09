@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { ConfirmPasswordReset } from "../../../src/modules/passwordReset/confirmPasswordReset.js";
+import { FirestoreProfileRepository } from "../../../src/modules/account/infra/firestoreProfileRepository.js";
 import { FirebaseLoginAccounts } from "../../../src/modules/passwordReset/infra/firebaseLoginAccounts.js";
 import { FirestoreRecoveryStore } from "../../../src/modules/passwordReset/infra/firestoreRecoveryStore.js";
 import { disabledEmailSender, emailSenderFromEnv, SmtpEmailSender } from "../../../src/modules/passwordReset/infra/smtpEmailSender.js";
@@ -9,7 +10,9 @@ import { PasswordResetRejectedError, type PasswordResetRejection } from "../../.
 import type { EmailSender, LoginAccounts } from "../../../src/modules/passwordReset/ports.js";
 import {
   isAcceptablePassword,
+  documentKind,
   loginIdFromCpf,
+  loginIdFromDocument,
   maskEmail,
   newResetToken,
   normalizeEmail,
@@ -26,6 +29,9 @@ import { NOW } from "../../support/fakes.js";
 const CPF = "529.982.247-25";
 /** Mesmo valor do teste do app (mobile/src/features/auth/__tests__/cpf.test.ts): app e API derivam o mesmo login. */
 const LOGIN_ID = "34ef98e717ebf24227be74dc277e4e411b66d30a@cpf.pontohelo.invalid";
+/** Estabelecimento com CNPJ (issue #181); mesmo valor do teste do app (mobile/src/features/auth/__tests__/documentId.test.ts). */
+const CNPJ = "11.222.333/0001-81";
+const CNPJ_LOGIN_ID = "f22fe2aabe4bf9d7cc6e6a0cb669f5d9be3f6e23@cnpj.pontohelo.invalid";
 const PAGE = "https://exemplo.test/redefinir.html";
 
 let now: number;
@@ -36,7 +42,7 @@ let revoked: string[];
 
 const clock = { now: () => now };
 const logins: LoginAccounts = {
-  uidForLogin: async (loginId) => (loginId === LOGIN_ID ? "ana" : null),
+  uidForLogin: async (loginId) => (loginId === LOGIN_ID ? "ana" : loginId === CNPJ_LOGIN_ID ? "padaria" : null),
   setPassword: async (uid, password) => void passwords.set(uid, password),
   revokeSessions: async (uid) => void revoked.push(uid),
 };
@@ -50,12 +56,14 @@ beforeEach(() => {
   revoked = [];
   fake.store.set("users/ana", { name: "Ana Souza", role: "user" });
   fake.store.set("users/ana/private/recovery", { email: "ana.souza@gmail.com" });
+  fake.store.set("users/padaria", { name: "Padaria", role: "company" });
+  fake.store.set("users/padaria/private/recovery", { email: "contato@padaria.com.br", verifiedAt: NOW });
 });
 
 const store = () => new FirestoreRecoveryStore(fake.asFirestore());
 const request = (sender = mailer, page: string | null = PAGE) => new RequestPasswordReset(logins, store(), sender, clock, page, () => undefined);
 const confirm = () => new ConfirmPasswordReset(logins, store(), clock);
-const manage = () => new ManageRecoveryEmail(store(), clock);
+const manage = () => new ManageRecoveryEmail(store(), new FirestoreProfileRepository(fake.asFirestore()), clock);
 const tokenFrom = (m: EmailMessage) => /#([A-Za-z0-9_.-]+)/.exec(m.text)![1]!;
 const rejected = (reason: PasswordResetRejection) => (e: unknown) => e instanceof PasswordResetRejectedError && e.reason === reason;
 
@@ -64,6 +72,20 @@ describe("regras puras da recuperação de senha (issue #154)", () => {
     assert.equal(loginIdFromCpf(CPF), LOGIN_ID);
     assert.equal(loginIdFromCpf("52998224725"), LOGIN_ID);
     assert.throws(() => loginIdFromCpf("111.111.111-11"));
+  });
+
+  it("deriva do CNPJ o mesmo login interno que o app, em outro domínio (issue #181)", () => {
+    assert.equal(loginIdFromDocument(CNPJ), CNPJ_LOGIN_ID);
+    assert.equal(loginIdFromDocument("11222333000181"), CNPJ_LOGIN_ID);
+    assert.equal(loginIdFromDocument(CPF), LOGIN_ID);
+    assert.throws(() => loginIdFromDocument("11.222.333/0001-80"));
+    assert.throws(() => loginIdFromCpf(CNPJ));
+  });
+
+  it("detecta o tipo do documento pela quantidade de dígitos", () => {
+    assert.equal(documentKind(CPF), "cpf");
+    assert.equal(documentKind(CNPJ), "cnpj");
+    for (const bad of ["11.111.111/1111-11", "529.982.247-24", "123", "", 42, null, "1".repeat(40)]) assert.equal(documentKind(bad), null, String(bad));
   });
 
   it("mascara o e-mail sem mostrá-lo inteiro", () => {
@@ -104,6 +126,11 @@ describe("regras puras da recuperação de senha (issue #154)", () => {
 });
 
 describe("Esqueceu a senha? (pedido)", () => {
+  it("funciona também para estabelecimento que entrou com CNPJ (issue #181)", async () => {
+    assert.equal(await request().execute(CNPJ), "sent");
+    assert.equal(sent[0]?.to, "contato@padaria.com.br");
+    assert.doesNotMatch(`${sent[0]!.text}${sent[0]!.html}`, /11222333000181|11\.222/);
+  });
   it("com e-mail de recuperação, envia um link neutro, de uso único e 30 minutos", async () => {
     assert.equal(await request().execute(CPF), "sent");
     assert.equal(sent.length, 1);
@@ -187,6 +214,13 @@ describe("E-mail de recuperação em Minha conta", () => {
 
   it("recusa e-mail inválido", async () => {
     await assert.rejects(manage().set("ana", NOW, "não é e-mail"), rejected("invalid_email"));
+  });
+
+  it("estabelecimento não troca nem remove sem o código: o e-mail novo só vale confirmado (issue #181)", async () => {
+    await assert.rejects(manage().set("padaria", NOW, "golpe@gmail.com"), rejected("verification_required"));
+    await assert.rejects(manage().remove("padaria", NOW), rejected("verification_required"));
+    assert.equal(fake.store.get("users/padaria/private/recovery")?.email, "contato@padaria.com.br");
+    assert.deepEqual(await manage().status("padaria"), { email: "c***@p***.com.br" });
   });
 
   it("remover apaga o e-mail e invalida um link já pedido", async () => {

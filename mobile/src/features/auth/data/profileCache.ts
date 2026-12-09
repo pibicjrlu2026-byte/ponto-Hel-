@@ -10,7 +10,7 @@ export type TextStorage = {
 
 const KEY = "ponto-helo.profile";
 
-type Saved = { uid: string; name: string; role: Profile["role"] };
+type Saved = { uid: string; name: string; role: Profile["role"]; emailVerified?: boolean };
 
 function parse(raw: string | null): Saved | null {
   try {
@@ -29,7 +29,8 @@ function parse(raw: string | null): Saved | null {
  */
 export function createProfileCache(storage: TextStorage) {
   let memory: Saved | null = null;
-  const toProfile = (s: Saved | null, uid: string): Profile | null => (s && s.uid === uid ? { name: s.name, role: s.role } : null);
+  const toProfile = (s: Saved | null, uid: string): Profile | null =>
+    s && s.uid === uid ? { name: s.name, role: s.role, ...(typeof s.emailVerified === "boolean" ? { emailVerified: s.emailVerified } : {}) } : null;
   return {
     /** Síncrono: só o que já está na memória. */
     peek: (uid: string) => toProfile(memory, uid),
@@ -38,7 +39,7 @@ export function createProfileCache(storage: TextStorage) {
       return toProfile(memory, uid);
     },
     async save(uid: string, profile: Profile): Promise<void> {
-      memory = { uid, name: profile.name, role: profile.role };
+      memory = { uid, name: profile.name, role: profile.role, ...(profile.emailVerified !== undefined ? { emailVerified: profile.emailVerified } : {}) };
       await storage.setItemAsync(KEY, JSON.stringify(memory)).catch(() => undefined);
     },
     async clear(): Promise<void> {

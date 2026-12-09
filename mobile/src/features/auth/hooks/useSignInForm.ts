@@ -1,39 +1,30 @@
 import { useState } from "react";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { LOGIN_DOCUMENTS, signInProblem } from "../domain/accountTypes";
 import { authErrorMessage } from "../domain/authErrors";
-import { formatCpf } from "../domain/cpf";
-import { credentialsProblem, emptyCredentials, type CredentialsForm } from "../domain/credentials";
-import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
+import { DocumentId, formatDocument } from "../domain/documentId";
 import { useAuth } from "./AuthProvider";
 
-/** Estado e envio do formulário único de entrar/criar conta (usuária ou estabelecimento). */
+/** Entrar: documento (CPF ou CNPJ) e senha (issue #183). */
 export function useSignInForm() {
   const { account, reload } = useAuth();
-  const { mode } = useAppMode();
-  // Ao criar conta, já vem marcado o tipo escolhido no tour do primeiro acesso.
-  const [form, setForm] = useState<CredentialsForm>(() => ({ ...emptyCredentials, role: mode ?? emptyCredentials.role }));
+  const [document, setDocumentRaw] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const update = <K extends keyof CredentialsForm>(key: K, value: CredentialsForm[K]) =>
-    setForm((f) => ({ ...f, [key]: key === "cpf" ? formatCpf(String(value)) : value }));
-
-  const toggleMode = () => {
-    setError(null);
-    setForm((f) => ({ ...f, mode: f.mode === "login" ? "signup" : "login" }));
-  };
+  const setDocument = (value: string) => setDocumentRaw(formatDocument(value, LOGIN_DOCUMENTS));
 
   const submit = useGuardedAction(async () => {
-    const problem = credentialsProblem(form);
+    const problem = signInProblem(document);
     setError(problem);
     if (problem) return;
     try {
-      if (form.mode === "signup") await account.signUp(form);
-      else await account.signIn(form.cpf, form.password);
+      await account.signIn(DocumentId.parse(document, LOGIN_DOCUMENTS)!, password);
       await reload();
     } catch (e) {
-      setError(authErrorMessage(e));
+      setError(authErrorMessage(e, "CPF/CNPJ"));
     }
   });
 
-  return { form, update, toggleMode, error, submit: submit.trigger, submitting: submit.isRunning };
+  return { document, setDocument, password, setPassword, error, submit: submit.trigger, submitting: submit.isRunning };
 }

@@ -1,7 +1,6 @@
 import type { Clock } from "../../shared/clock.js";
 import type { AdminDirectory } from "../account/ports.js";
 import type { UserNotifier } from "../devices/notifyUser.js";
-import type { StaffDirectory } from "../team/ports.js";
 import { protocolUpdatedMessage } from "./notification.js";
 import type { PartnerPoint, PartnerTrainingRepository, ProtocolRepository, TrainingEventLog } from "./ports.js";
 import { publish, type Protocol, type ProtocolDraft } from "./protocol.js";
@@ -12,7 +11,7 @@ export type PublishResult = { version: number; contentHash: string; publishedAt:
 
 /**
  * Publica uma nova versão do protocolo (só a equipe). Quem concluiu uma versão
- * anterior ganha prazo para atualizar; a dona e a equipe do ponto são avisadas por push.
+ * anterior ganha prazo para atualizar; a conta do ponto é avisada por push.
  */
 export class PublishProtocolVersion {
   constructor(
@@ -21,7 +20,6 @@ export class PublishProtocolVersion {
     private readonly partners: PartnerTrainingRepository,
     private readonly events: TrainingEventLog,
     private readonly notifier: UserNotifier,
-    private readonly staff: StaffDirectory,
     private readonly clock: Clock,
   ) {}
 
@@ -50,8 +48,7 @@ export class PublishProtocolVersion {
     const base = { version: protocol.version, at: now, actorUid };
     await this.events.append(partner.uid, { ...base, type: "versao_publicada", metadata: { contentHash: protocol.contentHash, dueAt } });
     const message = protocolUpdatedMessage(protocol.version, dueAt, now);
-    let sent = 0;
-    for (const uid of [partner.uid, ...(await this.staff.staffOf(partner.uid))]) sent += (await this.notifier.execute(uid, message)).sent;
+    const { sent } = await this.notifier.execute(partner.uid, message);
     await this.events.append(partner.uid, { ...base, type: "notificada", metadata: { contentHash: protocol.contentHash, dueAt, sent } });
     return sent > 0;
   }

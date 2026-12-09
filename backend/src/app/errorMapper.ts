@@ -1,10 +1,10 @@
 import { AccreditationRejectedError, type AccreditationRejection } from "../modules/accreditation/accreditationError.js";
 import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
+import { EmailVerificationRejectedError, type EmailVerificationRejection } from "../modules/emailVerification/emailVerificationError.js";
 import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
 import { PasswordResetRejectedError, type PasswordResetRejection } from "../modules/passwordReset/passwordResetError.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
-import { TeamRejectedError, type TeamRejection } from "../modules/team/teamError.js";
 import { TrainingRejectedError, type TrainingRejection } from "../modules/training/trainingError.js";
 import { HttpError } from "../shared/http/httpError.js";
 import { problem } from "../shared/http/response.js";
@@ -35,11 +35,6 @@ const SAFETY_CODE_PROBLEMS: Record<SafetyCodeRejection, ProblemSpec> = {
   not_approved: { status: 404, title: "O ponto ainda não está liberado no mapa" },
 };
 
-const TEAM_PROBLEMS: Record<TeamRejection, ProblemSpec> = {
-  not_found: { status: 404, title: "Essa pessoa não está na equipe" },
-  forbidden: { status: 403, title: "Só a dona do ponto remove alguém da equipe" },
-};
-
 const ACCREDITATION_PROBLEMS: Record<AccreditationRejection, ProblemSpec> = {
   not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
   point_not_found: { status: 404, title: "Ponto não encontrado" },
@@ -58,6 +53,24 @@ const PASSWORD_RESET_PROBLEMS: Record<PasswordResetRejection, ProblemSpec> = {
   weak_password: { status: 422, title: "A senha precisa ter pelo menos 8 caracteres, com letras e números" },
   invalid_email: { status: 422, title: "E-mail inválido" },
   stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
+  verification_required: { status: 409, title: "O e-mail do estabelecimento só muda depois de confirmar o código enviado para ele" },
+};
+
+/** Mesmo texto que o app mostra quando o envio não está configurado ou falha (issue #181). */
+export const CODE_NOT_SENT_TITLE = "Não deu para enviar o código agora. Tente mais tarde.";
+
+const EMAIL_VERIFICATION_PROBLEMS: Record<EmailVerificationRejection, ProblemSpec> = {
+  not_configured: { status: 503, title: CODE_NOT_SENT_TITLE },
+  send_failed: { status: 503, title: CODE_NOT_SENT_TITLE },
+  not_company: { status: 403, title: "A confirmação de e-mail é para contas de estabelecimento" },
+  invalid_email: { status: 422, title: "E-mail inválido" },
+  stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
+  too_soon: { status: 429, title: "Aguarde um pouco para pedir outro código" },
+  invalid_code: { status: 422, title: "Digite os 6 números do código" },
+  wrong_code: { status: 422, title: "Código incorreto" },
+  expired: { status: 410, title: "Código vencido. Peça um novo" },
+  no_code: { status: 410, title: "Peça um novo código" },
+  too_many_attempts: { status: 429, title: "Muitas tentativas. Peça um novo código" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
@@ -65,11 +78,11 @@ const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe de
 function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof AlertRejectedError) return ALERT_PROBLEMS[error.reason];
   if (error instanceof TrainingRejectedError) return TRAINING_PROBLEMS[error.reason];
-  if (error instanceof TeamRejectedError) return TEAM_PROBLEMS[error.reason];
   if (error instanceof AccreditationRejectedError) return ACCREDITATION_PROBLEMS[error.reason];
   if (error instanceof InsightsRejectedError) return INSIGHTS_PROBLEMS[error.reason];
   if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
   if (error instanceof PasswordResetRejectedError) return PASSWORD_RESET_PROBLEMS[error.reason];
+  if (error instanceof EmailVerificationRejectedError) return EMAIL_VERIFICATION_PROBLEMS[error.reason];
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }

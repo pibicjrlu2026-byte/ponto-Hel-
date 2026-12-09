@@ -12,6 +12,8 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
     function isCompany() { return verified() && userDoc(request.auth.uid).data.role == 'company'; }
+    // E-mail do estabelecimento confirmado (issue #181). emailVerifiedAt só é gravado pela API.
+    function companyVerified() { return 'emailVerifiedAt' in userDoc(request.auth.uid).data; }
     function shortText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     function optText(data, field, max) { return !(field in data) || (data[field] is string && data[field].size() <= max); }
     function validLat(v) { return v is number && v >= -90 && v <= 90; }
@@ -20,14 +22,9 @@ service cloud.firestore {
     function optTerritory(data) { return !('territory' in data) || (data.territory is string && data.territory.matches('^[a-z0-9][a-z0-9-]{1,39}$')); }
     // Ponto no mapa: aprovado e com a formação válida (sem prazo ou dentro dele).
     // O campo training só é gravado pela API.
-    // Equipe do ponto (issue #111): staff/{uid} diz em qual ponto a pessoa trabalha.
-    function isStaffOf(pointUid) {
-      return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
-        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.pointUid == pointUid;
-    }
-    // Quem recebe o alerta: o destinatário ou, se for um ponto, a equipe dele.
+    // Quem recebe o alerta: só o destinatário (quem atende usa a conta do ponto, issue #182).
     function receives(alert) {
-      return alert.toUid == request.auth.uid || (alert.toType == 'company' && isStaffOf(alert.toUid));
+      return alert.toUid == request.auth.uid;
     }
     function onMap(point) {
       return point.status == 'liberado' && 'training' in point
@@ -35,6 +32,7 @@ service cloud.firestore {
     }
 
     // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
+    // emailVerifiedAt (issue #181) não está nas listas abaixo: só a API grava.
     match /users/{uid} {
       allow read: if isUid(uid);
       // A equipe do projeto vê o nome de quem cadastrou o ponto (issue #112).
@@ -99,45 +97,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
 
-    function validStaffInvite(code, pointUid) {
-      let invite = get(/databases/$(database)/documents/staffInvites/$(code));
-      return code is string && invite.data.pointUid == pointUid && invite.data.expiresAt > request.time;
-    }
-
-    // Convites da dona do ponto para a equipe (issue #111). Só leitura por código exato.
-    match /staffInvites/{code} {
-      allow get: if verified();
-      allow list: if false;
-      allow create: if isCompany()
-        && exists(/databases/$(database)/documents/points/$(request.auth.uid))
-        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
-        && request.resource.data.keys().hasOnly(['pointUid', 'pointName', 'createdAt', 'expiresAt'])
-        && request.resource.data.pointUid == request.auth.uid
-        && shortText(request.resource.data.pointName, 80)
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.expiresAt is timestamp
-        && request.resource.data.expiresAt <= request.time + duration.value(2, 'd');
-      allow delete: if signedIn() && resource.data.pointUid == request.auth.uid;
-    }
-
-    // Equipe: um documento por pessoa (o ID é o uid), criado por ela ao aceitar o
-    // convite. Só conta de usuária, uma equipe por vez. Sair ou ser removida passa
-    // pela API, que recalcula o selo do ponto.
-    match /staff/{staffUid} {
-      allow get: if isUid(staffUid) || isAdmin() || (signedIn() && resource.data.pointUid == request.auth.uid);
-      allow list: if signedIn() && resource.data.pointUid == request.auth.uid;
-      allow create: if verified() && isUid(staffUid)
-        && userDoc(staffUid).data.role == 'user'
-        && request.resource.data.keys().hasOnly(['pointUid', 'name', 'inviteCode', 'createdAt'])
-        && request.resource.data.pointUid != staffUid
-        && shortText(request.resource.data.name, 80)
-        && request.resource.data.createdAt == request.time
-        && validStaffInvite(request.resource.data.inviteCode, request.resource.data.pointUid);
-      allow update, delete: if false;
-    }
-
     // Ponto de acolhimento. Público só depois de aprovado por um admin (issue #48).
-    // A equipe lê o próprio ponto, mas não edita.
     match /points/{uid} {
       // Horário estruturado (issue #179): até 7 grupos {days, open, close}; o texto em hours é gerado dele.
       function validTime(t) { return t is string && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
@@ -153,8 +113,8 @@ service cloud.firestore {
           && groupAt(data.schedule, 0) && groupAt(data.schedule, 1) && groupAt(data.schedule, 2) && groupAt(data.schedule, 3)
           && groupAt(data.schedule, 4) && groupAt(data.schedule, 5) && groupAt(data.schedule, 6));
       }
-      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin() || isStaffOf(uid);
-      allow create: if isUid(uid) && isCompany()
+      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin();
+      allow create: if isUid(uid) && isCompany() && companyVerified()
         && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'lat', 'lng', 'territory', 'status', 'createdAt'])
         && optTerritory(request.resource.data)
         && optSchedule(request.resource.data)
@@ -248,7 +208,7 @@ service cloud.firestore {
       return sentBy(alert, alertId) && alert.toType == 'company'
         && (alert.status == 'closed' || alert.createdAt < request.time - duration.value(24, 'h'));
     }
-    // O ponto e a equipe só veem o trajeto enquanto o alerta está aberto (issue #146).
+    // O ponto só vê o trajeto enquanto o alerta está aberto (issue #146).
     function canSeeTrack(alertId) {
       let alert = get(/databases/$(database)/documents/alerts/$(alertId)).data;
       return sentBy(alert, alertId) || (signedIn() && receives(alert) && alert.status != 'closed');
@@ -479,7 +439,7 @@ service cloud.firestore {
     }
     function profileMatches(profile) {
       return (profile == 'usuaria' && userDoc(request.auth.uid).data.role == 'user')
-        || (profile == 'estabelecimento' && (isCompany() || exists(/databases/$(database)/documents/staff/$(request.auth.uid))))
+        || (profile == 'estabelecimento' && isCompany())
         || (profile == 'estudante' && isResearcher());
     }
     match /usabilitySurveys/{surveyId} {

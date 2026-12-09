@@ -19,7 +19,7 @@ const CHANNELS: ChannelSpec[] = [
 ];
 
 /**
- * Quem recebe alertas: estabelecimento, equipe de um ponto ou contato de
+ * Quem recebe alertas: estabelecimento ou contato de
  * confiança (marcado no aparelho ao aceitar convite ou ao receber um alerta).
  * No celular de quem só pede ajuda nenhum canal de aviso é criado.
  */

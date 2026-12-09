@@ -20,10 +20,10 @@ jest.mock("@/shared/ui/ActionButton", () => ({
 const texts = (tree: ReturnType<typeof createRoot>["container"]) =>
   tree.queryAll((n) => n.type === "Text").map((n) => n.children.filter((c) => typeof c === "string").join(""));
 
-async function render(initialCpf = "") {
+async function render(initialDocument = "") {
   const root = createRoot({ textComponentTypes: ["Text"] });
   const onBack = jest.fn();
-  await act(async () => root.render(<ForgotPasswordForm initialCpf={initialCpf} onBack={onBack} />));
+  await act(async () => root.render(<ForgotPasswordForm initialDocument={initialDocument} onBack={onBack} />));
   return { tree: root.container, onBack };
 }
 const press = async (tree: ReturnType<typeof createRoot>["container"], testID: string) => {
@@ -56,13 +56,21 @@ describe("Esqueceu a senha? (issue #154)", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it("não envia CPF inválido", async () => {
+  it("aceita CNPJ de estabelecimento (issue #181)", async () => {
     const { tree } = await render();
-    const [field] = tree.queryAll((n) => n.props.testID === "cpf-recuperar" && typeof n.props.onChangeText === "function");
+    const [field] = tree.queryAll((n) => n.props.testID === "documento-recuperar" && typeof n.props.onChangeText === "function");
+    await act(async () => field!.props.onChangeText("11222333000181"));
+    await press(tree, "enviar-link");
+    expect(mockRequestPasswordReset).toHaveBeenCalledWith("11.222.333/0001-81");
+  });
+
+  it("não envia documento inválido", async () => {
+    const { tree } = await render();
+    const [field] = tree.queryAll((n) => n.props.testID === "documento-recuperar" && typeof n.props.onChangeText === "function");
     await act(async () => field!.props.onChangeText("12345"));
     await press(tree, "enviar-link");
     expect(mockRequestPasswordReset).not.toHaveBeenCalled();
-    expect(texts(tree)).toContain("Confira o CPF.");
+    expect(texts(tree)).toContain("Confira o CPF ou CNPJ.");
   });
 
   it("falha de rede mostra erro e deixa tentar de novo", async () => {

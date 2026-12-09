@@ -1,13 +1,14 @@
+import type { DocumentId } from "../domain/documentId";
 import type { AuthUser, Profile, Role } from "../domain/types";
 
-export type SignUpInput = { name: string; cpf: string; password: string; role: Role };
+export type SignUpInput = { name: string; document: DocumentId; password: string; role: Role };
 
 /** O que as telas precisam da conta, sem saber que por trás está o Firebase. */
 export interface AccountRepository {
   /** false quando o build não tem as variáveis do Firebase. */
   readonly available: boolean;
   signUp(input: SignUpInput): Promise<void>;
-  signIn(cpf: string, password: string): Promise<void>;
+  signIn(document: DocumentId, password: string): Promise<void>;
   signOut(): Promise<void>;
   /** Apaga a conta e tudo ligado a ela, pelo servidor (issue #147). */
   deleteAccount(): Promise<void>;
@@ -20,8 +21,10 @@ export interface AccountRepository {
    * senha atual: o servidor só aceita com login recente. Devolve o novo valor mascarado.
    */
   setRecoveryEmail(currentPassword: string, email: string | null): Promise<string | null>;
-  /** "Esqueceu a senha?": o servidor responde igual exista ou não a conta ou o e-mail. */
-  requestPasswordReset(cpf: string): Promise<void>;
+  /** Confere a senha atual e renova o login, para ações que o servidor só aceita com login recente. */
+  confirmPassword(currentPassword: string): Promise<void>;
+  /** "Esqueceu a senha?" com CPF ou CNPJ: o servidor responde igual exista ou não a conta ou o e-mail. */
+  requestPasswordReset(document: string): Promise<void>;
   currentUser(): AuthUser | null;
   onUserChanged(listener: (user: AuthUser | null) => void): () => void;
   loadProfile(uid: string): Promise<Profile | null>;

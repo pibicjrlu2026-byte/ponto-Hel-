@@ -2,10 +2,9 @@
 export const CONSENT_VERSION = "2026-12";
 
 export type Role = "user" | "company";
-export type Profile = { name: string; role: Role };
+/** emailVerified: só para estabelecimento (issue #181); vem de users/{uid}.emailVerifiedAt, gravado pela API. */
+export type Profile = { name: string; role: Role; emailVerified?: boolean };
 export type AuthUser = { uid: string };
 
 /** users/{uid} (espelha firebase/firestore.rules). O papel é gravado uma única vez. */
-export type UserDoc = { name: string; role: Role; consentVersion: string; consentAt: Date; createdAt: Date };
-
-export const ROLE_LABELS: Record<Role, string> = { user: "Usuária", company: "Estabelecimento" };
+export type UserDoc = { name: string; role: Role; consentVersion: string; consentAt: Date; createdAt: Date; emailVerifiedAt?: Date };

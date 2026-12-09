@@ -7,7 +7,7 @@ import { computeTrainingStatus, type PersonTraining, type PointTraining, type Tr
 export type PartnerTrainingView = TrainingStatus & { completed: PointTraining | null; mine: PersonTraining | null; role: Trainee["role"] };
 export type TrainingProtocolView = { protocol: PublicProtocol | null; status: PartnerTrainingView | null };
 
-/** Protocolo atual sem gabarito e, se quem pede é dona ou equipe de um ponto, a situação da formação. */
+/** Protocolo atual sem gabarito e, se quem pede é a conta de um ponto, a situação da formação. */
 export class GetTrainingProtocol {
   constructor(
     private readonly protocols: ProtocolRepository,

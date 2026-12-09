@@ -30,6 +30,7 @@ function fakeAccount(loadProfile: () => Promise<Profile | null>): AccountReposit
     clearHistory: jest.fn(),
     recoveryEmail: jest.fn(),
     setRecoveryEmail: jest.fn(),
+    confirmPassword: jest.fn(),
     requestPasswordReset: jest.fn(),
     currentUser: () => ({ uid: "ana" }),
     onUserChanged: (listener) => {

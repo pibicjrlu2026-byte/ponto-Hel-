@@ -42,10 +42,11 @@ import { FirestoreProtocolRepository } from "../modules/training/infra/firestore
 import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTrainingEventLog.js";
 import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
-import { RefreshPointTraining } from "../modules/training/refreshPointTraining.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
-import { FirestoreTeamRepository } from "../modules/team/infra/firestoreTeamRepository.js";
-import { RemoveStaffMember } from "../modules/team/removeStaffMember.js";
+import { ConfirmVerificationCode } from "../modules/emailVerification/confirmVerificationCode.js";
+import { GetVerificationStatus } from "../modules/emailVerification/getVerificationStatus.js";
+import { FirestoreEmailVerificationStore } from "../modules/emailVerification/infra/firestoreEmailVerificationStore.js";
+import { SendVerificationCode } from "../modules/emailVerification/sendVerificationCode.js";
 import { ConfirmPasswordReset } from "../modules/passwordReset/confirmPasswordReset.js";
 import { FirebaseLoginAccounts } from "../modules/passwordReset/infra/firebaseLoginAccounts.js";
 import { FirestoreRecoveryStore } from "../modules/passwordReset/infra/firestoreRecoveryStore.js";
@@ -93,25 +94,21 @@ export function createServerServices(
   const protocols = new FirestoreProtocolRepository(db);
   const partners = new FirestorePartnerTrainingRepository(db);
   const trainingEvents = new FirestoreTrainingEventLog(db);
-  const team = new FirestoreTeamRepository(db);
   const admins = new FirestoreAdminDirectory(db);
-  const removeStaffMember = new RemoveStaffMember(team, new RefreshPointTraining(protocols, partners));
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
   const recovery = new FirestoreRecoveryStore(db);
   const logins = new FirebaseLoginAccounts(auth);
-  const leaveTeam = async (uid: string) => {
-    if (await team.member(uid)) await removeStaffMember.execute(uid, uid);
-  };
   const insights = new FirestoreInsightsSource(db);
+  const emailVerification = new FirestoreEmailVerificationStore(db);
   return {
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts),
     listSentAlerts: new ListSentAlerts(alerts, clock),
     clearHistory,
-    deleteAccount: new DeleteAccount(personalData, clearHistory, leaveTeam, auth),
-    dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db), team),
+    deleteAccount: new DeleteAccount(personalData, clearHistory, auth),
+    dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db)),
     ingestLocations: new IngestLocations(locations, alerts, clock),
     getSafetyCode: new GetSafetyCode(new FirestorePointSecrets(db), new FirestoreSafetyCodeAccess(db), clock),
     registerDevice: new RegisterDevice(devices),
@@ -120,16 +117,18 @@ export function createServerServices(
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
-    publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, team, clock),
-    removeStaffMember,
+    publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock),
     decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
     getMetrics: new GetMetrics(admins, insights, territories, clock),
     recordUsage: new RecordUsage(new FirestoreUsageCounter(db), territories, clock),
-    recoveryEmail: new ManageRecoveryEmail(recovery, clock),
+    recoveryEmail: new ManageRecoveryEmail(recovery, profiles, clock),
     requestPasswordReset: new RequestPasswordReset(logins, recovery, mailer, clock, passwordResetPageUrl()),
     confirmPasswordReset: new ConfirmPasswordReset(logins, recovery, clock),
+    sendVerificationCode: new SendVerificationCode(profiles, emailVerification, mailer, clock),
+    confirmVerificationCode: new ConfirmVerificationCode(emailVerification, clock),
+    verificationStatus: new GetVerificationStatus(emailVerification, clock),
   };
 }
 

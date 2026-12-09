@@ -28,10 +28,10 @@ export type TrainingStatus = {
   dueAt: string | null;
   completed: CompletedTraining | null;
   mine?: PersonalTraining | null;
-  role?: "owner" | "staff";
+  role?: "owner";
 };
 
-/** Resposta de GET /api/training; status é null quando a conta não é dona nem da equipe de um ponto. */
+/** Resposta de GET /api/training; status é null quando a conta não é dona de um ponto. */
 export type TrainingView = { protocol: TrainingProtocol | null; status: TrainingStatus | null };
 
 /** Respostas por módulo e por pergunta: índice da opção escolhida. Ficam só na memória. */
