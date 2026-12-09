@@ -151,6 +151,29 @@ a {
   top: 0.5rem;
 }
 
+/* Saída rápida (issue #141): sempre visível no canto, por cima do mapa. */
+.sair-rapido {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--primaria);
+  color: var(--sobre-primaria);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sombra);
+}
+
+.sair-rapido:focus-visible {
+  outline: 3px solid var(--texto);
+  outline-offset: 2px;
+}
+
 .visualmente-oculto {
   position: absolute;
   width: 1px;

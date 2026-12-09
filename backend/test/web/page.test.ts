@@ -134,6 +134,15 @@ describe("página pública (public/)", () => {
     assert.match(read("styles.css").toString("utf8"), /@media print/);
   });
 
+  it("tem saída rápida para um site neutro, que funciona até sem JavaScript (issue #141)", () => {
+    const link = /<a id="sair-rapido"[^>]*href="(https:\/\/[^"]+)"[^>]*>Sair rápido<\/a>/.exec(html);
+    assert.ok(link, "falta o link de saída rápida");
+    assert.doesNotMatch(link[1]!, /ponto|helo|helô/i);
+    assert.ok(html.indexOf('id="sair-rapido"') < html.indexOf("<header"), "a saída rápida vem antes do conteúdo");
+    assert.match(app, /location\.replace\(sair\.href\)/);
+    assert.match(app, /"Escape"/);
+  });
+
   it("o site não usa cookies nem scripts de rastreamento", () => {
     assert.doesNotMatch(app, /document\.cookie|gtag|googletagmanager|analytics|fbq\(/);
   });
