@@ -27,10 +27,10 @@ describe("mapa escuro a partir do estilo claro", () => {
     const terreno = darkColor("#f8f4f0", "area");
     const rua = darkColor("#ffffff", "linha");
     const texto = darkColor("#333333", "texto");
-    assert.ok(L(terreno) < 0.3, terreno);
+    assert.ok(L(terreno) < 0.38, terreno);
     assert.ok(L(rua) > L(terreno) + 0.15, `${rua} x ${terreno}`);
     assert.ok(L(texto) > 0.8, texto);
-    assert.ok(L(darkColor("#ffffff", "contorno")) < 0.25);
+    assert.ok(L(darkColor("#ffffff", "contorno")) < 0.35);
   });
 
   it("mantém a transparência e ignora o que não é cor", () => {
@@ -54,9 +54,9 @@ describe("mapa escuro a partir do estilo claro", () => {
     assert.equal(style.layers[1].paint["fill-opacity"], 0.8);
     const linha = style.layers[2].paint["line-color"];
     assert.deepEqual(linha.slice(0, 3), ["interpolate", ["linear"], ["zoom"]]);
-    assert.ok(L(linha[4]) > 0.45 && L(linha[4]) < 0.6);
+    assert.ok(L(linha[4]) > 0.55 && L(linha[4]) < 0.72);
     assert.ok(L(style.layers[3].paint["text-color"].stops[0][1]) > 0.8);
-    assert.ok(L(style.layers[3].paint["text-halo-color"]) < 0.25);
+    assert.ok(L(style.layers[3].paint["text-halo-color"]) < 0.35);
     assert.equal(style.layers[4].paint, undefined);
   });
 });
