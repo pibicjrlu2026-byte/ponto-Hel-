@@ -1,7 +1,7 @@
-import type { Auth } from "firebase-admin/auth";
+import type { AdminAuth as FullAdminAuth } from "../../../shared/firebase/restAdminAuth.js";
 import type { LoginAccounts } from "../ports.js";
 
-export type AdminAuth = Pick<Auth, "getUserByEmail" | "updateUser" | "revokeRefreshTokens">;
+export type AdminAuth = Pick<FullAdminAuth, "getUserByEmail" | "updateUser" | "revokeRefreshTokens">;
 
 const isNotFound = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: unknown }).code === "auth/user-not-found";
 
