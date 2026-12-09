@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { initialCalc, press, type CalcState } from "../domain/calculator";
-import { derivePinHash, lockoutMs, safeEqual } from "../domain/pin";
+import { countsAsAttempt, derivePinHash, FAILURE_RESET_MS, failuresAfter, lockoutMs, MAX_LOCKOUT_MS, remainingWait, safeEqual } from "../domain/pin";
 
 const sha256 = async (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -19,10 +19,27 @@ describe("PIN do disfarce", () => {
     expect(safeEqual("abc", "abcd")).toBe(false);
   });
 
-  it("bloqueia depois de 5 erros e dobra a espera", () => {
+  it("bloqueia depois de 5 erros e dobra a espera, com teto de 2 min (issue #143)", () => {
     expect(lockoutMs(4)).toBe(0);
     expect(lockoutMs(5)).toBe(30_000);
     expect(lockoutMs(10)).toBe(60_000);
+    expect(lockoutMs(15)).toBe(MAX_LOCKOUT_MS);
+    expect(lockoutMs(500)).toBe(MAX_LOCKOUT_MS);
+    expect(MAX_LOCKOUT_MS).toBe(120_000);
+  });
+
+  it("esquece erros antigos e não passa do teto se o relógio mudar", () => {
+    expect(failuresAfter(4, 1000, 2000)).toBe(5);
+    expect(failuresAfter(9, 0, FAILURE_RESET_MS + 1)).toBe(1);
+    expect(remainingWait(10_000, 4_000)).toBe(6_000);
+    expect(remainingWait(1_000, 4_000)).toBe(0);
+    expect(remainingWait(Number.MAX_SAFE_INTEGER, 0)).toBe(MAX_LOCKOUT_MS);
+  });
+
+  it("só conta como tentativa o que tem o tamanho do código", () => {
+    expect(countsAsAttempt(4, 4)).toBe(true);
+    expect(countsAsAttempt(6, 4)).toBe(false);
+    expect(countsAsAttempt(6, null)).toBe(true);
   });
 });
 
