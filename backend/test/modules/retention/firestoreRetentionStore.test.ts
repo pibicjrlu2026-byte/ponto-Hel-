@@ -21,6 +21,7 @@ describe("retenção no Firestore", () => {
       outcome: "Ana foi acolhida e a família buscou", outcomeType: "familia", source: "api",
       createdAt: ts(OLD), closedAt: ts(OLD + 40 * 60_000), locationAt: ts(OLD),
     });
+    fake.store.set("alertSenders/k1_loja", { fromUid: "ana", toType: "company", createdAt: ts(OLD) });
     fake.store.set("alerts/k1_loja/locations/l1", { lat: -9.5, lng: -35.7 });
     fake.store.set("alerts/k1_loja/locations/l2", { lat: -9.6, lng: -35.7 });
     fake.store.set("alerts/k2_bia", { fromUid: "ana", fromName: "Ana", toType: "contact", toUid: "bia", status: "open", createdAt: ts(NOW - DAY) });
@@ -34,6 +35,7 @@ describe("retenção no Firestore", () => {
       anonymized: true, createdMonth: "2025-11", toType: "company", pointId: "loja", status: "closed", outcomeType: "familia", minutesToClose: 40, anonymizedAt: ts(NOW),
     });
     assert.equal(fake.store.has("alerts/k1_loja/locations/l1"), false);
+    assert.equal(fake.store.has("alertSenders/k1_loja"), false, "some quem enviou");
     // O alerta recente fica intacto, com o trajeto.
     assert.equal(fake.store.get("alerts/k2_bia")?.fromName, "Ana");
     assert.equal(fake.store.has("alerts/k2_bia/locations/l1"), true);

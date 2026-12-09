@@ -13,7 +13,7 @@ describe("DispatchNotifications", () => {
     const r = await new CreateAlerts(db, db, db, db, fixedClock).execute({ uid: "ana", key: "pedido-0005", fix: fix(), includeContacts: true, includeNearestPoint: true });
     await new DispatchNotifications(new NotifyUser(db, push), db, { staffOf: async () => [] }).execute(r.created);
     assert.equal(push.sent.length, 1);
-    assert.equal(push.sent[0]?.title, "Pedido de ajuda no seu ponto");
+    assert.equal(push.sent[0]?.title, "Novo atendimento");
     assert.deepEqual(db.devices.get("loja")?.map((d) => d.deviceId), ["d1"]);
     const logLoja = db.logs.find((l) => l.alertId.endsWith("_loja"));
     assert.deepEqual([logLoja?.sent, logLoja?.failed, logLoja?.invalidated], [1, 1, 1]);

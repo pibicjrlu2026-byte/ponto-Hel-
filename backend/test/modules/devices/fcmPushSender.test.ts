@@ -35,11 +35,13 @@ describe("FcmPushSender", () => {
     } as unknown as ConstructorParameters<typeof FcmPushSender>[0];
     const sender = new FcmPushSender(messaging);
     await sender.send(["a"], { title: "t", body: "b", data: {}, style: "vibracao" });
-    assert.equal(request?.android?.notification?.channelId, "alertas-ponto");
+    assert.equal(request?.android?.notification?.channelId, "avisos-discretos");
+    assert.equal(request?.android?.notification?.visibility, "private");
     assert.equal(request?.android?.notification?.sound, undefined);
     assert.equal(request?.apns?.payload?.aps?.sound, undefined);
     await sender.send(["a"], { title: "t", body: "b", data: {} });
-    assert.equal(request?.android?.notification?.channelId, "alertas");
+    assert.equal(request?.android?.notification?.channelId, "avisos");
+    assert.equal(request?.android?.notification?.visibility, "private");
     assert.equal(request?.android?.notification?.sound, "default");
   });
 });

@@ -1,10 +1,16 @@
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { DecidePoint } from "../modules/accreditation/decidePoint.js";
 import { FirestoreAccreditationRepository } from "../modules/accreditation/infra/firestoreAccreditationRepository.js";
+import { ClearHistory } from "../modules/account/clearHistory.js";
+import { DeleteAccount } from "../modules/account/deleteAccount.js";
 import { GetProfile } from "../modules/account/getProfile.js";
 import { FirestoreAdminDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
+import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
+import type { AuthAccounts } from "../modules/account/ports.js";
+import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
 import { CreateAlerts } from "../modules/alerts/createAlerts.js";
 import { DispatchNotifications } from "../modules/alerts/dispatchNotifications.js";
 import { FirestoreAlertRepository } from "../modules/alerts/infra/firestoreAlertRepository.js";
@@ -52,7 +58,14 @@ export function publicServices() {
   };
 }
 
-export function createServerServices(db: Firestore, messaging: Pick<Messaging, "sendEachForMulticast">, clock: Clock = systemClock) {
+/** Sem o Auth do Admin (testes de composição), excluir conta falha antes de apagar o login. */
+const noAuth: AuthAccounts = {
+  deleteUser: async () => {
+    throw new Error("Firebase Auth não configurado");
+  },
+};
+
+export function createServerServices(db: Firestore, messaging: Pick<Messaging, "sendEachForMulticast">, clock: Clock = systemClock, auth: AuthAccounts = noAuth) {
   const profiles = new FirestoreProfileRepository(db);
   const alerts = new FirestoreAlertRepository(db);
   const locations = new FirestoreLastLocationRepository(db);
@@ -63,9 +76,18 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
   const trainingEvents = new FirestoreTrainingEventLog(db);
   const team = new FirestoreTeamRepository(db);
   const admins = new FirestoreAdminDirectory(db);
+  const removeStaffMember = new RemoveStaffMember(team, new RefreshPointTraining(protocols, partners));
+  const personalData = new FirestorePersonalDataStore(db);
+  const clearHistory = new ClearHistory(personalData);
+  const leaveTeam = async (uid: string) => {
+    if (await team.member(uid)) await removeStaffMember.execute(uid, uid);
+  };
   return {
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
+    cancelAlerts: new CancelAlerts(alerts),
+    clearHistory,
+    deleteAccount: new DeleteAccount(personalData, clearHistory, leaveTeam, auth),
     dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db), team),
     ingestLocations: new IngestLocations(locations, alerts, clock),
     getSafetyCode: new GetSafetyCode(new FirestorePointSecrets(db), new FirestoreSafetyCodeAccess(db), clock),
@@ -76,7 +98,7 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
     publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, team, clock),
-    removeStaffMember: new RemoveStaffMember(team, new RefreshPointTraining(protocols, partners)),
+    removeStaffMember,
     decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
   };
@@ -87,7 +109,7 @@ export type ServerServices = ReturnType<typeof createServerServices>;
 /** null quando a conta de serviço não está configurada na Vercel. */
 export function serverServices(): ServerServices | null {
   const app = adminApp();
-  return app ? createServerServices(getFirestore(app), getMessaging(app)) : null;
+  return app ? createServerServices(getFirestore(app), getMessaging(app), systemClock, getAuth(app)) : null;
 }
 
 export function requireServerServices(): ServerServices {

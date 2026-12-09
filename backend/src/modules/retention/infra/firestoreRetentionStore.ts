@@ -1,4 +1,5 @@
 import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
+import { deleteTrack, SENDERS } from "../../alerts/infra/sentAlerts.js";
 import type { RetentionStore } from "../ports.js";
 import type { AlertRecord, AnonymizedAlert } from "../retention.js";
 
@@ -18,19 +19,11 @@ export class FirestoreRetentionStore implements RetentionStore {
   }
 
   async replaceWithSummary(alertId: string, summary: AnonymizedAlert): Promise<number> {
-    let deleted = 0;
     // Primeiro o trajeto: se cair no meio, o alerta continua com createdAt e volta amanhã.
-    for (;;) {
-      const snap = await this.db.collection(`alerts/${alertId}/locations`).limit(DELETE_BATCH).get();
-      if (snap.docs.length === 0) break;
-      const batch = this.db.batch();
-      for (const d of snap.docs) batch.delete(d.ref);
-      await batch.commit();
-      deleted += snap.docs.length;
-      if (snap.docs.length < DELETE_BATCH) break;
-    }
-    // set() sem merge: todo campo pessoal some do documento.
+    const deleted = await deleteTrack(this.db, alertId);
+    // set() sem merge: todo campo pessoal some do documento. Some também quem enviou (issue #149).
     await this.db.doc(`alerts/${alertId}`).set({ ...summary, anonymizedAt: FieldValue.serverTimestamp() });
+    await this.db.doc(`${SENDERS}/${alertId}`).delete();
     return deleted;
   }
 
@@ -71,7 +64,7 @@ export class FirestoreRetentionStore implements RetentionStore {
   }
 }
 
-function toAlertRecord(d: DocumentSnapshot): AlertRecord {
+export function toAlertRecord(d: DocumentSnapshot): AlertRecord {
   return {
     id: d.id,
     createdAt: millis(d.get("createdAt")) ?? 0,

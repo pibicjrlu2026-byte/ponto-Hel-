@@ -1,9 +1,7 @@
 import type { Firestore, Timestamp } from "firebase-admin/firestore";
+import { sentAlertDocs } from "../../alerts/infra/sentAlerts.js";
 import { APPROVED_STATUS } from "../../points/point.js";
 import type { SafetyCodeAccess } from "../ports.js";
-
-/** Teto de alertas lidos por pessoa ao procurar os abertos (igual ao do trajeto). */
-const MAX_ALERTS_SCANNED = 200;
 
 export class FirestoreSafetyCodeAccess implements SafetyCodeAccess {
   constructor(private readonly db: Firestore) {}
@@ -19,9 +17,8 @@ export class FirestoreSafetyCodeAccess implements SafetyCodeAccess {
   }
 
   async hasOpenAlert(fromUid: string, pointId: string, sinceMs: number): Promise<boolean> {
-    // Só igualdade na consulta (dispensa índice composto); o resto é filtrado aqui.
-    const snap = await this.db.collection("alerts").where("fromUid", "==", fromUid).limit(MAX_ALERTS_SCANNED).get();
-    return snap.docs.some(
+    // O alerta para o ponto não tem mais fromUid (issue #149): a busca passa pelo índice alertSenders.
+    return (await sentAlertDocs(this.db, fromUid)).some(
       (d) =>
         d.get("toUid") === pointId &&
         d.get("toType") === "company" &&

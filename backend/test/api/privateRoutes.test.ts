@@ -29,6 +29,9 @@ describe("rotas com login", () => {
   // Rotas reescritas pelo vercel.json para funções que já existem.
   const rewritten = [
     ["team-remove (/api/team/remove)", meAction, "http://x/api/me?action=team-remove"],
+    ["clear-history", meAction, "http://x/api/me?action=clear-history"],
+    ["delete-account", meAction, "http://x/api/me?action=delete-account"],
+    ["cancelar alerta", createAlert, "http://x/api/alerts?action=cancel"],
     ["decide-point (/api/admin/points/decide)", adminAction, "http://x/api/admin/training/publish?action=decide-point"],
   ] as const;
   for (const [name, handler, url] of rewritten) {

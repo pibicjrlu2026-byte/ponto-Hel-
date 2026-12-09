@@ -40,11 +40,38 @@ describe("repositórios do Firestore", () => {
     assert.equal(fake.store.get("alerts/pedido-0001_bia")?.fromName, "Ana");
     fake.store.set("alerts/antigo_bia", { fromUid: "ana", status: "open" });
     fake.store.set("alerts/fechado_bia", { ...fake.store.get(`alerts/${alert.id}`), status: "closed" });
-    assert.deepEqual(await repo.openAlertIdsFrom("ana", NOW - 1000), [alert.id, "pedido-0001_bia"]);
+    assert.deepEqual((await repo.openAlertIdsFrom("ana", NOW - 1000)).sort(), ["pedido-0001_bia", alert.id]);
     await repo.appendLocations(alert.id, [fix({ recordedAt: NOW - 2000 }), fix({ lat: -9.6 })]);
     assert.equal([...fake.store.keys()].filter((k) => k.startsWith(`alerts/${alert.id}/locations/`)).length, 2);
     assert.equal(fake.store.get(`alerts/${alert.id}`)?.lat, -9.6);
-    await assert.rejects(new FirestoreAlertRepository({ doc: () => ({ create: async () => { throw new Error("rede"); } }) } as never).createIfAbsent(alert));
+    const broken = { doc: () => ({}), batch: () => ({ create: () => undefined, commit: async () => { throw new Error("rede"); } }) };
+    await assert.rejects(new FirestoreAlertRepository(broken as never).createIfAbsent(alert));
+  });
+  it("alerta para o ponto não leva uid nem nome; quem enviou fica em alertSenders (issue #149)", async () => {
+    const repo = new FirestoreAlertRepository(fake.asFirestore());
+    await repo.createIfAbsent(alert);
+    await repo.createIfAbsent({ ...alert, id: "pedido-0002_loja" });
+    const doc = fake.store.get(`alerts/${alert.id}`)!;
+    assert.equal(doc.fromUid, undefined);
+    assert.equal(doc.fromName, undefined);
+    assert.deepEqual(Object.keys(doc).sort(), ["createdAt", "lat", "lng", "source", "status", "toType", "toUid"]);
+    assert.equal(fake.store.get(`alertSenders/${alert.id}`)?.fromUid, "ana");
+    assert.deepEqual((await repo.openAlertIdsFrom("ana", 0)).sort(), [alert.id, "pedido-0002_loja"]);
+    assert.deepEqual(await repo.openAlertIdsFrom("bia", 0), []);
+  });
+  it("ela encerra: some a posição do alerta e o trajeto é apagado (issue #146)", async () => {
+    const repo = new FirestoreAlertRepository(fake.asFirestore());
+    await repo.createIfAbsent(alert);
+    await repo.appendLocations(alert.id, [fix()]);
+    await repo.closeBySender(alert.id);
+    const doc = fake.store.get(`alerts/${alert.id}`)!;
+    assert.equal(doc.status, "closed");
+    assert.equal(doc.closedBy, "sender");
+    assert.ok(doc.closedAt);
+    assert.equal(doc.lat, undefined);
+    assert.equal(doc.locationAt, undefined);
+    assert.equal([...fake.store.keys()].filter((k) => k.startsWith(`alerts/${alert.id}/locations/`)).length, 0);
+    assert.deepEqual(await repo.openAlertIdsFrom("ana", 0), []);
   });
   it("última localização", async () => {
     const repo = new FirestoreLastLocationRepository(fake.asFirestore());

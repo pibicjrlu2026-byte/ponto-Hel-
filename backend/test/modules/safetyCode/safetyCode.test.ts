@@ -82,6 +82,13 @@ describe("GetSafetyCode", () => {
     await assert.rejects(useCase().execute("outra", "loja"), denied("forbidden"));
     await assert.rejects(useCase().execute("outra", "pendente"), denied("not_approved"));
   });
+  it("alerta novo, sem fromUid no documento, é achado pelo índice alertSenders (issue #149)", async () => {
+    fake.store.set("alerts/k5_loja", { toUid: "loja", toType: "company", status: "open", createdAt: { toMillis: () => clockNow - MINUTE } });
+    fake.store.set("alertSenders/k5_loja", { fromUid: "eva", toType: "company" });
+    const owner = await useCase().execute("loja", "loja");
+    assert.equal((await useCase().execute("eva", "loja")).code, owner.code);
+    await assert.rejects(useCase().execute("bia", "loja"), denied("forbidden"));
+  });
   it("muda na janela seguinte", async () => {
     const now = await useCase().execute("loja", "loja");
     clockNow += CODE_WINDOW_MS;

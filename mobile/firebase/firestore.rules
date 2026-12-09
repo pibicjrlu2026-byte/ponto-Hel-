@@ -211,47 +211,93 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Quem enviou o alerta (issue #149). O alerta para o ponto não leva o uid
+    // dela: a ligação fica em alertSenders/{alertId}, que o ponto não lê. Assim,
+    // dois alertas da mesma mulher não podem ser ligados por quem trabalha no
+    // ponto. Alertas antigos (e os de contato) ainda têm fromUid no documento.
+    function senderUid(alertId) {
+      return exists(/databases/$(database)/documents/alertSenders/$(alertId))
+        ? get(/databases/$(database)/documents/alertSenders/$(alertId)).data.fromUid : null;
+    }
+    function sentBy(alert, alertId) {
+      return signedIn() && (alert.get('fromUid', null) == request.auth.uid || senderUid(alertId) == request.auth.uid);
+    }
+    // O ponto e a equipe só veem o trajeto enquanto o alerta está aberto (issue #146).
+    function canSeeTrack(alertId) {
+      let alert = get(/databases/$(database)/documents/alerts/$(alertId)).data;
+      return sentBy(alert, alertId) || (signedIn() && receives(alert) && alert.status != 'closed');
+    }
+
     // Alertas. Só a remetente cria, só para ponto aprovado ou contato que aceitou
     // (issues #39, #40, #46 e #47). O ID do documento é a chave de idempotência.
     match /alerts/{alertId} {
-      allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || receives(resource.data));
+      allow get: if sentBy(resource.data, alertId) || (signedIn() && receives(resource.data));
+      allow list: if signedIn() && (resource.data.get('fromUid', null) == request.auth.uid || receives(resource.data));
       allow create: if verified()
         && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toType', 'toUid', 'lat', 'lng', 'status', 'createdAt'])
-        && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid != request.auth.uid
-        // O nome vai só para contatos; o estabelecimento não precisa dele (issue #108).
-        // Ainda aceito no alerta para ponto por causa de apps antigos.
-        && ((request.resource.data.toType == 'company' && !('fromName' in request.resource.data))
-          || shortText(request.resource.data.fromName, 80))
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
         && (!('lat' in request.resource.data) || validLat(request.resource.data.lat))
         && (!('lng' in request.resource.data) || validLng(request.resource.data.lng))
         && (
+          // Ponto: sem uid, com alertSenders no mesmo lote. O nome nunca vai para o
+          // ponto (issue #108); fromUid e fromName ainda são aceitos de apps antigos.
           (request.resource.data.toType == 'company'
-            && onMap(get(/databases/$(database)/documents/points/$(request.resource.data.toUid)).data))
+            && onMap(get(/databases/$(database)/documents/points/$(request.resource.data.toUid)).data)
+            && (!('fromName' in request.resource.data) || shortText(request.resource.data.fromName, 80))
+            && (request.resource.data.get('fromUid', null) == request.auth.uid
+              || (!('fromUid' in request.resource.data)
+                && existsAfter(/databases/$(database)/documents/alertSenders/$(alertId))
+                && getAfter(/databases/$(database)/documents/alertSenders/$(alertId)).data.fromUid == request.auth.uid)))
+          // Contato de confiança: recebe o nome de quem pediu.
           || (request.resource.data.toType == 'contact'
+            && request.resource.data.get('fromUid', null) == request.auth.uid
+            && shortText(request.resource.data.fromName, 80)
             && exists(/databases/$(database)/documents/users/$(request.auth.uid)/contacts/$(request.resource.data.toUid)))
         );
-      // Quem recebe só registra o andamento e o desfecho. Ao encerrar, o tipo de
-      // desfecho é obrigatório e a hora vem do servidor (attendance_outcomes).
-      allow update: if signedIn() && receives(resource.data)
-        && resource.data.status != 'closed'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt'])
-        && request.resource.data.status in ['open', 'acknowledged', 'closed']
-        && optText(request.resource.data, 'outcome', 500)
-        && (request.resource.data.status != 'closed'
-          || (request.resource.data.outcomeType in ['acolhida', 'policia', 'saude', 'familia', 'sem_contato', 'outro']
-            && request.resource.data.closedAt == request.time));
+      allow update: if
+        // Quem recebe só registra o andamento e o desfecho. Ao encerrar, o tipo de
+        // desfecho é obrigatório e a hora vem do servidor (attendance_outcomes).
+        (signedIn() && receives(resource.data)
+          && resource.data.status != 'closed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt'])
+          && request.resource.data.status in ['open', 'acknowledged', 'closed']
+          && optText(request.resource.data, 'outcome', 500)
+          && (request.resource.data.status != 'closed'
+            || (request.resource.data.outcomeType in ['acolhida', 'policia', 'saude', 'familia', 'sem_contato', 'outro']
+              && request.resource.data.closedAt == request.time)))
+        // Quem pediu cancela (issue #146): encerra e tira a posição do alerta.
+        || (sentBy(resource.data, alertId)
+          && resource.data.status != 'closed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt', 'lat', 'lng', 'locationAt'])
+          && request.resource.data.status == 'closed'
+          && request.resource.data.closedBy == 'sender'
+          && request.resource.data.closedAt == request.time
+          && !('lat' in request.resource.data) && !('lng' in request.resource.data) && !('locationAt' in request.resource.data));
       allow delete: if false;
 
       // Trajeto enviado em lotes durante o alerta (gravado só pela API).
       match /locations/{locationId} {
-        allow read: if signedIn()
-          && (get(/databases/$(database)/documents/alerts/$(alertId)).data.fromUid == request.auth.uid
-            || receives(get(/databases/$(database)/documents/alerts/$(alertId)).data));
+        allow read: if canSeeTrack(alertId);
         allow write: if false;
       }
+    }
+
+    // Índice de quem enviou cada alerta (issue #149). O servidor grava; o app só
+    // grava junto com um alerta novo para ponto (envio direto, sem a API).
+    match /alertSenders/{alertId} {
+      allow get: if signedIn() && resource.data.fromUid == request.auth.uid;
+      allow list: if false;
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['fromUid', 'toType', 'createdAt'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toType == 'company'
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/alerts/$(alertId))
+        && existsAfter(/databases/$(database)/documents/alerts/$(alertId))
+        && !('fromUid' in getAfter(/databases/$(database)/documents/alerts/$(alertId)).data);
+      allow update, delete: if false;
     }
 
     // Protocolo de formação dos pontos. O conteúdo vigente (sem gabarito) é lido
