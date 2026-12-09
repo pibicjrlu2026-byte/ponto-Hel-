@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Coordinates } from "@/shared/geo/geo";
+import { trackUsage } from "@/shared/usage/trackUsage";
 import { planRoute, type RoutePlanner } from "../data/routePlanner";
 import { routeProgress, shouldReroute, type RouteProgress, type WalkingRoute } from "../domain/route";
 
@@ -45,7 +46,13 @@ export function useGuidance(me: Coordinates | null, planner: RoutePlanner = plan
     [planner],
   );
 
-  const start = useCallback((to: Destination) => void load(to), [load]);
+  const start = useCallback(
+    (to: Destination) => {
+      trackUsage("rota_iniciada");
+      void load(to);
+    },
+    [load],
+  );
   const stop = useCallback(() => setState({ status: "idle" }), []);
   const retry = useCallback(() => {
     const s = stateRef.current;

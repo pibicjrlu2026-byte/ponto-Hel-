@@ -10,6 +10,8 @@ export type MenuInput = {
   staffMember: boolean;
   /** Papel de pesquisadora: "loading" ainda não sabe. */
   research: "loading" | "none" | "requested" | "researcher";
+  /** Convite do questionário de usabilidade da fase de testes (issue #117). */
+  survey?: boolean;
 };
 
 /**
@@ -17,7 +19,7 @@ export type MenuInput = {
  * ponto" e "Sou pesquisadora" ficam em "Outros acessos" até ela escolher esses
  * papéis, para o menu não revelar que o app é de uma rede de acolhimento.
  */
-export function accountMenu({ role, admin, staffMember, research }: MenuInput): { main: MenuLink[]; other: MenuLink[] } {
+export function accountMenu({ role, admin, staffMember, research, survey = false }: MenuInput): { main: MenuLink[]; other: MenuLink[] } {
   const main: MenuLink[] = [{ label: "Alertas recebidos", href: "/alertas", testID: "menu-alertas" }];
   const other: MenuLink[] = [];
   if (role === "user") {
@@ -26,9 +28,12 @@ export function accountMenu({ role, admin, staffMember, research }: MenuInput): 
   }
   if (role === "company") main.push({ label: "Dados do ponto", href: "/estabelecimento", testID: "menu-estabelecimento" });
   if (admin) main.push({ label: "Aprovar estabelecimentos", href: "/admin", testID: "menu-admin" });
+  if (admin) main.push({ label: "Indicadores e exportação", href: "/indicadores", testID: "menu-indicadores" });
   if (research === "researcher") main.push({ label: "Coleta em campo", href: "/coleta", testID: "menu-coleta" });
   else if (role === "user" && research === "requested") main.push({ label: "Sou pesquisadora do projeto", href: "/coleta", testID: "menu-coleta" });
   else if (role === "user" && research === "none") other.push({ label: "Sou pesquisadora do projeto", href: "/coleta", testID: "menu-coleta" });
+  // Só dentro do app já aberto, nunca em notificação: não aparece com o disfarce.
+  if (survey) main.push({ label: "Avaliar o app (pesquisa de 2 minutos)", href: "/pesquisa", testID: "menu-pesquisa" });
   return { main, other };
 }
 

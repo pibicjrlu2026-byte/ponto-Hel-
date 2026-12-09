@@ -1,5 +1,6 @@
 import type { SafePoint } from "@/features/points/domain/types";
 import type { Coordinates } from "@/shared/geo/geo";
+import { currentTerritory } from "@/shared/config/territory";
 
 export type EdgePadding = { top: number; right: number; bottom: number; left: number };
 
@@ -19,10 +20,12 @@ export type MapCanvasProps = {
   follow?: boolean;
 };
 
-/** Parte alta de Maceió, usada até a localização chegar. */
-export const INITIAL_CENTER: Coordinates = { latitude: -9.5605, longitude: -35.7845 };
+const territory = currentTerritory();
 
-export const ZOOM = { city: 13, person: 15, following: 17 } as const;
+/** Centro do território do build (territorios.json, issue #119), usado até a localização chegar. */
+export const INITIAL_CENTER: Coordinates = { latitude: territory.center.lat, longitude: territory.center.lng };
+
+export const ZOOM = { city: territory.zoom.app, person: 15, following: 17 } as const;
 export const CAMERA_MS = { follow: 500, frame: 600 } as const;
 export const ROUTE_LINE = { outline: 8, line: 5 } as const;
 

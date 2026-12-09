@@ -16,6 +16,7 @@ import { getFirebase } from "@/shared/firebase/client";
 import { randomInviteCode, SHOP_INVITE_TTL_MS } from "../domain/shopInvite";
 import { labelOf, SHOP_TYPES, type MappedShop, type QueuedVisit } from "../domain/visit";
 import type { VisitSender } from "../useCases/syncVisits";
+import { currentTerritory } from "@/shared/config/territory";
 
 export type ResearcherStatus = "none" | "requested" | "researcher";
 export type Person = { uid: string; name: string };
@@ -70,6 +71,7 @@ export const firestoreFieldworkRepository: FieldworkRepository = {
     await setDoc(doc(db(), "mappedShops", id), {
       ...rest,
       visitedAt: Timestamp.fromMillis(visitedAtMs),
+      territory: currentTerritory().id,
       status: "pending",
       createdAt: serverTimestamp(),
     });

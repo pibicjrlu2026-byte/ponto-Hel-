@@ -7,6 +7,7 @@ import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { canResetMode } from "@/features/onboarding/domain/appMode";
 import { useMembershipState } from "@/features/team/hooks/useMembership";
+import { useUsabilityInvite } from "@/features/usability/hooks/useUsabilitySurvey";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { ACCOUNT_TITLE, accountMenu, type MenuLink } from "../domain/menu";
@@ -16,7 +17,8 @@ function useMenuLinks() {
   const { profile, admin } = useAuth();
   const { status } = useResearcher();
   const { state: team } = useMembershipState();
-  return accountMenu({ role: profile?.role ?? null, admin, staffMember: team.status === "member", research: status });
+  const survey = useUsabilityInvite();
+  return accountMenu({ role: profile?.role ?? null, admin, staffMember: team.status === "member", research: status, survey });
 }
 
 function MenuLinks({ links }: { links: MenuLink[] }) {

@@ -88,7 +88,8 @@ export const firestoreAlertsRepository: AlertsRepository = {
   },
 
   async acknowledge(id) {
-    await updateDoc(alertRef(id), { status: "acknowledged" });
+    // A hora do servidor alimenta o indicador "tempo até atendimento" (issue #116).
+    await updateDoc(alertRef(id), { status: "acknowledged", acknowledgedAt: serverTimestamp() });
   },
 
   async close(id, outcomeType, notes) {

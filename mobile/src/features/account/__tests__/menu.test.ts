@@ -25,8 +25,13 @@ describe("menu de Minha conta", () => {
 
   it("estabelecimento: dados do ponto, sem itens da usuária", () => {
     const m = accountMenu({ role: "company", admin: true, staffMember: false, research: "none" });
-    expect(ids(m.main)).toEqual(["menu-alertas", "menu-estabelecimento", "menu-admin"]);
+    expect(ids(m.main)).toEqual(["menu-alertas", "menu-estabelecimento", "menu-admin", "menu-indicadores"]);
     expect(m.other).toEqual([]);
+  });
+
+  it("convite do questionário de usabilidade (issue #117) só quando liberado", () => {
+    expect(ids(accountMenu({ role: "user", admin: false, staffMember: false, research: "none", survey: true }).main)).toContain("menu-pesquisa");
+    expect(ids(accountMenu({ role: "user", admin: false, staffMember: false, research: "none" }).main)).not.toContain("menu-pesquisa");
   });
 
   it("o título não é o nome da pessoa", () => {
