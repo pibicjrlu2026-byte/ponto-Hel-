@@ -41,14 +41,28 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     id: "tour-next"
 - tapOn:
     id: "tour-next"
+
+# 2. No celular do estabelecimento o app abre direto no Entrar: sem login, nada de mapa.
 - extendedWaitUntil:
     visible:
-      id: "account-chip"
+      id: "documento"
     timeout: 60000
-
-# 2. O estabelecimento entra e confere a formação básica (agora com os emblemas por fase)
+- takeScreenshot: 04a-entrar
+# Cadastro em tela própria (issue #183): o tipo vem do primeiro acesso (não pergunta de
+# novo) e o estabelecimento informa CNPJ ou CPF e e-mail (issue #181). Nada é enviado.
 - tapOn:
-    id: "account-chip"
+    id: "criar-conta"
+- extendedWaitUntil:
+    visible:
+      id: "cadastro-email"
+    timeout: 20000
+- takeScreenshot: 04b-criar-conta-estabelecimento
+- scrollUntilVisible:
+    element:
+      id: "cadastro-consent"
+    timeout: 10000
+- takeScreenshot: 04c-criar-conta-termos
+- back
 - extendedWaitUntil:
     visible:
       id: "documento"
@@ -423,19 +437,9 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 10000
 - tapOn:
     id: "logout"
-- extendedWaitUntil:
-    visible:
-      id: "account-chip"
-    timeout: 30000
 
-# 4. Mapa público: o ponto com formação aparece com o selo
-- waitForAnimationToEnd:
-    timeout: 8000
-- takeScreenshot: 11-mapa-publico
-
-# 5. Login da usuária com CPF e senha
-- tapOn:
-    id: "account-chip"
+# 4. Saiu: o celular do estabelecimento volta para o Entrar (o mapa não aparece sem login).
+# 5. Login da usuária com CPF e senha no mesmo celular: o disfarce liga na hora.
 - extendedWaitUntil:
     visible:
       id: "documento"
@@ -485,6 +489,22 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 03-codigo-repetido
 - tapOn:
     id: "calc-key-equals"
+# Código salvo: a calculadora pede o código uma terceira vez para entrar (issue #180).
+- extendedWaitUntil:
+    visible:
+      id: "calculator-hint"
+    timeout: 30000
+- takeScreenshot: 03a-digite-para-entrar
+- tapOn:
+    id: "calc-key-2"
+- tapOn:
+    id: "calc-key-5"
+- tapOn:
+    id: "calc-key-8"
+- tapOn:
+    id: "calc-key-0"
+- tapOn:
+    id: "calc-key-equals"
 - extendedWaitUntil:
     visible:
       id: "account-chip"
@@ -504,6 +524,19 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       - waitForAnimationToEnd:
           timeout: 8000
       - takeScreenshot: 14-ponto-mais-proximo-com-selo
+      # Lista dos pontos em volta dela, do mais perto ao mais longe (issue #177).
+      - runFlow:
+          when:
+            visible:
+              id: "points-list-open"
+          commands:
+            - tapOn:
+                id: "points-list-open"
+            - waitForAnimationToEnd:
+                timeout: 5000
+            - takeScreenshot: 14a-lista-de-pontos
+            - tapOn:
+                id: "points-list-close"
       - scrollUntilVisible:
           element:
             id: "point-details"
@@ -619,6 +652,21 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 10000
 - tapOn:
     id: "menu-contatos"
+- runFlow:
+    when:
+      visible:
+        id: "calc-key-div"
+    commands:
+      - tapOn:
+          id: "calc-key-2"
+      - tapOn:
+          id: "calc-key-5"
+      - tapOn:
+          id: "calc-key-8"
+      - tapOn:
+          id: "calc-key-0"
+      - tapOn:
+          id: "calc-key-equals"
 - extendedWaitUntil:
     visible: "Contatos de confiança"
     timeout: 20000
@@ -626,7 +674,36 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 5000
 - takeScreenshot: 19a-contatos-de-confianca
 - back
-# Pesquisa fica em "Outros acessos" no menu da usuária.
+# Histórico de alertas: os que ela enviou (com avaliação do atendimento) e os que recebeu (issue #185).
+- scrollUntilVisible:
+    element:
+      id: "menu-alertas"
+    timeout: 10000
+- tapOn:
+    id: "menu-alertas"
+- runFlow:
+    when:
+      visible:
+        id: "calc-key-div"
+    commands:
+      - tapOn:
+          id: "calc-key-2"
+      - tapOn:
+          id: "calc-key-5"
+      - tapOn:
+          id: "calc-key-8"
+      - tapOn:
+          id: "calc-key-0"
+      - tapOn:
+          id: "calc-key-equals"
+- extendedWaitUntil:
+    visible: "Enviados por você"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19b-historico-de-alertas
+- back
+# "Outros acessos" fica recolhido no fim do menu da usuária.
 - scrollUntilVisible:
     element:
       id: "menu-outros"

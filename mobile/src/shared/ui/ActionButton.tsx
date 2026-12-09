@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, type PressableProps } from "react-native";
 import { fontSize, MIN_TOUCH, radius, usePalette, type Palette } from "./theme";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "emergency";
+/** "link": só o texto, para ações de apoio (Esqueceu a senha?, Criar conta). */
+export type ButtonVariant = "primary" | "secondary" | "danger" | "emergency" | "link";
 
 type Props = Omit<PressableProps, "children" | "style" | "accessibilityLabel"> & {
   label: string;
@@ -10,11 +11,14 @@ type Props = Omit<PressableProps, "children" | "style" | "accessibilityLabel"> &
   variant?: ButtonVariant;
   /** Para grupos de opções (nota, papel, desfecho): destaca a escolhida. */
   selected?: boolean;
+  /** Cantos totalmente arredondados (botão principal de Entrar e Criar conta). */
+  pill?: boolean;
 };
 
 function colorsFor(variant: ButtonVariant, selected: boolean, p: Palette) {
   if (selected || variant === "primary") return { background: p.primary, text: p.onPrimary };
   if (variant === "emergency") return { background: p.emergency, text: p.onEmergency };
+  if (variant === "link") return { background: "transparent", text: p.muted };
   return { background: p.surface, text: variant === "danger" ? p.danger : p.text };
 }
 
@@ -27,7 +31,7 @@ const PRESSED_SCALE = 0.97;
  * Botão com altura mínima (nunca altura fixa), texto que quebra linha em vez de
  * cortar e nome acessível igual ao texto visível (issues #72 e #73).
  */
-export function ActionButton({ label, busyLabel, busy = false, variant = "secondary", selected = false, disabled, accessibilityState, ...rest }: Props) {
+export function ActionButton({ label, busyLabel, busy = false, variant = "secondary", selected = false, pill = false, disabled, accessibilityState, ...rest }: Props) {
   const palette = usePalette();
   const text = busy && busyLabel ? busyLabel : label;
   const inactive = Boolean(disabled) || busy;
@@ -45,12 +49,13 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,
+        pill && { borderRadius: radius.pill },
         variant === "secondary" && !selected && { borderColor: palette.border, borderWidth: StyleSheet.hairlineWidth },
         { backgroundColor: colors.background, opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1, transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }] },
       ]}
       {...rest}
     >
-      <Text style={[styles.label, { color: colors.text }]}>{text}</Text>
+      <Text style={[styles.label, variant === "link" && styles.link, { color: colors.text }]}>{text}</Text>
     </Pressable>
   );
 }
@@ -65,4 +70,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   label: { fontSize: fontSize.button, fontWeight: "700", textAlign: "center", letterSpacing: 0.2 },
+  link: { fontWeight: "500" },
 });

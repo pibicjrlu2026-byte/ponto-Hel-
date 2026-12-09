@@ -22,6 +22,12 @@ jest.mock("@/shared/ui/ActionButton", () => ({
     return createElement("TestButton", props);
   },
 }));
+jest.mock("@/shared/ui/Checkbox", () => ({
+  Checkbox: (props: { testID?: string; checked: boolean; onChange: (v: boolean) => void }) => {
+    const { createElement } = jest.requireActual<typeof import("react")>("react");
+    return createElement("TestCheckbox", props);
+  },
+}));
 jest.mock("@/shared/ui/OptionGroup", () => ({
   OptionGroup: (props: { value: string; onChange: (v: string) => void }) => {
     const { createElement } = jest.requireActual<typeof import("react")>("react");
@@ -53,10 +59,12 @@ beforeEach(() => {
 });
 
 describe("Entrar mínimo (issue #183)", () => {
-  it("só documento, senha, Entrar, Esqueceu a senha e Criar conta", async () => {
+  it("só documento, senha, Entrar, Esqueceu a senha? e Criar conta", async () => {
     const tree = await render(<SignInForm />);
     expect([...new Set(fieldIds(tree))]).toEqual(["documento", "senha"]);
-    expect(labels(tree)).toEqual(["Entrar", "Esqueceu a senha", "Criar conta"]);
+    expect(labels(tree)).toEqual(["Entrar", "Esqueceu a senha?", "Criar conta"]);
+    const variants = tree.queryAll((n) => n.type === "TestButton").map((n) => n.props.variant as string);
+    expect(variants).toEqual(["primary", "link", "link"]);
     await press(tree, "Criar conta");
     expect(mockPush).toHaveBeenCalledWith("/criar-conta");
   });
@@ -70,16 +78,16 @@ describe("Entrar mínimo (issue #183)", () => {
 });
 
 describe("Criar conta (issues #181 e #183)", () => {
-  it("o tipo do tour vem marcado; estabelecimento pede e-mail e recebe o código depois de criar", async () => {
+  it("não pergunta o tipo de novo: vale o do primeiro acesso; estabelecimento pede e-mail e recebe o código", async () => {
     const send = jest.spyOn(apiEmailVerifier, "send").mockResolvedValue({ email: "c***@p***.com.br", expiresInS: 900, resendInS: 60 });
     const tree = await render(<SignUpForm />);
-    expect(tree.queryAll((n) => n.type === "TestOptions")[0]!.props.value).toBe("company");
+    expect(tree.queryAll((n) => n.type === "TestOptions")).toHaveLength(0);
     expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-email", "cadastro-password"]);
     await type(tree, "cadastro-name", "Padaria");
     await type(tree, "cadastro-document", "11222333000181");
     await type(tree, "cadastro-email", " Contato@Padaria.com.br ");
     await type(tree, "cadastro-password", "senhaboa123");
-    await press(tree, "Li e concordo");
+    await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
     const input = mockSignUp.mock.calls[0]![0] as { role: string; document: { kind: string; digits: string } };
     expect([input.role, input.document.kind, input.document.digits]).toEqual(["company", "cnpj", "11222333000181"]);
@@ -87,17 +95,26 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect(signupEmailMemory.get()).toBe("contato@padaria.com.br");
     expect(mockReload).toHaveBeenCalled();
   });
-  it("ela pode trocar para usuária: some o e-mail e não há código", async () => {
+  it("celular da usuária: sem e-mail e sem código", async () => {
+    mockMode = "user";
     const send = jest.spyOn(apiEmailVerifier, "send");
     const tree = await render(<SignUpForm />);
-    await act(async () => tree.queryAll((n) => n.type === "TestOptions")[0]!.props.onChange("user"));
+    expect(tree.queryAll((n) => n.type === "TestOptions")).toHaveLength(0);
     expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-password"]);
     await type(tree, "cadastro-name", "Ana");
     await type(tree, "cadastro-document", "52998224725");
     await type(tree, "cadastro-password", "senhaboa123");
-    await press(tree, "Li e concordo");
+    await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
     expect((mockSignUp.mock.calls[0]![0] as { role: string }).role).toBe("user");
     expect(send).not.toHaveBeenCalled();
+  });
+  it("só pergunta o tipo se o celular ainda não tem modo", async () => {
+    mockMode = null;
+    const tree = await render(<SignUpForm />);
+    const [options] = tree.queryAll((n) => n.type === "TestOptions");
+    expect(options!.props.value).toBe("user");
+    await act(async () => options!.props.onChange("company"));
+    expect([...new Set(fieldIds(tree))]).toContain("cadastro-email");
   });
 });

@@ -1,18 +1,76 @@
-import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { scrollToReveal } from "./keyboardReveal";
 import { fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
 
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+/** Campo focado pede para a tela rolar até ele ficar acima do teclado. */
+const RevealContext = createContext<() => void>(() => undefined);
+
+/**
+ * Rola a tela para o campo focado não ficar atrás do teclado. No Android de
+ * ponta a ponta a janela não encolhe com o teclado, então a tela ganha um espaço
+ * extra embaixo do tamanho do teclado e rola o que faltar.
+ */
+function useKeyboardReveal() {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const reveal = useCallback(() => {
+    const top = keyboardTop.current;
+    const field = TextInput.State.currentlyFocusedInput();
+    if (top === null || !field) return;
+    // Espera o espaço extra entrar no layout antes de medir.
+    requestAnimationFrame(() =>
+      field.measureInWindow((_x, y, _w, h) => {
+        const delta = scrollToReveal(y, h, top);
+        if (delta > 0) scrollRef.current?.scrollTo({ y: scrollY.current + delta, animated: true });
+      }),
+    );
+  }, []);
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      setKeyboardHeight(e.endCoordinates.height);
+      reveal();
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardTop.current = null;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
+  return { scrollRef, scrollY, keyboardHeight, reveal };
+}
+
+export function Screen({ title, children, edges = ["bottom", "left", "right"] }: { title: string; children: ReactNode; edges?: Edge[] }) {
   const palette = usePalette();
+  const { scrollRef, scrollY, keyboardHeight, reveal } = useKeyboardReveal();
   return (
-    <SafeAreaView edges={["bottom", "left", "right"]} style={[styles.safe, { backgroundColor: palette.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
-          {title}
-        </Text>
-        {children}
-      </ScrollView>
+    <SafeAreaView edges={edges} style={[styles.safe, { backgroundColor: palette.background }]}>
+      <RevealContext.Provider value={reveal}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[styles.content, keyboardHeight > 0 && { paddingBottom: keyboardHeight + spacing.lg }]}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+        >
+          <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
+            {title}
+          </Text>
+          {children}
+        </ScrollView>
+      </RevealContext.Provider>
     </SafeAreaView>
   );
 }
@@ -41,8 +99,9 @@ export function ErrorText({ children }: { children: ReactNode }) {
 }
 
 /** Campo com rótulo visível, que também é o nome acessível (issue #72). */
-export function Field({ label, ...props }: Omit<TextInputProps, "accessibilityLabel"> & { label: string }) {
+export function Field({ label, onFocus, ...props }: Omit<TextInputProps, "accessibilityLabel"> & { label: string }) {
   const palette = usePalette();
+  const reveal = useContext(RevealContext);
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: palette.text }]}>{label}</Text>
@@ -50,6 +109,10 @@ export function Field({ label, ...props }: Omit<TextInputProps, "accessibilityLa
         accessibilityLabel={label}
         placeholderTextColor={palette.muted}
         style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
+        onFocus={(e) => {
+          reveal();
+          onFocus?.(e);
+        }}
         {...props}
       />
     </View>

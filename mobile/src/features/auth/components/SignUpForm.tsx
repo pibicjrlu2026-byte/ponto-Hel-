@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
+import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import type { TextInputProps } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { Checkbox } from "@/shared/ui/Checkbox";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { ACCOUNT_TYPE_LIST, documentFieldLabel, type AccountType, type SignUpField, type SignUpForm as Form } from "../domain/accountTypes";
@@ -27,15 +29,24 @@ function fieldProps(type: AccountType, field: SignUpField): FieldProps {
 
 const FIELD_KEYS: Record<SignUpField, keyof Form> = { name: "name", document: "document", email: "email", password: "password" };
 
-/** Criar conta, em tela própria (issue #183): escolhe o tipo e preenche o que ele pede. */
+/**
+ * Criar conta, em tela própria (issue #183). O tipo de conta já foi escolhido no
+ * primeiro acesso ("Quem usa este celular?"), então a tela não pergunta de novo;
+ * só aparece a escolha se o celular ainda não tem modo.
+ */
 export function SignUpForm() {
   const router = useRouter();
+  const { mode } = useAppMode();
   const { form, type, update, chooseRole, error, submit, submitting } = useSignUpForm();
 
   return (
     <Screen title="Criar conta">
-      <Body muted>Você é:</Body>
-      <OptionGroup options={TYPE_OPTIONS} value={form.role} onChange={chooseRole} />
+      {mode ? null : (
+        <>
+          <Body muted>Você é:</Body>
+          <OptionGroup options={TYPE_OPTIONS} value={form.role} onChange={chooseRole} />
+        </>
+      )}
       {type.fields.map((field) => (
         <Field
           key={`${type.role}-${field}`}
@@ -47,16 +58,10 @@ export function SignUpForm() {
       ))}
       {type.requiresVerifiedEmail ? <Body muted>Vamos mandar um código para confirmar o e-mail.</Body> : null}
       <Body muted>{type.consentText}</Body>
-      <ActionButton
-        label="Li e concordo"
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: form.consent }}
-        selected={form.consent}
-        onPress={() => update("consent", !form.consent)}
-      />
+      <Checkbox testID="cadastro-consent" label="Li e concordo com os termos" checked={form.consent} onChange={(v) => update("consent", v)} />
       <ErrorText>{error}</ErrorText>
-      <ActionButton testID="enviar" label="Criar conta" busyLabel="Aguarde…" busy={submitting} variant="primary" onPress={() => void submit()} />
-      <ActionButton label="Já tenho conta" onPress={() => (router.canGoBack() ? router.back() : router.replace("/entrar"))} />
+      <ActionButton testID="enviar" label="Criar conta" busyLabel="Aguarde…" busy={submitting} variant="primary" pill onPress={() => void submit()} />
+      <ActionButton label="Já tenho conta" variant="link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/entrar"))} />
     </Screen>
   );
 }
