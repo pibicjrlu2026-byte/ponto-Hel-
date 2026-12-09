@@ -53,4 +53,15 @@ async function cancel(request: Request): Promise<Response> {
   return json(result);
 }
 
+/**
+ * GET /api/alerts?action=history (ou /api/alerts/history): os pedidos de ajuda
+ * que ela enviou, com o andamento e a avaliação do atendimento (issue #185).
+ * { requests: [{ key, createdAtMs, state, cancelledBySender, contacts, point }] }
+ */
+export const GET = endpoint(async (request) => {
+  if (new URL(request.url).searchParams.get("action") !== "history") throw new HttpError(404, "Ação desconhecida");
+  const uid = await authorize(request, "alertHistory");
+  return json({ requests: await requireServerServices().listSentAlerts.execute(uid) });
+}, "Não foi possível carregar o histórico agora");
+
 export const OPTIONS = preflight;

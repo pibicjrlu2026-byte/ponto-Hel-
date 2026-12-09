@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import "../support/env.js";
 import { GET as adminQuery, POST as adminAction } from "../../api/admin/training/publish.js";
-import { POST as createAlert } from "../../api/alerts.js";
+import { GET as alertHistory, POST as createAlert } from "../../api/alerts.js";
 import { DELETE as removeDevice, POST as registerDevice } from "../../api/devices.js";
 import { POST as sendLocations } from "../../api/locations.js";
 import { GET as me, POST as meAction } from "../../api/me.js";
@@ -46,6 +46,10 @@ describe("rotas com login", () => {
       assert.equal(res.status, 401);
     });
   }
+  it("histórico de alertas (GET) sem token responde 401; sem a ação, 404", async () => {
+    assert.equal((await alertHistory(new Request("http://x/api/alerts?action=history", { headers: { authorization: "Bearer token-falso" } }))).status, 401);
+    assert.equal((await alertHistory(new Request("http://x/api/alerts"))).status, 404);
+  });
   it("e-mail de recuperação (GET) sem token responde 401", async () => {
     const res = await me(new Request("http://x/api/me?action=recovery-email", { headers: { authorization: "Bearer token-falso" } }));
     assert.equal(res.status, 401);

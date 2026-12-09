@@ -73,6 +73,24 @@ describe("repositórios do Firestore", () => {
     assert.equal([...fake.store.keys()].filter((k) => k.startsWith(`alerts/${alert.id}/locations/`)).length, 0);
     assert.deepEqual(await repo.openAlertIdsFrom("ana", 0), []);
   });
+  it("histórico da remetente com a avaliação do atendimento, sem anonimizados (issue #185)", async () => {
+    const repo = new FirestoreAlertRepository(fake.asFirestore());
+    await repo.createIfAbsent(alert);
+    await repo.createIfAbsent({ ...alert, id: "pedido-0001_bia", toType: "contact", toUid: "bia" });
+    await repo.closeBySender(alert.id);
+    fake.store.set(`alerts/${alert.id}/ratings/sender`, { rating: 4, comment: "Me ajudaram.", createdAt: 1 });
+    fake.store.set("alerts/velho_loja", { fromUid: "ana", anonymized: true, status: "closed" });
+    const sent = (await repo.sentAlerts("ana")).sort((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(
+      sent.map((a) => [a.id, a.toType, a.status, a.closedBySender, a.rating]),
+      [
+        ["pedido-0001_bia", "contact", "open", false, null],
+        [alert.id, "company", "closed", true, { rating: 4, comment: "Me ajudaram." }],
+      ],
+    );
+    assert.equal(sent[1]?.createdAtMs, NOW);
+    assert.deepEqual(await repo.sentAlerts("bia"), []);
+  });
   it("última localização", async () => {
     const repo = new FirestoreLastLocationRepository(fake.asFirestore());
     assert.equal(await repo.last("ana"), null);

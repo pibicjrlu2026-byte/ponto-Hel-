@@ -1,6 +1,7 @@
 import type { Profile, ProfileRepository } from "../../src/modules/account/ports.js";
 import type { NewAlert } from "../../src/modules/alerts/alert.js";
-import type { AlertRepository, AlertTrail, DeliveryRecord, NotificationLog, SenderAlerts } from "../../src/modules/alerts/ports.js";
+import type { SentAlertRecord, ServiceRating } from "../../src/modules/alerts/history.js";
+import type { AlertRepository, AlertTrail, DeliveryRecord, NotificationLog, SenderAlerts, SentAlertHistory } from "../../src/modules/alerts/ports.js";
 import type { Device } from "../../src/modules/devices/device.js";
 import type { DeviceRepository, PushResult, PushSender } from "../../src/modules/devices/ports.js";
 import type { Fix } from "../../src/modules/locations/fix.js";
@@ -9,7 +10,7 @@ import type { ApprovedPoint } from "../../src/modules/points/point.js";
 import type { PointsReader } from "../../src/modules/points/ports.js";
 
 /** Banco em memória que implementa as mesmas portas dos repositórios do Firestore. */
-export class MemoryDb implements PointsReader, ProfileRepository, AlertRepository, AlertTrail, SenderAlerts, LastLocationRepository, DeviceRepository, NotificationLog {
+export class MemoryDb implements PointsReader, ProfileRepository, AlertRepository, AlertTrail, SenderAlerts, SentAlertHistory, LastLocationRepository, DeviceRepository, NotificationLog {
   points: ApprovedPoint[] = [];
   profiles = new Map<string, Profile>();
   contacts = new Map<string, string[]>();
@@ -35,6 +36,12 @@ export class MemoryDb implements PointsReader, ProfileRepository, AlertRepositor
     const a = this.alerts.get(id);
     if (a) this.alerts.set(id, { ...a, status: "closed" });
     this.tracks.delete(id);
+  }
+  ratings = new Map<string, ServiceRating>();
+  async sentAlerts(uid: string): Promise<SentAlertRecord[]> {
+    return [...this.alerts.values()]
+      .filter((a) => a.fromUid === uid)
+      .map((a) => ({ id: a.id, toType: a.toType, toUid: a.toUid, status: a.status, createdAtMs: a.createdAt, closedBySender: false, outcomeType: null, rating: this.ratings.get(a.id) ?? null }));
   }
   async appendLocations(id: string, fixes: Fix[]) { this.tracks.set(id, [...(this.tracks.get(id) ?? []), ...fixes]); }
   async last(uid: string) { return this.lastFix.get(uid) ?? null; }

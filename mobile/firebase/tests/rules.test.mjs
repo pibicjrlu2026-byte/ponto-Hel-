@@ -241,6 +241,49 @@ describe("cancelar o alerta (issue #146)", () => {
   });
 });
 
+describe("avaliar o atendimento (issue #185)", () => {
+  const { fromUid, fromName, ...semDona } = alerta();
+  const nota = (over = {}) => ({ rating: 4, comment: "Fui bem acolhida.", createdAt: serverTimestamp(), ...over });
+  beforeEach(async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "alerts/fechado"), { ...semDona, status: "closed", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alertSenders/fechado"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/aberto"), { ...semDona, createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alertSenders/aberto"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/expirado"), { ...semDona, createdAt: Timestamp.fromMillis(Date.now() - 25 * 3600_000) });
+      await setDoc(doc(d, "alertSenders/expirado"), { fromUid: "ana", toType: "company", createdAt: Timestamp.now() });
+      await setDoc(doc(d, "alerts/contato"), { ...alerta({ toType: "contact", toUid: "bia" }), status: "closed", createdAt: Timestamp.now() });
+    });
+  });
+  it("só quem pediu avalia, depois de encerrado ou expirado, e só o atendimento do ponto", async () => {
+    await assertFails(setDoc(doc(db(bia), "alerts/fechado/ratings/sender"), nota()));
+    await assertFails(setDoc(doc(db(loja), "alerts/fechado/ratings/sender"), nota()));
+    await assertFails(setDoc(doc(db(ana), "alerts/aberto/ratings/sender"), nota()), "ainda aberto");
+    await assertFails(setDoc(doc(db(ana), "alerts/contato/ratings/sender"), nota()), "contato não é atendimento");
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/ana"), nota()), "o ID nunca é o uid dela");
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota()));
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/expirado/ratings/sender"), { rating: 3, createdAt: serverTimestamp() }), "sem comentário");
+  });
+  it("campos validados e uma avaliação por alerta", async () => {
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ rating: 6 })));
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ rating: 4.5 })));
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ comment: "x".repeat(501) })));
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ fromUid: "ana" })));
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ createdAt: Timestamp.fromMillis(0) })));
+    await assertSucceeds(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota()));
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ rating: 1 })), "não troca a nota");
+    await assertFails(deleteDoc(doc(db(ana), "alerts/fechado/ratings/sender")));
+  });
+  it("ela e a coordenação leem; o ponto e a equipe não", async () => {
+    await seed((d) => setDoc(doc(d, "alerts/fechado/ratings/sender"), { rating: 5, createdAt: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(db(ana), "alerts/fechado/ratings/sender")));
+    await assertSucceeds(getDoc(doc(db(chefe), "alerts/fechado/ratings/sender")));
+    await assertFails(getDoc(doc(db(loja), "alerts/fechado/ratings/sender")));
+    await assertFails(getDoc(doc(db(ze), "alerts/fechado/ratings/sender")));
+    await assertFails(getDocs(collection(db(loja), "alerts/fechado/ratings")));
+  });
+});
+
 describe("convites de contato", () => {
   const convite = (over = {}) => ({ fromUid: "ana", fromName: "Ana", createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), ...over });
 

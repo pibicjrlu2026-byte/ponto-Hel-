@@ -2,13 +2,23 @@ import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore"
 import type { Fix } from "../../locations/fix.js";
 import { toFixDocument } from "../../locations/infra/fixDocument.js";
 import type { NewAlert } from "../alert.js";
-import type { AlertRepository, AlertTrail, SenderAlerts } from "../ports.js";
+import type { SentAlertRecord, ServiceRating } from "../history.js";
+import type { AlertRepository, AlertTrail, SenderAlerts, SentAlertHistory } from "../ports.js";
 import { deleteTrack, SENDERS, sentAlertDocs } from "./sentAlerts.js";
 
 /** Código gRPC ALREADY_EXISTS devolvido por `create()` quando o documento já existe. */
 const GRPC_ALREADY_EXISTS = 6;
 
-export class FirestoreAlertRepository implements AlertRepository, AlertTrail, SenderAlerts {
+/** Avaliação do atendimento (issue #185): um documento por alerta, sem o uid de quem avaliou. */
+export const RATING_DOC = "ratings/sender";
+
+const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+function toRating(data: Record<string, unknown> | undefined): ServiceRating | null {
+  return data && typeof data.rating === "number" ? { rating: data.rating, comment: text(data.comment) } : null;
+}
+
+export class FirestoreAlertRepository implements AlertRepository, AlertTrail, SenderAlerts, SentAlertHistory {
   constructor(private readonly db: Firestore) {}
 
   /**
@@ -51,6 +61,26 @@ export class FirestoreAlertRepository implements AlertRepository, AlertTrail, Se
       locationAt: FieldValue.delete(),
     });
     await deleteTrack(this.db, alertId);
+  }
+
+  async sentAlerts(uid: string): Promise<SentAlertRecord[]> {
+    const docs = (await sentAlertDocs(this.db, uid)).filter((d) => d.get("anonymized") !== true);
+    return Promise.all(
+      docs.map(async (d): Promise<SentAlertRecord> => {
+        const toType = d.get("toType") === "contact" ? "contact" : "company";
+        const rating = toType === "company" ? toRating((await this.db.doc(`alerts/${d.id}/${RATING_DOC}`).get()).data()) : null;
+        return {
+          id: d.id,
+          toType,
+          toUid: text(d.get("toUid")) ?? "",
+          status: text(d.get("status")) ?? "open",
+          createdAtMs: (d.get("createdAt") as Timestamp | undefined)?.toMillis?.() ?? null,
+          closedBySender: d.get("closedBy") === "sender",
+          outcomeType: text(d.get("outcomeType")),
+          rating,
+        };
+      }),
+    );
   }
 
   async appendLocations(alertId: string, fixes: Fix[]): Promise<void> {

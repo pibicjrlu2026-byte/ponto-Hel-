@@ -12,6 +12,7 @@ import { FirestoreProfileRepository } from "../modules/account/infra/firestorePr
 import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
 import { CreateAlerts } from "../modules/alerts/createAlerts.js";
 import { DispatchNotifications } from "../modules/alerts/dispatchNotifications.js";
+import { ListSentAlerts } from "../modules/alerts/listSentAlerts.js";
 import { FirestoreAlertRepository } from "../modules/alerts/infra/firestoreAlertRepository.js";
 import { FirestoreNotificationLog } from "../modules/alerts/infra/firestoreNotificationLog.js";
 import { FcmPushSender } from "../modules/devices/infra/fcmPushSender.js";
@@ -107,6 +108,7 @@ export function createServerServices(
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts),
+    listSentAlerts: new ListSentAlerts(alerts, clock),
     clearHistory,
     deleteAccount: new DeleteAccount(personalData, clearHistory, leaveTeam, auth),
     dispatchNotifications: new DispatchNotifications(notifier, new FirestoreNotificationLog(db), team),
