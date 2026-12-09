@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { CallButton } from "@/features/emergency/components/CallButton";
 import type { SafePoint } from "@/features/points/domain/types";
 import { TrainingBadge } from "@/features/training/components/TrainingBadge";
 import { publicBadgeText } from "@/features/training/domain/statusText";
@@ -20,7 +21,11 @@ function PointDetails({ point, onReview }: Pick<Props, "point" | "onReview">) {
       {point.address ? <Text style={muted}>{point.address}</Text> : null}
       {point.hours ? <Text style={muted}>Horário: {point.hours}</Text> : null}
       {point.phone ? (
-        <ActionButton label={`Ligar para o ponto: ${point.phone}`} onPress={() => void Linking.openURL(`tel:${dialable(point.phone!)}`).catch(() => undefined)} />
+        <CallButton
+          number={dialable(point.phone)}
+          label={`Ligar para o ponto: ${point.phone}`}
+          message="O número fica no registro de chamadas do celular. Em Sobre e transparência você vê como apagar."
+        />
       ) : null}
     </View>
   );

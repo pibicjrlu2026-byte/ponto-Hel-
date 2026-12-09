@@ -16,7 +16,8 @@ const MAPLIBRE_CSS = "/vendor/maplibre-gl@6.21.0/maplibre-gl.css";
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 /** Maceió, enquanto não há pontos para enquadrar. */
 const DEFAULT_CENTER = { lng: -35.7353, lat: -9.6658 };
-const CACHE_KEY = "ponto-helo:pontos";
+/** Chave da cópia local que versões anteriores guardavam; só é usada para apagar. */
+const LEGACY_CACHE_KEY = "ponto-helo:pontos";
 const FETCH_TIMEOUT_MS = 10_000;
 const GEO_OPTIONS = { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 };
 
@@ -52,22 +53,16 @@ async function fetchPoints() {
   }
 }
 
-/** Guarda a última lista (só dados públicos) para quando a conexão cair. */
-function saveCache(/** @type {import("./lib.js").Point[]} */ points) {
+/**
+ * O site não guarda nada no navegador (issue #148): quem tem acesso ao
+ * aparelho não deve achar a lista de pontos depois. Apaga a cópia que
+ * versões anteriores deixavam.
+ */
+function forgetOldCache() {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), points }));
+    localStorage.removeItem(LEGACY_CACHE_KEY);
   } catch {
-    // Armazenamento cheio ou bloqueado: segue sem cópia.
-  }
-}
-
-function readCache() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
-    if (!raw || typeof raw.savedAt !== "number") return null;
-    return { savedAt: raw.savedAt, points: parsePoints(raw) };
-  } catch {
-    return null;
+    // Armazenamento bloqueado: não há o que apagar.
   }
 }
 
@@ -76,23 +71,13 @@ async function load() {
   try {
     state.points = await fetchPoints();
     state.failed = false;
-    saveCache(state.points);
     setNotice(null);
-    render();
   } catch {
     state.failed = true;
-    const cached = readCache();
-    if (cached && cached.points.length) {
-      state.points = cached.points;
-      const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(cached.savedAt);
-      setNotice(`Sem conexão com o servidor. Mostrando a lista salva em ${when}; ela pode estar desatualizada.`);
-      render();
-    } else {
-      state.points = [];
-      render();
-    }
+    state.points = [];
     els.tentar.hidden = false;
   }
+  render();
 }
 
 // ---------- lista ----------
@@ -385,5 +370,6 @@ els.localizar.addEventListener("click", locate);
 els.tentar.addEventListener("click", () => void load());
 window.addEventListener("online", () => void load());
 
+forgetOldCache();
 await load();
 void initMap();
