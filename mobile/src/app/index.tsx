@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
+import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
@@ -151,12 +152,19 @@ function MapScreen() {
 }
 
 /**
- * Início: o estabelecimento tem a própria tela (alertas, código, formação e equipe,
- * issue #150). Usuária e quem não entrou continuam no mapa.
+ * Início: o estabelecimento tem a própria tela (alertas, código e formação,
+ * issue #150), depois de confirmar o e-mail (issue #181). Usuária e quem não
+ * entrou continuam no mapa.
  */
 export default function HomeScreen() {
   const { profile } = useAuth();
-  return profile?.role === "company" ? <PartnerHome /> : <MapScreen />;
+  return profile?.role === "company" ? (
+    <EmailVerificationGate>
+      <PartnerHome />
+    </EmailVerificationGate>
+  ) : (
+    <MapScreen />
+  );
 }
 
 const styles = StyleSheet.create({

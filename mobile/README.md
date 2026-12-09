@@ -10,7 +10,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
 - Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). **"Me leve até lá"** liga o modo GPS: rota a pé pelas ruas desenhada no mapa, próxima virada em destaque, quanto falta, recálculo quando a pessoa sai do caminho e aviso de chegada. Sem internet, a rota vira linha reta. Também dá para abrir em outro app de mapas.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
-- **Login com CPF e senha.** O CPF é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada CPF tem uma única conta.
+- **Login com CPF ou CNPJ e senha.** A tela de entrar tem só documento, senha, "Esqueceu a senha" e "Criar conta"; o cadastro fica em tela própria. O documento é conferido pelos dígitos verificadores e não fica gravado em texto puro; cada documento tem uma única conta. Estabelecimento se cadastra com CNPJ ou CPF e e-mail obrigatório, confirmado por um código de 6 números antes de cadastrar o ponto (o e-mail vira o de recuperação de senha).
 - **Primeiro acesso, sem conta:** um tour curto pergunta quem vai usar o celular. O estabelecimento abre o app direto, sem código nem disfarce; a usuária segue para criar o código. Se uma conta de usuária entra num celular marcado como estabelecimento, o disfarce liga na hora. Só o celular do estabelecimento pode refazer o tour (Minha conta, sem login).
 - **Modo disfarce** obrigatório para a usuária: o app abre como calculadora e volta a se travar quando sai da tela, quando vai para os apps recentes e depois de 3 minutos sem uso (menos durante a rota ou um alerta). O código é criado na própria calculadora, com 4 a 12 teclas, números e contas (ex.: `2580`, `12+12`, `7×7÷7`); códigos óbvios (`1111`, `1234`) e números com zero à esquerda (que somem do visor) são recusados. Para abrir, digita o código e toca em "=" (a conta aparece normalmente).
   - Contas comuns de outro tamanho não contam como erro; depois de erros seguidos a espera dobra, com teto de 2 minutos, e a contagem zera com o tempo.
@@ -22,7 +22,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 - **Modo offline** (issue #75): a última lista de pontos fica no aparelho e aparece sem internet, com o aviso "Sem conexão. Lista de pontos de …"; o mapa usa os pedaços (tiles) que a biblioteca do mapa já guardou das áreas vistas. Alerta enviado sem internet fica guardado ("O alerta ainda não saiu", com o 190 ao lado) e é reenviado com a mesma chave ao abrir o app, ao voltar para ele e a cada 15 s, também com a calculadora na tela. Só um alerta por vez, sem nome; some ao ser entregue, cancelado ou depois de 60 min.
 - **Contatos de confiança** por código de convite com validade de 48 horas.
 - **Estabelecimentos** se cadastram com CNPJ válido e só aparecem no mapa depois de aprovados por quem administra **e** de concluírem a **formação básica** (módulos curtos com perguntas, a um toque no início do ponto). O ponto ganha um selo no mapa; quando sai uma nova versão do protocolo, chega um push com prazo e, depois dele, o ponto sai do mapa até concluir a nova versão.
-- **Equipe do ponto:** a dona convida funcionárias com um código (vale 48 h). Cada pessoa da equipe recebe os alertas do ponto no próprio celular e faz a própria formação; o selo exige ao menos uma pessoa do ponto com a formação em dia. A dona remove quem sai.
+- **Quem atende no ponto** usa a conta do estabelecimento: não há contas individuais de funcionárias (issue #182). Os alertas, o código de segurança e a formação são da conta do ponto.
 - **Credenciamento:** antes de aprovar, a equipe do projeto vê todos os dados do cadastro e marca os critérios (dados conferidos, horário, telefone, local reservado, visita, responsável ciente do protocolo). Cada decisão fica registrada com quem decidiu, quando, os critérios e o motivo da recusa, e o estabelecimento é avisado.
 - Exclusão da conta pela própria pessoa.
 - Sessão guardada no armazenamento seguro do aparelho.
@@ -51,9 +51,9 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 |---|---|---|
 | <img src="docs/telas/07-formacao-licao.png" width="200" alt="Lição com a medalha da fase"> | <img src="docs/telas/08-formacao-acerto.png" width="200" alt="Resposta certa"> | <img src="docs/telas/09-formacao-erro.png" width="200" alt="Resposta errada com a explicação"> |
 
-| Concluída | Código de segurança | Equipe |
-|---|---|---|
-| <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Emblema mestre e as cinco medalhas"> | <img src="docs/telas/10a-codigo-de-seguranca.png" width="200" alt="Código que muda sozinho"> | <img src="docs/telas/10b-equipe-do-ponto.png" width="200" alt="Convidar alguém da equipe"> |
+| Concluída | Código de segurança |
+|---|---|
+| <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Emblema mestre e as cinco medalhas"> | <img src="docs/telas/10a-codigo-de-seguranca.png" width="200" alt="Código que muda sozinho"> |
 
 | Alertas recebidos | Sobre e transparência | Link inválido |
 |---|---|---|
@@ -73,9 +73,9 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 |---|---|---|
 | <img src="docs/telas/17-chegando-ao-ponto.png" width="200" alt="Rota recalculada perto do ponto"> | <img src="docs/telas/18-confirmar-alerta.png" width="200" alt="Confirmação antes de enviar o alerta"> | <img src="docs/telas/19c-emergencia-190.png" width="200" alt="Confirmação antes de ligar para o 190"> |
 
-| Minha conta | Contatos de confiança | Equipe de um ponto |
-|---|---|---|
-| <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> | <img src="docs/telas/19a-contatos-de-confianca.png" width="200" alt="Convite para contato de confiança"> | <img src="docs/telas/19b-equipe-de-um-ponto.png" width="200" alt="Entrar na equipe com o código"> |
+| Minha conta | Contatos de confiança |
+|---|---|
+| <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> | <img src="docs/telas/19a-contatos-de-confianca.png" width="200" alt="Convite para contato de confiança"> |
 
 ### Disfarce e modo escuro
 
@@ -153,7 +153,7 @@ O código é organizado por funcionalidade. Cada pasta em `src/features/` tem as
 ```
 src/app/           rotas do Expo Router (o nome do arquivo é a URL); só montam componentes e hooks das funcionalidades
 src/features/
-  auth/            login único com CPF (usuária ou estabelecimento), sessão e perfil (AuthProvider)
+  auth/            entrar com CPF ou CNPJ, criar conta por tipo (accountTypes), confirmação do e-mail do estabelecimento, sessão e perfil (AuthProvider)
   account/         Minha conta: menu, sair e excluir a conta
   disguise/        calculadora do disfarce, criação e troca do código (máquina de estados)
   onboarding/      tour do primeiro acesso e porta de entrada (tour, código, calculadora ou app direto)
@@ -165,7 +165,6 @@ src/features/
   contacts/        contatos de confiança por convite
   reviews/         avaliação de um ponto
   partner/         cadastro do estabelecimento
-  team/            equipe do ponto: convite da dona, entrada com código, remoção
   training/        formação básica dos pontos: situação, passo a passo, selo e regra de visibilidade no mapa
   admin/           aprovação de estabelecimentos com critérios de credenciamento e registro da decisão
   notifications/   registro do aparelho para push

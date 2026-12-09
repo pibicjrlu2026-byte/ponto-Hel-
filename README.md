@@ -51,11 +51,11 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 |---|---|---|---|
 | <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Início do ponto com alertas, código de segurança e o botão Rever a formação"> | <img src="mobile/docs/telas/07-formacao-licao.png" width="180" alt="Lição da formação com a medalha da fase"> | <img src="mobile/docs/telas/08-formacao-acerto.png" width="180" alt="Resposta certa: Excelente decisão"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Emblema mestre: Você é um porto seguro, com as cinco medalhas das fases"> |
 
-**2. Ponto recebe o alerta e confere quem pediu ajuda.** *Como estabelecimento, quero ser avisado de forma discreta e ter certeza de que estou falando com quem pediu ajuda.* O alerta chega só com vibração, sem o nome dela. Um código de segurança que muda sozinho aparece para os dois lados: ela diz o código e o ponto confere antes de acolher. A equipe do ponto entra por convite e recebe os mesmos alertas.
+**2. Ponto recebe o alerta e confere quem pediu ajuda.** *Como estabelecimento, quero ser avisado de forma discreta e ter certeza de que estou falando com quem pediu ajuda.* O alerta chega só com vibração, sem o nome dela. Um código de segurança que muda sozinho aparece para os dois lados: ela diz o código e o ponto confere antes de acolher. Quem atende no ponto usa a conta do estabelecimento.
 
-| Código de segurança | Equipe do ponto | Histórico de alertas |
-|---|---|---|
-| <img src="mobile/docs/telas/10a-codigo-de-seguranca.png" width="180" alt="Cartão do código de segurança 41 79 que muda sozinho"> | <img src="mobile/docs/telas/10b-equipe-do-ponto.png" width="180" alt="Convidar alguém da equipe do ponto"> | <img src="mobile/docs/telas/10c-alertas-recebidos.png" width="180" alt="Lista de alertas recebidos pelo ponto"> |
+| Código de segurança | Histórico de alertas |
+|---|---|
+| <img src="mobile/docs/telas/10a-codigo-de-seguranca.png" width="180" alt="Cartão do código de segurança 41 79 que muda sozinho"> | <img src="mobile/docs/telas/10c-alertas-recebidos.png" width="180" alt="Lista de alertas recebidos pelo ponto"> |
 
 **3. Usuária encontra o ponto mais próximo.** *Como usuária, quero ver o ponto de acolhimento mais próximo e ir até ele.* O mapa mostra só os pontos com formação em dia, com o selo, a distância e uma rota a pé que se recalcula se ela sair do caminho. Depois ela pode avaliar o ponto com estrelas.
 
@@ -88,10 +88,10 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce** (só para a usuária): o app abre como calculadora e só mostra o mapa com o código.
 - **Emblemas da formação**: uma medalha por fase e o emblema mestre "Ponto de Apoio Certificado", nos temas claro e escuro.
-- **Código de segurança e equipe do ponto**: o ponto confere quem pediu ajuda com um código que muda sozinho; a equipe entra por convite.
+- **Código de segurança**: o ponto confere quem pediu ajuda com um código que muda sozinho.
 - **Modo escuro em camadas** no app e no site, com o mapa escuro legível.
 - **Privacidade, termos e acessibilidade** em páginas próprias no site, ligadas também no app.
-- **Login com CPF e senha**, com consentimento registrado (LGPD).
+- **Login com CPF (ou CNPJ, para estabelecimento) e senha**, com consentimento registrado (LGPD). O estabelecimento confirma o e-mail por código antes de cadastrar o ponto.
 - **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
 ## Estrutura

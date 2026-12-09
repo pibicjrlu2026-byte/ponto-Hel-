@@ -26,19 +26,20 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/alerts` | sim | Pedido de ajuda: `{ key, fix: { lat, lng, accuracy, recordedAt }, destinationPointId? }`. O servidor valida a localização, escolhe o ponto (o destino do modo GPS, se estiver no mapa e a até 5 km, senão o aprovado mais próximo) e os contatos, grava os alertas e envia o push depois da resposta. O estabelecimento não recebe o nome da vítima e o push dele só vibra (canal `alertas-ponto`). |
 | `GET /api/safety-code?point=` | sim | Código de segurança do ponto (4 dígitos, troca a cada 30 min; o anterior vale mais 5 min). Só para a dona do ponto e para quem tem alerta aberto para ele. |
 | `POST /api/locations` | sim | Lote de até 50 leituras de GPS: `{ fixes: [...] }`. Leituras do futuro, antigas, imprecisas ou com salto impossível (> 250 km/h) são descartadas. |
-| `GET /api/training` | sim | Protocolo de formação atual (sem gabarito), a situação do ponto (selo) e a formação de quem pede (`mine`, `role`: dona ou equipe). |
+| `GET /api/training` | sim | Protocolo de formação atual (sem gabarito), a situação do ponto (selo) e a formação de quem pede (`mine`, `role`: sempre `owner`, a conta do ponto). |
 | `POST /api/training/progress` | sim | Registra o início (`{ version }`) ou um módulo concluído (`{ version, moduleId }`). |
 | `POST /api/training/submit` | sim | Envia as respostas `{ version, answers: { módulo: { pergunta: índice } } }`. Aprovação a partir de 80%. |
 | `POST /api/training/check` | sim | Corrige uma pergunta na hora `{ version, moduleId, questionId, option }` → `{ correct, answer }` (formação em formato de jogo). |
-| `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa os pontos (dona e equipe) por push. |
+| `POST /api/admin/training/publish` | equipe | Publica nova versão do protocolo (`admins/{uid}`) e avisa a conta de cada ponto por push. |
 | `POST /api/admin/points/decide` | equipe | Aprova ou bloqueia um ponto: `{ pointId, status, criteria, reason? }`. Aprovar exige todos os critérios; bloquear, o motivo. Grava em `points/{id}/decisions` e avisa o estabelecimento. Reescrita para `/api/admin/training/publish?action=decide-point`. |
-| `POST /api/team/remove` | sim | `{ staffUid }`: a dona tira alguém da equipe, ou a pessoa sai. Recalcula o selo do ponto. Reescrita para `/api/me?action=team-remove`. |
+| `GET /api/email-verification` | sim | Situação da confirmação do e-mail do estabelecimento (issue #181): `{ verified, email (mascarado), resendInS }`. Reescrita para `/api/me?action=email-verification`. |
+| `POST /api/email-verification` | sim | `{ action: "send", email }` envia um código de 6 números (só conta de estabelecimento; 15 min, 5 tentativas, reenvio após 60 s, 5 envios/h); `{ action: "confirm", code }` confere. Certo: grava `users/{uid}.emailVerifiedAt` (só a API) e o e-mail confirmado vira o de recuperação. **Sem `SMTP_URL`/`MAIL_FROM`, `send` responde 503** "Não deu para enviar o código agora. Tente mais tarde." e o estabelecimento não consegue cadastrar o ponto. Trocar e-mail já confirmado pede login recente. Reescrita para `/api/me?action=email-verification`. |
 | `GET /api/me?action=recovery-email` | sim | E-mail de recuperação **mascarado** (`{ email: "m***@g***.com" \| null }`); o app nunca recebe o e-mail inteiro (issue #154). |
 | `POST /api/me?action=recovery-email` | sim, recente | `{ email }`: cadastra ou troca o e-mail de recuperação. Exige login de até 5 min (`auth_time`): o app pede a senha atual e reautentica antes. |
 | `POST /api/me?action=recovery-email-remove` | sim, recente | Remove o e-mail de recuperação (e invalida um link pendente). |
-| `POST /api/password-reset` | não | `{ cpf }`: "Esqueceu a senha?". Responde **sempre** `202 { ok: true }` (exista ou não a conta, tenha ou não e-mail); a busca e o envio rodam depois da resposta (`waitUntil`). Limite por IP (5/min, 429) e por CPF (3 a cada 15 min, silencioso). Reescrita para `/api/me?action=password-reset`. |
+| `POST /api/password-reset` | não | `{ document }` (CPF ou CNPJ; apps antigos mandam `{ cpf }`): "Esqueceu a senha?". Responde **sempre** `202 { ok: true }` (exista ou não a conta, tenha ou não e-mail); a busca e o envio rodam depois da resposta (`waitUntil`). Limite por IP (5/min, 429) e por documento (3 a cada 15 min, silencioso). Reescrita para `/api/me?action=password-reset`. |
 | `POST /api/password-reset/confirm` | não | `{ token, password }`: troca a senha com o link do e-mail (uso único, 30 min) e encerra as outras sessões. Link inválido/vencido → 410; senha fraca → 422. Reescrita para `/api/me?action=password-reset-confirm`. Usada pela página `public/redefinir.html`. |
-| `GET /api/cron/retention` | `SMTP_URL` | Opcional (recuperação de senha, issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai. |
+| `GET /api/cron/retention` | `SMTP_URL` | **Necessária para estabelecimentos** (confirmação do e-mail, issue #181) e para a recuperação de senha (issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai, e o código de confirmação do estabelecimento não é enviado (ele fica sem poder cadastrar o ponto). |
 | `MAIL_FROM` | Remetente neutro, ex.: `"Redefinição de senha" <conta@gmail.com>`. Não use o nome do app nem um endereço que o revele. |
 | `PASSWORD_RESET_URL` | Opcional: endereço da página do link, ex.: `https://dominio-neutro.com.br/redefinir.html` (um domínio apontado para este projeto na Vercel). Sem ela, usa `https://<domínio de produção da Vercel>/redefinir.html`, que contém o nome do projeto. |
 | `CRON_SECRET` | Rotina diária de retenção (LGPD), chamada pelo Vercel Cron às 06:00 UTC (`vercel.json`). Responde só contagens. |
@@ -82,7 +83,8 @@ src/modules/
   account/              perfil, contatos e equipe (admins): GetProfile
   training/             formação dos pontos: GetTrainingProtocol, SubmitTraining, RecordModuleProgress, PublishProtocolVersion
   retention/            retenção e anonimização (LGPD): ApplyRetention
-  passwordReset/        e-mail de recuperação e "Esqueceu a senha?": ManageRecoveryEmail, RequestPasswordReset, ConfirmPasswordReset; envio por SMTP
+  passwordReset/        e-mail de recuperação e "Esqueceu a senha?" (CPF ou CNPJ): ManageRecoveryEmail, RequestPasswordReset, ConfirmPasswordReset; envio por SMTP
+  emailVerification/    código de confirmação do e-mail do estabelecimento: SendVerificationCode, ConfirmVerificationCode, GetVerificationStatus
 src/shared/             geo, relógio, configuração, app do Firebase Admin, helpers HTTP, limitador
 src/app/                composição (container.ts), tradução de erros, endpoint() e limites por rota
 test/                   espelha src/; test/support tem o banco e o Firestore em memória
@@ -105,7 +107,7 @@ npx tsx scripts/serve.ts  # rotas públicas e a página de public/ sem a CLI da 
 | `FIREBASE_API_KEY` | Chave web do Firebase (pública, a mesma do app) |
 | `OSRM_URL` | Opcional: servidor de rotas próprio (padrão: routing.openstreetmap.de, perfil a pé) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço **em base64**. Sem ela, só as rotas públicas funcionam. |
-| `SMTP_URL` | Opcional (recuperação de senha, issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai. |
+| `SMTP_URL` | **Necessária para estabelecimentos** (confirmação do e-mail, issue #181) e para a recuperação de senha (issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela (ou sem `MAIL_FROM`), "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai, e o código de confirmação do estabelecimento não é enviado (ele fica sem poder cadastrar o ponto). |
 | `MAIL_FROM` | Remetente neutro, ex.: `"Redefinição de senha" <conta@gmail.com>`. Não use o nome do app nem um endereço que o revele. |
 | `PASSWORD_RESET_URL` | Opcional: endereço da página do link, ex.: `https://dominio-neutro.com.br/redefinir.html` (um domínio apontado para este projeto na Vercel). Sem ela, usa `https://<domínio de produção da Vercel>/redefinir.html`, que contém o nome do projeto. |
 | `CRON_SECRET` | Valor aleatório (`openssl rand -hex 32`) que o Vercel Cron envia como `Authorization: Bearer`. Sem ela, a rotina de retenção fica fechada (503). |

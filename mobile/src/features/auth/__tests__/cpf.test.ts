@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { authErrorMessage } from "../domain/authErrors";
 import { formatCpf, isValidCpf } from "../domain/cpf";
 import { loginIdFromCpf } from "../domain/cpfLogin";
-import { credentialsProblem, emptyCredentials } from "../domain/credentials";
 import { passwordProblem } from "../domain/password";
 import { CONSENT_VERSION } from "../domain/types";
 
@@ -44,23 +43,10 @@ describe("CPF e senha", () => {
   });
 });
 
-describe("formulário de entrar", () => {
-  const signup = { ...emptyCredentials, mode: "signup" as const, cpf: VALID_CPF, name: "Ana", password: "senhaboa123", consent: true };
-
-  it("no login só confere o CPF", () => {
-    expect(credentialsProblem({ ...emptyCredentials, cpf: "123" })).toMatch(/CPF inválido/);
-    expect(credentialsProblem({ ...emptyCredentials, cpf: VALID_CPF })).toBeNull();
-  });
-
-  it("no cadastro pede nome, senha forte e consentimento, nessa ordem", () => {
-    expect(credentialsProblem(signup)).toBeNull();
-    expect(credentialsProblem({ ...signup, name: " A " })).toBe("Informe seu nome.");
-    expect(credentialsProblem({ ...signup, password: "fraca" })).toMatch(/pelo menos 8/);
-    expect(credentialsProblem({ ...signup, consent: false })).toMatch(/concorda/);
-  });
-
+describe("erros do login", () => {
   it("traduz erros do Firebase Auth e tem versão do consentimento", () => {
     expect(authErrorMessage({ code: "auth/wrong-password" })).toBe("CPF ou senha incorretos.");
+    expect(authErrorMessage({ code: "auth/invalid-credential" }, "CPF/CNPJ")).toBe("CPF/CNPJ ou senha incorretos.");
     expect(authErrorMessage({ code: "auth/email-already-in-use" })).toMatch(/Já existe/);
     expect(authErrorMessage(new Error("x"))).toMatch(/Tente de novo/);
     expect(authErrorMessage(null)).toMatch(/Tente de novo/);
