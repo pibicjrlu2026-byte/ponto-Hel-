@@ -15,7 +15,7 @@ const padaria: SafePoint = {
   name: "Padaria",
   activity: "padaria",
   address: "Rua A",
-  hours: "7h-19h",
+  hours: "7h-19h", schedule: null,
   phone: null,
   latitude: -9.6,
   longitude: -35.7,
@@ -48,9 +48,15 @@ describe("lista de pontos guardada no aparelho (issue #75)", () => {
     expect(parsePointsCache(JSON.stringify({ v: 99, points: [] }), "1000")).toBeNull();
   });
 
+  it("guarda e lê o horário estruturado (issue #179)", () => {
+    const schedule = [{ days: [6], open: "08:00", close: "12:00" }];
+    expect(parsePointsCache(serializePoints([{ ...padaria, schedule }]), "1000")?.points[0]?.schedule).toEqual(schedule);
+    expect(parsePointsCache(serializePoints([{ ...padaria, schedule: "x" } as unknown as SafePoint]), "1000")?.points[0]?.schedule).toBeNull();
+  });
+
   it("guarda só dados públicos do ponto, sem nada de quem usa o app", () => {
     expect(Object.keys(JSON.parse(serializePoints([padaria])).points[0]).sort()).toEqual(
-      ["activity", "address", "hours", "id", "latitude", "longitude", "name", "phone", "training"].sort(),
+      ["activity", "address", "hours", "id", "latitude", "longitude", "name", "phone", "schedule", "training"].sort(),
     );
   });
 

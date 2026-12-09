@@ -1,5 +1,6 @@
 import type { SafePoint } from "@/features/points/domain/types";
 import { distanceInMeters, type Coordinates } from "@/shared/geo/geo";
+import { parseSchedule, scheduleRanges } from "@/shared/schedule/weeklySchedule";
 
 /**
  * Filtros e lista dos pontos (issue #114). O horário é texto livre do
@@ -110,8 +111,15 @@ export function isOpenAt(schedule: Schedule, at: Date): boolean {
 
 export type OpenStatus = "aberto" | "fechado" | "desconhecido";
 
-export function openStatus(hours: string | null, at: Date): OpenStatus {
-  const schedule = parseHours(hours);
+/** Horário estruturado do cadastro (points.schedule, issue #179) no formato do leitor. */
+export function fromWeeklySchedule(value: unknown): Schedule | null {
+  const weekly = parseSchedule(value);
+  return weekly ? scheduleRanges(weekly).map((r) => ({ days: new Set(r.days), ranges: [[r.start, r.end]] })) : null;
+}
+
+/** Prefere o horário estruturado (schedule) e, sem ele, lê o texto livre (hours). */
+export function openStatus(hours: string | null, at: Date, structured?: unknown): OpenStatus {
+  const schedule = fromWeeklySchedule(structured) ?? parseHours(hours);
   if (!schedule) return "desconhecido";
   return isOpenAt(schedule, at) ? "aberto" : "fechado";
 }
@@ -145,7 +153,7 @@ export const NO_FILTER: PointFilter = { activity: null, openNow: false };
 
 export function filterPoints(points: readonly SafePoint[], filter: PointFilter, at: Date): SafePoint[] {
   return points.filter(
-    (p) => (filter.activity === null || activityKey(p.activity) === filter.activity) && (!filter.openNow || openStatus(p.hours, at) === "aberto"),
+    (p) => (filter.activity === null || activityKey(p.activity) === filter.activity) && (!filter.openNow || openStatus(p.hours, at, p.schedule) === "aberto"),
   );
 }
 

@@ -139,10 +139,25 @@ service cloud.firestore {
     // Ponto de acolhimento. Público só depois de aprovado por um admin (issue #48).
     // A equipe lê o próprio ponto, mas não edita.
     match /points/{uid} {
+      // Horário estruturado (issue #179): até 7 grupos {days, open, close}; o texto em hours é gerado dele.
+      function validTime(t) { return t is string && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
+      function validClose(t) { return t is string && t.matches('^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$'); }
+      function validGroup(g) {
+        return g is map && g.keys().hasOnly(['days', 'open', 'close']) && g.keys().hasAll(['days', 'open', 'close'])
+          && g.days is list && g.days.size() > 0 && g.days.size() <= 7 && g.days.hasOnly([0, 1, 2, 3, 4, 5, 6])
+          && validTime(g.open) && validClose(g.close);
+      }
+      function groupAt(s, i) { return s.size() <= i || validGroup(s[i]); }
+      function optSchedule(data) {
+        return !('schedule' in data) || (data.schedule is list && data.schedule.size() > 0 && data.schedule.size() <= 7
+          && groupAt(data.schedule, 0) && groupAt(data.schedule, 1) && groupAt(data.schedule, 2) && groupAt(data.schedule, 3)
+          && groupAt(data.schedule, 4) && groupAt(data.schedule, 5) && groupAt(data.schedule, 6));
+      }
       allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin() || isStaffOf(uid);
       allow create: if isUid(uid) && isCompany()
-        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'territory', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'lat', 'lng', 'territory', 'status', 'createdAt'])
         && optTerritory(request.resource.data)
+        && optSchedule(request.resource.data)
         && shortText(request.resource.data.name, 80)
         && optText(request.resource.data, 'hours', 80)
         && optText(request.resource.data, 'activity', 80)
@@ -154,8 +169,9 @@ service cloud.firestore {
       // A dona edita enquanto está pendente. O status só muda pela API
       // (POST /api/admin/points/decide), que grava a decisão em decisions (issue #112).
       allow update: if isUid(uid) && resource.data.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'territory'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'lat', 'lng', 'territory'])
           && optTerritory(request.resource.data)
+          && optSchedule(request.resource.data)
           && shortText(request.resource.data.name, 80)
           && optText(request.resource.data, 'hours', 80)
           && optText(request.resource.data, 'activity', 80)

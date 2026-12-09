@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { formatCnpj } from "@/features/partner/domain/cnpj";
+import { formatCnpj } from "@/shared/format/cnpj";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";

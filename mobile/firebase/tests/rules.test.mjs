@@ -86,6 +86,32 @@ describe("pontos de acolhimento", () => {
     await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "liberado" }));
     await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "pending" }));
   });
+  it("horário estruturado: grava schedule válido junto do CNPJ, num lote (issues #178 e #179)", async () => {
+    await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now() }));
+    const nova = { uid: "nova-loja", token: {} };
+    const novaDb = db(nova);
+    const ref = doc(novaDb, "points/nova-loja");
+    const schedule = [{ days: [1, 2, 3, 4, 5], open: "08:00", close: "18:00" }, { days: [6], open: "08:00", close: "24:00" }];
+    const base = { name: "Nova", hours: "Seg a Sex 8h às 18h; Sáb 8h às 24h", phone: "(82) 99999-8888", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() };
+    await assertFails(setDoc(ref, { ...base, schedule: [] }));
+    await assertFails(setDoc(ref, { ...base, schedule: [{ days: [7], open: "08:00", close: "18:00" }] }));
+    await assertFails(setDoc(ref, { ...base, schedule: [{ days: [1], open: "24:00", close: "18:00" }] }));
+    await assertFails(setDoc(ref, { ...base, schedule: [{ days: [1], open: "8:00", close: "18:00" }] }));
+    await assertFails(setDoc(ref, { ...base, schedule: [{ days: [1], open: "08:00" }] }));
+    await assertFails(setDoc(ref, { ...base, schedule: [{ days: [1], open: "08:00", close: "18:00", extra: 1 }] }));
+    await assertFails(setDoc(ref, { ...base, schedule: Array.from({ length: 8 }, () => ({ days: [1], open: "08:00", close: "18:00" })) }));
+    const batch = writeBatch(novaDb);
+    batch.set(ref, { ...base, schedule });
+    batch.set(doc(novaDb, "companies/nova-loja"), { cnpj: "11222333000181" });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(updateDoc(ref, { schedule: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "00:00", close: "24:00" }], hours: "Todos os dias 24 horas" }));
+    await assertFails(updateDoc(ref, { schedule: [{ days: [1], open: "08:00", close: "25:00" }] }));
+    await assertSucceeds(updateDoc(ref, { schedule: deleteField() }));
+  });
+  it("ponto aprovado: a dona não muda os dados públicos, mas atualiza o CNPJ", async () => {
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
+    await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
+  });
   it("usuária comum não cadastra ponto", async () => {
     await assertFails(setDoc(doc(db(ana), "points/ana"), { name: "X", lat: 0, lng: 0, status: "pending", createdAt: serverTimestamp() }));
   });

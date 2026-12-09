@@ -6,16 +6,24 @@ type RestValue = Record<string, unknown>;
 type RestDocument = { name: string; fields?: Record<string, RestValue> };
 
 /** Converte os valores tipados da API REST do Firestore em valores simples. */
+function decodeValue(value: RestValue): unknown {
+  if ("stringValue" in value) return value.stringValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return value.doubleValue;
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("timestampValue" in value) return value.timestampValue;
+  if ("nullValue" in value) return null;
+  if ("mapValue" in value) return decodeFields((value.mapValue as { fields?: Record<string, RestValue> }).fields);
+  // Listas (ex.: schedule, issue #179).
+  if ("arrayValue" in value) return ((value.arrayValue as { values?: RestValue[] }).values ?? []).map(decodeValue);
+  return undefined;
+}
+
 function decodeFields(fields: Record<string, RestValue> | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(fields ?? {})) {
-    if ("stringValue" in value) out[key] = value.stringValue;
-    else if ("integerValue" in value) out[key] = Number(value.integerValue);
-    else if ("doubleValue" in value) out[key] = value.doubleValue;
-    else if ("booleanValue" in value) out[key] = value.booleanValue;
-    else if ("timestampValue" in value) out[key] = value.timestampValue;
-    else if ("nullValue" in value) out[key] = null;
-    else if ("mapValue" in value) out[key] = decodeFields((value.mapValue as { fields?: Record<string, RestValue> }).fields);
+    const decoded = decodeValue(value);
+    if (decoded !== undefined) out[key] = decoded;
   }
   return out;
 }

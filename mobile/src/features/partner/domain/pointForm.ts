@@ -1,15 +1,40 @@
 import type { Coordinates } from "@/shared/geo/geo";
 import { hasValidName, onlyDigits } from "@/shared/validation/text";
+import { isValidCnpj, maskCnpj } from "@/shared/format/cnpj";
+import { isValidPhone, maskPhone } from "@/shared/format/phone";
+import { HOURS_MAX_LENGTH, normalizeSchedule, parseSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import type { PointDoc, PointStatus } from "@/features/points/domain/types";
-import { isValidCnpj } from "./cnpj";
 
-export type PointForm = { name: string; activity: string; address: string; phone: string; hours: string; cnpj: string };
+export type PointForm = {
+  name: string;
+  activity: string;
+  address: string;
+  phone: string;
+  /** Horário escolhido no seletor (issue #179). */
+  schedule: WeeklySchedule;
+  /** Horário em texto livre de cadastros antigos; vale enquanto o seletor estiver vazio. */
+  legacyHours: string;
+  cnpj: string;
+};
 /** Última decisão da equipe sobre o cadastro (issue #112). */
 export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null };
-export type MyPoint = PointDoc & { cnpj: string | null; lastDecision?: LastDecision | null };
-export type PointInput = Omit<PointForm, "cnpj"> & { cnpj: string; lat: number; lng: number };
+export type MyPoint = PointDoc & { schedule?: WeeklySchedule | null; cnpj: string | null; lastDecision?: LastDecision | null };
+export type PointInput = {
+  name: string;
+  activity: string;
+  address: string;
+  phone: string;
+  hours: string;
+  schedule: WeeklySchedule | null;
+  cnpj: string;
+  lat: number;
+  lng: number;
+};
+/** create: ponto novo; update: ponto pendente; cnpjOnly: ponto já analisado (só o CNPJ muda pelo app). */
+export type SaveMode = "create" | "update" | "cnpjOnly";
 
-export const HOURS_MAX_LENGTH = 80;
+/** Limites iguais aos de firebase/firestore.rules (points). */
+export const FIELD_LIMITS = { name: 80, activity: 80, address: 160, phone: 20, hours: HOURS_MAX_LENGTH } as const;
 const COORD_DECIMALS = 5;
 
 export const STATUS_TEXT: Record<PointStatus, string> = {
@@ -18,14 +43,20 @@ export const STATUS_TEXT: Record<PointStatus, string> = {
   bloqueado: "Bloqueado. Fale com a equipe do projeto.",
 };
 
+/** Depois da análise, nome, endereço, telefone, horário e local só mudam com a equipe (regras: update só enquanto pending). */
+export const LOCKED_NOTE = "Para mudar nome, atividade, endereço, telefone, horário ou localização, fale com a equipe do projeto. O CNPJ você mesma atualiza aqui.";
+
 export function formFromPoint(point: MyPoint | null, fallbackName: string): PointForm {
+  const schedule = parseSchedule(point?.schedule) ?? [];
+  const phone = point?.phone ?? "";
   return {
     name: point?.name ?? fallbackName,
     activity: point?.activity ?? "",
     address: point?.address ?? "",
-    phone: point?.phone ?? "",
-    hours: point?.hours ?? "",
-    cnpj: point?.cnpj ?? "",
+    phone: isValidPhone(phone) ? maskPhone(phone) : phone,
+    schedule,
+    legacyHours: schedule.length ? "" : (point?.hours ?? ""),
+    cnpj: point?.cnpj ? maskCnpj(point.cnpj) : "",
   };
 }
 
@@ -37,17 +68,51 @@ export function decisionNote(point: MyPoint | null): string | null {
 }
 
 /** Depois de aprovado, só a equipe muda os dados públicos do ponto. */
-export const canEditPublicData = (point: MyPoint | null) => !point || point.status === "pending";
+export const canEditPublicData = (point: Pick<MyPoint, "status"> | null) => !point || point.status === "pending";
 
-export function pointFormProblem(form: PointForm, coords: Coordinates | null): string | null {
-  if (!hasValidName(form.name)) return "Informe o nome.";
-  if (!isValidCnpj(form.cnpj)) return "CNPJ inválido.";
-  if (!coords) return "Marque a localização (esteja no estabelecimento).";
+/** Como salvar, pelo estado do ponto no servidor (não pelo que a tela carregou antes). */
+export function saveModeFor(existing: Pick<PointDoc, "status"> | null): SaveMode {
+  if (!existing) return "create";
+  return existing.status === "pending" ? "update" : "cnpjOnly";
+}
+
+const CNPJ_PROBLEM = "CNPJ inválido: confira os 14 números.";
+
+function tooLong(label: string, value: string, max: number): string | null {
+  return value.trim().length > max ? `${label}: use até ${max} caracteres.` : null;
+}
+
+/** Primeiro problema a corrigir, dizendo qual campo. Com os dados públicos travados, só confere o CNPJ. */
+export function pointFormProblem(form: PointForm, coords: Coordinates | null, editable = true): string | null {
+  if (!editable) return isValidCnpj(form.cnpj) ? null : CNPJ_PROBLEM;
+  if (!hasValidName(form.name)) return "Informe o nome do estabelecimento.";
+  const long =
+    tooLong("Nome", form.name, FIELD_LIMITS.name) ??
+    tooLong("Atividade", form.activity, FIELD_LIMITS.activity) ??
+    tooLong("Endereço", form.address, FIELD_LIMITS.address);
+  if (long) return long;
+  if (form.phone.trim() && !isValidPhone(form.phone)) return "Telefone incompleto: use DDD + número, como (82) 3333-4444 ou (82) 99999-8888.";
+  const hours = scheduleProblem(form.schedule);
+  if (hours) return hours;
+  if (!form.schedule.length && form.legacyHours.trim().length > FIELD_LIMITS.hours) return "Horário longo demais: escolha os dias no seletor.";
+  if (!isValidCnpj(form.cnpj)) return CNPJ_PROBLEM;
+  if (!coords) return "Falta marcar a localização: toque em Usar minha localização atual, estando no estabelecimento.";
   return null;
 }
 
 export function toPointInput(form: PointForm, coords: Coordinates): PointInput {
-  return { ...form, cnpj: onlyDigits(form.cnpj), lat: coords.latitude, lng: coords.longitude };
+  const schedule = form.schedule.length ? normalizeSchedule(form.schedule) : null;
+  return {
+    name: form.name.trim(),
+    activity: form.activity.trim(),
+    address: form.address.trim(),
+    phone: form.phone.trim() ? maskPhone(form.phone) : "",
+    hours: schedule ? scheduleToHours(schedule) : form.legacyHours.trim(),
+    schedule,
+    cnpj: onlyDigits(form.cnpj),
+    lat: coords.latitude,
+    lng: coords.longitude,
+  };
 }
 
 export function describeLocation(coords: Coordinates | null): string {

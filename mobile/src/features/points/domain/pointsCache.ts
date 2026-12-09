@@ -1,4 +1,5 @@
 import type { TrainingBadge } from "@/features/training/domain/types";
+import { parseSchedule } from "@/shared/schedule/weeklySchedule";
 import type { SafePoint } from "./types";
 
 /**
@@ -35,6 +36,7 @@ function parsePoint(v: unknown): SafePoint | null {
     activity: str(p.activity),
     address: str(p.address),
     hours: str(p.hours),
+    schedule: parseSchedule(p.schedule),
     phone: str(p.phone),
     latitude,
     longitude,

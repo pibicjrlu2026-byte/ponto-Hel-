@@ -20,3 +20,16 @@ export function formatCnpj(value: string): string {
   const d = onlyDigits(value);
   return d.length === CNPJ_DIGITS ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : value;
 }
+
+/** "00.000.000/0000-00" */
+export const CNPJ_MASK_LENGTH = 18;
+
+/** Máscara 00.000.000/0000-00 enquanto a pessoa digita. */
+export function maskCnpj(value: string): string {
+  return onlyDigits(value)
+    .slice(0, CNPJ_DIGITS)
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3/$4")
+    .replace(/\/(\d{4})(\d{1,2})$/, "/$1-$2");
+}

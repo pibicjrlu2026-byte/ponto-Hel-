@@ -15,7 +15,7 @@ const padaria: SafePoint = {
   name: "Padaria (teste)",
   activity: "Padaria",
   address: "Farol, Maceió",
-  hours: "8h às 18h",
+  hours: "8h às 18h", schedule: null,
   phone: "(82) 3333-0000",
   latitude: -9.56,
   longitude: -35.78,
@@ -46,6 +46,16 @@ describe("folha de detalhes do ponto (issue #186)", () => {
     expect(all).toContain("Ligar para o ponto: (82) 3333-0000");
     for (const id of ["details-guide", "details-choose", "review-open", "point-details-close"]) expect(find(id)).toBeDefined();
     act(() => root.unmount());
+  });
+
+  it("aberto ou fechado vem do horário estruturado quando há (issue #179)", async () => {
+    const sabado = { ...padaria, schedule: [{ days: [6], open: "08:00", close: "12:00" }] };
+    const { root, texts } = await mount(<PointDetailsModal point={sabado} distance={null} now={noon} onClose={jest.fn()} onGuide={jest.fn()} />);
+    expect(texts().join("\n")).toContain("Fechado agora");
+    act(() => root.unmount());
+    const { root: root2, texts: texts2 } = await mount(<PointDetailsModal point={padaria} distance={null} now={noon} onClose={jest.fn()} onGuide={jest.fn()} />);
+    expect(texts2().join("\n")).toContain("Aberto agora");
+    act(() => root2.unmount());
   });
 
   it("sem conta e já escolhido: não mostra avaliar nem escolher", async () => {
