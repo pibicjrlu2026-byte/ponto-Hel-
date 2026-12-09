@@ -6,7 +6,11 @@
     { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
     { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" },
     { "source": "/api/team/remove", "destination": "/api/me?action=team-remove" },
-    { "source": "/api/admin/points/decide", "destination": "/api/admin/training/publish?action=decide-point" }
+    { "source": "/api/admin/points/decide", "destination": "/api/admin/training/publish?action=decide-point" },
+    { "source": "/api/admin/export/link", "destination": "/api/admin/training/publish?action=export-link" },
+    { "source": "/api/admin/export", "destination": "/api/admin/training/publish?action=export" },
+    { "source": "/api/admin/metrics", "destination": "/api/admin/training/publish?action=metrics" },
+    { "source": "/api/usage", "destination": "/api/health?action=usage" }
   ],
   "headers": [
     {

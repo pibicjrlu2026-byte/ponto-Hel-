@@ -49,7 +49,10 @@ export class FakeFirestore {
       id: path.slice(path.lastIndexOf("/") + 1),
       path,
       async get() { return db.snapshot(path); },
-      async set(data: Data) { db.store.set(path, db.resolve(data)); },
+      async set(data: Data, options?: { merge?: boolean }) {
+        const previous = options?.merge ? db.store.get(path) : undefined;
+        db.store.set(path, { ...previous, ...db.resolve(data, previous) });
+      },
       async create(data: Data) {
         if (db.store.has(path)) throw Object.assign(new Error("ALREADY_EXISTS"), { code: 6 });
         db.store.set(path, db.resolve(data));
@@ -115,8 +118,12 @@ export class FakeFirestore {
     };
   }
 
-  private resolve(data: Data): Data {
-    const sentinel = (v: FieldValue) => (v.isEqual(FieldValue.delete()) ? DELETED : Timestamp.fromMillis(this.nowMs()));
-    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v instanceof FieldValue ? sentinel(v) : v]));
+  private resolve(data: Data, previous?: Data): Data {
+    const sentinel = (k: string, v: FieldValue) => {
+      if (v.isEqual(FieldValue.delete())) return DELETED;
+      if (v.isEqual(FieldValue.increment(1))) return (Number(previous?.[k]) || 0) + 1;
+      return Timestamp.fromMillis(this.nowMs());
+    };
+    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v instanceof FieldValue ? sentinel(k, v) : v]));
   }
 }

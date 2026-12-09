@@ -16,6 +16,8 @@ service cloud.firestore {
     function optText(data, field, max) { return !(field in data) || (data[field] is string && data[field].size() <= max); }
     function validLat(v) { return v is number && v >= -90 && v <= 90; }
     function validLng(v) { return v is number && v >= -180 && v <= 180; }
+    // Território (issue #119): id de backend/public/territorios.json. Opcional (dados antigos não têm).
+    function optTerritory(data) { return !('territory' in data) || (data.territory is string && data.territory.matches('^[a-z0-9][a-z0-9-]{1,39}$')); }
     // Ponto no mapa: aprovado e com a formação válida (sem prazo ou dentro dele).
     // O campo training só é gravado pela API.
     // Equipe do ponto (issue #111): staff/{uid} diz em qual ponto a pessoa trabalha.
@@ -139,7 +141,8 @@ service cloud.firestore {
     match /points/{uid} {
       allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin() || isStaffOf(uid);
       allow create: if isUid(uid) && isCompany()
-        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'territory', 'status', 'createdAt'])
+        && optTerritory(request.resource.data)
         && shortText(request.resource.data.name, 80)
         && optText(request.resource.data, 'hours', 80)
         && optText(request.resource.data, 'activity', 80)
@@ -151,7 +154,8 @@ service cloud.firestore {
       // A dona edita enquanto está pendente. O status só muda pela API
       // (POST /api/admin/points/decide), que grava a decisão em decisions (issue #112).
       allow update: if isUid(uid) && resource.data.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'lat', 'lng', 'territory'])
+          && optTerritory(request.resource.data)
           && shortText(request.resource.data.name, 80)
           && optText(request.resource.data, 'hours', 80)
           && optText(request.resource.data, 'activity', 80)
@@ -259,9 +263,14 @@ service cloud.firestore {
       allow update: if
         // Quem recebe só registra o andamento e o desfecho. Ao encerrar, o tipo de
         // desfecho é obrigatório e a hora vem do servidor (attendance_outcomes).
+        // "Estou atendendo" grava a hora do servidor uma vez só (indicador da issue #116).
         (signedIn() && receives(resource.data)
           && resource.data.status != 'closed'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt', 'acknowledgedAt'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['acknowledgedAt'])
+            || (!('acknowledgedAt' in resource.data)
+              && request.resource.data.status == 'acknowledged'
+              && request.resource.data.acknowledgedAt == request.time))
           && request.resource.data.status in ['open', 'acknowledged', 'closed']
           && optText(request.resource.data, 'outcome', 500)
           && (request.resource.data.status != 'closed'
@@ -346,7 +355,8 @@ service cloud.firestore {
 
     function validVisit(d) {
       return d.keys().hasOnly(['createdBy', 'createdByName', 'lat', 'lng', 'accuracy', 'shopName', 'shopType', 'address',
-          'neighborhood', 'hours', 'staff', 'womenOnStaff', 'adhesion', 'notes', 'visitedAt', 'status', 'createdAt'])
+          'neighborhood', 'hours', 'staff', 'womenOnStaff', 'adhesion', 'notes', 'visitedAt', 'territory', 'status', 'createdAt'])
+        && optTerritory(d)
         && d.createdBy == request.auth.uid
         && shortText(d.createdByName, 80)
         && validLat(d.lat) && validLng(d.lng)
@@ -415,6 +425,40 @@ service cloud.firestore {
         && request.resource.data.usedBy == request.auth.uid
         && request.resource.data.usedAt == request.time;
       allow delete: if isAdmin();
+    }
+
+    // Questionário de usabilidade (issue #117). Anônimo: nada de uid, nome ou
+    // aparelho; só o perfil (conferido aqui contra o papel da conta), a versão
+    // do app, o território e as respostas. Ninguém lê pelo app: a equipe vê só
+    // os totais, pela API (GET /api/admin/metrics).
+    function likert(v) { return v is int && v >= 1 && v <= 5; }
+    function susAnswers(a) {
+      return a is list && a.size() == 10
+        && likert(a[0]) && likert(a[1]) && likert(a[2]) && likert(a[3]) && likert(a[4])
+        && likert(a[5]) && likert(a[6]) && likert(a[7]) && likert(a[8]) && likert(a[9]);
+    }
+    function profileMatches(profile) {
+      return (profile == 'usuaria' && userDoc(request.auth.uid).data.role == 'user')
+        || (profile == 'estabelecimento' && (isCompany() || exists(/databases/$(database)/documents/staff/$(request.auth.uid))))
+        || (profile == 'estudante' && isResearcher());
+    }
+    match /usabilitySurveys/{surveyId} {
+      allow read, update, delete: if false;
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['profile', 'appVersion', 'territory', 'answers', 'liked', 'improve', 'createdAt'])
+        && request.resource.data.profile in ['usuaria', 'estabelecimento', 'estudante']
+        && profileMatches(request.resource.data.profile)
+        && shortText(request.resource.data.appVersion, 32)
+        && optTerritory(request.resource.data)
+        && susAnswers(request.resource.data.answers)
+        && optText(request.resource.data, 'liked', 500)
+        && optText(request.resource.data, 'improve', 500)
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Contadores diários anônimos de uso (issue #116): só o servidor.
+    match /usageDaily/{id} {
+      allow read, write: if false;
     }
 
     // Segredo do código de segurança de cada ponto (issue #106): só o servidor.

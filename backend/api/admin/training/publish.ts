@@ -1,11 +1,15 @@
 import { authorize } from "../../../src/app/authorize.js";
 import { requireServerServices } from "../../../src/app/container.js";
 import { endpoint } from "../../../src/app/endpoint.js";
+import { rateLimiterFor } from "../../../src/app/rateLimits.js";
 import { parseDecision } from "../../../src/modules/accreditation/decision.js";
+import { exportLinkSecret, parseExportRequest, verifyExportToken } from "../../../src/modules/insights/exportLink.js";
+import { InsightsRejectedError } from "../../../src/modules/insights/insightsError.js";
 import { decideResultJson } from "../../../src/modules/accreditation/decisionJson.js";
 import { parseProtocolDraft } from "../../../src/modules/training/protocol.js";
 import { publishResultJson } from "../../../src/modules/training/trainingJson.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
+import { enforceRateLimit } from "../../../src/shared/http/rateLimit.js";
 import { readJsonBody } from "../../../src/shared/http/request.js";
 import { json, preflight } from "../../../src/shared/http/response.js";
 
@@ -15,7 +19,8 @@ const MAX_BODY_BYTES = 256 * 1024;
 /**
  * Funções da equipe (admins/{uid}) numa função só, pelo limite de 12 do plano
  * Hobby da Vercel. Sem ?action= publica o protocolo; o vercel.json reescreve
- * /api/admin/points/decide para cá com ?action=decide-point.
+ * para cá /api/admin/points/decide (decide-point), /api/admin/export/link
+ * (export-link), /api/admin/export (export) e /api/admin/metrics (metrics).
  */
 const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /** POST /api/admin/training/publish { graceDays?, reviewNote?, modules: [...] } */
@@ -37,6 +42,60 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     if (!input) throw new HttpError(422, "Decisão fora do formato esperado");
     return json(decideResultJson(await services.decidePoint.execute(uid, input)), { status: 201 });
   },
+  /**
+   * POST /api/admin/export/link { dataset: "pontos" | "comercios" | "alertas", format: "csv" | "geojson", territorio?, de?, ate? }
+   * Link de download de 10 minutos para abrir no navegador (issue #115).
+   */
+  async "export-link"(request) {
+    const uid = await authorize(request, "insights");
+    const services = requireServerServices();
+    const input = parseExportRequest(await readJsonBody(request));
+    if (!input) throw new HttpError(422, "Pedido de exportação fora do formato esperado");
+    const secret = exportLinkSecret();
+    if (!secret) throw new HttpError(503, "Serviço não configurado", { configured: false });
+    const { path, expiresAt } = await services.exportBase.link(uid, input, secret);
+    return json({ path, expiresAt: new Date(expiresAt).toISOString() }, { status: 201 });
+  },
+};
+
+const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /**
+   * GET /api/admin/export?token=... (link do app) ou com Authorization e
+   * ?dataset=&format=&territorio=&de=&ate=. Base territorial sem dados pessoais.
+   */
+  async export(request) {
+    const params = new URL(request.url).searchParams;
+    const token = params.get("token");
+    let uid: string;
+    let input;
+    if (token) {
+      const secret = exportLinkSecret();
+      const payload = secret ? verifyExportToken(token, secret, Date.now()) : null;
+      if (!payload) throw new InsightsRejectedError("invalid_link");
+      await enforceRateLimit(rateLimiterFor("insights"), payload.uid);
+      ({ uid, ...input } = payload);
+    } else {
+      uid = await authorize(request, "insights");
+      input = parseExportRequest(Object.fromEntries(params));
+      if (!input) throw new HttpError(422, "Pedido de exportação fora do formato esperado");
+    }
+    const file = await requireServerServices().exportBase.execute(uid, input);
+    return new Response(file.body, {
+      status: 200,
+      headers: {
+        "Content-Type": file.contentType,
+        "Content-Disposition": `attachment; filename="${file.filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  },
+  /** GET /api/admin/metrics?de=AAAA-MM-DD&ate=AAAA-MM-DD&territorio=id (issue #116). */
+  async metrics(request) {
+    const uid = await authorize(request, "insights");
+    const params = new URL(request.url).searchParams;
+    const report = await requireServerServices().getMetrics.execute(uid, { de: params.get("de"), ate: params.get("ate"), territorio: params.get("territorio") });
+    return json({ ...report, generatedAt: new Date(report.generatedAt).toISOString() });
+  },
 };
 
 export const POST = endpoint(async (request) => {
@@ -44,5 +103,11 @@ export const POST = endpoint(async (request) => {
   if (!action) throw new HttpError(404, "Rota não encontrada");
   return action(request);
 }, "Não foi possível salvar agora");
+
+export const GET = endpoint(async (request) => {
+  const action = GET_ACTIONS[new URL(request.url).searchParams.get("action") ?? ""];
+  if (!action) throw new HttpError(404, "Rota não encontrada");
+  return action(request);
+}, "Não foi possível consultar agora");
 
 export const OPTIONS = preflight;

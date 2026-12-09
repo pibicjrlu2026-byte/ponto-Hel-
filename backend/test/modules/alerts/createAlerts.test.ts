@@ -37,3 +37,17 @@ describe("CreateAlerts", () => {
     await assert.rejects(create().execute({ uid: "ana", key: "pedido-0004", fix: fix({ lat: -5, lng: -40 }), includeContacts: true, includeNearestPoint: true }), rejectedWith("no_recipients"));
   });
 });
+
+describe("CreateAlerts com território (issue #119)", () => {
+  it("usa o raio de alerta do território onde a pessoa está", async () => {
+    const { twoTerritories } = await import("../../support/territories.js");
+    // Em Arapiraca o raio é 2 km: o ponto a ~3 km fica de fora; em Maceió (5 km) entraria.
+    db.points = [point("arapiraca", -9.7525, -36.6611)];
+    const perto = { lat: -9.7525, lng: -36.6611 + 0.0275 };
+    const r = new CreateAlerts(db, db, db, db, fixedClock, twoTerritories());
+    await assert.rejects(r.execute({ uid: "ana", key: "pedido-0010", fix: fix(perto), includeContacts: false, includeNearestPoint: true }), rejectedWith("no_recipients"));
+    db.lastFix.clear();
+    const ok = await r.execute({ uid: "ana", key: "pedido-0011", fix: fix({ lat: -9.7525, lng: -36.6611 + 0.01 }), includeContacts: false, includeNearestPoint: true });
+    assert.equal(ok.pointId, "arapiraca");
+  });
+});

@@ -5,7 +5,7 @@
  * texto vindo da API entra com textContent, nunca como HTML.
  */
 import { darkMapStyle } from "./mapStyle.js";
-import { badgeText, directionsUrl, formatDistance, NEARBY_KM, nothingNearby, parsePoints, platformOf, sortPoints, telHref } from "./lib.js";
+import { badgeText, directionsUrl, FALLBACK_VIEW, formatDistance, NEARBY_KM, nothingNearby, parsePoints, platformOf, sortPoints, telHref, territoryView } from "./lib.js";
 
 /** @typedef {import("./lib.js").Point & { distanceM?: number }} ListedPoint */
 
@@ -14,8 +14,8 @@ const MAPLIBRE_URL = "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs";
 const MAPLIBRE_CSS = "/vendor/maplibre-gl@6.21.0/maplibre-gl.css";
 /** O escuro é o próprio "liberty" recolorido (mapStyle.js): o "dark" pronto do OpenFreeMap é quase preto. */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-/** Maceió, enquanto não há pontos para enquadrar. */
-const DEFAULT_CENTER = { lng: -35.7353, lat: -9.6658 };
+/** Território padrão (centro e zoom), o mesmo da API e do app (issue #119). */
+const TERRITORIES_URL = "/territorios.json";
 /** Chave da cópia local que versões anteriores guardavam; só é usada para apagar. */
 const LEGACY_CACHE_KEY = "ponto-helo:pontos";
 const FETCH_TIMEOUT_MS = 10_000;
@@ -271,16 +271,27 @@ function loadCss(/** @type {string} */ href) {
   });
 }
 
+/** Centro do território padrão, enquanto não há pontos para enquadrar. */
+async function initialView() {
+  try {
+    const res = await fetch(TERRITORIES_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    return territoryView(res.ok ? await res.json() : null);
+  } catch {
+    return FALLBACK_VIEW;
+  }
+}
+
 async function initMap() {
   try {
+    const view = await initialView();
     await loadCss(MAPLIBRE_CSS);
     maplibre = await import(MAPLIBRE_URL);
     els.mapaSecao.hidden = false;
     map = new maplibre.Map({
       container: els.mapa,
       style: await currentStyle(),
-      center: DEFAULT_CENTER,
-      zoom: 11,
+      center: view.center,
+      zoom: view.zoom,
       locale: PT_BR,
       cooperativeGestures: true,
       fadeDuration: reducedMotion.matches ? 0 : 300,
