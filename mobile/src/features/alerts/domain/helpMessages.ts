@@ -1,4 +1,5 @@
 import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
+import { formatDistance } from "@/shared/geo/geo";
 import type { SendResult } from "./types";
 
 /** Quanto tempo o trajeto é compartilhado depois de um pedido de ajuda. */
@@ -21,11 +22,48 @@ export const HELP_FAILED_ANNOUNCEMENT = `Alerta não enviado. Tente de novo ou l
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar. */
-export function describeRecipients(hasPoint: boolean, contactCount: number, toDestination = false): string {
-  const point = toDestination ? "o ponto para onde você está indo" : "o ponto mais próximo";
-  const parts = [hasPoint ? point : null, contactCount ? plural(contactCount, "contato", "contatos") : null];
-  return parts.filter(Boolean).join(" e ");
+/**
+ * Acima desta distância o ponto dificilmente chega a tempo e a confirmação
+ * sugere também o 190 (issue #162). Provisório: ~20 min a pé; a definir com a
+ * equipe e as especialistas do projeto.
+ */
+export const FAR_POINT_METERS = 1_500;
+
+/** Ponto que será avisado, como a confirmação mostra. distance em metros (null se não souber). */
+export type RecipientPoint = { name: string; distance?: number | null };
+
+const pointLabel = (toDestination: boolean) => (toDestination ? "o ponto para onde você está indo" : "o ponto mais próximo");
+
+/** "Padaria Central (a 4,1 km), o ponto mais próximo"; sem nome, só o papel do ponto. */
+function describePoint(point: RecipientPoint | true, toDestination: boolean): string {
+  if (point === true || !point.name.trim()) return pointLabel(toDestination);
+  const distance = point.distance != null ? ` (a ${formatDistance(point.distance)})` : "";
+  return `${point.name.trim()}${distance}, ${pointLabel(toDestination)},`;
+}
+
+/**
+ * "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar.
+ * Com o ponto (nome e distância), diz qual é: "Padaria (a 300 m), o ponto mais próximo, e 2 contatos".
+ */
+export function describeRecipients(point: RecipientPoint | boolean | null, contactCount: number, toDestination = false): string {
+  const pointText = point ? describePoint(point, toDestination) : null;
+  const contacts = contactCount ? plural(contactCount, "contato", "contatos") : null;
+  if (pointText && contacts) return `${pointText} e ${contacts}`;
+  return (pointText ?? contacts ?? "").replace(/,$/, "");
+}
+
+/** O ponto está longe demais para ajudar a tempo. */
+export const isFarPoint = (point: RecipientPoint | null): boolean => point?.distance != null && point.distance > FAR_POINT_METERS;
+
+/**
+ * Texto da confirmação "Enviar alerta?" (issue #162): qual ponto, a que
+ * distância e, se estiver longe, a sugestão de ligar também para o 190.
+ */
+export function helpConfirmMessage(point: RecipientPoint | null, contactCount: number, toDestination = false): string {
+  const who = point && contactCount === 0 ? describePoint(point, toDestination) : describeRecipients(point, contactCount, toDestination);
+  const base = `Vamos avisar ${who} com a sua localização.`;
+  if (!isFarPoint(point)) return base;
+  return `${base}\n\nEsse ponto está longe para chegar a tempo. Se estiver em perigo, ligue também para o ${EMERGENCY_NUMBER}.`;
 }
 
 export function helpResultNotice({ sent, failed }: SendResult): Notice {
@@ -51,4 +89,21 @@ export function helpResultNotice({ sent, failed }: SendResult): Notice {
 export function helpResultAnnouncement(result: SendResult): string {
   if (result.sent === 0) return "Alerta não enviado. Ninguém para avisar.";
   return `Alerta enviado para ${plural(result.sent, "destinatário", "destinatários")}.`;
+}
+
+/** Confirmação antes de cancelar (issue #146). */
+export const CANCEL_CONFIRM = {
+  title: "Cancelar o alerta?",
+  message: "O ponto e os contatos verão que você cancelou, e ninguém mais verá onde você está.",
+  confirmLabel: "Cancelar alerta",
+  cancelLabel: "Voltar",
+} as const;
+
+/** Resultado do cancelamento: a localização para mesmo sem internet. */
+export function cancelNotice({ closed }: { closed: boolean }): Notice {
+  if (closed) return { title: "Alerta cancelado", message: "Sua localização não é mais compartilhada." };
+  return {
+    title: "Localização parada",
+    message: `Este celular parou de enviar sua localização, mas não conseguimos avisar que o alerta acabou. Tente de novo com internet. Se estiver em perigo, ligue para o ${EMERGENCY_NUMBER}.`,
+  };
 }

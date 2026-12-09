@@ -24,6 +24,7 @@ function fakeRepo() {
   let push: (fix: TrailFix | null) => void = () => undefined;
   const repo: AlertsRepository = {
     send: jest.fn(),
+    cancelOwn: jest.fn(),
     watchIncoming: jest.fn(() => () => undefined),
     watchPoint: jest.fn(() => () => undefined),
     acknowledge: jest.fn(),
@@ -47,6 +48,7 @@ const alert = (over: Partial<IncomingAlert> = {}): IncomingAlert => ({
   status: "open",
   outcome: null,
   outcomeType: null,
+  closedBySender: false,
   createdAt: new Date(),
   ...over,
 });
@@ -94,6 +96,25 @@ describe("alerta recebido pelo estabelecimento", () => {
     expect(text()).toContain("Ela chegou ao ponto.");
     expect(vibrate).toHaveBeenCalledTimes(2);
     vibrate.mockRestore();
+  });
+
+  it("alerta cancelado por ela: sem \"Ver onde ela está\" nem código (issue #146)", async () => {
+    const { repo } = fakeRepo();
+    const text = await render(<IncomingAlertCard alert={alert({ status: "closed", closedBySender: true, lat: -9.5, lng: -35.7 })} repo={repo} />);
+    expect(text()).toContain("Ela cancelou o alerta");
+    expect(text()).not.toContain("Ver onde ela está");
+    expect(text()).not.toContain("Código de segurança");
+    expect(repo.watchLatestFix).not.toHaveBeenCalled();
+  });
+
+  it("mostra \"Ver onde ela está\" só enquanto o alerta está aberto", async () => {
+    const open = fakeRepo();
+    const aberto = await render(<IncomingAlertCard alert={alert({ id: "k2_loja", lat: -9.5, lng: -35.7 })} repo={open.repo} />);
+    expect(aberto()).toContain("Ver onde ela está");
+    const closed = fakeRepo();
+    const fechado = await render(<IncomingAlertCard alert={alert({ id: "k3_loja", status: "closed", outcomeType: "acolhida", lat: -9.5, lng: -35.7 })} repo={closed.repo} />);
+    expect(fechado()).not.toContain("Ver onde ela está");
+    expect(fechado()).toContain("Acolhida no local");
   });
 
   it("não acompanha alerta encerrado nem alerta de contato", async () => {

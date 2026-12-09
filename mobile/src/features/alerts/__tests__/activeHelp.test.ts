@@ -1,11 +1,11 @@
-import { createActiveHelpStore, isHelpActive } from "../domain/activeHelp";
+import { activeHelpFrom, createActiveHelpStore, isHelpActive } from "../domain/activeHelp";
 
 describe("pedido de ajuda em andamento", () => {
   it("avisa quem observa e some depois dos 30 min do trajeto", () => {
     const store = createActiveHelpStore();
     const listener = jest.fn();
     const stop = store.subscribe(listener);
-    store.set({ pointId: "loja", pointName: "Padaria", startedAt: 0 });
+    store.set({ key: "pedido-1", pointId: "loja", pointName: "Padaria", startedAt: 0 });
     expect(listener).toHaveBeenCalledTimes(1);
     expect(isHelpActive(store.get(), 29 * 60_000)).toBe(true);
     expect(isHelpActive(store.get(), 30 * 60_000)).toBe(false);
@@ -13,5 +13,12 @@ describe("pedido de ajuda em andamento", () => {
     store.set(null);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(isHelpActive(store.get(), 0)).toBe(false);
+  });
+  it("guarda a chave do pedido, também quando só os contatos foram avisados", () => {
+    const padaria = { id: "loja", name: "Padaria" };
+    expect(activeHelpFrom({ key: "k1", sent: 2, pointId: "loja" }, padaria, 5)).toEqual({ key: "k1", pointId: "loja", pointName: "Padaria", startedAt: 5 });
+    expect(activeHelpFrom({ key: "k2", sent: 1, pointId: null }, padaria, 5)).toEqual({ key: "k2", pointId: null, pointName: null, startedAt: 5 });
+    expect(activeHelpFrom({ key: "k3", sent: 1, pointId: "outro" }, padaria, 5)?.pointName).toBeNull();
+    expect(activeHelpFrom({ key: "k4", sent: 0, pointId: null }, padaria, 5)).toBeNull();
   });
 });

@@ -19,9 +19,13 @@ export const STATUS_LABEL: Record<AlertStatus, string> = { open: "Novo", acknowl
 
 export type AlertTarget = { type: RecipientType; uid: string };
 
-/** alerts/{alertId} (espelha firebase/firestore.rules). O ID é a chave de idempotência. */
+/**
+ * alerts/{alertId} (espelha firebase/firestore.rules). O ID é a chave de idempotência.
+ * fromUid só nos alertas para contatos: o do ponto não leva nada que ligue dois
+ * pedidos da mesma mulher; quem enviou fica em alertSenders/{alertId} (issue #149).
+ */
 export type AlertDoc = {
-  fromUid: string;
+  fromUid?: string;
   /** Só nos alertas para contatos; o estabelecimento não recebe o nome (issue #108). */
   fromName?: string;
   toType: RecipientType;
@@ -32,6 +36,8 @@ export type AlertDoc = {
   outcomeType?: OutcomeType;
   outcome?: string;
   closedAt?: Date;
+  /** "sender" quando ela mesma cancelou o alerta (issue #146). */
+  closedBy?: "sender";
   createdAt: Date;
 };
 
@@ -46,6 +52,8 @@ export type IncomingAlert = {
   status: AlertStatus;
   outcome: string | null;
   outcomeType: OutcomeType | null;
+  /** Ela cancelou o alerta (issue #146). */
+  closedBySender: boolean;
   createdAt: Date | null;
 };
 

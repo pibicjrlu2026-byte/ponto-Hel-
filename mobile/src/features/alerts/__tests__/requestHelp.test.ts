@@ -26,7 +26,7 @@ function setup(overrides: Partial<RequestHelpDeps> = {}) {
 describe("requestHelp", () => {
   it("usa a API e começa a compartilhar o trajeto", async () => {
     const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 2, repeated: 0, nearestPointId: "loja" })) });
-    await expect(requestHelp(base)).resolves.toEqual({ sent: 2, failed: 0, via: "servidor", pointId: "loja" });
+    await expect(requestHelp(base)).resolves.toEqual({ sent: 2, failed: 0, via: "servidor", pointId: "loja", key: "pedido-uuid-0001" });
     expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ key: "pedido-uuid-0001", contacts: true, nearestPoint: true }));
     expect(deps.sendViaApi).toHaveBeenCalledWith(expect.not.objectContaining({ destinationPointId: expect.anything() }));
     expect(deps.startTracking).toHaveBeenCalled();
@@ -43,7 +43,7 @@ describe("requestHelp", () => {
       listContactUids: jest.fn(async () => ["bia"]),
       sendDirect: jest.fn(async () => ({ sent: 2, failed: 0 })),
     });
-    await expect(requestHelp(base)).resolves.toEqual({ sent: 2, failed: 0, via: "direto", pointId: "loja" });
+    await expect(requestHelp(base)).resolves.toEqual({ sent: 2, failed: 0, via: "direto", pointId: "loja", key: "pedido-uuid-0001" });
     expect(deps.sendDirect).toHaveBeenCalledWith({
       key: "pedido-uuid-0001",
       fromUid: "ana",
@@ -54,12 +54,12 @@ describe("requestHelp", () => {
   });
   it("respeita o 404 do servidor (ninguém para avisar)", async () => {
     const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => Promise.reject(new FakeApiError(404))) });
-    await expect(requestHelp(base)).resolves.toEqual({ sent: 0, failed: 0, via: "servidor", pointId: null });
+    await expect(requestHelp(base)).resolves.toEqual({ sent: 0, failed: 0, via: "servidor", pointId: null, key: "pedido-uuid-0001" });
     expect(deps.sendDirect).not.toHaveBeenCalled();
   });
   it("sem localização vai direto e sem destinatário não envia nada", async () => {
     const { deps, requestHelp } = setup();
-    await expect(requestHelp({ ...base, coords: null, pointId: null })).resolves.toEqual({ sent: 0, failed: 0, via: "direto", pointId: null });
+    await expect(requestHelp({ ...base, coords: null, pointId: null })).resolves.toEqual({ sent: 0, failed: 0, via: "direto", pointId: null, key: "pedido-uuid-0001" });
     expect(deps.sendViaApi).not.toHaveBeenCalled();
   });
 });

@@ -50,6 +50,8 @@ function MapScreen() {
   const helpPoint = destination ?? shown?.item ?? null;
   // Durante a rota ela só olha o mapa: não volta para a calculadora por tempo sem uso.
   useKeepUnlocked(guidance.state.status !== "idle");
+  // A confirmação do alerta diz a que distância o ponto está (issue #162).
+  const helpDistance = destination ? (location.coords ? distanceInMeters(location.coords, destination) : null) : (shown?.distance ?? null);
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -72,7 +74,7 @@ function MapScreen() {
         onHeightChange={setSheetHeight}
         footer={
           <>
-            <HelpButton point={helpPoint ? { id: helpPoint.id, name: helpPoint.name } : null} toDestination={destination !== null} coords={location.coords} />
+            <HelpButton point={helpPoint ? { id: helpPoint.id, name: helpPoint.name, distance: helpDistance } : null} toDestination={destination !== null} coords={location.coords} />
             <EmergencyButton />
           </>
         }
