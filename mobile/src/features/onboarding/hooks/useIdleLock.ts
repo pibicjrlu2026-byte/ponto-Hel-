@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { activeHelpStore, isHelpActive } from "@/features/alerts/domain/activeHelp";
+import { systemDialogs } from "@/shared/system/systemDialog";
 import { IDLE_LOCK_MS, keepUnlocked } from "../domain/idleLock";
 
-/** Rota em andamento ou alerta recém-enviado: ela pode estar só olhando o mapa. */
-const defaultHeld = () => keepUnlocked.isHeld() || isHelpActive(activeHelpStore.get(), Date.now());
+/** Rota em andamento, alerta recém-enviado ou caixa de permissão aberta (issue #158). */
+const defaultHeld = () => keepUnlocked.isHeld() || isHelpActive(activeHelpStore.get(), Date.now()) || systemDialogs.isOpen();
 
 type Options = { idleMs?: number; isHeld?: () => boolean };
 
