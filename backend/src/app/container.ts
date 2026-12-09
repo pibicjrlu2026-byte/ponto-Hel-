@@ -1,4 +1,4 @@
-import { getAuth, type Auth } from "firebase-admin/auth";
+import type { App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { DecidePoint } from "../modules/accreditation/decidePoint.js";
@@ -52,9 +52,10 @@ import { emailSenderFromEnv } from "../modules/passwordReset/infra/smtpEmailSend
 import { ManageRecoveryEmail } from "../modules/passwordReset/manageRecoveryEmail.js";
 import type { EmailSender } from "../modules/passwordReset/ports.js";
 import { RequestPasswordReset } from "../modules/passwordReset/requestPasswordReset.js";
-import { passwordResetPageUrl } from "../shared/config.js";
+import { passwordResetPageUrl, serviceAccount } from "../shared/config.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
+import { RestAdminAuth, type AdminAuth } from "../shared/firebase/restAdminAuth.js";
 import { HttpError } from "../shared/http/httpError.js";
 import { territories } from "../shared/territory/config.js";
 
@@ -68,8 +69,7 @@ export function publicServices() {
   };
 }
 
-/** O que o servidor usa do Firebase Auth (Admin SDK). */
-export type AdminAuth = Pick<Auth, "deleteUser" | "getUserByEmail" | "updateUser" | "revokeRefreshTokens">;
+export type { AdminAuth };
 
 const authMissing = async (): Promise<never> => {
   throw new Error("Firebase Auth não configurado");
@@ -136,7 +136,15 @@ export type ServerServices = ReturnType<typeof createServerServices>;
 /** null quando a conta de serviço não está configurada na Vercel. */
 export function serverServices(): ServerServices | null {
   const app = adminApp();
-  return app ? createServerServices(getFirestore(app), getMessaging(app), systemClock, getAuth(app)) : null;
+  return app ? createServerServices(getFirestore(app), getMessaging(app), systemClock, adminAuth(app)) : null;
+}
+
+/** Firebase Auth pela API REST, com o token da conta de serviço do app Admin. */
+function adminAuth(app: App): AdminAuth {
+  const credential = app.options.credential;
+  const projectId = app.options.projectId ?? serviceAccount()?.project_id;
+  if (!credential || !projectId) return noAuth;
+  return new RestAdminAuth(projectId, credential);
 }
 
 export function requireServerServices(): ServerServices {
