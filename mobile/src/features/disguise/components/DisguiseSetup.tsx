@@ -18,7 +18,7 @@ const TITLE: Record<SetupStep, string> = {
 
 const HINT: Record<SetupStep, string> = {
   current: 'Digite e toque em "=".',
-  create: '4 a 12 teclas, depois "=".',
+  create: '2 a 12 teclas, depois "=".',
   confirm: 'Digite de novo e toque em "=".',
   saving: " ",
 };
