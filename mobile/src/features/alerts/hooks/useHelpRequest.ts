@@ -1,26 +1,64 @@
-import { Alert } from "react-native";
+import { useState } from "react";
+import { Alert, Linking } from "react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { firestoreContactsRepository } from "@/features/contacts/data/contactsRepository";
+import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { announce } from "@/shared/a11y/announce";
 import type { Coordinates } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { activeHelpStore } from "../domain/activeHelp";
-import { describeRecipients, helpResultAnnouncement, helpResultNotice, NO_ONE_TO_NOTIFY, type Notice } from "../domain/helpMessages";
+import {
+  describeRecipients,
+  HELP_FAILED,
+  HELP_FAILED_ANNOUNCEMENT,
+  helpResultAnnouncement,
+  helpResultNotice,
+  NO_ONE_TO_NOTIFY,
+  type Notice,
+} from "../domain/helpMessages";
 import { requestHelp } from "../useCases/helpService";
 
 const show = ({ title, message }: Notice) => Alert.alert(title, message);
+
+/** Falhou: oferece tentar de novo ou ligar para o 190 na mesma caixa (issue #157). */
+function showFailure(retry: () => void) {
+  Alert.alert(HELP_FAILED.title, HELP_FAILED.message, [
+    { text: "Fechar", style: "cancel" },
+    { text: "Tentar de novo", onPress: retry },
+    { text: `Ligar ${EMERGENCY_NUMBER}`, style: "destructive", onPress: () => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`) },
+  ]);
+}
 
 export type HelpPoint = { id: string; name: string };
 
 /**
  * Confirma quem será avisado, envia o pedido e conta o resultado (também ao
  * leitor de tela). No modo GPS o ponto é o destino escolhido (issue #107).
+ * "Enviando…" só aparece depois da confirmação, e erro nunca fica em silêncio (issue #157).
  */
 export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, coords: Coordinates | null) {
   const { user, profile, verified } = useAuth();
+  const [sending, setSending] = useState(false);
 
-  const { trigger, isRunning } = useGuardedAction(async () => {
+  const deliver = async (uid: string, name: string) => {
+    setSending(true);
+    try {
+      const result = await requestHelp({ uid, name, coords, pointId: point?.id ?? null, toDestination });
+      if (result.pointId && result.sent > 0) {
+        activeHelpStore.set({ pointId: result.pointId, pointName: result.pointId === point?.id ? point.name : null, startedAt: Date.now() });
+      }
+      announce(helpResultAnnouncement(result));
+      show(helpResultNotice(result));
+    } catch {
+      announce(HELP_FAILED_ANNOUNCEMENT);
+      showFailure(() => void deliver(uid, name));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const { trigger } = useGuardedAction(async () => {
     if (!user || !profile) return;
     const contacts = await firestoreContactsRepository.list(user.uid).catch(() => []);
     if (!point && contacts.length === 0) return show(NO_ONE_TO_NOTIFY);
@@ -30,13 +68,8 @@ export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, 
       confirmLabel: "Enviar",
     });
     if (!ok) return;
-    const result = await requestHelp({ uid: user.uid, name: profile.name, coords, pointId: point?.id ?? null, toDestination });
-    if (result.pointId && result.sent > 0) {
-      activeHelpStore.set({ pointId: result.pointId, pointName: result.pointId === point?.id ? point.name : null, startedAt: Date.now() });
-    }
-    announce(helpResultAnnouncement(result));
-    show(helpResultNotice(result));
+    await deliver(user.uid, profile.name);
   });
 
-  return { available: Boolean(user && profile && verified), send: trigger, sending: isRunning };
+  return { available: Boolean(user && profile && verified), send: trigger, sending };
 }
