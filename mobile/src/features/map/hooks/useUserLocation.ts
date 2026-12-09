@@ -1,6 +1,8 @@
 import * as Location from "expo-location";
+import { Alert } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Coordinates } from "@/shared/geo/geo";
+import { withSystemDialog } from "@/shared/system/systemDialog";
 import { restartLocation, subscribeLocation } from "@/shared/location/locationWatcher";
 
 export type UserLocationState =
@@ -14,7 +16,23 @@ const toCoords = ({ latitude, longitude }: Coordinates): Coordinates => ({ latit
 async function foregroundPermission(askIfNeeded: boolean) {
   const permission = await Location.getForegroundPermissionsAsync();
   if (permission.granted || !permission.canAskAgain || !askIfNeeded) return permission;
-  return Location.requestForegroundPermissionsAsync();
+  // Primeira vez: explica antes de o Android perguntar (issue #158).
+  if (permission.status === Location.PermissionStatus.UNDETERMINED) await explainLocation();
+  return withSystemDialog(() => Location.requestForegroundPermissionsAsync());
+}
+
+export const LOCATION_RATIONALE = {
+  title: "Usar sua localização",
+  message: "Para mostrar o ponto mais perto e guiar até ele. Só com o app aberto; nada fica guardado no celular.",
+};
+
+function explainLocation(): Promise<void> {
+  return new Promise((resolve) => {
+    Alert.alert(LOCATION_RATIONALE.title, LOCATION_RATIONALE.message, [{ text: "Continuar", onPress: () => resolve() }], {
+      cancelable: true,
+      onDismiss: () => resolve(),
+    });
+  });
 }
 
 /**

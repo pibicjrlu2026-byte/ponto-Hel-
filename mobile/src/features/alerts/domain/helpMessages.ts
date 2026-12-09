@@ -11,6 +11,14 @@ export const NO_ONE_TO_NOTIFY: Notice = {
   message: `Ainda não há ponto próximo nem contato de confiança. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
 };
 
+/** O envio deu erro (sem internet, servidor fora…): nunca ficar em silêncio (issue #157). */
+export const HELP_FAILED: Notice = {
+  title: "Não conseguimos enviar o alerta",
+  message: `Confira a internet e tente de novo. Se estiver em perigo, ligue para o ${EMERGENCY_NUMBER}.`,
+};
+
+export const HELP_FAILED_ANNOUNCEMENT = `Alerta não enviado. Tente de novo ou ligue para o ${EMERGENCY_NUMBER}.`;
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar. */
