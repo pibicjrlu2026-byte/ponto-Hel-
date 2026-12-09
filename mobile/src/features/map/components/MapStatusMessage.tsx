@@ -1,10 +1,11 @@
 import { Linking, StyleSheet, Text, View } from "react-native";
+import { offlineListNotice } from "@/features/points/domain/pointsCache";
 import type { SafePointsState } from "@/features/points/hooks/useSafePoints";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import type { UserLocationState } from "../hooks/useUserLocation";
 
-type Props = { location: UserLocationState; points: SafePointsState; onRetryLocation: () => void; onRetryPoints: () => void };
+type Props = { location: UserLocationState; points: SafePointsState; onRetryLocation: () => void; onRetryPoints: () => void; now?: () => number };
 
 type Message = { text: string; action?: { label: string; onPress: () => void } };
 
@@ -26,15 +27,25 @@ function messageFor({ location, points, onRetryLocation, onRetryPoints }: Props)
   return null;
 }
 
+/** Sem internet, a lista é a guardada no aparelho: diz de quando ela é (issue #75). */
+function offlineFor({ points, onRetryPoints, now = Date.now }: Props): Message | null {
+  if (points.status !== "ready" || points.offlineSince === undefined) return null;
+  return { text: offlineListNotice(points.offlineSince, now()), action: { label: "Atualizar a lista", onPress: onRetryPoints } };
+}
+
 /** O que falta para mostrar o ponto mais próximo (permissão, rede ou nenhum ponto). */
 export function MapStatusMessage(props: Props) {
   const palette = usePalette();
-  const message = messageFor(props);
-  if (!message) return null;
+  const messages = [offlineFor(props), messageFor(props)].filter((m): m is Message => m !== null);
+  if (messages.length === 0) return null;
   return (
     <View style={styles.box} accessibilityLiveRegion="polite">
-      <Text style={[styles.text, { color: palette.text }]}>{message.text}</Text>
-      {message.action ? <ActionButton label={message.action.label} onPress={message.action.onPress} /> : null}
+      {messages.map((message) => (
+        <View key={message.text} style={styles.box}>
+          <Text style={[styles.text, { color: palette.text }]}>{message.text}</Text>
+          {message.action ? <ActionButton label={message.action.label} onPress={message.action.onPress} /> : null}
+        </View>
+      ))}
     </View>
   );
 }

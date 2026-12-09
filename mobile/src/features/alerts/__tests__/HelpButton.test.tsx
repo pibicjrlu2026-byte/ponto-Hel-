@@ -2,7 +2,7 @@ import { act } from "react";
 import { Alert } from "react-native";
 import { createRoot, type TestInstance } from "test-renderer";
 import { HelpButton } from "../components/HelpButton";
-import { requestHelp } from "../useCases/helpService";
+import { helpQueue } from "../useCases/helpService";
 
 jest.mock("@/shared/firebase/client", () => ({ getFirebase: jest.fn() }));
 jest.mock("@/features/auth/hooks/AuthProvider", () => ({
@@ -10,9 +10,15 @@ jest.mock("@/features/auth/hooks/AuthProvider", () => ({
 }));
 jest.mock("@/features/contacts/data/contactsRepository", () => ({ firestoreContactsRepository: { list: jest.fn(async () => []) } }));
 jest.mock("@/shared/ui/confirm", () => ({ confirmDialog: jest.fn(async () => true) }));
-jest.mock("../useCases/helpService", () => ({ requestHelp: jest.fn() }));
+jest.mock("../useCases/helpService", () => ({ CONTACTS_TIMEOUT_MS: 5000, helpQueue: { send: jest.fn(), flush: jest.fn(async () => "pending") } }));
 jest.mock("@/shared/a11y/announce", () => ({ announce: jest.fn() }));
 
+const roots: ReturnType<typeof createRoot>[] = [];
+const newRoot = () => {
+  const root = createRoot();
+  roots.push(root);
+  return root;
+};
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 function press(root: ReturnType<typeof createRoot>) {
@@ -24,11 +30,12 @@ function press(root: ReturnType<typeof createRoot>) {
 
 describe("HelpButton (issue #157)", () => {
   beforeEach(() => jest.clearAllMocks());
+  afterEach(() => roots.splice(0).forEach((r) => act(() => r.unmount())));
 
   it("mostra a falha com tentar de novo e 190 quando o envio dá erro", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    (requestHelp as jest.Mock).mockRejectedValueOnce(new Error("sem internet"));
-    const root = createRoot();
+    (helpQueue.send as jest.Mock).mockRejectedValueOnce(new Error("sem internet"));
+    const root = newRoot();
     act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} />));
     press(root);
     await flush();
@@ -39,10 +46,26 @@ describe("HelpButton (issue #157)", () => {
     expect((buttons ?? []).map((b) => b.text)).toEqual(["Fechar", "Tentar de novo", "Ligar 190"]);
   });
 
+  it("sem conexão diz que o alerta ainda não saiu e o \"Tentar de novo\" reenvia o mesmo pedido (issue #75)", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    (helpQueue.send as jest.Mock).mockRejectedValueOnce(new Error("sem internet"));
+    const root = newRoot();
+    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} />));
+    press(root);
+    await flush();
+    await flush();
+    const [, message, buttons] = alert.mock.calls[0]!;
+    expect(message).toMatch(/ainda não saiu/i);
+    expect(message).toContain("190");
+    act(() => buttons!.find((b) => b.text === "Tentar de novo")!.onPress!());
+    expect(helpQueue.flush).toHaveBeenCalledTimes(1);
+    expect(helpQueue.send).toHaveBeenCalledTimes(1);
+  });
+
   it("confirma o envio quando dá certo", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    (requestHelp as jest.Mock).mockResolvedValueOnce({ sent: 1, failed: 0, pointId: "p1" });
-    const root = createRoot();
+    (helpQueue.send as jest.Mock).mockResolvedValueOnce({ sent: 1, failed: 0, pointId: "p1" });
+    const root = newRoot();
     act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} />));
     press(root);
     await flush();

@@ -77,6 +77,10 @@ describe("mensagens do pedido de ajuda", () => {
     expect(describeRecipients(true, 0)).toBe("o ponto mais próximo");
     expect(describeRecipients(true, 1, "destination")).toBe("o ponto para onde você está indo e 1 contato");
   });
+  it("sem internet para contar os contatos, fala deles sem número (issue #75)", () => {
+    expect(describeRecipients(true, null)).toBe("o ponto mais próximo e os seus contatos de confiança");
+    expect(helpConfirmMessage(null, null)).toBe("Vamos avisar os seus contatos de confiança com a sua localização.");
+  });
   it("a confirmação diz qual ponto e a que distância (issue #162)", () => {
     const perto = { name: "Padaria Central", distance: 300 };
     expect(describeRecipients(perto, 2)).toBe("Padaria Central (a 300 m), o ponto mais próximo, e 2 contatos");

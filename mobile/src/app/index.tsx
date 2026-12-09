@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
+import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
@@ -81,6 +82,7 @@ function MapScreen() {
           </>
         }
       >
+        <PendingHelpCard />
         <ActiveHelpCard />
         {guidance.state.status !== "idle" ? (
           <GuidanceCard guidance={guidance.state} onStop={guidance.stop} onRetry={guidance.retry} />

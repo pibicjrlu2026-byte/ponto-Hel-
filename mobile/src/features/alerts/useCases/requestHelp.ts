@@ -10,7 +10,12 @@ import type { SendResult } from "../domain/types";
  * ou escolhido na lista vão ao servidor como destino; senão é o mais próximo e o
  * servidor confere qual é.
  */
-export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; role?: PointRole };
+export type HelpRequest = { uid: string; name: string; coords: Coordinates | null; pointId: string | null; role?: PointRole } & Resend;
+/**
+ * Reenvio de um pedido que não saiu (issue #75): a MESMA chave, para o servidor
+ * e o Firestore não criarem um segundo alerta, e a hora real da posição.
+ */
+export type Resend = { key?: string; recordedAt?: number };
 /**
  * pointId: o ponto que recebeu o alerta, para mostrar o código de segurança dele (issue #106).
  * key: chave do pedido, para ela poder cancelar depois (issue #146).
@@ -41,7 +46,7 @@ export function createRequestHelp(deps: RequestHelpDeps) {
     try {
       const r = await deps.sendViaApi({
         key,
-        fix: { lat: coords.latitude, lng: coords.longitude, accuracy: ASSUMED_ACCURACY_M, recordedAt: deps.now() },
+        fix: { lat: coords.latitude, lng: coords.longitude, accuracy: ASSUMED_ACCURACY_M, recordedAt: req.recordedAt ?? deps.now() },
         contacts: true,
         nearestPoint: true,
         ...(req.role && req.role !== "nearest" && req.pointId ? { destinationPointId: req.pointId } : {}),
@@ -54,7 +59,9 @@ export function createRequestHelp(deps: RequestHelpDeps) {
   }
 
   async function direct(key: string, req: HelpRequest): Promise<HelpResult> {
-    const contacts = await deps.listContactUids(req.uid).catch(() => []);
+    // Sem a lista de contatos (sem internet) não dá para saber quem avisar: o erro
+    // sobe e o pedido fica na fila do aparelho, em vez de virar "ninguém para avisar" (issue #75).
+    const contacts = await deps.listContactUids(req.uid);
     const targets = helpTargets(req.pointId, contacts);
     if (targets.length === 0) return { sent: 0, failed: 0, via: "direto", pointId: null, key };
     const r = await deps.sendDirect({ key, fromUid: req.uid, fromName: req.name, targets, coords: req.coords });
@@ -62,7 +69,7 @@ export function createRequestHelp(deps: RequestHelpDeps) {
   }
 
   return async function requestHelp(req: HelpRequest): Promise<HelpResult> {
-    const key = deps.newKey();
+    const key = req.key ?? deps.newKey();
     const fromApi = req.coords ? await viaApi(key, req.coords, req) : null;
     return fromApi ?? direct(key, req);
   };
