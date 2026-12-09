@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useMembershipState } from "@/features/team/hooks/useMembership";
+import { markAlertReceiver } from "@/features/notifications/data/alertChannels";
 import { announce } from "@/shared/a11y/announce";
 import { firestoreAlertsRepository, type AlertsRepository } from "../data/alertsRepository";
 import { newAlertAnnouncement, newestFirst } from "../domain/incomingAlert";
@@ -35,6 +36,12 @@ export function useIncomingAlerts(repo: AlertsRepository = firestoreAlertsReposi
       stopPoint?.();
     };
   }, [user, repo, pointUid]);
+
+  // Quem recebe alertas ganha os canais de aviso no aparelho (issue #142).
+  const receiver = pointUid !== null || alerts.length > 0;
+  useEffect(() => {
+    if (receiver) void markAlertReceiver();
+  }, [receiver]);
 
   return { alerts, error, repo };
 }

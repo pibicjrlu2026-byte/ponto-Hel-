@@ -9,7 +9,10 @@ export interface AccountRepository {
   signUp(input: SignUpInput): Promise<void>;
   signIn(cpf: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Apaga a conta e tudo ligado a ela, pelo servidor (issue #147). */
   deleteAccount(): Promise<void>;
+  /** "Limpar meu histórico": anonimiza os alertas que ela enviou (issue #147). */
+  clearHistory(): Promise<void>;
   currentUser(): AuthUser | null;
   onUserChanged(listener: (user: AuthUser | null) => void): () => void;
   loadProfile(uid: string): Promise<Profile | null>;

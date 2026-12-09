@@ -39,7 +39,7 @@ export type HelpPoint = { id: string; name: string; distance?: number | null };
  * "Enviando…" só aparece depois da confirmação, e erro nunca fica em silêncio (issue #157).
  */
 export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, coords: Coordinates | null) {
-  const { user, profile, verified } = useAuth();
+  const { user, profile, profileLoading, ensureProfile } = useAuth();
   const [sending, setSending] = useState(false);
 
   const deliver = async (uid: string, name: string) => {
@@ -59,7 +59,9 @@ export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, 
   };
 
   const { trigger } = useGuardedAction(async () => {
-    if (!user || !profile) return;
+    // Logo depois do disfarce o perfil pode ainda estar chegando (issue #156): espera por ele.
+    const sender = profile ?? (await ensureProfile());
+    if (!user || !sender) return;
     const contacts = await firestoreContactsRepository.list(user.uid).catch(() => []);
     if (!point && contacts.length === 0) return show(NO_ONE_TO_NOTIFY);
     const ok = await confirmDialog({
@@ -68,8 +70,9 @@ export function useHelpRequest(point: HelpPoint | null, toDestination: boolean, 
       confirmLabel: "Enviar",
     });
     if (!ok) return;
-    await deliver(user.uid, profile.name);
+    await deliver(user.uid, sender.name);
   });
 
-  return { available: Boolean(user && profile && verified), send: trigger, sending };
+  // O botão aparece já com o perfil guardado no aparelho ou enquanto ele carrega (issue #156).
+  return { available: Boolean(user && (profile || profileLoading)), send: trigger, sending };
 }

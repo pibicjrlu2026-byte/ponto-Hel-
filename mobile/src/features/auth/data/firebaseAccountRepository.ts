@@ -1,10 +1,14 @@
 import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, type WithFieldValue } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc, type WithFieldValue } from "firebase/firestore";
+import { apiRequest } from "@/shared/api/client";
 import { sha256Hex } from "@/shared/crypto";
 import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
 import { loginIdFromCpf } from "../domain/cpfLogin";
 import { CONSENT_VERSION, type Profile, type UserDoc } from "../domain/types";
 import type { AccountRepository } from "./AccountRepository";
+
+/** Apagar tudo pode levar mais que uma chamada comum. */
+const ACCOUNT_TIMEOUT_MS = 30_000;
 
 const loginId = (cpf: string) => loginIdFromCpf(cpf, sha256Hex);
 const userRef = (uid: string) => doc(getFirebase().db, "users", uid);
@@ -43,12 +47,20 @@ export const firebaseAccountRepository: AccountRepository = {
     await signOut(getFirebase().auth);
   },
 
-  /** Exclusão de conta pela própria pessoa (LGPD, issue #77). */
+  /**
+   * Exclusão de conta pela própria pessoa (LGPD, issues #77 e #147). O servidor
+   * anonimiza os alertas e apaga contatos, convites, aparelhos, perfil e login;
+   * aqui só encerra a sessão. Se a API falhar, nada é apagado pela metade.
+   */
   async deleteAccount() {
-    const user = getFirebase().auth.currentUser;
-    if (!user) return;
-    await deleteDoc(userRef(user.uid));
-    await deleteUser(user);
+    const { auth } = getFirebase();
+    if (!auth.currentUser) return;
+    await apiRequest<unknown>("/api/me?action=delete-account", { method: "POST", auth: true, timeoutMs: ACCOUNT_TIMEOUT_MS });
+    await signOut(auth).catch(() => undefined);
+  },
+
+  async clearHistory() {
+    await apiRequest<unknown>("/api/me?action=clear-history", { method: "POST", auth: true, timeoutMs: ACCOUNT_TIMEOUT_MS });
   },
 
   currentUser() {

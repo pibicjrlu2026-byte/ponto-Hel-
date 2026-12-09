@@ -18,14 +18,15 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 | Convites `invites/{código}`: uid e nome de quem convidou, validade | Firestore | Aceitar um contato de confiança | 2 dias de validade; a rotina diária apaga os vencidos |
 | Aparelhos `users/{uid}/devices`: plataforma, token de push | Firestore | Enviar a notificação de alerta (FCM) | Até sair da conta, o token ficar inválido ou a conta ser excluída |
 | Última localização `users/{uid}/private/location`: latitude, longitude, precisão, horário | Firestore (só a API lê) | Conferir se a próxima leitura de GPS é plausível (antifraude) | **24 h** sem atualização; a rotina diária apaga |
-| Alertas `alerts/{id}`: uid e nome de quem pediu, destino (ponto ou contato), coordenadas, situação, relato livre do desfecho (`outcome`), tipo de desfecho, horários | Firestore | Atender o pedido de ajuda e registrar o desfecho | **12 meses**; depois a rotina diária **anonimiza** (seção 2) |
-| Trajeto do alerta `alerts/{id}/locations` | Firestore | Mostrar ao ponto e aos contatos onde a pessoa está durante o alerta (até 2 h) | Apagado na anonimização, aos 12 meses |
+| Alertas `alerts/{id}`: destino (ponto ou contato), coordenadas, situação, relato livre do desfecho (`outcome`), tipo de desfecho, horários. O alerta para **contato** leva também o uid e o nome de quem pediu; o alerta para **ponto** não leva nenhum dos dois (issues #108 e #149) | Firestore | Atender o pedido de ajuda e registrar o desfecho | **12 meses**; depois a rotina diária **anonimiza** (seção 2). Na hora, se ela usar "Limpar meu histórico" ou excluir a conta |
+| Quem enviou cada alerta `alertSenders/{id}`: uid de quem pediu, tipo de destino, data | Firestore (só a própria pessoa e a API leem; o ponto não) | Ligar o alerta a quem pediu sem que o ponto consiga ligar dois alertas da mesma mulher (issue #149) | Apagado junto com a anonimização do alerta |
+| Trajeto do alerta `alerts/{id}/locations` | Firestore | Mostrar ao ponto e aos contatos onde a pessoa está **enquanto o alerta está aberto** (até 2 h). Encerrado o alerta, só ela lê | Apagado quando ela cancela o alerta (issue #146) ou na anonimização |
 | Registro de envio de push `notifications`: alerta, destinatário, contagens | Firestore (só a API) | Saber se a notificação saiu | **12 meses**; a rotina diária apaga |
 | Ponto de acolhimento `points/{uid}`: nome, atividade, endereço, telefone, horário, coordenadas, situação, formação | Firestore; **público** depois de aprovado | Mapa público dos pontos | Até a dona excluir o ponto |
 | CNPJ `companies/{uid}` | Firestore (dona e equipe) | Conferir o estabelecimento | Até a dona excluir |
 | Avaliações `points/{uid}/reviews/{uid}`: nota e comentário | Firestore (autora, ponto e equipe) | Qualidade da rede | Até a autora ou a equipe excluírem |
 | Trilha da formação `points/{uid}/trainingEvents`: tipo de evento, versão, nota, data, quem fez (sem IP) | Firestore (dona e equipe) | Auditoria do selo | Enquanto o ponto existir |
-| No celular: código do disfarce, sessão do Firebase | Armazenamento seguro do aparelho | Disfarce e login | Até desinstalar; **backup automático do Android desligado** |
+| No celular: código do disfarce, sessão do Firebase, último perfil carregado (nome e papel, para o botão de alerta aparecer logo depois do disfarce, issue #156) | Armazenamento seguro do aparelho | Disfarce e login | Perfil: até sair ou excluir a conta; o resto até desinstalar; **backup automático do Android desligado** |
 | Rota a pé: origem e destino **arredondados a ~11 m** | Enviados ao OSRM da FOSSGIS (Alemanha), nada é guardado | Calcular a rota | Não guardado pelo projeto |
 | Logs da API (IP, rota, horário) | Vercel | Diagnóstico e segurança (Marco Civil, art. 15) | Retenção curta do plano da Vercel; o projeto não exporta logs |
 
@@ -68,16 +69,17 @@ Dados sobre violência contra a mulher podem revelar informações sensíveis (a
 
 | Direito (art. 18) | Como exercer hoje |
 |---|---|
-| Confirmação e acesso | No app: Minha conta mostra os alertas e os contatos. Cópia completa: canal abaixo. |
+| Confirmação e acesso | No app: Minha conta mostra os alertas e os contatos (pedem o código do disfarce de novo antes de abrir, issue #147). Cópia completa: canal abaixo. |
 | Correção | Ponto pendente: a dona edita no app. Nome do perfil e ponto aprovado: canal abaixo (as regras já permitem trocar o nome; falta a tela). |
-| Eliminação | **No app: Minha conta → Excluir conta.** Apaga o perfil e o login. Veja a limitação abaixo. |
+| Eliminação | **No app: Minha conta → Excluir conta.** Pelo servidor (`POST /api/me?action=delete-account`): anonimiza na hora os alertas que ela enviou (com trajeto e `alertSenders`), apaga contatos de confiança, convites, aparelhos, última localização, pedido de pesquisadora, perfil e, por último, o login. Se cair no meio, ela entra de novo e repete. Veja o que ainda fica abaixo. |
+| Anonimização | **No app: Minha conta → Limpar meu histórico** (`POST /api/me?action=clear-history`): os alertas que ela enviou viram, na hora, o mesmo resumo da rotina de 12 meses, e a última localização é apagada. |
 | Revogação do consentimento | Excluir a conta. |
 | Informação sobre compartilhamento | Este documento (operadores, seção 1). |
 | Portabilidade, anonimização, oposição | Canal abaixo. |
 
 **Canal:** abrir uma issue no repositório **sem dados pessoais** pedindo contato, ou falar com a coordenação do projeto (PIBIC Jr). Prazo de resposta: até 15 dias (art. 19, II).
 
-**Limitação conhecida da exclusão de conta:** hoje o app apaga `users/{uid}` e o login, mas subcoleções (`contacts`, `devices`, `private/location`) e documentos em outras coleções (alertas enviados, ponto, CNPJ, avaliações) ficam até a rotina de retenção ou a remoção manual. A última localização some em 24 h e os alertas são anonimizados em 12 meses. **Pendência:** exclusão completa pelo servidor (rota na API com a conta de serviço). Até lá, a equipe atende pedidos de eliminação completa pelo canal acima.
+**O que ainda fica depois de excluir a conta (issue #147):** o registro de contato de confiança que ela aceitou na lista **de outra pessoa** (`users/{outra}/contacts/{uid}`, com o nome que ela deu ao aceitar) e os alertas que **outras pessoas** enviaram para ela como contato (somem na anonimização de 12 meses ou quando quem enviou limpa o histórico); avaliações que ela fez (sem nome, só nota e comentário); e, para estabelecimentos, o ponto e o CNPJ, que a dona exclui no app. Pedidos de eliminação desses itens: canal acima.
 
 ## 5. Plano de resposta a incidentes
 
