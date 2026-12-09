@@ -22,6 +22,11 @@ export const RATE_LIMITS = {
   pointDecision: { limit: 30, windowMs: MINUTE_MS },
   insights: { limit: 20, windowMs: MINUTE_MS },
   usage: { limit: 30, windowMs: MINUTE_MS },
+  // Recuperação de senha (issue #154): por IP e, sem dizer nada a quem pede, por CPF.
+  passwordResetIp: { limit: 5, windowMs: MINUTE_MS },
+  passwordResetCpf: { limit: 3, windowMs: 15 * MINUTE_MS },
+  passwordResetConfirm: { limit: 10, windowMs: MINUTE_MS },
+  recoveryEmail: { limit: 10, windowMs: MINUTE_MS },
 } satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

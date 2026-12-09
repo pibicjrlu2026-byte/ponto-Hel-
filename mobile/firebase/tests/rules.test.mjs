@@ -265,6 +265,19 @@ describe("dados gravados só pelo servidor", () => {
     await assertFails(setDoc(doc(db(ana), "alerts/a1/locations/l1"), { lat: 0, lng: 0 }));
     await assertFails(getDocs(collection(db(ana), "notifications")));
   });
+  it("e-mail de recuperação e link de redefinição: ninguém lê nem grava pelo app, nem a dona (issue #154)", async () => {
+    await seed(async (d) => {
+      await setDoc(doc(d, "users/ana/private/recovery"), { email: "ana@exemplo.test", updatedAt: Timestamp.now() });
+      await setDoc(doc(d, "users/ana/private/passwordReset"), { secretHash: "ab", expiresAt: Timestamp.now() });
+    });
+    for (const who of [ana, bia, null]) {
+      await assertFails(getDoc(doc(db(who), "users/ana/private/recovery")));
+      await assertFails(getDoc(doc(db(who), "users/ana/private/passwordReset")));
+      await assertFails(getDocs(collection(db(who), "users/ana/private")));
+    }
+    await assertFails(setDoc(doc(db(ana), "users/ana/private/recovery"), { email: "outro@exemplo.test" }));
+    await assertFails(setDoc(doc(db(bia), "users/ana/private/recovery"), { email: "bia@exemplo.test" }));
+  });
   it("pessoa vê os próprios aparelhos; remetente e destinatário veem o trajeto", async () => {
     await seed(async (d) => {
       await setDoc(doc(d, "users/ana/devices/pixel"), { platform: "android", token: "t".repeat(30), updatedAt: Timestamp.now() });

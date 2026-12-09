@@ -111,7 +111,7 @@ describe("página pública (public/)", () => {
   }
 
   it("não deixa rastro no aparelho: títulos neutros, nada guardado no navegador e dica de aba anônima (issue #148)", () => {
-    for (const page of ["index.html", "privacidade.html", "termos.html", "acessibilidade.html", "404.html", "como-atender.html"]) {
+    for (const page of ["index.html", "privacidade.html", "termos.html", "acessibilidade.html", "404.html", "como-atender.html", "redefinir.html"]) {
       const title = /<title>([^<]*)<\/title>/.exec(read(page).toString("utf8"))?.[1] ?? "";
       assert.ok(title.length > 0, page);
       assert.doesNotMatch(title, /Ponto Hel|mulher|violência/i, `${page}: título vai para o histórico`);
@@ -141,6 +141,20 @@ describe("página pública (public/)", () => {
     assert.ok(html.indexOf('id="sair-rapido"') < html.indexOf("<header"), "a saída rápida vem antes do conteúdo");
     assert.match(app, /location\.replace\(sair\.href\)/);
     assert.match(app, /"Escape"/);
+  });
+
+  it("página do link de redefinição de senha: neutra, sem script inline e fora da busca (issue #154)", () => {
+    const doc = read("redefinir.html").toString("utf8");
+    const js = read("redefinir.js").toString("utf8");
+    assert.match(doc, /<html lang="pt-BR">/);
+    assert.match(doc, /<title>Redefinição de senha<\/title>/);
+    assert.match(doc, /noindex/);
+    assert.doesNotMatch(doc, /Ponto|Hel[oô]|ajuda|apoio|viol[eê]ncia|mulher|190|180/i, "nada que revele o app");
+    assert.doesNotMatch(doc, /<script(?![^>]*\bsrc="\/redefinir\.js")[^>]*>|<style\b|\sstyle=|\son[a-z]+=/i);
+    assert.match(js, /fetch\("\/api\/password-reset\/confirm"/);
+    assert.match(js, /history\.replaceState/, "o token sai da barra de endereço");
+    assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|document\.cookie/);
+    assert.ok(!read("sitemap.xml").toString("utf8").includes("redefinir"));
   });
 
   it("o site não usa cookies nem scripts de rastreamento", () => {

@@ -1,4 +1,4 @@
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { DecidePoint } from "../modules/accreditation/decidePoint.js";
@@ -9,7 +9,6 @@ import { GetProfile } from "../modules/account/getProfile.js";
 import { FirestoreAdminDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
 import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
-import type { AuthAccounts } from "../modules/account/ports.js";
 import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
 import { CreateAlerts } from "../modules/alerts/createAlerts.js";
 import { DispatchNotifications } from "../modules/alerts/dispatchNotifications.js";
@@ -46,6 +45,14 @@ import { RefreshPointTraining } from "../modules/training/refreshPointTraining.j
 import { SubmitTraining } from "../modules/training/submitTraining.js";
 import { FirestoreTeamRepository } from "../modules/team/infra/firestoreTeamRepository.js";
 import { RemoveStaffMember } from "../modules/team/removeStaffMember.js";
+import { ConfirmPasswordReset } from "../modules/passwordReset/confirmPasswordReset.js";
+import { FirebaseLoginAccounts } from "../modules/passwordReset/infra/firebaseLoginAccounts.js";
+import { FirestoreRecoveryStore } from "../modules/passwordReset/infra/firestoreRecoveryStore.js";
+import { emailSenderFromEnv } from "../modules/passwordReset/infra/smtpEmailSender.js";
+import { ManageRecoveryEmail } from "../modules/passwordReset/manageRecoveryEmail.js";
+import type { EmailSender } from "../modules/passwordReset/ports.js";
+import { RequestPasswordReset } from "../modules/passwordReset/requestPasswordReset.js";
+import { passwordResetPageUrl } from "../shared/config.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
 import { HttpError } from "../shared/http/httpError.js";
@@ -61,14 +68,22 @@ export function publicServices() {
   };
 }
 
-/** Sem o Auth do Admin (testes de composição), excluir conta falha antes de apagar o login. */
-const noAuth: AuthAccounts = {
-  deleteUser: async () => {
-    throw new Error("Firebase Auth não configurado");
-  },
-};
+/** O que o servidor usa do Firebase Auth (Admin SDK). */
+export type AdminAuth = Pick<Auth, "deleteUser" | "getUserByEmail" | "updateUser" | "revokeRefreshTokens">;
 
-export function createServerServices(db: Firestore, messaging: Pick<Messaging, "sendEachForMulticast">, clock: Clock = systemClock, auth: AuthAccounts = noAuth) {
+const authMissing = async (): Promise<never> => {
+  throw new Error("Firebase Auth não configurado");
+};
+/** Sem o Auth do Admin (testes de composição), excluir conta falha antes de apagar o login. */
+const noAuth: AdminAuth = { deleteUser: authMissing, getUserByEmail: authMissing, updateUser: authMissing, revokeRefreshTokens: authMissing };
+
+export function createServerServices(
+  db: Firestore,
+  messaging: Pick<Messaging, "sendEachForMulticast">,
+  clock: Clock = systemClock,
+  auth: AdminAuth = noAuth,
+  mailer: EmailSender = emailSenderFromEnv(),
+) {
   const profiles = new FirestoreProfileRepository(db);
   const alerts = new FirestoreAlertRepository(db);
   const locations = new FirestoreLastLocationRepository(db);
@@ -82,6 +97,8 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
   const removeStaffMember = new RemoveStaffMember(team, new RefreshPointTraining(protocols, partners));
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
+  const recovery = new FirestoreRecoveryStore(db);
+  const logins = new FirebaseLoginAccounts(auth);
   const leaveTeam = async (uid: string) => {
     if (await team.member(uid)) await removeStaffMember.execute(uid, uid);
   };
@@ -108,6 +125,9 @@ export function createServerServices(db: Firestore, messaging: Pick<Messaging, "
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
     getMetrics: new GetMetrics(admins, insights, territories, clock),
     recordUsage: new RecordUsage(new FirestoreUsageCounter(db), territories, clock),
+    recoveryEmail: new ManageRecoveryEmail(recovery, clock),
+    requestPasswordReset: new RequestPasswordReset(logins, recovery, mailer, clock, passwordResetPageUrl()),
+    confirmPasswordReset: new ConfirmPasswordReset(logins, recovery, clock),
   };
 }
 

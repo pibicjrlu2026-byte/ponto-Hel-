@@ -89,6 +89,19 @@ export class FakeFirestore {
     };
   }
 
+  /** Transação sequencial: lê na hora e aplica as escritas no fim (o suficiente para um processo só). */
+  async runTransaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+    const ops: (() => Promise<void>)[] = [];
+    const tx = {
+      get: (ref: ReturnType<FakeFirestore["doc"]>) => ref.get(),
+      delete: (ref: ReturnType<FakeFirestore["doc"]>) => void ops.push(() => ref.delete()),
+      set: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => void ops.push(() => ref.set(data)),
+    };
+    const result = await fn(tx);
+    for (const op of ops) await op();
+    return result;
+  }
+
   private query(path: string, filters: Filter[], max: number, inScope: (key: string) => boolean = directChild(path)) {
     const db = this;
     return {

@@ -14,3 +14,13 @@ export function serviceAccount(): ServiceAccount | null {
   if (!encoded) return null;
   return JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
 }
+
+/**
+ * Página do link de redefinição de senha (issue #154). PASSWORD_RESET_URL deixa
+ * usar um domínio neutro apontado para este mesmo deploy; sem ela, usa o
+ * domínio de produção da Vercel. null fora da Vercel sem configuração.
+ */
+export function passwordResetPageUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.PASSWORD_RESET_URL) return env.PASSWORD_RESET_URL;
+  return env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}/redefinir.html` : null;
+}
