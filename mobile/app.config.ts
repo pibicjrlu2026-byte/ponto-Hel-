@@ -93,8 +93,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "O Ponto Helô usa sua localização para mostrar o ponto de acolhimento mais próximo.",
+        // Texto neutro, sem o nome do app nem "ajuda" (issue #139).
+        locationWhenInUsePermission: "Sua localização é usada para mostrar os lugares mais perto de você.",
         isAndroidBackgroundLocationEnabled: false,
       },
     ],
