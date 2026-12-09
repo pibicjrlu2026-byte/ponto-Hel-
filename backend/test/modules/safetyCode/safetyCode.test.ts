@@ -73,6 +73,15 @@ describe("GetSafetyCode", () => {
     for (const uid of ["bia", "caio", "duda", "estranho"]) await assert.rejects(useCase().execute(uid, "loja"), denied("forbidden"));
     await assert.rejects(useCase().execute("ana", "outro"), denied("forbidden"));
   });
+  it("a equipe do ponto vê o mesmo código (issue #150); equipe de outro ponto não", async () => {
+    fake.store.set("staff/caixa", { pointUid: "loja", name: "Caixa" });
+    fake.store.set("staff/outra", { pointUid: "pendente", name: "Outra" });
+    const owner = await useCase().execute("loja", "loja");
+    assert.equal((await useCase().execute("caixa", "loja")).code, owner.code);
+    await assert.rejects(useCase().execute("caixa", "outro"), denied("forbidden"));
+    await assert.rejects(useCase().execute("outra", "loja"), denied("forbidden"));
+    await assert.rejects(useCase().execute("outra", "pendente"), denied("not_approved"));
+  });
   it("muda na janela seguinte", async () => {
     const now = await useCase().execute("loja", "loja");
     clockNow += CODE_WINDOW_MS;

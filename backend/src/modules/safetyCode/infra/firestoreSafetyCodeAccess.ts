@@ -13,6 +13,11 @@ export class FirestoreSafetyCodeAccess implements SafetyCodeAccess {
     return snap.exists && snap.get("status") === APPROVED_STATUS;
   }
 
+  async isStaffOf(uid: string, pointId: string): Promise<boolean> {
+    const snap = await this.db.doc(`staff/${uid}`).get();
+    return snap.exists && snap.get("pointUid") === pointId;
+  }
+
   async hasOpenAlert(fromUid: string, pointId: string, sinceMs: number): Promise<boolean> {
     // Só igualdade na consulta (dispensa índice composto); o resto é filtrado aqui.
     const snap = await this.db.collection("alerts").where("fromUid", "==", fromUid).limit(MAX_ALERTS_SCANNED).get();
