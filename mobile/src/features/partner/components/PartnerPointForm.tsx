@@ -1,17 +1,14 @@
 import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
-import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
-import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
-import { TeamPanel } from "@/features/team/components/TeamPanel";
-import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { canEditPublicData, decisionNote, describeLocation, HOURS_MAX_LENGTH, STATUS_TEXT } from "../domain/pointForm";
 import { usePartnerPoint } from "../hooks/usePartnerPoint";
 
-const TITLE = "Meu estabelecimento";
+/** Dados cadastrais do ponto; alertas, código, formação e equipe ficam no início (issue #150). */
+const TITLE = "Dados do ponto";
 
 export function PartnerPointForm() {
-  const { uid, loaded, point, form, setField, coords, error, message, locate, save } = usePartnerPoint();
+  const { loaded, point, form, setField, coords, error, message, locate, save } = usePartnerPoint();
 
   if (!loaded) {
     return (
@@ -26,7 +23,6 @@ export function PartnerPointForm() {
     <Screen title={TITLE}>
       {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
       {decisionNote(point) ? <Body>{decisionNote(point)}</Body> : null}
-      {point ? <TrainingStatusCard /> : null}
       {/* Comércio mapeado pela equipe de campo (issue #113): o código preenche nome e atividade. */}
       {!point ? (
         <ShopInviteCard
@@ -36,8 +32,6 @@ export function PartnerPointForm() {
           }}
         />
       ) : null}
-      {point?.status === "liberado" && uid ? <SafetyCodeCard pointId={uid} audience="ponto" /> : null}
-      {point ? <HowToHelpLink /> : null}
       <Field label="Nome" value={form.name} onChangeText={setField("name")} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} editable={editable} />
@@ -62,8 +56,7 @@ export function PartnerPointForm() {
       )}
       <ErrorText>{error}</ErrorText>
       {message ? <Body muted>{message}</Body> : null}
-      <ActionButton label="Salvar" busy={save.isRunning} busyLabel="Salvando…" variant="primary" onPress={() => void save.trigger()} />
-      {point ? <TeamPanel pointName={point.name} /> : null}
+      <ActionButton testID="point-save" label="Salvar" busy={save.isRunning} busyLabel="Salvando…" variant="primary" onPress={() => void save.trigger()} />
     </Screen>
   );
 }

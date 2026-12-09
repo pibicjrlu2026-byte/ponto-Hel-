@@ -1,21 +1,14 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useRouter } from "expo-router";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText } from "@/shared/ui/Screen";
-import { statusCardText } from "../domain/statusText";
-import { useTrainingView } from "../hooks/useTrainingView";
+import type { useTrainingStatus } from "../hooks/useTrainingStatus";
 import { TrainingBadge } from "./TrainingBadge";
 
-/** Situação da formação básica do ponto, em "Meu estabelecimento". Atualiza ao voltar da formação. */
-export function TrainingStatusCard() {
-  const router = useRouter();
-  const { state, reload } = useTrainingView();
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
+type Props = ReturnType<typeof useTrainingStatus>;
 
+/** Situação da formação no início do ponto, com "Fazer/Rever a formação" a um toque (issue #150). */
+export function TrainingStatusCard({ state, card, reload }: Props) {
+  const router = useRouter();
   if (state.status === "loading") return null;
   if (state.status === "error") {
     return (
@@ -27,7 +20,7 @@ export function TrainingStatusCard() {
   }
   const { protocol, status } = state.view;
   if (!status) return null;
-  if (!protocol) {
+  if (!protocol || !card) {
     return (
       <Card>
         <Body muted>A formação ainda não foi publicada.</Body>
@@ -35,11 +28,16 @@ export function TrainingStatusCard() {
     );
   }
 
-  const text = statusCardText(status);
   return (
-    <Card highlighted={text.tone !== "ok"}>
-      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Body>{text.title}</Body>}
-      <ActionButton testID="training-open" label={text.action} variant={text.tone === "ok" ? "secondary" : "primary"} onPress={() => router.push("/formacao")} />
+    <Card highlighted={card.tone !== "ok"}>
+      {card.tone === "ok" ? <TrainingBadge label={card.title} /> : <Body>{card.title}</Body>}
+      {card.detail && status.role === "staff" ? <Body muted>{card.detail}</Body> : null}
+      <ActionButton
+        testID="training-open"
+        label={card.action}
+        variant={card.tone === "ok" ? "secondary" : "primary"}
+        onPress={() => router.push("/formacao")}
+      />
     </Card>
   );
 }

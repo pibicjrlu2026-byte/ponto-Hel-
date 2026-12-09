@@ -1,4 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import * as SystemUI from "expo-system-ui";
+import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
@@ -13,6 +15,10 @@ const refreshPush = () => void registerForPush();
 
 function useNavigationTheme() {
   const palette = usePalette();
+  // Fundo da janela com a cor do tema: nada de cinza ou preto atrás das telas e do mapa carregando (issue #155).
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(palette.background).catch(() => undefined);
+  }, [palette.background]);
   const base = useIsDark() ? DarkTheme : DefaultTheme;
   return {
     ...base,

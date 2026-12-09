@@ -1,7 +1,8 @@
-import { Award, BellRing, Calculator, MapPin, Store, UserRound, Vibrate, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Award, BellRing, Calculator, MapPin, Store, UserRound, Vibrate, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
 import type { AppMode } from "../domain/appMode";
@@ -96,6 +97,13 @@ export function FirstAccessTour({ onFinish }: { onFinish: (mode: AppMode) => voi
       if (chosen) onFinish(chosen);
     } else setStep(n);
   };
+  const back = () => setStep(previousStep(step));
+  // Voltar do Android volta um passo do tour; nas boas-vindas fica o padrão (sair do app).
+  useAndroidBack(() => {
+    if (step.kind === "welcome") return false;
+    back();
+    return true;
+  });
   const lastSlide = step.kind === "slide" && nextStep(step, chosen) === "finish";
   const label = step.kind === "welcome" ? "Começar" : lastSlide && chosen ? FINISH_LABEL[chosen] : "Continuar";
 
@@ -105,8 +113,9 @@ export function FirstAccessTour({ onFinish }: { onFinish: (mode: AppMode) => voi
         {step.kind === "welcome" ? (
           <View style={styles.backSpace} />
         ) : (
-          <Pressable testID="tour-back" accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8} onPress={() => setStep(previousStep(step))} style={styles.back}>
-            <Text style={[styles.backText, { color: p.primary }]}>‹ Voltar</Text>
+          <Pressable testID="tour-back" accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8} onPress={back} style={styles.back}>
+            {/* Mesma seta do cabeçalho das outras telas. */}
+            <ArrowLeft size={26} color={p.text} />
           </Pressable>
         )}
         <Dots step={step} />
@@ -130,7 +139,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   back: { minHeight: MIN_TOUCH - 8, justifyContent: "center", width: 96 },
   backSpace: { width: 96 },
-  backText: { fontSize: 17, fontWeight: "700" },
   dots: { flexDirection: "row", gap: 6, alignItems: "center" },
   dot: { height: 8, borderRadius: 4 },
   content: { flexGrow: 1, justifyContent: "center", padding: spacing.lg },

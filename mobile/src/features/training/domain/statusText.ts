@@ -13,7 +13,7 @@ export function formatDayMonth(iso: string): string {
 export type StatusTone = "attention" | "ok" | "warning";
 export type StatusCardText = { tone: StatusTone; title: string; action: string };
 
-/** O que o cartão de "Meu estabelecimento" diz em cada situação. */
+/** O que o cartão da formação diz em cada situação. */
 export function statusCardText(status: TrainingStatus): StatusCardText {
   switch (status.state) {
     case "nao_iniciada":
@@ -44,4 +44,32 @@ export function personalText(status: TrainingStatus, currentVersion: number): st
   if (!mine) return "Você ainda não fez a sua formação.";
   if (mine.version < currentVersion) return `Sua formação é da v${mine.version}: faça a versão nova.`;
   return `Sua formação: em dia · v${mine.version} · ${formatDayMonth(mine.completedAt)}`;
+}
+
+export type HomeTrainingCard = StatusCardText & {
+  /** Linha sobre a formação de quem usa o app (equipe), ou null. */
+  detail: string | null;
+  /** Vai para o topo do início: falta fazer (ou atualizar) a formação. */
+  first: boolean;
+};
+
+/**
+ * Cartão da formação no início do ponto (issue #150). A dona vê a situação do
+ * ponto; quem é da equipe vê também a própria formação, que vale por pessoa.
+ */
+export function homeTrainingCard(status: TrainingStatus, currentVersion: number): HomeTrainingCard {
+  const card = statusCardText(status);
+  const detail = personalText(status, currentVersion);
+  if (status.role === "staff") {
+    const mine = status.mine;
+    const pending = !mine || mine.version < currentVersion;
+    return {
+      ...card,
+      tone: pending ? "attention" : card.tone,
+      action: pending ? "Fazer a minha formação" : "Rever a formação",
+      detail,
+      first: pending,
+    };
+  }
+  return { ...card, detail, first: status.state !== "em_dia" };
 }

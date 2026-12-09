@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { firestoreContactsRepository, type ContactsRepository } from "../data/contactsRepository";
-import { inviteErrorMessage, type Contact } from "../domain/invite";
+import { inviteErrorMessage, inviteExpiresAt, type Contact, type CreatedInvite } from "../domain/invite";
 
 export function useContacts(repo: ContactsRepository = firestoreContactsRepository) {
   const { user, profile } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
-  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [invite, setInvite] = useState<CreatedInvite | null>(null);
   const [codeInput, setCodeInput] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,11 +20,12 @@ export function useContacts(repo: ContactsRepository = firestoreContactsReposito
     void refresh();
   }, [refresh]);
 
-  const invite = useGuardedAction(async () => {
+  const createInvite = useGuardedAction(async () => {
     if (!user || !profile) return;
     setError(null);
     try {
-      setInviteCode(await repo.createInvite(user.uid, profile.name));
+      const code = await repo.createInvite(user.uid, profile.name);
+      setInvite({ code, expiresAt: inviteExpiresAt(Date.now()) });
     } catch {
       setError("Não foi possível criar o convite.");
     }
@@ -48,5 +49,5 @@ export function useContacts(repo: ContactsRepository = firestoreContactsReposito
     await refresh();
   };
 
-  return { ready: Boolean(user && profile), contacts, inviteCode, codeInput, setCodeInput, message, error, invite, accept, remove };
+  return { ready: Boolean(user && profile), contacts, invite, codeInput, setCodeInput, message, error, createInvite, accept, remove };
 }

@@ -67,28 +67,21 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - tapOn:
     text: "Allow"
     optional: true
-- extendedWaitUntil:
-    visible: "Tudo certo"
-    timeout: 30000
-- tapOn: "Voltar ao mapa"
+# Depois de entrar vai direto para o início do ponto (sem a tela "Tudo certo"): alertas,
+# código de segurança, formação a um toque e equipe.
 - extendedWaitUntil:
     visible:
-      id: "account-chip"
+      id: "partner-home"
     timeout: 30000
-- tapOn:
-    id: "account-chip"
-- scrollUntilVisible:
-    element:
-      id: "menu-estabelecimento"
-    timeout: 10000
-- tapOn:
-    id: "menu-estabelecimento"
-- extendedWaitUntil:
-    visible: "Meu estabelecimento"
-    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 05-meu-estabelecimento-formacao
+# Com a formação em dia o cartão fica abaixo dos alertas; sem ela, o convite já está no topo.
+- scrollUntilVisible:
+    element:
+      id: "training-open"
+    timeout: 10000
+    optional: true
 
 # 2. Formação em formato de jogo (lição → pergunta → verificar). Se o ponto já tem o selo,
 # "Rever a formação" refaz o jogo e o servidor mantém a conclusão.
@@ -339,7 +332,11 @@ appId: io.github.pibicjrlu2026byte.pontohelo
           commands:
             - tapOn: "Fazer depois"
 
-# 3. Meu estabelecimento: código de segurança que muda sozinho e equipe do ponto
+# 3. Início do ponto: código de segurança que muda sozinho, equipe e dados do ponto
+- extendedWaitUntil:
+    visible:
+      id: "partner-home"
+    timeout: 20000
 - scrollUntilVisible:
     element: "Código de segurança"
     timeout: 10000
@@ -357,9 +354,28 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 15000
     optional: true
 - takeScreenshot: 10b-equipe-do-ponto
-
-# 3b. Alertas recebidos pelo ponto (só vibração, sem o nome dela)
+- scrollUntilVisible:
+    element:
+      id: "home-dados"
+    timeout: 10000
+- tapOn:
+    id: "home-dados"
+- extendedWaitUntil:
+    visible: "Dados do ponto"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10b1-dados-do-ponto
 - back
+
+# 3b. Alertas recebidos pelo ponto (só vibração, sem o nome dela), pela Minha conta
+- scrollUntilVisible:
+    element:
+      id: "account-chip"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "account-chip"
 - scrollUntilVisible:
     element:
       id: "menu-alertas"
@@ -613,6 +629,14 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     timeout: 5000
 - takeScreenshot: 19a-contatos-de-confianca
 - back
+# Equipe de um ponto e pesquisa ficam em "Outros acessos" no menu da usuária.
+- scrollUntilVisible:
+    element:
+      id: "menu-outros"
+    timeout: 10000
+- tapOn:
+    id: "menu-outros"
+- takeScreenshot: 19-minha-conta-outros-acessos
 - scrollUntilVisible:
     element:
       id: "menu-equipe"

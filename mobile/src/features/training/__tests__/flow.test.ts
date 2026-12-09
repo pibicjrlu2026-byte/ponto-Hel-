@@ -5,6 +5,9 @@ import {
   buildSteps,
   canContinue,
   firstTryCount,
+  firstTrySummary,
+  hasProgress,
+  initialFlow,
   isLastStep,
   moduleEndingHere,
   modulesToReview,
@@ -73,6 +76,37 @@ describe("formação em formato de jogo", () => {
     ] };
     expect(modulesToReview(protocol, result)).toEqual(["Sigilo"]);
     expect(firstTryCount(result)).toEqual({ correct: 2, total: 3 });
+  });
+
+  it("conta os acertos de primeira no aparelho, sem contar a repetição nem o que não foi corrigido", () => {
+    let s = advance(startFlow(protocol));
+    s = applyFeedback(protocol, selectOption(s, 0), { correct: false, answer: 1 });
+    s = advance(advance(s));
+    s = applyFeedback(protocol, selectOption(s, 1), { correct: true, answer: 1 });
+    expect(s.firstTry).toEqual({ correct: 0, total: 1 });
+    s = advance(advance(s));
+    s = applyFeedback(protocol, selectOption(s, 0), { correct: true, answer: 0 });
+    s = advance(s);
+    s = applyFeedback(protocol, selectOption(s, 0), { correct: null, answer: null });
+    expect(s.firstTry).toEqual({ correct: 1, total: 2 });
+  });
+
+  it("\"De primeira\": usa o servidor quando ele corrige e o aparelho ao rever uma formação concluída", () => {
+    const base = { passed: true, score: 100, threshold: 80, training: null };
+    const flow = { ...startFlow(protocol), firstTry: { correct: 2, total: 3 } };
+    const graded = { ...base, alreadyCompleted: false, modules: [{ moduleId: "acolher", correct: 1, total: 1 }] };
+    expect(firstTrySummary(flow, graded)).toEqual({ correct: 1, total: 1 });
+    const review = { ...base, alreadyCompleted: true, modules: [] };
+    expect(firstTrySummary(flow, review)).toEqual({ correct: 2, total: 3 });
+    expect(firstTrySummary(startFlow(protocol), review)).toBeNull();
+  });
+
+  it("só pede confirmação para sair quando há progresso no jogo", () => {
+    expect(hasProgress(initialFlow)).toBe(false);
+    const s = startFlow(protocol);
+    expect(hasProgress(s)).toBe(false);
+    expect(hasProgress(advance(s))).toBe(true);
+    expect(hasProgress({ ...advance(s), phase: "result" as const })).toBe(false);
   });
 
   it("o push da formação abre /formacao", () => {

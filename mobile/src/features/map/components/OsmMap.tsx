@@ -1,9 +1,10 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
-import { useEffect, useMemo, useRef } from "react";
-import { StyleSheet } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useMapStyle, usePalette } from "@/shared/ui/theme";
 import { boundsFor, nextFrameKey } from "../domain/framing";
+import { MapLoadingCover } from "./MapLoadingCover";
 import { MeDot, PointPin } from "./pins";
 import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
 
@@ -14,6 +15,7 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false }: 
   const reduceMotion = useReduceMotion();
   const camera = useRef<CameraRef>(null);
   const framed = useRef<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!me) return;
@@ -46,23 +48,35 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false }: 
     };
   }, [me, nearest, route]);
 
+  const onLoaded = () => setLoaded(true);
   return (
-    <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass accessibilityLabel="Mapa dos pontos de acolhimento">
-      <Camera ref={camera} initialViewState={{ center: [INITIAL_CENTER.longitude, INITIAL_CENTER.latitude], zoom: ZOOM.city }} />
-      <GeoJSONSource id="rota" data={routeShape}>
-        <Layer type="line" id="rota-borda" paint={{ "line-color": palette.background, "line-width": ROUTE_LINE.outline }} layout={{ "line-cap": "round" }} />
-        <Layer type="line" id="rota-linha" paint={{ "line-color": palette.primary, "line-width": ROUTE_LINE.line }} layout={{ "line-cap": "round" }} />
-      </GeoJSONSource>
-      {points.map((p) => (
-        <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom">
-          <PointPin name={p.name} />
-        </Marker>
-      ))}
-      {me && (
-        <Marker id="eu" lngLat={[me.longitude, me.latitude]} anchor="center">
-          <MeDot />
-        </Marker>
-      )}
-    </Map>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.background }]}>
+      <Map
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        logo={false}
+        compass
+        accessibilityLabel="Mapa dos pontos de acolhimento"
+        onDidFinishLoadingMap={onLoaded}
+        onDidFailLoadingMap={onLoaded}
+      >
+        <Camera ref={camera} initialViewState={{ center: [INITIAL_CENTER.longitude, INITIAL_CENTER.latitude], zoom: ZOOM.city }} />
+        <GeoJSONSource id="rota" data={routeShape}>
+          <Layer type="line" id="rota-borda" paint={{ "line-color": palette.background, "line-width": ROUTE_LINE.outline }} layout={{ "line-cap": "round" }} />
+          <Layer type="line" id="rota-linha" paint={{ "line-color": palette.primary, "line-width": ROUTE_LINE.line }} layout={{ "line-cap": "round" }} />
+        </GeoJSONSource>
+        {points.map((p) => (
+          <Marker key={p.id} id={p.id} lngLat={[p.longitude, p.latitude]} anchor="bottom">
+            <PointPin name={p.name} />
+          </Marker>
+        ))}
+        {me && (
+          <Marker id="eu" lngLat={[me.longitude, me.latitude]} anchor="center">
+            <MeDot />
+          </Marker>
+        )}
+      </Map>
+      <MapLoadingCover loaded={loaded} />
+    </View>
   );
 }

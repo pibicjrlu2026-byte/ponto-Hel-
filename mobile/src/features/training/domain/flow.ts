@@ -13,6 +13,8 @@ export type Step =
 export type Feedback = { correct: boolean | null; answer: number | null };
 
 export type FlowPhase = "overview" | "playing" | "result";
+/** Acertos de primeira contados no aparelho (só as perguntas corrigidas na hora). */
+export type FirstTry = { correct: number; total: number };
 export type FlowState = {
   phase: FlowPhase;
   steps: Step[];
@@ -23,6 +25,7 @@ export type FlowState = {
   xp: number;
   streak: number;
   bestStreak: number;
+  firstTry: FirstTry;
   result: SubmitResult | null;
 };
 
@@ -38,6 +41,7 @@ export const initialFlow: FlowState = {
   xp: 0,
   streak: 0,
   bestStreak: 0,
+  firstTry: { correct: 0, total: 0 },
   result: null,
 };
 
@@ -88,10 +92,13 @@ export function applyFeedback(protocol: TrainingProtocol, s: FlowState, feedback
     const lastOfModule = s.steps.reduce((last, st, i) => (st.moduleIndex === step.moduleIndex ? i : last), s.index);
     steps = [...s.steps.slice(0, lastOfModule + 1), { ...step, retry: true }, ...s.steps.slice(lastOfModule + 1)];
   }
+  const counts = first && feedback.correct !== null;
+  const firstTry = counts ? { correct: s.firstTry.correct + (right ? 1 : 0), total: s.firstTry.total + 1 } : s.firstTry;
   return {
     ...s,
     steps,
     answers,
+    firstTry,
     feedback,
     xp: s.xp + (right && !step.retry ? XP_PER_CORRECT : 0),
     streak,
@@ -125,10 +132,24 @@ export const withResult = (s: FlowState, result: SubmitResult): FlowState => ({ 
 /** Tentar de novo começa do primeiro módulo, sem as respostas anteriores. */
 export const retryFlow = (protocol: TrainingProtocol): FlowState => startFlow(protocol);
 
-/** Acertos de primeira, para mostrar no fim. */
-export function firstTryCount(result: SubmitResult): { correct: number; total: number } {
+/** Acertos de primeira pela correção do servidor. */
+export function firstTryCount(result: SubmitResult): FirstTry {
   return result.modules.reduce((acc, m) => ({ correct: acc.correct + m.correct, total: acc.total + m.total }), { correct: 0, total: 0 });
 }
+
+/**
+ * "De primeira" no fim da formação (issue #152). Ao rever uma formação já
+ * concluída o servidor não corrige de novo (modules vem vazio): vale a contagem
+ * feita no aparelho. null quando não há o que mostrar.
+ */
+export function firstTrySummary(s: FlowState, result: SubmitResult): FirstTry | null {
+  const server = firstTryCount(result);
+  if (server.total > 0) return server;
+  return s.firstTry.total > 0 ? s.firstTry : null;
+}
+
+/** Saiu no meio: há respostas ou lições passadas que seriam perdidas. */
+export const hasProgress = (s: FlowState) => s.phase === "playing" && (s.index > 0 || s.feedback !== null);
 
 /** Títulos dos módulos com algum erro, para a pessoa saber o que rever. */
 export function modulesToReview(protocol: TrainingProtocol, result: SubmitResult): string[] {

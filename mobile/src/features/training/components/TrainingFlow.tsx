@@ -2,11 +2,13 @@ import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { confirmDialog } from "@/shared/ui/confirm";
 import { ErrorText } from "@/shared/ui/Screen";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { earnedModules, phaseBadge } from "../domain/badges";
-import { isLastStep, moduleEndingHere, progressOf } from "../domain/flow";
+import { firstTrySummary, hasProgress, isLastStep, moduleEndingHere, progressOf } from "../domain/flow";
 import { personalText, statusCardText } from "../domain/statusText";
 import type { TrainingProtocol, TrainingStatus } from "../domain/types";
 import { useTrainingFlow } from "../hooks/useTrainingFlow";
@@ -83,7 +85,23 @@ export function TrainingFlow() {
   const p = usePalette();
   const t = useTrainingFlow();
   const { viewState, protocol, status, flow, step, module, question } = t;
-  const close = () => router.back();
+  const exit = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  /** Fechar no meio do jogo pergunta antes, para um toque sem querer não perder as respostas. */
+  const close = () => {
+    if (!hasProgress(flow)) return exit();
+    void confirmDialog({
+      title: "Sair da formação?",
+      message: "As respostas desta rodada serão perdidas e você começa de novo depois.",
+      confirmLabel: "Sair",
+      cancelLabel: "Continuar",
+    }).then((ok) => ok && exit());
+  };
+  // O voltar do Android faz o mesmo que o X.
+  useAndroidBack(() => {
+    if (!hasProgress(flow)) return false;
+    close();
+    return true;
+  });
 
   if (viewState.status === "loading") {
     return (
@@ -132,6 +150,7 @@ export function TrainingFlow() {
           result={flow.result}
           xp={flow.xp}
           bestStreak={flow.bestStreak}
+          firstTry={firstTrySummary(flow, flow.result)}
           earned={earnedModules(flow, protocol.modules.length)}
           onRetry={t.retry}
           onDone={close}

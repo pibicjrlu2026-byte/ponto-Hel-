@@ -1,21 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
+import { Body, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { INVITE_CODE_LENGTH, INVITE_TTL_HOURS, type Contact } from "../domain/invite";
 import { useContacts } from "../hooks/useContacts";
-
-function InviteCode({ code }: { code: string }) {
-  const palette = usePalette();
-  return (
-    <Card>
-      <Text selectable style={[styles.code, { color: palette.text }]} accessibilityLabel={`Código ${code.split("").join(" ")}`}>
-        {code}
-      </Text>
-      <Body muted>Envie só para quem você confia.</Body>
-    </Card>
-  );
-}
+import { InviteCodeCard } from "./InviteCodeCard";
 
 function ContactRow({ contact, onRemove }: { contact: Contact; onRemove: () => void }) {
   const palette = usePalette();
@@ -34,8 +23,8 @@ export function ContactsPanel() {
   return (
     <>
       <Body>Quem aceitar o convite recebe seus alertas. Vale {INVITE_TTL_HOURS} h.</Body>
-      <ActionButton label="Gerar código de convite" busy={c.invite.isRunning} busyLabel="Gerando…" variant="primary" onPress={() => void c.invite.trigger()} />
-      {c.inviteCode ? <InviteCode code={c.inviteCode} /> : null}
+      <ActionButton testID="contacts-invite" label="Gerar código de convite" busy={c.createInvite.isRunning} busyLabel="Gerando…" variant="primary" onPress={() => void c.createInvite.trigger()} />
+      {c.invite ? <InviteCodeCard invite={c.invite} hint="Envie só para quem você confia." /> : null}
 
       <SectionTitle>Seus contatos</SectionTitle>
       {c.contacts.length === 0 ? <Body muted>Nenhum contato ainda.</Body> : null}
@@ -53,7 +42,6 @@ export function ContactsPanel() {
 }
 
 const styles = StyleSheet.create({
-  code: { fontSize: 32, fontWeight: "700", letterSpacing: 4, textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   name: { fontSize: 17, flex: 1 },
 });

@@ -47,9 +47,9 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 
 **1. Estabelecimento faz a formação básica.** *Como estabelecimento, quero concluir o protocolo de acolhimento para meu ponto aparecer no mapa.* Um cadastro aprovado continua fora do mapa até a formação ser concluída. São 5 fases curtas em formato de jogo, cada uma com sua medalha, e a nota é calculada no servidor (o app nunca recebe o gabarito). Ao passar, o ponto ganha o emblema **"Ponto de Apoio Certificado"** e o selo no mapa. Cada versão nova do protocolo tem prazo para atualizar.
 
-| Meu estabelecimento | Lição | Acerto | Concluída |
+| Início do ponto | Lição | Acerto | Concluída |
 |---|---|---|---|
-| <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Meu estabelecimento com a formação em dia e o botão Rever a formação"> | <img src="mobile/docs/telas/07-formacao-licao.png" width="180" alt="Lição da formação com a medalha da fase"> | <img src="mobile/docs/telas/08-formacao-acerto.png" width="180" alt="Resposta certa: Excelente decisão"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Emblema mestre: Você é um porto seguro, com as cinco medalhas das fases"> |
+| <img src="mobile/docs/telas/05-meu-estabelecimento-formacao.png" width="180" alt="Início do ponto com alertas, código de segurança e o botão Rever a formação"> | <img src="mobile/docs/telas/07-formacao-licao.png" width="180" alt="Lição da formação com a medalha da fase"> | <img src="mobile/docs/telas/08-formacao-acerto.png" width="180" alt="Resposta certa: Excelente decisão"> | <img src="mobile/docs/telas/10-formacao-resultado.png" width="180" alt="Emblema mestre: Você é um porto seguro, com as cinco medalhas das fases"> |
 
 **2. Ponto recebe o alerta e confere quem pediu ajuda.** *Como estabelecimento, quero ser avisado de forma discreta e ter certeza de que estou falando com quem pediu ajuda.* O alerta chega só com vibração, sem o nome dela. Um código de segurança que muda sozinho aparece para os dois lados: ela diz o código e o ponto confere antes de acolher. A equipe do ponto entra por convite e recebe os mesmos alertas.
 

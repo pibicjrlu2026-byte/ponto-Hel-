@@ -16,6 +16,7 @@ import { NearestPointCard } from "@/features/map/components/NearestPointCard";
 import { PointsList } from "@/features/map/components/PointsList";
 import { useNearestPoint } from "@/features/map/hooks/useNearestPoint";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
+import { PartnerHome } from "@/features/partner/components/PartnerHome";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -24,7 +25,7 @@ import { usePalette } from "@/shared/ui/theme";
 const MAP_EDGE = { top: 96, side: 48, aboveSheet: 24 };
 const INITIAL_SHEET_HEIGHT = 300;
 
-export default function MapScreen() {
+function MapScreen() {
   const palette = usePalette();
   const router = useRouter();
   const { user, profile } = useAuth();
@@ -112,6 +113,15 @@ export default function MapScreen() {
       />
     </View>
   );
+}
+
+/**
+ * Início: o estabelecimento tem a própria tela (alertas, código, formação e equipe,
+ * issue #150). Usuária e quem não entrou continuam no mapa.
+ */
+export default function HomeScreen() {
+  const { profile } = useAuth();
+  return profile?.role === "company" ? <PartnerHome /> : <MapScreen />;
 }
 
 const styles = StyleSheet.create({
