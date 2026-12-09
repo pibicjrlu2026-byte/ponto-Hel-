@@ -1,41 +1,128 @@
 import type { Href } from "expo-router";
 import type { Role } from "@/features/auth/domain/types";
+import { canResetMode, isDisguised, type AppMode } from "@/features/onboarding/domain/appMode";
 
-export type MenuLink = { label: string; href: Href; testID: string };
+/** Ícone de cada item (o componente troca pelo desenho). */
+export type MenuIcon =
+  | "history"
+  | "contacts"
+  | "store"
+  | "approve"
+  | "metrics"
+  | "fieldwork"
+  | "disguise"
+  | "duress"
+  | "clearHistory"
+  | "email"
+  | "about"
+  | "logout"
+  | "delete"
+  | "login"
+  | "switchMode"
+  | "more";
+
+export type MenuItemId =
+  | "alertas"
+  | "contatos"
+  | "estabelecimento"
+  | "admin"
+  | "indicadores"
+  | "coleta"
+  | "codigoDisfarce"
+  | "codigoCoacao"
+  | "limparHistorico"
+  | "emailRecuperacao"
+  | "sobre"
+  | "entrar"
+  | "trocarModo"
+  | "sair"
+  | "excluir";
+
+/** Item com `href` abre outra tela; sem `href`, o componente faz a ação no lugar. */
+export type MenuItem = { id: MenuItemId; label: string; icon: MenuIcon; testID: string; href?: Href; danger?: boolean };
+export type MenuGroupId = "app" | "security" | "account" | "other";
+export type MenuGroup = { id: MenuGroupId; title: string; items: MenuItem[] };
 
 export type MenuInput = {
+  signedIn: boolean;
+  /** Perfil encontrado (users/{uid}). */
+  verified: boolean;
   role: Role | null;
   admin: boolean;
-  /** Faz parte da equipe de um ponto (staff/{uid}). */
-  staffMember: boolean;
+  /** Modo do aparelho: só a usuária tem disfarce. */
+  mode: AppMode | null;
   /** Papel de pesquisadora: "loading" ainda não sabe. */
   research: "loading" | "none" | "requested" | "researcher";
-  /** Convite do questionário de usabilidade da fase de testes (issue #117). */
-  survey?: boolean;
 };
 
-/**
- * Itens de Minha conta (issue #160). A usuária vê só o que usa; "Equipe de um
- * ponto" e "Sou pesquisadora" ficam em "Outros acessos" até ela escolher esses
- * papéis, para o menu não revelar que o app é de uma rede de acolhimento.
- */
-export function accountMenu({ role, admin, staffMember, research, survey = false }: MenuInput): { main: MenuLink[]; other: MenuLink[] } {
-  const main: MenuLink[] = [{ label: "Alertas recebidos", href: "/alertas", testID: "menu-alertas" }];
-  const other: MenuLink[] = [];
-  if (role === "user") {
-    main.push({ label: "Contatos de confiança", href: "/contatos", testID: "menu-contatos" });
-    (staffMember ? main : other).push({ label: staffMember ? "Equipe do ponto" : "Equipe de um ponto", href: "/equipe", testID: "menu-equipe" });
-  }
-  if (role === "company") main.push({ label: "Dados do ponto", href: "/estabelecimento", testID: "menu-estabelecimento" });
-  if (admin) main.push({ label: "Aprovar estabelecimentos", href: "/admin", testID: "menu-admin" });
-  if (admin) main.push({ label: "Indicadores e exportação", href: "/indicadores", testID: "menu-indicadores" });
-  if (research === "researcher") main.push({ label: "Coleta em campo", href: "/coleta", testID: "menu-coleta" });
-  else if (role === "user" && research === "requested") main.push({ label: "Sou pesquisadora do projeto", href: "/coleta", testID: "menu-coleta" });
-  else if (role === "user" && research === "none") other.push({ label: "Sou pesquisadora do projeto", href: "/coleta", testID: "menu-coleta" });
-  // Só dentro do app já aberto, nunca em notificação: não aparece com o disfarce.
-  if (survey) main.push({ label: "Avaliar o app (pesquisa de 2 minutos)", href: "/pesquisa", testID: "menu-pesquisa" });
-  return { main, other };
+const item = (id: MenuItemId, label: string, icon: MenuIcon, extra: Partial<MenuItem> = {}): MenuItem => ({ id, label, icon, testID: `menu-${id}`, ...extra });
+
+const ITEMS = {
+  alertas: item("alertas", "Histórico de alertas", "history", { href: "/alertas" }),
+  contatos: item("contatos", "Contatos de confiança", "contacts", { href: "/contatos" }),
+  estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
+  admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
+  indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
+  coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
+  pesquisadora: item("coleta", "Sou pesquisadora do projeto", "fieldwork", { href: "/coleta" }),
+  codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
+  codigoCoacao: item("codigoCoacao", "Código de coação", "duress"),
+  limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
+  emailRecuperacao: item("emailRecuperacao", "E-mail de recuperação", "email"),
+  sobre: item("sobre", "Sobre e transparência", "about", { href: "/sobre" }),
+  entrar: item("entrar", "Entrar", "login"),
+  trocarModo: item("trocarModo", "Trocar quem usa este celular", "switchMode", { testID: "menu-refazer-tour" }),
+  sair: item("sair", "Sair", "logout", { testID: "logout" }),
+  excluir: item("excluir", "Excluir minha conta", "delete", { danger: true }),
+} satisfies Record<string, MenuItem>;
+
+const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items : []);
+
+function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
+  if (!verified) return [];
+  return [
+    ITEMS.alertas,
+    ...when(role === "user", ITEMS.contatos),
+    ...when(role === "company", ITEMS.estabelecimento),
+    ...when(research === "researcher", ITEMS.coleta),
+    ...when(research !== "researcher" && role === "user" && research === "requested", ITEMS.pesquisadora),
+    ...when(admin, ITEMS.admin, ITEMS.indicadores),
+  ];
 }
+
+/**
+ * Minha conta (issues #160 e #184): só o que vale para o tipo de conta, em três
+ * grupos. O pedido de pesquisadora fica escondido em "Outros acessos" até ela
+ * escolher esse papel, para o menu não revelar que o app é de uma rede de acolhimento.
+ */
+export function accountMenu(input: MenuInput): MenuGroup[] {
+  const { signedIn, verified, role, mode, research } = input;
+  const groups: MenuGroup[] = signedIn
+    ? [
+        { id: "app", title: "Seu app", items: appItems(input) },
+        {
+          id: "security",
+          title: "Segurança e privacidade",
+          items: [...when(isDisguised(mode), ITEMS.codigoDisfarce, ITEMS.codigoCoacao), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
+        },
+        { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
+        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && research === "none", ITEMS.pesquisadora) },
+      ]
+    : [
+        { id: "account", title: "Conta", items: [ITEMS.entrar, ...when(canResetMode(mode), ITEMS.trocarModo)] },
+        { id: "security", title: "Segurança e privacidade", items: [ITEMS.sobre] },
+      ];
+  return groups.filter((g) => g.items.length > 0);
+}
+
+/**
+ * Logo e nome do projeto no alto do menu só fora do disfarce: no celular da
+ * usuária a marca não aparece em nenhuma tela depois do primeiro acesso.
+ */
+export const showBrand = (mode: AppMode | null): boolean => mode === "company";
+
+/** Grupo "Outros acessos": fica fechado, atrás de uma linha só. */
+export const OTHER_ACCESS = { label: "Outros acessos", icon: "more" as MenuIcon, testID: "menu-outros" };
 
 /** Título de Minha conta: nunca o nome completo (pode aparecer numa gravação ou para quem olha a tela). */
 export const ACCOUNT_TITLE = "Minha conta";

@@ -368,7 +368,7 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 10b1-dados-do-ponto
 - back
 
-# 3b. Alertas recebidos pelo ponto (só vibração, sem o nome dela), pela Minha conta
+# 3b. Histórico de alertas do ponto (só vibração, sem o nome dela), pela Minha conta
 - scrollUntilVisible:
     element:
       id: "account-chip"
@@ -383,7 +383,7 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - tapOn:
     id: "menu-alertas"
 - extendedWaitUntil:
-    visible: "Alertas recebidos"
+    visible: "Histórico de alertas"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
