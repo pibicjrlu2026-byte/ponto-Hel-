@@ -75,14 +75,15 @@ describe("mensagens do pedido de ajuda", () => {
     expect(describeRecipients(true, 2)).toBe("o ponto mais próximo e 2 contatos");
     expect(describeRecipients(false, 1)).toBe("1 contato");
     expect(describeRecipients(true, 0)).toBe("o ponto mais próximo");
-    expect(describeRecipients(true, 1, true)).toBe("o ponto para onde você está indo e 1 contato");
+    expect(describeRecipients(true, 1, "destination")).toBe("o ponto para onde você está indo e 1 contato");
   });
   it("a confirmação diz qual ponto e a que distância (issue #162)", () => {
     const perto = { name: "Padaria Central", distance: 300 };
     expect(describeRecipients(perto, 2)).toBe("Padaria Central (a 300 m), o ponto mais próximo, e 2 contatos");
     expect(helpConfirmMessage(perto, 2)).toBe("Vamos avisar Padaria Central (a 300 m), o ponto mais próximo, e 2 contatos com a sua localização.");
     expect(helpConfirmMessage(perto, 0)).toBe("Vamos avisar Padaria Central (a 300 m), o ponto mais próximo, com a sua localização.");
-    expect(helpConfirmMessage({ name: "Farmácia", distance: null }, 0, true)).toBe("Vamos avisar Farmácia, o ponto para onde você está indo, com a sua localização.");
+    expect(helpConfirmMessage({ name: "Farmácia", distance: null }, 0, "destination")).toBe("Vamos avisar Farmácia, o ponto para onde você está indo, com a sua localização.");
+    expect(helpConfirmMessage({ name: "Mercado", distance: 800 }, 0, "chosen")).toBe("Vamos avisar Mercado (a 800 m), o ponto que você escolheu, com a sua localização.");
     expect(helpConfirmMessage(null, 1)).toBe("Vamos avisar 1 contato com a sua localização.");
     expect(helpConfirmMessage(perto, 1)).not.toMatch(/190/);
   });

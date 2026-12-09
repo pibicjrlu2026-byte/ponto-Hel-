@@ -32,21 +32,29 @@ export const FAR_POINT_METERS = 1_500;
 /** Ponto que será avisado, como a confirmação mostra. distance em metros (null se não souber). */
 export type RecipientPoint = { name: string; distance?: number | null };
 
-const pointLabel = (toDestination: boolean) => (toDestination ? "o ponto para onde você está indo" : "o ponto mais próximo");
+/** Por que este ponto: o destino do modo GPS, o que ela escolheu na lista ou o mais próximo. */
+export type PointRole = "nearest" | "chosen" | "destination";
+
+const POINT_LABEL: Record<PointRole, string> = {
+  nearest: "o ponto mais próximo",
+  chosen: "o ponto que você escolheu",
+  destination: "o ponto para onde você está indo",
+};
+const pointLabel = (role: PointRole) => POINT_LABEL[role];
 
 /** "Padaria Central (a 4,1 km), o ponto mais próximo"; sem nome, só o papel do ponto. */
-function describePoint(point: RecipientPoint | true, toDestination: boolean): string {
-  if (point === true || !point.name.trim()) return pointLabel(toDestination);
+function describePoint(point: RecipientPoint | true, role: PointRole): string {
+  if (point === true || !point.name.trim()) return pointLabel(role);
   const distance = point.distance != null ? ` (a ${formatDistance(point.distance)})` : "";
-  return `${point.name.trim()}${distance}, ${pointLabel(toDestination)},`;
+  return `${point.name.trim()}${distance}, ${pointLabel(role)},`;
 }
 
 /**
  * "o ponto mais próximo e 2 contatos", para a confirmação antes de enviar.
  * Com o ponto (nome e distância), diz qual é: "Padaria (a 300 m), o ponto mais próximo, e 2 contatos".
  */
-export function describeRecipients(point: RecipientPoint | boolean | null, contactCount: number, toDestination = false): string {
-  const pointText = point ? describePoint(point, toDestination) : null;
+export function describeRecipients(point: RecipientPoint | boolean | null, contactCount: number, role: PointRole = "nearest"): string {
+  const pointText = point ? describePoint(point, role) : null;
   const contacts = contactCount ? plural(contactCount, "contato", "contatos") : null;
   if (pointText && contacts) return `${pointText} e ${contacts}`;
   return (pointText ?? contacts ?? "").replace(/,$/, "");
@@ -59,8 +67,8 @@ export const isFarPoint = (point: RecipientPoint | null): boolean => point?.dist
  * Texto da confirmação "Enviar alerta?" (issue #162): qual ponto, a que
  * distância e, se estiver longe, a sugestão de ligar também para o 190.
  */
-export function helpConfirmMessage(point: RecipientPoint | null, contactCount: number, toDestination = false): string {
-  const who = point && contactCount === 0 ? describePoint(point, toDestination) : describeRecipients(point, contactCount, toDestination);
+export function helpConfirmMessage(point: RecipientPoint | null, contactCount: number, role: PointRole = "nearest"): string {
+  const who = point && contactCount === 0 ? describePoint(point, role) : describeRecipients(point, contactCount, role);
   const base = `Vamos avisar ${who} com a sua localização.`;
   if (!isFarPoint(point)) return base;
   return `${base}\n\nEsse ponto está longe para chegar a tempo. Se estiver em perigo, ligue também para o ${EMERGENCY_NUMBER}.`;

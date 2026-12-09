@@ -34,8 +34,15 @@ describe("requestHelp", () => {
   });
   it("no modo GPS pede o alerta para o ponto de destino", async () => {
     const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 1, repeated: 0, pointId: "farmacia", nearestPointId: "farmacia" })) });
-    await expect(requestHelp({ ...base, pointId: "farmacia", toDestination: true })).resolves.toMatchObject({ pointId: "farmacia" });
+    await expect(requestHelp({ ...base, pointId: "farmacia", role: "destination" })).resolves.toMatchObject({ pointId: "farmacia" });
     expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ destinationPointId: "farmacia" }));
+  });
+  it("o ponto escolhido na lista vai como destino; o mais próximo, não", async () => {
+    const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 1, repeated: 0, pointId: "mercado", nearestPointId: "loja" })) });
+    await expect(requestHelp({ ...base, pointId: "mercado", role: "chosen" })).resolves.toMatchObject({ pointId: "mercado" });
+    expect(deps.sendViaApi).toHaveBeenLastCalledWith(expect.objectContaining({ destinationPointId: "mercado" }));
+    await requestHelp({ ...base, pointId: "loja", role: "nearest" });
+    expect(deps.sendViaApi).toHaveBeenLastCalledWith(expect.not.objectContaining({ destinationPointId: expect.anything() }));
   });
   it("cai para o Firestore se a API estiver fora", async () => {
     const { deps, requestHelp } = setup({
