@@ -30,9 +30,9 @@ export const FEEDBACK_TEXT = {
   right: "Excelente decisão.",
   rightDetail: "Você agiu com discrição e preservou a segurança.",
   wrong: "Cuidado.",
-  wrongDetail: "Essa ação exporia a vítima ou a equipe a risco.",
-  passed: "Protocolo concluído com êxito. Seu estabelecimento agora é um Ponto de Apoio Certificado.",
-  failed: "Não atingiu o índice mínimo. Revise os pontos críticos e refaça em breve.",
+  wrongDetail: "Essa ação colocaria a mulher ou a equipe em risco.",
+  passed: "Formação concluída. O selo aparece no mapa quando a equipe do projeto aprovar o ponto.",
+  failed: "Faltaram alguns acertos. Releia as lições e tente de novo.",
 } as const;
 
 export function phaseBadge(module: Pick<TrainingModule, "id">): PhaseBadge {

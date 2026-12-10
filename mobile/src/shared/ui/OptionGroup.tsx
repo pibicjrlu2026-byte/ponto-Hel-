@@ -27,5 +27,7 @@ export function OptionGroup<T extends string | number>({ options, value, onChang
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   column: { gap: spacing.sm },
-  flex: { flexGrow: 1, flexBasis: 0 },
+  // Largura do texto e quebra de linha entre opções; com flexBasis 0 muitas
+  // opções (tipos de comércio) se espremiam numa linha só, letra por letra.
+  flex: { flexGrow: 1, flexBasis: "auto" },
 });

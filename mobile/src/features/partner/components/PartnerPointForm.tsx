@@ -75,7 +75,7 @@ export function PartnerPointForm() {
       )}
 
       <SectionTitle>CNPJ e localização</SectionTitle>
-      <MaskedField testID="point-cnpj" label="CNPJ" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} />
+      <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} />
       <Body muted>{describeLocation(coords)}</Body>
       {editable ? (
         <ActionButton

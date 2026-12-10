@@ -130,6 +130,12 @@ describe("useSafePoints sem internet (issue #75)", () => {
     expect(seen.at(-1)).toEqual({ status: "ready", points: [nova] });
   });
 
+  it("lista guardada vazia não aparece como 'não há pontos' enquanto a busca está a caminho", async () => {
+    const seen = renderHook(() => new Promise<SafePoint[]>(() => undefined), fakeCache({ savedAt: 1000, points: [] }));
+    await flush();
+    expect(seen.at(-1)).toEqual({ status: "loading" });
+  });
+
   it("sem internet e sem lista guardada continua com o erro de antes", async () => {
     const seen = renderHook(async () => Promise.reject(new Error("offline")), fakeCache(null));
     await flush();

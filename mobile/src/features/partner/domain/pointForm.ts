@@ -82,9 +82,15 @@ function tooLong(label: string, value: string, max: number): string | null {
   return value.trim().length > max ? `${label}: use até ${max} caracteres.` : null;
 }
 
+/**
+ * CNPJ é opcional: o estabelecimento pode ter se cadastrado com CPF (comércio
+ * informal) e a equipe confere o ponto antes de liberar. Se vier, tem de ser válido.
+ */
+const cnpjProblem = (cnpj: string): string | null => (!onlyDigits(cnpj) || isValidCnpj(cnpj) ? null : CNPJ_PROBLEM);
+
 /** Primeiro problema a corrigir, dizendo qual campo. Com os dados públicos travados, só confere o CNPJ. */
 export function pointFormProblem(form: PointForm, coords: Coordinates | null, editable = true): string | null {
-  if (!editable) return isValidCnpj(form.cnpj) ? null : CNPJ_PROBLEM;
+  if (!editable) return onlyDigits(form.cnpj) ? cnpjProblem(form.cnpj) : "Informe o CNPJ para salvar.";
   if (!hasValidName(form.name)) return "Informe o nome do estabelecimento.";
   const long =
     tooLong("Nome", form.name, FIELD_LIMITS.name) ??
@@ -95,7 +101,8 @@ export function pointFormProblem(form: PointForm, coords: Coordinates | null, ed
   const hours = scheduleProblem(form.schedule);
   if (hours) return hours;
   if (!form.schedule.length && form.legacyHours.trim().length > FIELD_LIMITS.hours) return "Horário longo demais: escolha os dias no seletor.";
-  if (!isValidCnpj(form.cnpj)) return CNPJ_PROBLEM;
+  const cnpj = cnpjProblem(form.cnpj);
+  if (cnpj) return cnpj;
   if (!coords) return "Falta marcar a localização: toque em Usar minha localização atual, estando no estabelecimento.";
   return null;
 }
