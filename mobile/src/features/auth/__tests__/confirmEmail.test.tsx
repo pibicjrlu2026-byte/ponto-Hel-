@@ -88,4 +88,22 @@ describe("tela Confirme seu e-mail (issue #181)", () => {
     await render(fakeVerifier({ status: jest.fn(async () => ({ verified: true, email: "c***@p***.com.br", resendInS: 0 })) }));
     expect(mockReload).toHaveBeenCalled();
   });
+
+  it("envio de e-mail fora do ar: mostra o erro e deixa entrar depois, sem ficar preso", async () => {
+    const verifier = fakeVerifier({ send: jest.fn(async () => Promise.reject(new Error("503"))) });
+    const onLater = jest.fn();
+    const root = createRoot({ textComponentTypes: ["Text"] });
+    await act(async () => root.render(<ConfirmEmailScreen verifier={verifier} onLater={onLater} onSignOut={jest.fn()} fullScreen />));
+    const tree = root.container;
+    await type(tree, "confirmar-email", "contato@padaria.com.br");
+    await press(tree, "enviar-codigo");
+    expect(texts(tree).some((t) => /Não deu|Tente/.test(t))).toBe(true);
+    await press(tree, "email-depois");
+    expect(onLater).toHaveBeenCalled();
+  });
+
+  it("na tela do cadastro do ponto não há como pular a confirmação", async () => {
+    const tree = await render(fakeVerifier());
+    expect(button(tree, "email-depois")).toBeUndefined();
+  });
 });

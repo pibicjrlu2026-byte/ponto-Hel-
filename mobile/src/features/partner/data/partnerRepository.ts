@@ -69,8 +69,11 @@ export const firestorePartnerRepository: PartnerRepository = {
     } else if (mode === "update") {
       batch.update(ref, { ...data, schedule: input.schedule ?? deleteField() });
     }
-    const company: CompanyDoc = { cnpj: input.cnpj };
-    batch.set(doc(db, "companies", uid), company);
+    // Sem CNPJ (cadastro com CPF): não grava companies/{uid}.
+    if (input.cnpj) {
+      const company: CompanyDoc = { cnpj: input.cnpj };
+      batch.set(doc(db, "companies", uid), company);
+    }
     await withTimeout(batch.commit(), WRITE_TIMEOUT_MS);
     return mode;
   },

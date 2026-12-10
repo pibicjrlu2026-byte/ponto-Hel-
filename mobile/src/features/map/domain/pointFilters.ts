@@ -24,16 +24,22 @@ const normalize = (text: string) =>
     .toLowerCase()
     .trim();
 
-const day = (name: string) => `(?<${name}>dom(?:ingo)?|seg(?:unda)?|ter(?:ca)?|qua(?:rta)?|qui(?:nta)?|sex(?:ta)?|sab(?:ado)?)(?:[- ]?feira)?(?![a-z])\\.?`;
-const time = (h: string, m: string) => `(?<${h}>\\d{1,2})(?:(?::|h)(?<${m}>\\d{2}))?\\s*(?:h(?:rs?)?)?`;
+/*
+ * Grupos numerados, não nomeados: no Hermes (Android) o match não traz
+ * `groups` e a lista de pontos fechava o app ao ler o horário.
+ * Ordem: 1 todos os dias · 2 faixa de dias (3 de, 4 até) · 5 horário
+ * (6 h1, 7 m1, 8 h2, 9 m2) · 10 24 horas · 11 um dia.
+ */
+const day = () => `(dom(?:ingo)?|seg(?:unda)?|ter(?:ca)?|qua(?:rta)?|qui(?:nta)?|sex(?:ta)?|sab(?:ado)?)(?:[- ]?feira)?(?![a-z])\\.?`;
+const time = () => `(\\d{1,2})(?:(?::|h)(\\d{2}))?\\s*(?:h(?:rs?)?)?`;
 const UNTIL = "\\s*(?:-|–|a|as|ate)\\s*";
 const TOKEN = new RegExp(
   [
-    "(?<all>todos os dias|todo dia|diariamente)",
-    `(?<range>\\b${day("from")}${UNTIL}${day("to")})`,
-    `(?<time>\\b${time("h1", "m1")}${UNTIL}${time("h2", "m2")})`,
-    "(?<fullday>\\b24\\s*(?:h|horas)\\b)",
-    `\\b${day("single")}`,
+    "(todos os dias|todo dia|diariamente)",
+    `(\\b${day()}${UNTIL}${day()})`,
+    `(\\b${time()}${UNTIL}${time()})`,
+    "(\\b24\\s*(?:h|horas)\\b)",
+    `\\b${day()}`,
   ].join("|"),
   "g",
 );
@@ -72,17 +78,18 @@ export function parseHours(text: string | null): Schedule | null {
     daysFresh = false;
   };
 
-  for (const m of normalize(text).matchAll(TOKEN)) {
-    const g = m.groups!;
-    if (g.all) addDays(ALL_DAYS);
-    else if (g.range) addDays(dayRange(dayOf(g.from!), dayOf(g.to!)));
-    else if (g.time) {
-      const start = toMinutes(g.h1!, g.m1);
-      const end = toMinutes(g.h2!, g.m2);
+  const source = normalize(text);
+  const token = new RegExp(TOKEN.source, "g");
+  for (let m = token.exec(source); m !== null; m = token.exec(source)) {
+    if (m[1]) addDays(ALL_DAYS);
+    else if (m[2]) addDays(dayRange(dayOf(m[3]!), dayOf(m[4]!)));
+    else if (m[5]) {
+      const start = toMinutes(m[6]!, m[7]);
+      const end = toMinutes(m[8]!, m[9]);
       if (!validTime(start) || !validTime(end)) return null;
       addRange([start, end]);
-    } else if (g.fullday) addRange([0, MINUTES_PER_DAY]);
-    else if (g.single) addDays([dayOf(g.single)]);
+    } else if (m[10]) addRange([0, MINUTES_PER_DAY]);
+    else if (m[11]) addDays([dayOf(m[11])]);
   }
 
   // Dias depois do horário ("8h às 18h, seg a sex") valem para o horário sem dias.

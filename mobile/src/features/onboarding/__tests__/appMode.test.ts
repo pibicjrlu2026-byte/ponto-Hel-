@@ -64,6 +64,9 @@ describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
   it("celular do estabelecimento sem conta abre Entrar, nunca o mapa", () => {
     expect(homeFor("company", false, null)).toBe("signIn");
   });
+  it("logado sem perfil depois da busca: tela de erro com saída, nunca carregando para sempre", () => {
+    expect(homeFor("company", true, null, true)).toBe("accountError");
+  });
   it("depois de entrar espera o perfil e abre o início do ponto", () => {
     expect(homeFor("company", true, null)).toBe("loading");
     expect(homeFor("company", true, "company")).toBe("partner");

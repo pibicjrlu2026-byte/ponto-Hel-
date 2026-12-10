@@ -67,23 +67,6 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "documento"
     timeout: 20000
-- takeScreenshot: 04a-entrar
-# Cadastro em tela própria (issue #183): o celular está no modo estabelecimento, então
-# o tipo já vem marcado e pede CNPJ ou CPF e e-mail (issue #181). Nada é enviado.
-- tapOn:
-    id: "criar-conta"
-- extendedWaitUntil:
-    visible:
-      id: "cadastro-email"
-    timeout: 20000
-- takeScreenshot: 04b-criar-conta-estabelecimento
-- tapOn: "Usuária"
-- takeScreenshot: 04c-criar-conta-usuaria
-- back
-- extendedWaitUntil:
-    visible:
-      id: "documento"
-    timeout: 20000
 - tapOn:
     id: "documento"
 - inputText: ${PARTNER_CPF}
@@ -756,6 +739,9 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "calc-key-div"
     timeout: 20000
+# A tela de abertura do Android ainda passa por cima por um instante.
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: 20-disfarce-calculadora
 - tapOn:
     id: "calc-key-2"

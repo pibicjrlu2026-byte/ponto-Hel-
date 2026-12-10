@@ -22,6 +22,29 @@ const ACCOUNT_TIMEOUT_MS = 30_000;
 const loginId = (document: DocumentId) => document.loginId(sha256Hex);
 const userRef = (uid: string) => doc(getFirebase().db, "users", uid);
 
+const errorCode = (e: unknown) => (typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "");
+
+/**
+ * Cria o login ou retoma um cadastro que parou no meio: se a rede caiu depois
+ * de criar o login e antes de gravar o perfil (e o login não pôde ser apagado),
+ * o documento ficaria preso em "Já existe uma conta". Com a mesma senha, entra
+ * e devolve o usuário para gravar o perfil. Devolve null se a conta já estava
+ * completa (fica só logada); com outra senha, o erro original.
+ */
+async function createOrResume(id: string, password: string) {
+  const { auth } = getFirebase();
+  try {
+    return (await createUserWithEmailAndPassword(auth, id, password)).user;
+  } catch (e) {
+    if (errorCode(e) !== "auth/email-already-in-use") throw e;
+    const cred = await signInWithEmailAndPassword(auth, id, password).catch(() => {
+      throw e;
+    });
+    const existing = await getDoc(userRef(cred.user.uid));
+    return existing.exists() ? null : cred.user;
+  }
+}
+
 /**
  * Conta só pelo Firebase Auth com CPF ou CNPJ e senha: sem contas de
  * demonstração nem login local paralelo (issues #34, #36 e #181).
@@ -31,7 +54,9 @@ export const firebaseAccountRepository: AccountRepository = {
 
   async signUp({ name, document, password, role }) {
     const { auth, db } = getFirebase();
-    const { user } = await createUserWithEmailAndPassword(auth, await loginId(document), password);
+    const id = await loginId(document);
+    const user = await createOrResume(id, password);
+    if (!user) return; // Conta já completa com essa senha: só entrou.
     const profile: WithFieldValue<UserDoc> = {
       name: name.trim(),
       role,

@@ -26,6 +26,9 @@ describe("cadastro do estabelecimento", () => {
     expect(pointFormProblem({ ...form, phone: "(82) 99999-8888" }, here)).toBeNull();
     expect(pointFormProblem({ ...form, schedule: [{ days: [], open: "08:00", close: "18:00" }] }, here)).toMatch(/Horário/);
     expect(pointFormProblem({ ...form, cnpj: "123" }, here)).toMatch(/CNPJ inválido/);
+    // Estabelecimento cadastrado com CPF (comércio informal): CNPJ em branco vale.
+    expect(pointFormProblem({ ...form, cnpj: "" }, here)).toBeNull();
+    expect(toPointInput({ ...form, cnpj: "" }, here).cnpj).toBe("");
     expect(pointFormProblem(form, null)).toMatch(/localização/);
   });
 

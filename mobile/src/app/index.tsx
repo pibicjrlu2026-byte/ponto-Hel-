@@ -29,6 +29,7 @@ import type { SafePoint } from "@/features/points/domain/types";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { Body, Screen } from "@/shared/ui/Screen";
 import { usePalette } from "@/shared/ui/theme";
 
 const MAP_EDGE = { top: 96, side: 48, aboveSheet: 24 };
@@ -169,13 +170,30 @@ function Loading() {
  * estabelecimento é preciso entrar antes de qualquer coisa: sem conta abre
  * direto o Entrar, nunca o mapa. A usuária continua no mapa.
  */
+function AccountError() {
+  const router = useRouter();
+  const { reload, account } = useAuth();
+  return (
+    <Screen title="Não deu para abrir sua conta" edges={["top", "bottom", "left", "right"]}>
+      <Body>Confira a internet e tente de novo. Se o cadastro não terminou, crie a conta de novo com o mesmo documento e a mesma senha: ele continua de onde parou.</Body>
+      <ActionButton testID="account-retry" label="Tentar de novo" variant="primary" pill onPress={() => void reload()} />
+      <ActionButton
+        label="Criar conta de novo"
+        variant="link"
+        onPress={() => void account.signOut().then(() => router.push("/criar-conta"))}
+      />
+      <ActionButton label="Sair" variant="link" onPress={() => void account.signOut()} />
+    </Screen>
+  );
+}
+
 export default function HomeScreen() {
-  const { user, profile } = useAuth();
+  const { user, profile, profileChecked } = useAuth();
   const { mode, resetMode } = useAppMode();
-  switch (homeFor(mode, Boolean(user), profile?.role ?? null)) {
+  switch (homeFor(mode, Boolean(user), profile?.role ?? null, profileChecked)) {
     case "partner":
       return (
-        <EmailVerificationGate>
+        <EmailVerificationGate deferrable>
           <PartnerHome />
         </EmailVerificationGate>
       );
@@ -188,6 +206,8 @@ export default function HomeScreen() {
       );
     case "loading":
       return <Loading />;
+    case "accountError":
+      return <AccountError />;
     case "map":
       return <MapScreen />;
   }

@@ -7,6 +7,8 @@ import { AccountChip } from "@/features/map/components/AccountChip";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
+import { needsEmailVerification } from "@/features/auth/domain/emailVerification";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
@@ -29,9 +31,12 @@ function Header({ title }: { title: string }) {
 /** Ainda sem cadastro: o primeiro passo é preencher os dados do ponto. */
 function NoPoint() {
   const router = useRouter();
+  const { profile, profileLoading } = useAuth();
+  const confirmFirst = needsEmailVerification(profile, profileLoading);
   return (
     <Card highlighted>
       <Body>Cadastre o seu estabelecimento. A equipe do projeto confere antes de mostrar no mapa.</Body>
+      {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do estabelecimento. Toque em Cadastrar o ponto para receber o código.</Body> : null}
       <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
     </Card>
   );
