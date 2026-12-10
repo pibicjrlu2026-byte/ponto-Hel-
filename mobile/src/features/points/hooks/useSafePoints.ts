@@ -39,7 +39,11 @@ export function useSafePoints(
     const current = () => request === latest.current;
     fresh.current = false;
     setState((s) => (s.status === "ready" ? { status: "ready", points: s.points } : { status: "loading" }));
-    const saved = cache.load().catch(() => null);
+    // Lista guardada vazia não serve: diria "não há pontos" enquanto a busca ainda está a caminho.
+    const saved = cache
+      .load()
+      .catch(() => null)
+      .then((c) => (c && c.points.length > 0 ? c : null));
     void saved.then((c) => {
       // Mostra a lista guardada só enquanto a nova não chega.
       if (c && !fresh.current && current()) setState((s) => (s.status === "ready" ? s : { status: "ready", points: c.points }));
