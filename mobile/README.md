@@ -41,11 +41,21 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 |---|---|---|
 | <img src="docs/telas/00a-tour-boas-vindas.png" width="200" alt="Tour do primeiro acesso"> | <img src="docs/telas/00b-tour-quem-usa.png" width="200" alt="Escolha entre usuária e estabelecimento"> | <img src="docs/telas/00c-tour-estabelecimento.png" width="200" alt="Tela do tour para estabelecimento"> |
 
-### Estabelecimento: formação, código de segurança e equipe
+### Estabelecimento: conta, formação e código de segurança
 
-| Entrar | Início do ponto | Início da formação |
+No celular do estabelecimento o app abre no Entrar: o mapa só aparece depois do login.
+
+| Entrar | Criar conta | Termos |
 |---|---|---|
-| <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com CPF desfocado"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Formação em dia"> | <img src="docs/telas/06-formacao-inicio.png" width="200" alt="As cinco fases com suas medalhas"> |
+| <img src="docs/telas/04a-entrar.png" width="200" alt="Entrar com CPF ou CNPJ e senha, Esqueceu a senha e Criar conta"> | <img src="docs/telas/04b-criar-conta-estabelecimento.png" width="200" alt="Criar conta do estabelecimento com CNPJ ou CPF e e-mail"> | <img src="docs/telas/04c-criar-conta-termos.png" width="200" alt="Caixa Li e concordo com os termos"> |
+
+| Entrar preenchido | Início do ponto | Dados do ponto |
+|---|---|---|
+| <img src="docs/telas/04-entrar-como-estabelecimento.png" width="200" alt="Login do estabelecimento com documento de teste"> | <img src="docs/telas/05-meu-estabelecimento-formacao.png" width="200" alt="Formação em dia"> | <img src="docs/telas/10b1-dados-do-ponto.png" width="200" alt="Dados do ponto aprovado, CNPJ opcional"> |
+
+| Início da formação |
+|---|
+| <img src="docs/telas/06-formacao-inicio.png" width="200" alt="As cinco fases com suas medalhas"> |
 
 | Lição | Acerto | Erro |
 |---|---|---|
@@ -55,15 +65,15 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 |---|---|
 | <img src="docs/telas/10-formacao-resultado.png" width="200" alt="Emblema mestre e as cinco medalhas"> | <img src="docs/telas/10a-codigo-de-seguranca.png" width="200" alt="Código que muda sozinho"> |
 
-| Alertas recebidos | Sobre e transparência | Link inválido |
+| Histórico de alertas | Sobre e transparência | Link inválido |
 |---|---|---|
-| <img src="docs/telas/10c-alertas-recebidos.png" width="200" alt="Lista de alertas do ponto"> | <img src="docs/telas/10d-sobre-e-transparencia.png" width="200" alt="Versão, commit e permissões"> | <img src="docs/telas/10f-tela-nao-encontrada.png" width="200" alt="Tela não encontrada"> |
+| <img src="docs/telas/10c-alertas-recebidos.png" width="200" alt="Histórico de alertas do ponto"> | <img src="docs/telas/10d-sobre-e-transparencia.png" width="200" alt="Versão, commit e permissões"> | <img src="docs/telas/10f-tela-nao-encontrada.png" width="200" alt="Tela não encontrada"> |
 
 ### Usuária: encontrar o ponto e pedir ajuda
 
-| Mapa público | Entrar com CPF | Ponto com selo |
+| Entrar com CPF | Ponto com selo | Lista de pontos |
 |---|---|---|
-| <img src="docs/telas/11-mapa-publico.png" width="200" alt="Mapa sem login com o ponto e o selo"> | <img src="docs/telas/12-entrar-com-cpf.png" width="200" alt="Login com CPF desfocado"> | <img src="docs/telas/14-ponto-mais-proximo-com-selo.png" width="200" alt="Mapa com o ponto a 937 metros e o selo"> |
+| <img src="docs/telas/12-entrar-com-cpf.png" width="200" alt="Login com CPF de teste"> | <img src="docs/telas/14-ponto-mais-proximo-com-selo.png" width="200" alt="Mapa com o ponto a 937 metros e o selo"> | <img src="docs/telas/14a-lista-de-pontos.png" width="200" alt="Pontos por distância, com filtros"> |
 
 | Detalhes | Avaliar | Rota |
 |---|---|---|
@@ -73,15 +83,15 @@ Capturas feitas no emulador Android (Pixel 6, Android 14) pelo workflow de grava
 |---|---|---|
 | <img src="docs/telas/17-chegando-ao-ponto.png" width="200" alt="Rota recalculada perto do ponto"> | <img src="docs/telas/18-confirmar-alerta.png" width="200" alt="Confirmação antes de enviar o alerta"> | <img src="docs/telas/19c-emergencia-190.png" width="200" alt="Confirmação antes de ligar para o 190"> |
 
-| Minha conta | Contatos de confiança |
-|---|---|
-| <img src="docs/telas/19-minha-conta.png" width="200" alt="Tela da conta"> | <img src="docs/telas/19a-contatos-de-confianca.png" width="200" alt="Convite para contato de confiança"> |
+| Minha conta | Contatos de confiança | Histórico de alertas |
+|---|---|---|
+| <img src="docs/telas/19-minha-conta.png" width="200" alt="Menu da conta em grupos"> | <img src="docs/telas/19a-contatos-de-confianca.png" width="200" alt="Convite para contato de confiança"> | <img src="docs/telas/19b-historico-de-alertas.png" width="200" alt="Alertas enviados e recebidos"> |
 
 ### Disfarce e modo escuro
 
-| Crie um código | Código | Conferir |
-|---|---|---|
-| <img src="docs/telas/01-proteja-o-app.png" width="200" alt="Tela para criar o código do disfarce"> | <img src="docs/telas/02-codigo-na-calculadora.png" width="200" alt="Código 2580 digitado"> | <img src="docs/telas/03-codigo-repetido.png" width="200" alt="Confirmação do código"> |
+| Crie um código | Código | Conferir | Entrar |
+|---|---|---|---|
+| <img src="docs/telas/01-proteja-o-app.png" width="200" alt="Tela para criar o código do disfarce"> | <img src="docs/telas/02-codigo-na-calculadora.png" width="200" alt="Código 2580 digitado"> | <img src="docs/telas/03-codigo-repetido.png" width="200" alt="Confirmação do código"> | <img src="docs/telas/03a-digite-para-entrar.png" width="200" alt="Calculadora pede o código para entrar"> |
 
 | Calculadora | Desbloqueado | Modo escuro |
 |---|---|---|

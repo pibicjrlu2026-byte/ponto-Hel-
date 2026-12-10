@@ -2,6 +2,11 @@
 # Roda depois do demo.yaml, com a usuária ainda logada e o código 2580.
 appId: io.github.pibicjrlu2026byte.pontohelo
 ---
+# Cada "maestro test" começa sem a posição do anterior: sem isto o emulador fica
+# na posição padrão (Califórnia) e o mapa diz que não há pontos na região.
+- setLocation:
+    latitude: -9.5618
+    longitude: -35.7822
 - launchApp
 - extendedWaitUntil:
     visible:
