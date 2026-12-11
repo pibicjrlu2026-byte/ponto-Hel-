@@ -74,6 +74,8 @@ jobs:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          # Chave web do Google Maps (restrita ao domínio). Sem ela, o app web usa OpenStreetMap.
+          EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY: ${{ secrets.GOOGLE_MAPS_WEB_KEY }}
       - name: Cobertura no resumo do job
         run: node ../.github/scripts/coverage.mjs app coverage/coverage-summary.json ../badges/coverage-app.json
       - uses: actions/upload-artifact@v7
