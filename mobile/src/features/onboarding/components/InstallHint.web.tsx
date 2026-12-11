@@ -4,7 +4,8 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { TextLink } from "@/shared/ui/TextLink";
 import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 import { seenTips } from "../data/seenTips";
-import { INSTALL_STEPS, installPlatform, type InstallPlatform } from "../domain/installHint";
+import { installPlatform, installSteps, type InstallPlatform } from "../domain/installHint";
+import { useAppMode } from "../hooks/AppModeContext";
 
 function detect(): InstallPlatform {
   if (typeof navigator === "undefined") return null;
@@ -19,6 +20,7 @@ function detect(): InstallPlatform {
  * já dentro do app (depois do tour e do código), e avisa em onDone ao fechar.
  */
 export function InstallHint({ onDone }: { onDone?: () => void }) {
+  const { mode } = useAppMode();
   const palette = usePalette();
   const [platform, setPlatform] = useState<InstallPlatform>(null);
 
@@ -41,7 +43,7 @@ export function InstallHint({ onDone }: { onDone?: () => void }) {
           <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
             Coloque o app na tela inicial
           </Text>
-          {INSTALL_STEPS[platform].map((step) => (
+          {installSteps(platform, mode === "company").map((step) => (
             <View key={step.title} style={styles.step}>
               <Text style={[styles.stepTitle, { color: palette.text }]}>{step.title}</Text>
               <Text style={[styles.stepText, { color: palette.muted }]}>{step.text}</Text>
