@@ -1,56 +1,236 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
-  "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }],
+  "crons": [
+    {
+      "path": "/api/cron/retention",
+      "schedule": "0 6 * * *"
+    }
+  ],
   "rewrites": [
-    { "source": "/api/points/preparing", "destination": "/api/points?action=preparing" },
-    { "source": "/api/fieldwork/stages", "destination": "/api/points?action=fieldwork-stages" },
-    { "source": "/api/fieldwork/invite", "destination": "/api/points?action=fieldwork-invite" },
-    { "source": "/api/points/:id", "destination": "/api/points/[id]?id=:id" },
-    { "source": "/api/training/:action(progress|submit|check)", "destination": "/api/training?action=:action" },
-    { "source": "/api/password-reset", "destination": "/api/me?action=password-reset" },
-    { "source": "/api/password-reset/confirm", "destination": "/api/me?action=password-reset-confirm" },
-    { "source": "/api/email-verification", "destination": "/api/me?action=email-verification" },
-    { "source": "/api/admin/points/decide", "destination": "/api/admin/training/publish?action=decide-point" },
-    { "source": "/api/admin/export/link", "destination": "/api/admin/training/publish?action=export-link" },
-    { "source": "/api/admin/export", "destination": "/api/admin/training/publish?action=export" },
-    { "source": "/api/admin/metrics", "destination": "/api/admin/training/publish?action=metrics" },
-    { "source": "/api/usage", "destination": "/api/health?action=usage" },
-    { "source": "/api/alerts/history", "destination": "/api/alerts?action=history" }
+    {
+      "source": "/api/points/preparing",
+      "destination": "/api/points?action=preparing"
+    },
+    {
+      "source": "/api/fieldwork/stages",
+      "destination": "/api/points?action=fieldwork-stages"
+    },
+    {
+      "source": "/api/fieldwork/invite",
+      "destination": "/api/points?action=fieldwork-invite"
+    },
+    {
+      "source": "/api/points/:id",
+      "destination": "/api/points/[id]?id=:id"
+    },
+    {
+      "source": "/api/training/:action(progress|submit|check)",
+      "destination": "/api/training?action=:action"
+    },
+    {
+      "source": "/api/password-reset",
+      "destination": "/api/me?action=password-reset"
+    },
+    {
+      "source": "/api/password-reset/confirm",
+      "destination": "/api/me?action=password-reset-confirm"
+    },
+    {
+      "source": "/api/email-verification",
+      "destination": "/api/me?action=email-verification"
+    },
+    {
+      "source": "/api/admin/points/decide",
+      "destination": "/api/admin/training/publish?action=decide-point"
+    },
+    {
+      "source": "/api/admin/export/link",
+      "destination": "/api/admin/training/publish?action=export-link"
+    },
+    {
+      "source": "/api/admin/export",
+      "destination": "/api/admin/training/publish?action=export"
+    },
+    {
+      "source": "/api/admin/metrics",
+      "destination": "/api/admin/training/publish?action=metrics"
+    },
+    {
+      "source": "/api/usage",
+      "destination": "/api/health?action=usage"
+    },
+    {
+      "source": "/api/alerts/history",
+      "destination": "/api/alerts?action=history"
+    },
+    {
+      "source": "/app/:path((?!_expo/).*)",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/app/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
-        { "key": "Permissions-Policy", "value": "geolocation=(), camera=(), microphone=()" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(), camera=(), microphone=()"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Authorization, Content-Type"
+        }
       ]
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|app/|app$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
         },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
-        { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(), microphone=()" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" }
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), camera=(), microphone=()"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/app/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), camera=(), microphone=()"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/app",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), camera=(), microphone=()"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        }
       ]
     },
     {
       "source": "/vendor/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/app/_expo/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }

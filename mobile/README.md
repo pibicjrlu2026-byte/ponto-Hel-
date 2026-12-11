@@ -133,6 +133,22 @@ Para dar acesso de aprovação a alguém, crie no console o documento `admins/{u
 
 Coleta em campo (issue #113): a estudante entra com conta de usuária e toca em **Minha conta → Sou pesquisadora do projeto → Pedir acesso**. Um admin libera em **Aprovar estabelecimentos → Pesquisadoras da coleta em campo**. Os registros ficam em `mappedShops/` (nunca no mapa público) e os convites para o comércio em `shopInvites/`.
 
+## App no iPhone (web app)
+
+O mesmo código gera uma versão web, publicada em https://ponto-helo-api.vercel.app/app/ junto com a API. No iPhone: abrir no Safari, tocar em Compartilhar e em **Adicionar à Tela de Início**. O app ganha ícone e abre em tela cheia, sem App Store.
+
+- Funciona: tour, disfarce de calculadora, mapa (MapLibre servida pelo site), lista e "Em preparação", login, contatos, pedido de ajuda, conta, área do estabelecimento, formação e coleta em campo.
+- Diferente do Android: sem notificação push com o app fechado (alertas aparecem com o app aberto), sem Keystore (sessão e dados ficam no armazenamento do navegador; em celular compartilhado, sair da conta) e o disfarce não troca o ícone da tela inicial.
+- Arquivos só da web: `*.web.ts(x)` (mapa, Firebase, push) e `src/shared/web/secureStore.ts` (no lugar do `expo-secure-store`, via `metro.config.js`).
+
+Gerar e publicar (precisa das `EXPO_PUBLIC_FIREBASE_*` do app web do Firebase):
+
+```bash
+../backend/scripts/buildWebApp.sh && (cd ../backend && vercel deploy --prod)
+```
+
+O CI confere a cada PR que a versão web continua gerando. O build nativo de iOS (`ios.bundleIdentifier` em `app.config.ts`) fica pronto para quando houver conta Apple Developer: `eas build --platform ios`.
+
 ## Gerar o APK
 
 | Forma | Como |

@@ -513,3 +513,9 @@ a {
   color: var(--texto);
   font: inherit;
 }
+
+.dica {
+  font-size: 0.875rem;
+  max-width: 40ch;
+  margin-inline: auto;
+}
