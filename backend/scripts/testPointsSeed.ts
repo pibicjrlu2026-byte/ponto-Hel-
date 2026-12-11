@@ -24,7 +24,7 @@ export const TEST_POINTS: readonly TestPoint[] = [
   { id: "teste-benedito-bentes", name: "Farmácia do Benedito Bentes", activity: "Farmácia", neighborhood: "Benedito Bentes", hours: "7h às 22h", lat: -9.553, lng: -35.723 },
   { id: "teste-tabuleiro", name: "Padaria do Tabuleiro", activity: "Padaria", neighborhood: "Tabuleiro do Martins", hours: "5h30 às 20h", lat: -9.5835, lng: -35.7735 },
   { id: "teste-jacintinho", name: "Mercadinho do Jacintinho", activity: "Mercadinho", neighborhood: "Jacintinho", hours: "seg a sex 8h às 18h", lat: -9.6265, lng: -35.7185 },
-  { id: "teste-cidade-universitaria", name: "Papelaria da Cidade Universitária", activity: "Papelaria", neighborhood: "Cidade Universitária", hours: "8h às 18h", lat: -9.556, lng: -35.776 },
+  { id: "teste-cidade-universitaria", name: "Papelaria da Cidade Universitária", activity: "Papelaria", neighborhood: "Cidade Universitária", hours: "8h às 18h", lat: -9.5505, lng: -35.7695 },
 ];
 
 export type SeedContext<T> = { territory: string; protocolVersion: number; now: number; timestamp: (ms: number) => T };

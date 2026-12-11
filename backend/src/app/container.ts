@@ -43,6 +43,9 @@ import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTr
 import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
+import { FirestoreFieldworkStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
+import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
+import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
 import { ConfirmVerificationCode } from "../modules/emailVerification/confirmVerificationCode.js";
 import { GetVerificationStatus } from "../modules/emailVerification/getVerificationStatus.js";
 import { FirestoreEmailVerificationStore } from "../modules/emailVerification/infra/firestoreEmailVerificationStore.js";
@@ -54,7 +57,7 @@ import { emailSenderFromEnv } from "../modules/passwordReset/infra/smtpEmailSend
 import { ManageRecoveryEmail } from "../modules/passwordReset/manageRecoveryEmail.js";
 import type { EmailSender } from "../modules/passwordReset/ports.js";
 import { RequestPasswordReset } from "../modules/passwordReset/requestPasswordReset.js";
-import { passwordResetPageUrl, serviceAccount } from "../shared/config.js";
+import { appDownloadUrl, passwordResetPageUrl, serviceAccount } from "../shared/config.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
 import { RestAdminAuth, type AdminAuth } from "../shared/firebase/restAdminAuth.js";
@@ -101,6 +104,7 @@ export function createServerServices(
   const logins = new FirebaseLoginAccounts(auth);
   const insights = new FirestoreInsightsSource(db);
   const emailVerification = new FirestoreEmailVerificationStore(db);
+  const fieldwork = new FirestoreFieldworkStore(db);
   return {
     getProfile: new GetProfile(profiles),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
@@ -129,6 +133,9 @@ export function createServerServices(
     sendVerificationCode: new SendVerificationCode(profiles, emailVerification, mailer, clock),
     confirmVerificationCode: new ConfirmVerificationCode(emailVerification, clock),
     verificationStatus: new GetVerificationStatus(emailVerification, clock),
+    sendShopInvite: new SendShopInvite(fieldwork, mailer, clock, appDownloadUrl()),
+    listShopStages: new ListShopStages(fieldwork, clock),
+    listPreparingShops: new ListPreparingShops(fieldwork, clock),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import type { PreparingShop } from "@/features/points/data/preparingShops";
 import type { SafePoint } from "@/features/points/domain/types";
 import { TrainingBadge } from "@/features/training/components/TrainingBadge";
 import { publicBadgeText } from "@/features/training/domain/statusText";
@@ -36,6 +37,8 @@ type Props = {
   onChoose: (point: SafePoint) => void;
   onGuide: (point: SafePoint) => void;
   onReview?: (point: SafePoint) => void;
+  /** Comércios que a equipe está preparando (ainda fora do mapa). */
+  preparing?: readonly PreparingShop[];
 };
 
 function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDetails: () => void }) {
@@ -59,7 +62,7 @@ function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDe
  * Lista dos pontos com filtros (issue #114): alternativa ao mapa para leitor
  * de tela e para escolher outro ponto que não o mais próximo.
  */
-export function PointsList({ visible, points, me, onClose, onChoose, onGuide, onReview }: Props) {
+export function PointsList({ visible, points, me, onClose, onChoose, onGuide, onReview, preparing = [] }: Props) {
   const palette = usePalette();
   const reduceMotion = useReduceMotion();
   const [filter, setFilter] = useState<PointFilter>(NO_FILTER);
@@ -114,6 +117,23 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
               <PointRow key={item.point.id} item={item} now={now} onDetails={() => setDetailsId(item.point.id)} />
             ))}
           </View>
+
+          {preparing.length > 0 ? (
+            <>
+              <SectionTitle>Em preparação</SectionTitle>
+              <Text style={[styles.body, { color: palette.muted }]}>
+                Comércios que a equipe do projeto está preparando. Ainda não acolhem: se precisar de ajuda, procure um ponto da lista acima.
+              </Text>
+              <View style={styles.list}>
+                {preparing.map((shop) => (
+                  <Card key={`${shop.name}|${shop.neighborhood ?? ""}`}>
+                    <Text style={[styles.name, { color: palette.text }]}>{shop.name}</Text>
+                    <Text style={[styles.body, { color: palette.muted }]}>{[shop.neighborhood, shop.label].filter(Boolean).join(" · ")}</Text>
+                  </Card>
+                ))}
+              </View>
+            </>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
       {/* Dentro do Modal da lista: uma folha por cima da outra funciona no Android e no iOS. */}

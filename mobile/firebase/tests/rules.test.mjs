@@ -472,6 +472,12 @@ describe("coleta em campo", () => {
     await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ status: "validated" })));
     await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita({ visitedAt: Timestamp.fromMillis(Date.now() - 40 * 86400_000) })));
   });
+  it("e-mail do comércio para o convite: opcional e só em formato de e-mail", async () => {
+    await assertSucceeds(setDoc(doc(db(ana), "mappedShops/e1"), visita({ shopEmail: "contato@padaria.test" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/e2"), visita({ shopEmail: "sem arroba" })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/e3"), visita({ shopEmail: `${"a".repeat(120)}@b.test` })));
+    await assertFails(setDoc(doc(db(ana), "mappedShops/e4"), visita({ inviteEmailSentAt: Timestamp.now() })));
+  });
   it("mesmo ID não grava duas vezes (reenvio da fila)", async () => {
     await assertSucceeds(setDoc(doc(db(ana), "mappedShops/v1"), visita()));
     await assertFails(setDoc(doc(db(ana), "mappedShops/v1"), visita()));

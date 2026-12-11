@@ -19,6 +19,9 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `GET /api/health` | não | Estado da API. `serverFeatures: true` quando a conta de serviço está configurada. |
 | `GET /api/points?lat=&lng=&raio_km=&limite=` | não | Pontos aprovados (só campos públicos). Com `lat`/`lng`, ordenados pela distância, com `distanceM`. Cache de 60 s na CDN e `ETag`. |
 | `GET /api/points/{id}` | não | Um ponto aprovado (para o QR code do selo). |
+| `GET /api/points/preparing` | não | Comércios mapeados a caminho do mapa: só `name`, `neighborhood` e etapa (`cadastrado`, `criando_conta`, `em_formacao`, `aguardando_aprovacao`). Sem endereço nem posição. Reescrita para `/api/points?action=preparing`. |
+| `GET /api/fieldwork/stages` | sim (equipe de campo) | Etapa de cada comércio mapeado: convite, conta, e-mail confirmado, ponto, formação, aprovação. Reescrita para `/api/points?action=fieldwork-stages`. |
+| `POST /api/fieldwork/invite` | sim (quem registrou ou admin) | `{ shopId }`: cria o convite (`shopInvites`) e manda ao e-mail do comércio o código e os passos (criar conta, confirmar e-mail, formação). Reenvio com o mesmo código após 10 min. **Sem `SMTP_URL`/`MAIL_FROM`, responde 503** pedindo para passar o código pessoalmente. `APP_DOWNLOAD_URL` troca o link do app no e-mail. Reescrita para `/api/points?action=fieldwork-invite`. |
 | `POST /api/route` | não | Rota a pé `{ from: {lat,lng}, to: {lat,lng} }` pelo OSRM/OpenStreetMap, com passos em português. A posição vai no corpo (nunca na URL), é arredondada a ~11 m antes de sair para o provedor e nada é guardado. Se o provedor cair, devolve linha reta com `approximate: true`. |
 | `GET /api/me` | sim | Perfil da conta logada. |
 | `POST /api/devices` | sim | Registra o token de push do aparelho: `{ deviceId, platform, token }`. |

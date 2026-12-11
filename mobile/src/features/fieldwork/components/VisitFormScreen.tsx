@@ -30,6 +30,16 @@ function VisitForm() {
       <OptionGroup options={SHOP_TYPES} value={f.form.shopType} onChange={f.setField("shopType")} direction="column" />
       <Field label="Endereço ou referência (opcional)" value={f.form.address} onChangeText={f.setField("address")} maxLength={160} />
       <Field label="Bairro (opcional)" value={f.form.neighborhood} onChangeText={f.setField("neighborhood")} maxLength={80} />
+      <Field
+        label="E-mail do comércio (opcional)"
+        value={f.form.shopEmail}
+        onChangeText={f.setField("shopEmail")}
+        maxLength={120}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="off"
+      />
+      <Body muted>Com e-mail, o comércio recebe o código de convite e os passos: criar a conta, confirmar o e-mail e fazer a formação.</Body>
 
       <SectionTitle>Perfil</SectionTitle>
       <Body>Horário de funcionamento</Body>

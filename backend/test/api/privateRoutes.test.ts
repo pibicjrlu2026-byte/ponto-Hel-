@@ -6,6 +6,7 @@ import { GET as alertHistory, POST as createAlert } from "../../api/alerts.js";
 import { DELETE as removeDevice, POST as registerDevice } from "../../api/devices.js";
 import { POST as sendLocations } from "../../api/locations.js";
 import { GET as me, POST as meAction } from "../../api/me.js";
+import { GET as pointsQuery, POST as pointsAction } from "../../api/points/index.js";
 import { GET as safetyCode } from "../../api/safety-code.js";
 import { GET as getTraining, POST as trainingAction } from "../../api/training/index.js";
 
@@ -49,6 +50,14 @@ describe("rotas com login", () => {
   it("histórico de alertas (GET) sem token responde 401; sem a ação, 404", async () => {
     assert.equal((await alertHistory(new Request("http://x/api/alerts?action=history", { headers: { authorization: "Bearer token-falso" } }))).status, 401);
     assert.equal((await alertHistory(new Request("http://x/api/alerts"))).status, 404);
+  });
+  it("coleta em campo: etapas e convite por e-mail sem token respondem 401; ação desconhecida, 404/405", async () => {
+    const auth = { authorization: "Bearer token-falso" };
+    assert.equal((await pointsQuery(new Request("http://x/api/points?action=fieldwork-stages", { headers: auth }))).status, 401);
+    const invite = new Request("http://x/api/points?action=fieldwork-invite", { method: "POST", body: '{"shopId":"s1"}', headers: auth });
+    assert.equal((await pointsAction(invite)).status, 401);
+    assert.equal((await pointsQuery(new Request("http://x/api/points?action=outra"))).status, 404);
+    assert.equal((await pointsAction(new Request("http://x/api/points", { method: "POST", body: "{}" }))).status, 405);
   });
   it("e-mail de recuperação (GET) sem token responde 401", async () => {
     const res = await me(new Request("http://x/api/me?action=recovery-email", { headers: { authorization: "Bearer token-falso" } }));

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useMapStyle, usePalette } from "@/shared/ui/theme";
-import { boundsFor, nextFrameKey } from "../domain/framing";
+import { boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
 import { MapLoadingCover } from "./MapLoadingCover";
 import { MeDot, PointPin } from "./pins";
 import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
@@ -26,16 +26,17 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false, on
       camera.current?.easeTo({ center, zoom: ZOOM.following, duration: duration(CAMERA_MS.follow), padding });
       return;
     }
-    const key = nextFrameKey(framed.current, nearest?.id ?? null);
+    const targets = nearest ? framingTargets(me, nearest, points) : null;
+    const key = nextFrameKey(framed.current, nearest && targets ? `${nearest.id}:${targets.length}` : null);
     if (!key) return;
     framed.current = key;
-    if (!nearest) {
+    if (!targets) {
       camera.current?.easeTo({ center, zoom: ZOOM.person, duration: duration(CAMERA_MS.frame) });
       return;
     }
-    const { ne, sw } = boundsFor(me, nearest);
+    const { ne, sw } = boundsOf(targets);
     camera.current?.fitBounds([sw.longitude, sw.latitude, ne.longitude, ne.latitude], { padding, duration: duration(CAMERA_MS.frame) });
-  }, [me, nearest, padding, follow, reduceMotion]);
+  }, [me, nearest, points, padding, follow, reduceMotion]);
 
   // A fonte da rota fica sempre montada (vazia sem rota) para não depender da ordem de carregamento do estilo.
   const routeShape = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(() => {

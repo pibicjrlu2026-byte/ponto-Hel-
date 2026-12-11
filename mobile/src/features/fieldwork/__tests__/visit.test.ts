@@ -1,4 +1,4 @@
-import { canInvite, canValidate, emptyVisitForm, hasPersonalData, toVisitData, visitFormProblem, type MappedShop, type VisitForm } from "../domain/visit";
+import { canEmailInvite, canInvite, canValidate, emptyVisitForm, hasPersonalData, toVisitData, visitFormProblem, type MappedShop, type VisitForm } from "../domain/visit";
 
 const here = { latitude: -9.62, longitude: -35.73, accuracy: 11.6 };
 const filled = (over: Partial<VisitForm> = {}): VisitForm => ({
@@ -18,6 +18,22 @@ describe("formulário de visita", () => {
     expect(visitFormProblem(filled({ shopType: null }), here)).toMatch(/tipo/);
     expect(visitFormProblem(filled({ adhesion: null }), here)).toMatch(/adesão/);
     expect(visitFormProblem(filled(), here)).toBeNull();
+  });
+
+  it("e-mail do comércio é opcional, conferido e guardado em minúsculas", () => {
+    expect(visitFormProblem(filled({ shopEmail: "sem-arroba" }), here)).toMatch(/e-mail do comércio/);
+    expect(visitFormProblem(filled({ shopEmail: "  " }), here)).toBeNull();
+    expect(toVisitData(filled({ shopEmail: " Contato@Padaria.Test " }), here, ana, 1).shopEmail).toBe("contato@padaria.test");
+    expect(toVisitData(filled(), here, ana, 1)).not.toHaveProperty("shopEmail");
+  });
+
+  it("convite por e-mail: só quem registrou, com e-mail, antes de o comércio se cadastrar", () => {
+    const base = { id: "s", createdBy: "ana", status: "pending", shopEmail: "c@p.test" } as unknown as MappedShop;
+    expect(canEmailInvite(base, "ana")).toBe(true);
+    expect(canEmailInvite(base, "bia")).toBe(false);
+    expect(canEmailInvite({ ...base, shopEmail: undefined }, "ana")).toBe(false);
+    expect(canEmailInvite({ ...base, pointUid: "p" }, "ana")).toBe(false);
+    expect(canEmailInvite({ ...base, status: "rejected" }, "ana")).toBe(false);
   });
 
   it("recusa CPF e telefone nas observações", () => {

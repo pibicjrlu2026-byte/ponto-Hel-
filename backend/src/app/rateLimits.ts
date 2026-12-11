@@ -30,6 +30,9 @@ export const RATE_LIMITS = {
   // Confirmação do e-mail do estabelecimento (issue #181): consulta/confirmação por minuto e envios por hora.
   emailVerification: { limit: 10, windowMs: MINUTE_MS },
   emailVerificationSend: { limit: 5, windowMs: 60 * MINUTE_MS },
+  // Coleta em campo: etapas dos comércios e convite por e-mail.
+  fieldwork: { limit: 30, windowMs: MINUTE_MS },
+  fieldworkInvite: { limit: 20, windowMs: 60 * MINUTE_MS },
 } satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

@@ -1,6 +1,7 @@
 import { AccreditationRejectedError, type AccreditationRejection } from "../modules/accreditation/accreditationError.js";
 import { AlertRejectedError, type AlertRejection } from "../modules/alerts/createAlerts.js";
 import { EmailVerificationRejectedError, type EmailVerificationRejection } from "../modules/emailVerification/emailVerificationError.js";
+import { FieldworkRejectedError, type FieldworkRejection } from "../modules/fieldwork/fieldworkError.js";
 import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
 import { PasswordResetRejectedError, type PasswordResetRejection } from "../modules/passwordReset/passwordResetError.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
@@ -73,6 +74,18 @@ const EMAIL_VERIFICATION_PROBLEMS: Record<EmailVerificationRejection, ProblemSpe
   too_many_attempts: { status: 429, title: "Muitas tentativas. Peça um novo código" },
 };
 
+const FIELDWORK_PROBLEMS: Record<FieldworkRejection, ProblemSpec> = {
+  not_field_team: { status: 403, title: "Acesso restrito à equipe de campo" },
+  shop_not_found: { status: 404, title: "Registro não encontrado" },
+  not_author: { status: 403, title: "Só quem registrou a visita envia o convite" },
+  no_email: { status: 422, title: "O registro não tem e-mail do comércio" },
+  already_joined: { status: 409, title: "O comércio já se cadastrou no app" },
+  rejected: { status: 409, title: "Registro marcado como dados que não conferem" },
+  too_soon: { status: 429, title: "O convite acabou de ser enviado. Aguarde alguns minutos para reenviar" },
+  not_configured: { status: 503, title: "O envio de e-mail ainda não está configurado. Passe o código pessoalmente" },
+  send_failed: { status: 503, title: "Não deu para enviar o e-mail agora. Tente mais tarde" },
+};
+
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
 
 function knownProblem(error: unknown): ProblemSpec | null {
@@ -83,6 +96,7 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof RouteTooFarError) return ROUTE_TOO_FAR;
   if (error instanceof PasswordResetRejectedError) return PASSWORD_RESET_PROBLEMS[error.reason];
   if (error instanceof EmailVerificationRejectedError) return EMAIL_VERIFICATION_PROBLEMS[error.reason];
+  if (error instanceof FieldworkRejectedError) return FIELDWORK_PROBLEMS[error.reason];
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }
