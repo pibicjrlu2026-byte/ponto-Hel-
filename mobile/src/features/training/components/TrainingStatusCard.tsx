@@ -7,7 +7,7 @@ import { TrainingBadge } from "./TrainingBadge";
 type Props = ReturnType<typeof useTrainingStatus>;
 
 /** Situação da formação no início do ponto, com "Fazer/Rever a formação" a um toque (issue #150). */
-export function TrainingStatusCard({ state, card, reload }: Props) {
+export function TrainingStatusCard({ state, card, reload }: Pick<Props, "state" | "card" | "reload">) {
   const router = useRouter();
   if (state.status === "loading") return null;
   if (state.status === "error") {

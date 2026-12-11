@@ -5,6 +5,7 @@ import {
   isOpenAt,
   listByDistance,
   listSummary,
+  nearestOpenPoint,
   NO_FILTER,
   openStatus,
   parseHours,
@@ -121,5 +122,23 @@ describe("filtros e lista dos pontos (issue #114)", () => {
     expect(listSummary(3, true, false)).toBe("3 pontos, do mais perto ao mais longe.");
     expect(listSummary(1, false, false)).toBe("1 ponto, em ordem alfabética.");
     expect(listSummary(0, true, true)).toBe("Nenhum ponto com esses filtros.");
+  });
+});
+
+describe("ponto do alerta sem ponto escolhido: o aberto mais perto", () => {
+  const me = { latitude: -9.56, longitude: -35.78 };
+  const pertoFechado = point({ id: "perto", hours: "seg a sex, 8h às 12h", latitude: -9.561 });
+  const longeAberto = point({ id: "longe", hours: "seg a sáb, 7h às 20h", latitude: -9.58 });
+  const semHorario = point({ id: "sem", latitude: -9.57 });
+
+  it("prefere o aberto agora, mesmo mais longe", () => {
+    expect(nearestOpenPoint(me, [pertoFechado, semHorario, longeAberto], at(1, 15))?.item.id).toBe("longe");
+  });
+  it("sem nenhum aberto, vai para o mais perto sem horário informado; depois, o mais perto de todos", () => {
+    expect(nearestOpenPoint(me, [pertoFechado, semHorario, longeAberto], at(0, 22))?.item.id).toBe("sem");
+    expect(nearestOpenPoint(me, [pertoFechado, longeAberto], at(0, 22))?.item.id).toBe("perto");
+  });
+  it("sem pontos, nenhum", () => {
+    expect(nearestOpenPoint(me, [], at(1, 15))).toBeNull();
   });
 });

@@ -19,12 +19,14 @@ export type MenuIcon =
   | "delete"
   | "login"
   | "switchMode"
+  | "training"
   | "more";
 
 export type MenuItemId =
   | "alertas"
   | "contatos"
   | "estabelecimento"
+  | "formacao"
   | "admin"
   | "indicadores"
   | "coleta"
@@ -61,6 +63,7 @@ const ITEMS = {
   alertas: item("alertas", "Histórico de alertas", "history", { href: "/alertas" }),
   contatos: item("contatos", "Contatos de confiança", "contacts", { href: "/contatos" }),
   estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
+  formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
   admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
@@ -83,7 +86,7 @@ function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
   return [
     ITEMS.alertas,
     ...when(role === "user", ITEMS.contatos),
-    ...when(role === "company", ITEMS.estabelecimento),
+    ...when(role === "company", ITEMS.formacao, ITEMS.estabelecimento),
     ...when(research === "researcher", ITEMS.coleta),
     ...when(research !== "researcher" && role === "user" && research === "requested", ITEMS.pesquisadora),
     ...when(admin, ITEMS.admin, ITEMS.indicadores),
@@ -103,7 +106,8 @@ export function accountMenu(input: MenuInput): MenuGroup[] {
         {
           id: "security",
           title: "Segurança e privacidade",
-          items: [...when(isDisguised(mode), ITEMS.codigoDisfarce, ITEMS.codigoCoacao), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
+          // Estabelecimento não tem disfarce nem código de coação, mesmo antes de o modo do aparelho acompanhar a conta.
+          items: [...when(isDisguised(mode) && role !== "company", ITEMS.codigoDisfarce, ITEMS.codigoCoacao), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
         },
         { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
         { id: "other", title: "Outros acessos", items: when(verified && role === "user" && research === "none", ITEMS.pesquisadora) },

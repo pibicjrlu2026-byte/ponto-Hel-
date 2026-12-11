@@ -20,5 +20,5 @@ export function useTrainingStatus(repo: TrainingRepository = apiTrainingReposito
   const shown = state.status === "loading" ? last.current : state;
   const view = shown.status === "ready" ? shown.view : null;
   const card: HomeTrainingCard | null = view?.status && view.protocol ? homeTrainingCard(view.status) : null;
-  return { state: shown, card, reload };
+  return { state: shown, card, reload, trainingState: view?.protocol ? (view.status?.state ?? null) : null };
 }

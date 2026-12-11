@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { IncomingAlertsList } from "@/features/alerts/components/IncomingAlertsList";
+import { useEffect } from "react";
+import { IncomingAlertCard } from "@/features/alerts/components/IncomingAlertCard";
+import { useIncomingAlerts } from "@/features/alerts/hooks/useIncomingAlerts";
 import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { AccountChip } from "@/features/map/components/AccountChip";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
@@ -14,6 +16,9 @@ import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import { decisionNote, STATUS_TEXT, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
+import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
+import { TextLink } from "@/shared/ui/TextLink";
+import { InstallHint } from "@/features/onboarding/components/InstallHint";
 
 function Header({ title }: { title: string }) {
   const palette = usePalette();
@@ -42,41 +47,68 @@ function NoPoint() {
   );
 }
 
+/** Abriu a formação automaticamente nesta abertura do app (primeiro acesso). */
+let trainingOpened = false;
+
+function Metric({ value, label }: { value: number; label: string }) {
+  const palette = usePalette();
+  return (
+    <View style={styles.metric} accessible accessibilityLabel={`${value} ${label}`}>
+      <Text style={[styles.metricValue, { color: palette.text }]}>{value}</Text>
+      <Text style={[styles.metricLabel, { color: palette.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
 function PointHome({ uid, point }: { uid: string; point: MyPoint }) {
   const router = useRouter();
+  const palette = usePalette();
   const training = useTrainingStatus();
-  // Sem formação (ou com versão nova pendente) o convite vem antes de tudo.
-  const trainingFirst = training.card?.first ?? false;
+  const { alerts, error, repo } = useIncomingAlerts();
+  const waiting = waitingAlerts(alerts);
+  const metrics = helpMetrics(alerts, Date.now());
   const note = decisionNote(point);
+  // Primeiro acesso: a formação ainda não começou, então o início leva direto para ela.
+  useEffect(() => {
+    if (!shouldOpenTraining(training.trainingState, trainingOpened)) return;
+    trainingOpened = true;
+    router.push("/formacao");
+  }, [training.trainingState, router]);
+
   return (
     <>
-      {point.status !== "liberado" ? <Body>{STATUS_TEXT[point.status]}</Body> : null}
-      {note ? <Body>{note}</Body> : null}
-      {trainingFirst ? <TrainingStatusCard {...training} /> : null}
+      {point.status !== "liberado" ? <Body muted>{STATUS_TEXT[point.status]}</Body> : null}
+      {note ? <Body muted>{note}</Body> : null}
 
-      <SectionTitle>Alertas</SectionTitle>
-      <IncomingAlertsList />
+      <SectionTitle>Alertas não atendidos</SectionTitle>
+      <ErrorText>{error}</ErrorText>
+      {waiting.length === 0 && !error ? <Body muted>Nenhum alerta aguardando.</Body> : null}
+      {waiting.map((a) => (
+        <IncomingAlertCard key={a.id} alert={a} repo={repo} />
+      ))}
+      <TextLink testID="home-historico" label="Histórico de alertas" onPress={() => router.push("/alertas")} />
 
       {point.status === "liberado" ? <SafetyCodeCard pointId={uid} audience="ponto" /> : null}
+
+      <SectionTitle>Auxílios</SectionTitle>
+      <View testID="home-metricas" style={[styles.metrics, { borderColor: palette.border }]}>
+        <Metric value={metrics.helped} label="atendidas" />
+        <Metric value={metrics.waiting} label="aguardando" />
+        <Metric value={metrics.recent} label="em 30 dias" />
+      </View>
+
+      <SectionTitle>Formação</SectionTitle>
+      <TrainingStatusCard {...training} />
       <HowToHelpLink />
-
-      {!trainingFirst ? (
-        <>
-          <SectionTitle>Formação</SectionTitle>
-          <TrainingStatusCard {...training} />
-        </>
-      ) : null}
-
-      <SectionTitle>Cadastro</SectionTitle>
-      <ActionButton testID="home-dados" label="Dados do ponto" onPress={() => router.push("/estabelecimento")} />
+      <InstallHint />
     </>
   );
 }
 
 /**
- * Início do estabelecimento (issue #150): alertas ao vivo, código de segurança,
- * formação a um toque e equipe na primeira tela. Os dados cadastrais ficam em
- * "Dados do ponto".
+ * Início do estabelecimento (issue #150): sem mapa nem disfarce. Primeiro os
+ * alertas que ainda pedem ação, depois o código de segurança, as métricas de
+ * auxílio e a formação. Dados do ponto e histórico ficam em Minha conta.
  */
 export function PartnerHome() {
   const palette = usePalette();
@@ -108,4 +140,8 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   title: { flex: 1, fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3 },
+  metrics: { flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingVertical: spacing.md },
+  metric: { flex: 1, alignItems: "center", gap: 2 },
+  metricValue: { fontSize: 28, fontWeight: "700" },
+  metricLabel: { fontSize: 14 },
 });

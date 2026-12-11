@@ -35,9 +35,16 @@ describe("menu de Minha conta (issue #184)", () => {
 
   it("estabelecimento: dados do ponto, sem disfarce nem itens da usuária", () => {
     const m = menu({ role: "company", mode: "company", admin: true });
-    expect(ids(m, "app")).toEqual(["alertas", "estabelecimento", "admin", "indicadores"]);
+    expect(ids(m, "app")).toEqual(["alertas", "formacao", "estabelecimento", "admin", "indicadores"]);
     expect(ids(m, "security")).toEqual(["sobre"]);
     expect(m.some((g) => g.id === "other")).toBe(false);
+  });
+
+  it("estabelecimento nunca vê disfarce, código de coação nem contatos, mesmo com o aparelho ainda no modo da usuária", () => {
+    const m = menu({ role: "company", mode: "user" });
+    const all = m.flatMap((g) => g.items.map((i) => i.id));
+    for (const id of ["codigoDisfarce", "codigoCoacao", "contatos", "limparHistorico"]) expect(all).not.toContain(id);
+    expect(all).toContain("formacao");
   });
 
   it("perfil não encontrado: só segurança e conta", () => {

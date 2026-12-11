@@ -1,0 +1,57 @@
+# Fluxos de uso: usuária e estabelecimento
+
+O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergunta "Quem vai usar este celular?" e, depois do login, o tipo da conta manda no modo do aparelho (`ModeSync`).
+
+| | Usuária (mulher) | Estabelecimento |
+|---|---|---|
+| Objetivo | Pedir ajuda rápido e chegar a um lugar seguro | Receber o alerta, acolher e manter a formação em dia |
+| Disfarce de calculadora | Sim, com código e código de coação | Não: abre direto |
+| Início | Mapa com **Gerar alerta de ajuda** | **Alertas não atendidos**, auxílios e formação |
+| Contatos de confiança | Sim | Não |
+| Minha conta | Histórico, contatos, disfarce, coação, limpar histórico | Histórico de alertas, **Formação**, Dados do ponto |
+
+## Usuária
+
+**Histórias**
+- Como mulher em risco, quero pedir ajuda com um toque, sem escolher nada, para não perder tempo.
+- Quero ser levada ao ponto aberto mais perto logo depois de pedir ajuda.
+- Quero que o app pareça uma calculadora para quem pegar o meu celular.
+- Quero escolher outro ponto quando conheço o lugar, e voltar ao alerta se mudar de ideia.
+
+**Fluxo**
+1. Tour → "Eu, para minha segurança" → código do disfarce em **3 fases**, uma ideia por tela:
+   1. **Crie seu código** (digitar, "=", repetir).
+   2. **Esconder o app:** o botão de calculadora, em qualquer tela, volta para a calculadora.
+   3. **Esqueceu o código?** Segurar o C por 3 segundos e entrar com CPF e senha.
+   O código de coação fica em Minha conta, para quem quiser.
+2. O app abre como calculadora. Com o código, mostra o mapa. Na primeira vez: no navegador do celular, como pôr o app na tela inicial; depois, um tour de 3 cartões ("Pular" encerra).
+3. Início: **Gerar alerta de ajuda**, **Emergência: ligar 190** e **Ver pontos**. Sem login, o botão leva ao Entrar.
+4. Alerta confirmado: vai ao ponto **aberto mais perto** (sem nenhum aberto, o mais perto sem horário informado; por último, o mais perto) e aos contatos. Em seguida a rota a pé até esse ponto começa.
+5. Ponto escolhido (marcador ou lista): cartão com **Me leve até lá** e o alerta passa a ir para ele. **‹ Voltar** desmarca.
+
+## Estabelecimento
+
+**Histórias**
+- Como responsável pelo ponto, quero ver na abertura do app só os alertas que ainda pedem ação.
+- Quero fazer a formação logo no primeiro acesso, e refazê-la quando quiser.
+- Quero ser avisado quando o protocolo mudar.
+- Quero acompanhar quantas mulheres o ponto auxiliou.
+- Quero editar nome, horário e e-mail do ponto sem complicação.
+
+**Fluxo**
+1. Tour → "Meu estabelecimento" → Entrar ou Criar conta (sem disfarce, sem código de coação, sem contatos).
+2. Confirma o e-mail do estabelecimento e cadastra o ponto (Dados do ponto).
+3. **Primeiro acesso com o ponto cadastrado:** a formação ainda não iniciada abre sozinha (uma vez por abertura do app).
+4. Início:
+   - **Alertas não atendidos** (novos e em atendimento), com "Estou atendendo" e o encerramento com desfecho. "Histórico de alertas" leva aos encerrados.
+   - **Código de segurança** (ponto aprovado): quem pediu ajuda diz o código e a equipe confere.
+   - **Auxílios:** atendidas (encerradas com acolhimento ou encaminhamento), aguardando e recebidas em 30 dias.
+   - **Formação:** situação e "Fazer/Rever a formação" (pode refazer quantas vezes quiser).
+5. Nova versão do protocolo: push para a conta do ponto e o cartão da formação pede a atualização, com prazo.
+
+## Onde está no código
+
+- Usuária: `mobile/src/app/index.tsx` (`MapScreen`), `features/map/domain/pointFilters.ts` (`nearestOpenPoint`).
+- Estabelecimento: `features/partner/components/PartnerHome.tsx`, `features/partner/domain/helpMetrics.ts`.
+- Menu por perfil: `features/account/domain/menu.ts`.
+- Modo do aparelho e disfarce: `features/onboarding/domain/appMode.ts`.
