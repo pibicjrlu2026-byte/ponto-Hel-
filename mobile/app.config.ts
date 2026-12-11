@@ -111,6 +111,25 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "me.everything.badger.permission.BADGE_COUNT_WRITE",
     ],
   },
+  // iPhone (issue: app no iOS): mesmo app publicado como web app em /app do site,
+  // instalável pelo Safari em "Adicionar à Tela de Início". O bloco ios deixa o
+  // build nativo pronto para quando houver conta Apple Developer.
+  ios: {
+    bundleIdentifier: "io.github.pibicjrlu2026byte.pontohelo",
+    supportsTablet: false,
+    buildNumber: String(versionCode),
+  },
+  web: {
+    bundler: "metro",
+    output: "single",
+    name: "Ponto Helô",
+    shortName: "Ponto Helô",
+    themeColor: "#86366A",
+    backgroundColor: "#FBF8F7",
+    favicon: "./assets/icon.png",
+  },
+  // WEB_BASE_URL=/app no build do site: os arquivos ficam em backend/public/app.
+  experiments: { ...(config.experiments ?? {}), ...(process.env.WEB_BASE_URL ? { baseUrl: process.env.WEB_BASE_URL } : {}) },
   plugins: [
     "expo-router",
     [

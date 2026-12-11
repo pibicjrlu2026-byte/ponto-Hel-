@@ -65,6 +65,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run test:rules
+      # Versão web (iPhone pelo Safari, em /app do site): confere que o app
+      # continua gerando para web, sem módulo só nativo no caminho.
+      - name: App web (iPhone) gera sem erro
+        run: npx expo export --platform web --output-dir /tmp/app-web && test -f /tmp/app-web/index.html
+        env:
+          WEB_BASE_URL: /app
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+          EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
       - name: Cobertura no resumo do job
         run: node ../.github/scripts/coverage.mjs app coverage/coverage-summary.json ../badges/coverage-app.json
       - uses: actions/upload-artifact@v7
