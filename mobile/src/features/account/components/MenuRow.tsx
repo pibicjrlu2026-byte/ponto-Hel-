@@ -1,4 +1,5 @@
 import {
+  GraduationCap,
   ChartColumn,
   ChevronDown,
   ChevronRight,
@@ -42,6 +43,7 @@ const ICONS: Record<MenuIcon, LucideIcon> = {
   login: LogIn,
   switchMode: RefreshCw,
   more: Ellipsis,
+  training: GraduationCap,
 };
 
 const ICON_SIZE = 22;
