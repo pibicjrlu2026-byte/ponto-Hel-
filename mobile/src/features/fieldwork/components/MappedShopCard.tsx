@@ -3,13 +3,17 @@ import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card } from "@/shared/ui/Screen";
 import { radius, spacing, usePalette, type Palette } from "@/shared/ui/theme";
-import { ADHESION, canInvite, canValidate, labelOf, SHOP_TYPES, STATUS_LABEL, type MappedShop, type VisitStatus } from "../domain/visit";
+import type { ShopStage } from "../data/fieldworkApi";
+import { ADHESION, canEmailInvite, canInvite, canValidate, labelOf, SHOP_TYPES, STATUS_LABEL, type MappedShop, type VisitStatus } from "../domain/visit";
 
 type Props = {
   shop: MappedShop;
   uid: string;
   onValidate: (approved: boolean) => Promise<void>;
   onInvite: () => Promise<void>;
+  /** Etapa até o mapa, calculada pela API (conta, e-mail, formação, aprovação). */
+  stage?: ShopStage;
+  onEmailInvite?: () => Promise<void>;
 };
 
 function statusColors(status: VisitStatus, p: Palette) {
@@ -31,17 +35,23 @@ function StatusTag({ status }: { status: VisitStatus }) {
 const visitDate = (ms: number) => (ms ? new Date(ms).toLocaleDateString("pt-BR") : "");
 
 /** Um comércio mapeado, com as ações que a pessoa pode fazer nele. */
-export function MappedShopCard({ shop, uid, onValidate, onInvite }: Props) {
+export function MappedShopCard({ shop, uid, onValidate, onInvite, stage, onEmailInvite }: Props) {
   const palette = usePalette();
   const approve = useGuardedAction(() => onValidate(true));
   const reject = useGuardedAction(() => onValidate(false));
   const invite = useGuardedAction(onInvite);
+  const emailInvite = useGuardedAction(async () => onEmailInvite?.());
   const title = shop.shopName || labelOf(SHOP_TYPES, shop.shopType);
 
   return (
     <Card>
       <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
       <StatusTag status={shop.status} />
+      {stage ? (
+        <Text testID={`etapa-${shop.id}`} style={[styles.stage, { color: palette.text }]}>
+          Etapa: {stage.label}
+        </Text>
+      ) : null}
       <Body muted>
         {labelOf(SHOP_TYPES, shop.shopType)} · adesão {labelOf(ADHESION, shop.adhesion)}
       </Body>
@@ -60,6 +70,16 @@ export function MappedShopCard({ shop, uid, onValidate, onInvite }: Props) {
       ) : null}
 
       {shop.pointUid ? <Body>O comércio já se cadastrou no app.</Body> : null}
+      {shop.shopEmail ? <Body muted>E-mail: {shop.shopEmail}</Body> : null}
+      {onEmailInvite && canEmailInvite(shop, uid) ? (
+        <ActionButton
+          testID={`convite-email-${shop.id}`}
+          label={shop.inviteEmailSent ? "Reenviar convite por e-mail" : "Enviar convite por e-mail"}
+          busy={emailInvite.isRunning}
+          busyLabel="Enviando…"
+          onPress={() => void emailInvite.trigger()}
+        />
+      ) : null}
       {shop.inviteCode && !shop.pointUid ? (
         <Text selectable style={[styles.code, { color: palette.text }]} accessibilityLabel={`Código de convite ${shop.inviteCode.split("").join(" ")}`}>
           {shop.inviteCode}
@@ -79,6 +99,7 @@ export function MappedShopCard({ shop, uid, onValidate, onInvite }: Props) {
 
 const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700" },
+  stage: { fontSize: 16, fontWeight: "600" },
   tag: { alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   tagText: { fontSize: 14, fontWeight: "700" },
   code: { fontSize: 28, fontWeight: "700", letterSpacing: 4, textAlign: "center" },

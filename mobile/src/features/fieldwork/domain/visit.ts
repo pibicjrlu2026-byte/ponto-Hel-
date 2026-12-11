@@ -67,6 +67,8 @@ export type VisitForm = {
   shopType: ShopType | null;
   address: string;
   neighborhood: string;
+  /** E-mail do comércio para o convite (opcional). */
+  shopEmail: string;
   hours: Hours | null;
   staff: Staff | null;
   womenOnStaff: WomenOnStaff | null;
@@ -87,6 +89,7 @@ export type VisitData = {
   shopType: ShopType;
   address?: string;
   neighborhood?: string;
+  shopEmail?: string;
   hours: Hours;
   staff: Staff;
   womenOnStaff: WomenOnStaff;
@@ -106,6 +109,8 @@ export type MappedShop = VisitData & {
   validatedByName?: string;
   inviteCode?: string;
   pointUid?: string;
+  /** O convite já foi enviado por e-mail pela API. */
+  inviteEmailSent?: boolean;
 };
 
 export const emptyVisitForm = (): VisitForm => ({
@@ -113,6 +118,7 @@ export const emptyVisitForm = (): VisitForm => ({
   shopType: null,
   address: "",
   neighborhood: "",
+  shopEmail: "",
   hours: null,
   staff: null,
   womenOnStaff: null,
@@ -123,6 +129,15 @@ export const emptyVisitForm = (): VisitForm => ({
 // CPF (com ou sem pontuação) ou telefone com 8 dígitos ou mais.
 const CPF_PATTERN = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/;
 const PHONE_PATTERN = /(\d[\s().-]?){8,}/;
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL_MAX = 120;
+
+/** E-mail do comércio limpo, null se vazio; undefined se inválido. */
+export function shopEmailOf(text: string): string | null | undefined {
+  const email = text.trim().toLowerCase();
+  if (!email) return null;
+  return email.length <= EMAIL_MAX && EMAIL_PATTERN.test(email) ? email : undefined;
+}
 
 /** Observações não guardam documento nem telefone pessoal de quem atende. */
 export function hasPersonalData(text: string): boolean {
@@ -136,6 +151,7 @@ export function visitFormProblem(form: VisitForm, position: Position | null): st
   if (!form.staff) return "Informe quantas pessoas trabalham lá.";
   if (!form.womenOnStaff) return "Informe se há mulheres na equipe.";
   if (!form.adhesion) return "Marque o potencial de adesão.";
+  if (shopEmailOf(form.shopEmail) === undefined) return "Confira o e-mail do comércio.";
   // Só nas observações: no endereço, o CEP pareceria um telefone.
   if (hasPersonalData(form.notes)) return "Não anote CPF nem telefone pessoal.";
   return null;
@@ -148,6 +164,7 @@ export function toVisitData(form: VisitForm, position: Position, author: { uid: 
     shopName: trimmedOrNull(form.shopName, NAME_MAX),
     address: trimmedOrNull(form.address, ADDRESS_MAX),
     neighborhood: trimmedOrNull(form.neighborhood, NAME_MAX),
+    shopEmail: shopEmailOf(form.shopEmail) ?? null,
     notes: trimmedOrNull(form.notes, NOTES_MAX_LENGTH),
   };
   return {
@@ -171,6 +188,10 @@ export const canValidate = (shop: MappedShop, uid: string) => shop.status === "p
 
 /** Convite só para comércio validado que ainda não se cadastrou. */
 export const canInvite = (shop: MappedShop) => shop.status === "validated" && !shop.pointUid;
+
+/** Convite por e-mail: comércio com e-mail que ainda não se cadastrou, enviado por quem registrou. */
+export const canEmailInvite = (shop: MappedShop, uid: string) =>
+  Boolean(shop.shopEmail) && !shop.pointUid && shop.status !== "rejected" && shop.createdBy === uid;
 
 export const labelOf = <T extends string | number>(options: readonly Option<T>[], value: T) =>
   options.find((o) => o.value === value)?.label ?? String(value);

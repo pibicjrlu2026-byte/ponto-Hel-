@@ -20,6 +20,11 @@ export function serviceAccount(): ServiceAccount | null {
  * usar um domínio neutro apontado para este mesmo deploy; sem ela, usa o
  * domínio de produção da Vercel. null fora da Vercel sem configuração.
  */
+/** Onde baixar o app, citado no convite do comércio. APP_DOWNLOAD_URL troca o link. */
+export function appDownloadUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return env.APP_DOWNLOAD_URL || "https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk";
+}
+
 export function passwordResetPageUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.PASSWORD_RESET_URL) return env.PASSWORD_RESET_URL;
   return env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}/redefinir.html` : null;

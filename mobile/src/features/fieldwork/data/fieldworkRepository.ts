@@ -37,9 +37,9 @@ export interface FieldworkRepository extends VisitSender {
 const db = () => getFirebase().db;
 
 function toMappedShop(id: string, data: Record<string, unknown>): MappedShop {
-  const { visitedAt, createdAt: _createdAt, validatedAt: _validatedAt, ...rest } = data;
+  const { visitedAt, createdAt: _createdAt, validatedAt: _validatedAt, inviteEmailSentAt, ...rest } = data;
   const ms = visitedAt instanceof Timestamp ? visitedAt.toMillis() : 0;
-  return { ...(rest as Omit<MappedShop, "id" | "visitedAtMs">), id, visitedAtMs: ms };
+  return { ...(rest as Omit<MappedShop, "id" | "visitedAtMs">), id, visitedAtMs: ms, inviteEmailSent: inviteEmailSentAt != null };
 }
 
 export const firestoreFieldworkRepository: FieldworkRepository = {

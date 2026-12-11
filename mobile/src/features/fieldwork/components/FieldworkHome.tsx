@@ -46,14 +46,14 @@ function Dashboard() {
       <SectionTitle>Para validar</SectionTitle>
       {v.loaded && toValidate.length === 0 ? <Body muted>Nada para validar agora.</Body> : null}
       {toValidate.map((s) => (
-        <MappedShopCard key={s.id} shop={s} uid={uid} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} />
+        <MappedShopCard key={s.id} shop={s} uid={uid} stage={v.stages[s.id]} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} onEmailInvite={() => v.emailInvite(s)} />
       ))}
 
       <SectionTitle>Registros</SectionTitle>
       {!v.loaded ? <Body muted>Carregando…</Body> : null}
       {v.loaded && others.length === 0 ? <Body muted>Nenhum registro ainda.</Body> : null}
       {others.map((s) => (
-        <MappedShopCard key={s.id} shop={s} uid={uid} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} />
+        <MappedShopCard key={s.id} shop={s} uid={uid} stage={v.stages[s.id]} onValidate={(ok) => v.validate(s, ok)} onInvite={() => v.invite(s)} onEmailInvite={() => v.emailInvite(s)} />
       ))}
     </>
   );

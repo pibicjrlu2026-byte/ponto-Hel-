@@ -62,3 +62,24 @@ describe("lista abre os detalhes do ponto (issue #186)", () => {
     act(() => root.unmount());
   });
 });
+
+describe("comércios em preparação", () => {
+  it("mostra nome, bairro e etapa, sem endereço, depois dos pontos", async () => {
+    const root = createRoot({ textComponentTypes: ["Text"] });
+    const preparing = [{ name: "Mercado Sol", neighborhood: "Farol", stage: "em_formacao", label: "Em formação" }];
+    await act(async () =>
+      root.render(<PointsList visible points={[perto]} me={me} preparing={preparing} onClose={() => undefined} onChoose={() => undefined} onGuide={() => undefined} />),
+    );
+    const texts = root.container.queryAll((n) => n.type === "Text").map(textOf);
+    expect(texts).toContain("Mercado Sol");
+    expect(texts).toContain("Farol · Em formação");
+    expect(texts.indexOf("Mercado Sol")).toBeGreaterThan(texts.indexOf("Padaria Perto"));
+    await act(async () => root.unmount());
+  });
+
+  it("sem comércios em preparação, a seção não aparece", async () => {
+    const { root, texts } = await render(() => undefined);
+    expect(texts().some((t) => t.includes("Em preparação"))).toBe(false);
+    await act(async () => root.unmount());
+  });
+});

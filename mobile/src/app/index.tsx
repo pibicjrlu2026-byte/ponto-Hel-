@@ -26,6 +26,7 @@ import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
 import { PartnerHome } from "@/features/partner/components/PartnerHome";
 import type { SafePoint } from "@/features/points/domain/types";
+import { usePreparingShops } from "@/features/points/data/preparingShops";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -48,6 +49,7 @@ function MapScreen() {
   // Ponto escolhido na lista (issue #114): vale para a rota e para o alerta no lugar do mais próximo.
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const preparing = usePreparingShops(listOpen);
   // Folha de detalhes (issue #186): marcador ou "Detalhes do ponto".
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const chosen = useMemo(() => {
@@ -125,6 +127,7 @@ function MapScreen() {
         visible={listOpen}
         points={readyPoints}
         me={location.coords}
+        preparing={preparing}
         onClose={() => setListOpen(false)}
         onChoose={(point) => {
           choose(point);

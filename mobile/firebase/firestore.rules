@@ -355,7 +355,7 @@ service cloud.firestore {
 
     function validVisit(d) {
       return d.keys().hasOnly(['createdBy', 'createdByName', 'lat', 'lng', 'accuracy', 'shopName', 'shopType', 'address',
-          'neighborhood', 'hours', 'staff', 'womenOnStaff', 'adhesion', 'notes', 'visitedAt', 'territory', 'status', 'createdAt'])
+          'neighborhood', 'shopEmail', 'hours', 'staff', 'womenOnStaff', 'adhesion', 'notes', 'visitedAt', 'territory', 'status', 'createdAt'])
         && optTerritory(d)
         && d.createdBy == request.auth.uid
         && shortText(d.createdByName, 80)
@@ -365,6 +365,9 @@ service cloud.firestore {
         && optText(d, 'address', 160)
         && optText(d, 'neighborhood', 80)
         && optText(d, 'notes', 500)
+        // E-mail do comércio para o convite (a API envia; só a equipe de campo lê).
+        && (!('shopEmail' in d) || (d.shopEmail is string && d.shopEmail.size() <= 120
+          && d.shopEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')))
         && d.shopType in ['mercadinho', 'farmacia', 'padaria', 'salao', 'lanchonete', 'loja', 'servico', 'outro']
         && d.hours in ['comercial', 'estendido', '24h', 'nao_sei']
         && d.staff in ['1', '2a5', '6mais']

@@ -10,7 +10,8 @@ export type VisitSender = {
   exists(id: string): Promise<boolean>;
 };
 
-export type SyncResult = { sent: number; pending: number };
+/** sentItems: as visitas que chegaram ao servidor nesta rodada. */
+export type SyncResult = { sent: number; pending: number; sentItems: QueuedVisit[] };
 
 export const SEND_TIMEOUT_MS = 15_000;
 
@@ -22,15 +23,17 @@ export const SEND_TIMEOUT_MS = 15_000;
 export async function syncVisits(queue: VisitQueue, sender: VisitSender, timeoutMs = SEND_TIMEOUT_MS): Promise<SyncResult> {
   const items = await queue.list();
   let sent = 0;
+  const sentItems: QueuedVisit[] = [];
   for (const item of items) {
     try {
       await withTimeout(sender.create(item), timeoutMs);
     } catch {
       const already = await withTimeout(sender.exists(item.id), timeoutMs).catch(() => false);
-      if (!already) return { sent, pending: items.length - sent };
+      if (!already) return { sent, pending: items.length - sent, sentItems };
     }
     await queue.remove(item.id);
+    sentItems.push(item);
     sent++;
   }
-  return { sent, pending: 0 };
+  return { sent, pending: 0, sentItems };
 }

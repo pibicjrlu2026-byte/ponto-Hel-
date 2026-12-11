@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
-import { nextFrameKey } from "../domain/framing";
+import { framingTargets, nextFrameKey } from "../domain/framing";
 import { DARK_GOOGLE_STYLE } from "./googleDarkStyle";
 import { MapLoadingCover } from "./MapLoadingCover";
 import { MeDot, PointPin } from "./pins";
@@ -28,12 +28,14 @@ export function GoogleMap({ me, points, nearest, padding, route, follow = false,
       map.current?.animateCamera({ center: me, zoom: ZOOM.following }, { duration: duration(CAMERA_MS.follow) });
       return;
     }
-    const key = nextFrameKey(framed.current, nearest?.id ?? null);
+    const targets = nearest ? framingTargets(me, nearest, points) : null;
+    // Reenquadra quando chegam mais pontos por perto, não só quando muda o mais próximo.
+    const key = nextFrameKey(framed.current, nearest && targets ? `${nearest.id}:${targets.length}` : null);
     if (!key) return;
     framed.current = key;
-    if (nearest) map.current?.fitToCoordinates([me, nearest], { edgePadding: padding, animated: !reduceMotion });
+    if (targets) map.current?.fitToCoordinates(targets, { edgePadding: padding, animated: !reduceMotion });
     else map.current?.animateCamera({ center: me, zoom: ZOOM.person }, { duration: duration(CAMERA_MS.frame) });
-  }, [me, nearest, padding, follow, reduceMotion]);
+  }, [me, nearest, points, padding, follow, reduceMotion]);
 
   const line = lineToDraw({ me, nearest, route });
 

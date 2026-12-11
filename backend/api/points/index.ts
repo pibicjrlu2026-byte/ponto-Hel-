@@ -1,7 +1,9 @@
-import { publicServices } from "../../src/app/container.js";
+import { authorize } from "../../src/app/authorize.js";
+import { publicServices, requireServerServices } from "../../src/app/container.js";
 import { endpoint } from "../../src/app/endpoint.js";
 import { HttpError } from "../../src/shared/http/httpError.js";
 import { clampInt, parseCoordsQuery } from "../../src/shared/http/query.js";
+import { readJsonBody } from "../../src/shared/http/request.js";
 import { json, preflight, PUBLIC_CACHE } from "../../src/shared/http/response.js";
 
 const RADIUS_KM = { min: 1, max: 200, fallback: 10 };
@@ -11,7 +13,7 @@ const LIMIT = { min: 1, max: 200, fallback: 50 };
  * GET /api/points?lat=-9.56&lng=-35.78&raio_km=5&limite=20
  * Pontos aprovados, sem login (issue #70). Com lat/lng: ordenados por distância.
  */
-export const GET = endpoint(async (request) => {
+async function listApproved(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const from = parseCoordsQuery(params);
   if ((params.has("lat") || params.has("lng")) && !from) throw new HttpError(422, "lat e lng inválidos");
@@ -19,6 +21,47 @@ export const GET = endpoint(async (request) => {
   const limit = clampInt(params.get("limite"), LIMIT.min, LIMIT.max, LIMIT.fallback);
   const points = await publicServices().listPoints.execute({ from, radiusKm, limit });
   return json({ points }, { cache: PUBLIC_CACHE, request });
+}
+
+// Rotas da coleta em campo ficam aqui pelo limite de funções do plano da Vercel
+// (rewrites em vercel.json): /api/points/preparing, /api/fieldwork/stages e /api/fieldwork/invite.
+const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** GET /api/points/preparing: comércios a caminho do mapa (nome, bairro e etapa), sem login. */
+  async preparing(request) {
+    const shops = await requireServerServices().listPreparingShops.execute();
+    return json({ shops }, { cache: PUBLIC_CACHE, request });
+  },
+  /** GET /api/fieldwork/stages: etapa de cada comércio mapeado, para a equipe de campo. */
+  async "fieldwork-stages"(request) {
+    const uid = await authorize(request, "fieldwork");
+    return json({ shops: await requireServerServices().listShopStages.execute(uid) });
+  },
+};
+
+const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** POST /api/fieldwork/invite { shopId }: manda o convite ao e-mail do comércio. */
+  async "fieldwork-invite"(request) {
+    const uid = await authorize(request, "fieldworkInvite");
+    const body = (await readJsonBody(request)) as { shopId?: unknown } | null;
+    if (typeof body?.shopId !== "string") throw new HttpError(422, "shopId obrigatório");
+    return json(await requireServerServices().sendShopInvite.execute(uid, body.shopId), { status: 201 });
+  },
+};
+
+const action = (request: Request) => new URL(request.url).searchParams.get("action");
+
+export const GET = endpoint(async (request) => {
+  const name = action(request);
+  if (name === null) return listApproved(request);
+  const handler = GET_ACTIONS[name];
+  if (!handler) throw new HttpError(404, "Rota não encontrada");
+  return handler(request);
 }, "Não foi possível consultar os pontos agora");
+
+export const POST = endpoint(async (request) => {
+  const handler = POST_ACTIONS[action(request) ?? ""];
+  if (!handler) throw new HttpError(405, "Método não permitido");
+  return handler(request);
+});
 
 export const OPTIONS = preflight;

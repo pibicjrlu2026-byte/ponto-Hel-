@@ -6,10 +6,16 @@ import { firestoreFieldworkRepository, type FieldworkRepository } from "../data/
 import { readFieldPosition } from "../data/fieldPosition";
 import { createVisitQueue, type VisitQueue } from "../data/visitQueue";
 import { emptyVisitForm, toVisitData, visitFormProblem, type Position, type VisitForm } from "../domain/visit";
+import { fieldworkApi } from "../data/fieldworkApi";
+import { sendInvitesFor, type InviteSender } from "../useCases/sendInvites";
 import { syncVisits } from "../useCases/syncVisits";
 
 /** Formulário de visita: salva primeiro no aparelho e depois tenta enviar. */
-export function useVisitForm(repo: FieldworkRepository = firestoreFieldworkRepository, queueFor: (uid: string) => VisitQueue = createVisitQueue) {
+export function useVisitForm(
+  repo: FieldworkRepository = firestoreFieldworkRepository,
+  queueFor: (uid: string) => VisitQueue = createVisitQueue,
+  sendInvite: InviteSender = fieldworkApi.sendInvite,
+) {
   const { user, profile } = useAuth();
   const queue = useMemo(() => (user ? queueFor(user.uid) : null), [user, queueFor]);
   const [form, setForm] = useState<VisitForm>(emptyVisitForm);
@@ -40,7 +46,13 @@ export function useVisitForm(repo: FieldworkRepository = firestoreFieldworkRepos
     setForm(emptyVisitForm());
     setPosition(null);
     const result = await syncVisits(queue, repo).catch(() => null);
-    setMessage(result && result.pending === 0 ? "Visita enviada. Outra pessoa da equipe vai validar." : "Sem internet: visita salva no aparelho. Ela é enviada quando a conexão voltar.");
+    const sent = result && result.pending === 0;
+    const invite = result ? await sendInvitesFor(result.sentItems, sendInvite) : null;
+    setMessage(
+      [sent ? "Visita enviada. Outra pessoa da equipe vai validar." : "Sem internet: visita salva no aparelho. Ela é enviada quando a conexão voltar.", invite]
+        .filter(Boolean)
+        .join(" "),
+    );
   });
 
   return { form, setField, position, error, message, locate, save };
