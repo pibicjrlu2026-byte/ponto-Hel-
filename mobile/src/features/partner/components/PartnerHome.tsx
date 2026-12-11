@@ -18,6 +18,7 @@ import { decisionNote, STATUS_TEXT, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
 import { TextLink } from "@/shared/ui/TextLink";
+import { InstallHint } from "@/features/onboarding/components/InstallHint";
 
 function Header({ title }: { title: string }) {
   const palette = usePalette();
@@ -99,6 +100,7 @@ function PointHome({ uid, point }: { uid: string; point: MyPoint }) {
       <SectionTitle>Formação</SectionTitle>
       <TrainingStatusCard {...training} />
       <HowToHelpLink />
+      <InstallHint />
     </>
   );
 }

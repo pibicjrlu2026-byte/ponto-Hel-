@@ -19,8 +19,12 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
 - Quero escolher outro ponto quando conheço o lugar, e voltar ao alerta se mudar de ideia.
 
 **Fluxo**
-1. Tour → "Eu, para minha segurança" → cria o código do disfarce (e, se quiser, o de coação).
-2. O app abre como calculadora. Com o código, mostra o mapa.
+1. Tour → "Eu, para minha segurança" → código do disfarce em **3 fases**, uma ideia por tela:
+   1. **Crie seu código** (digitar, "=", repetir).
+   2. **Esconder o app:** o botão de calculadora, em qualquer tela, volta para a calculadora.
+   3. **Esqueceu o código?** Segurar o C por 3 segundos e entrar com CPF e senha.
+   O código de coação fica em Minha conta, para quem quiser.
+2. O app abre como calculadora. Com o código, mostra o mapa. Na primeira vez: no navegador do celular, como pôr o app na tela inicial; depois, um tour de 3 cartões ("Pular" encerra).
 3. Início: **Gerar alerta de ajuda**, **Emergência: ligar 190** e **Ver pontos**. Sem login, o botão leva ao Entrar.
 4. Alerta confirmado: vai ao ponto **aberto mais perto** (sem nenhum aberto, o mais perto sem horário informado; por último, o mais perto) e aos contatos. Em seguida a rota a pé até esse ponto começa.
 5. Ponto escolhido (marcador ou lista): cartão com **Me leve até lá** e o alerta passa a ir para ele. **‹ Voltar** desmarca.

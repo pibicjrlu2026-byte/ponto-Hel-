@@ -22,3 +22,17 @@ export const HOW_IT_WORKS = {
 
 /** Dica do passo de criar o código de coação. */
 export const DURESS_HINT = 'Um código diferente do seu. Na calculadora, ele só faz a conta e não abre o app. Depois, "=".';
+
+/**
+ * Fases do primeiro código, para quem tem pouca familiaridade com celular:
+ * uma ideia por tela, frase curta e um desenho grande.
+ */
+export type DisguiseLesson = { id: "hide" | "forgot"; title: string; text: string; button: string };
+
+export const DISGUISE_LESSONS: DisguiseLesson[] = [
+  { id: "hide", title: "Esconder o app", text: "Toque neste botão em qualquer tela. O app vira calculadora na hora.", button: "Próximo" },
+  { id: "forgot", title: "Esqueceu o código?", text: `Segure o C por ${RESTART_HOLD_SECONDS} segundos. Depois, entre com seu CPF e senha.`, button: "Entendi" },
+];
+
+/** Total de fases do primeiro acesso: criar o código + as lições. */
+export const SETUP_PHASES = 1 + DISGUISE_LESSONS.length;

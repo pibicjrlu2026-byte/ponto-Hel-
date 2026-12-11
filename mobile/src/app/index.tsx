@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
@@ -15,6 +15,8 @@ import { AccountChip, MapChip } from "@/features/map/components/AccountChip";
 import { MapCanvas } from "@/features/map/components/MapCanvas";
 import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
+import { MapTour } from "@/features/map/components/MapTour";
+import { InstallHint } from "@/features/onboarding/components/InstallHint";
 import { NearestPointCard } from "@/features/map/components/NearestPointCard";
 import { PointDetailsModal } from "@/features/map/components/PointDetailsModal";
 import { PointsList } from "@/features/map/components/PointsList";
@@ -54,6 +56,8 @@ function MapScreen() {
   // Ponto escolhido na lista (issue #114): vale para a rota e para o alerta no lugar do mais próximo.
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [tipsReady, setTipsReady] = useState(false);
+  const installDone = useCallback(() => setTipsReady(true), []);
   const preparing = usePreparingShops(listOpen);
   // Folha de detalhes (issue #186): marcador ou "Detalhes do ponto".
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -167,6 +171,10 @@ function MapScreen() {
           })
         }
       />
+
+      {/* Primeiro: pôr o app na tela inicial (só no navegador do celular); depois, o tour do mapa. */}
+      <InstallHint onDone={installDone} />
+      {tipsReady ? <MapTour /> : null}
 
       <PointDetailsModal
         point={details}
