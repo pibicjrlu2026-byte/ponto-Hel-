@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { noSelect } from "@/shared/ui/noSelect";
 import { calculatorPalette as c } from "@/shared/ui/theme";
 import { RESTART_HOLD_SECONDS } from "../domain/disguiseHelp";
 
@@ -44,9 +45,9 @@ export function CalcKeypad({ onKey, disabled = false, onHoldClear }: Props) {
               onPress={() => onKey(k)}
               onLongPress={k === "C" && onHoldClear ? onHoldClear : undefined}
               delayLongPress={k === "C" && onHoldClear ? RESTART_HOLD_SECONDS * MS_PER_SECOND : undefined}
-              style={({ pressed }) => [styles.key, isOperatorKey(k) && styles.op, k === "C" && styles.clear, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.key, noSelect, isOperatorKey(k) && styles.op, k === "C" && styles.clear, pressed && styles.pressed]}
             >
-              <Text style={styles.keyText}>{k}</Text>
+              <Text selectable={false} style={styles.keyText}>{k}</Text>
             </Pressable>
           ))}
         </View>
