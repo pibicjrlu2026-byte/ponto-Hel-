@@ -21,8 +21,8 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
 **Fluxo**
 1. Tour → "Eu, para minha segurança" → código do disfarce em **3 fases**, uma ideia por tela:
    1. **Crie seu código** (digitar, "=", repetir).
-   2. **Esconder o app:** o botão de calculadora, em qualquer tela, volta para a calculadora.
-   3. **Esqueceu o código?** Segurar o C por 3 segundos e entrar com CPF e senha.
+   2. **Esconder o app:** ela toca no botão de calculadora (a tela só segue com o toque).
+   3. **Se esquecer o código:** ela segura o C até o círculo encher (simulação, nada é apagado). Na calculadora de verdade, isso leva a entrar com CPF e senha.
    O código de coação fica em Minha conta, para quem quiser.
 2. O app abre como calculadora. Com o código, mostra o mapa. Na primeira vez: no navegador do celular, como pôr o app na tela inicial; depois, um tour de 3 cartões ("Pular" encerra).
 3. Início: **Gerar alerta de ajuda**, **Emergência: ligar 190** e **Ver pontos**. Sem login, o botão leva ao Entrar.

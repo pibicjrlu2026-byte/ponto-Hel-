@@ -489,21 +489,21 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 03-codigo-repetido
 - tapOn:
     id: "calc-key-equals"
-# Fases 2 e 3 do primeiro código: como esconder o app e o que fazer se esquecer.
+# Fases 2 e 3 do primeiro código: aprende fazendo (só sai da tela com a ação).
 - extendedWaitUntil:
     visible:
       id: "disguise-lesson-hide"
     timeout: 15000
 - takeScreenshot: 03b-licao-esconder
 - tapOn:
-    id: "disguise-lesson-next"
+    id: "lesson-quick-exit"
 - extendedWaitUntil:
     visible:
       id: "disguise-lesson-forgot"
     timeout: 10000
 - takeScreenshot: 03c-licao-esqueci
-- tapOn:
-    id: "disguise-lesson-next"
+- longPressOn:
+    id: "lesson-hold-c"
 # Código salvo: a calculadora pede o código uma terceira vez para entrar (issue #180).
 - extendedWaitUntil:
     visible:
