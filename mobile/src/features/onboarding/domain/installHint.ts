@@ -18,6 +18,13 @@ export function installPlatform({ userAgent, platform, maxTouchPoints = 0, stand
 export type InstallStep = { title: string; text: string };
 
 /** Passos curtos, uma ação por passo. */
+/** Último passo: a usuária procura a calculadora (disfarce); o estabelecimento, o Ponto Helô. */
+export function installSteps(platform: "ios" | "android", company: boolean): InstallStep[] {
+  const steps = INSTALL_STEPS[platform];
+  if (!company) return steps;
+  return steps.map((s, i) => (i === steps.length - 1 ? { ...s, text: "O ícone do Ponto Helô na sua tela." } : s));
+}
+
 export const INSTALL_STEPS: Record<"ios" | "android", InstallStep[]> = {
   ios: [
     { title: "1. Toque em Compartilhar", text: "O quadrado com a seta ↑, embaixo." },

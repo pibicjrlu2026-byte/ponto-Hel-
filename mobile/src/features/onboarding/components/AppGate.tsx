@@ -28,7 +28,7 @@ export function AppGate({ children, setupFooter }: Props) {
   const disguisedOpen = gate === "open" && isDisguised(mode);
   const onActivity = useIdleLock(disguisedOpen, lock);
   // Estabelecimento logado: nada de tour de novo nem de código do disfarce.
-  const role = useSignedInRole(gate === "tour" || gate === "setup");
+  const role = useSignedInRole(gate !== "loading" && mode !== "company");
   const follow = modeFromAccount(gate, role, mode);
   useEffect(() => {
     if (follow) void chooseMode(follow);

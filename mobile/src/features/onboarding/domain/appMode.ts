@@ -53,12 +53,12 @@ export const canResetMode = (mode: AppMode | null): boolean => mode === "company
  * A usuária volta à calculadora e entra digitando o código (a 3ª vez).
  */
 /**
- * Conta de estabelecimento já logada no aparelho: pula o tour e a criação do
- * código (ela não tem disfarce). Nunca abre a calculadora trancada: lá já há
- * um código e quem manda é ele.
+ * Conta de estabelecimento logada no aparelho: estabelecimento não tem
+ * disfarce, então sai do tour, da criação do código e da calculadora. O login
+ * é de uma só conta: atrás da calculadora só estaria o app do estabelecimento.
  */
 export const modeFromAccount = (gate: Gate, role: AppMode | null, mode: AppMode | null): AppMode | null =>
-  role === "company" && mode !== "company" && (gate === "tour" || gate === "setup") ? "company" : null;
+  role === "company" && mode !== "company" && gate !== "loading" ? "company" : null;
 
 export const gateAfterNewCode = (mode: AppMode | null): Gate => (mode === "company" ? "open" : "locked");
 
