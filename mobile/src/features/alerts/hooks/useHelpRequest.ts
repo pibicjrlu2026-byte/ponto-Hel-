@@ -43,7 +43,7 @@ export type HelpPoint = { id: string; name: string; distance?: number | null };
  * leitor de tela). No modo GPS o ponto é o destino escolhido (issue #107).
  * "Enviando…" só aparece depois da confirmação, e erro nunca fica em silêncio (issue #157).
  */
-export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords: Coordinates | null) {
+export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords: Coordinates | null, onSent?: () => void) {
   const { user, profile, profileLoading, ensureProfile } = useAuth();
   const [sending, setSending] = useState(false);
 
@@ -55,6 +55,7 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
       if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
       show(helpResultNotice(result));
+      onSent?.();
     } catch {
       announce(HELP_FAILED_ANNOUNCEMENT);
       showFailure(() => void helpQueue.flush());

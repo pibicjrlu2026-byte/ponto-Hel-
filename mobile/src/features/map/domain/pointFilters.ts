@@ -131,6 +131,24 @@ export function openStatus(hours: string | null, at: Date, structured?: unknown)
   return isOpenAt(schedule, at) ? "aberto" : "fechado";
 }
 
+/**
+ * Para onde o alerta vai e a rota leva quando ela não escolheu ponto: o mais
+ * perto entre os abertos agora; sem nenhum aberto, o mais perto sem horário
+ * informado; por último, o mais perto de todos.
+ */
+export function nearestOpenPoint(me: Coordinates, points: readonly SafePoint[], at: Date): { item: SafePoint; distance: number } | null {
+  const byStatus = (status: OpenStatus) => points.filter((p) => openStatus(p.hours, at, p.schedule) === status);
+  for (const group of [byStatus("aberto"), byStatus("desconhecido"), points]) {
+    let best: { item: SafePoint; distance: number } | null = null;
+    for (const item of group) {
+      const distance = distanceInMeters(me, item);
+      if (!best || distance < best.distance) best = { item, distance };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 export const OPEN_STATUS_TEXT: Record<OpenStatus, string> = {
   aberto: "Aberto agora",
   fechado: "Fechado agora",
