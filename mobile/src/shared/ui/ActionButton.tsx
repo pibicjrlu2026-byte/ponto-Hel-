@@ -50,7 +50,6 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
       style={({ pressed }) => [
         styles.base,
         pill && { borderRadius: radius.pill },
-        variant === "secondary" && !selected && { borderColor: palette.border, borderWidth: StyleSheet.hairlineWidth },
         { backgroundColor: colors.background, opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1, transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }] },
       ]}
       {...rest}
@@ -69,6 +68,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { fontSize: fontSize.button, fontWeight: "700", textAlign: "center", letterSpacing: 0.2 },
+  label: { fontSize: fontSize.button, fontWeight: "600", textAlign: "center", letterSpacing: 0.1 },
   link: { fontWeight: "500" },
 });

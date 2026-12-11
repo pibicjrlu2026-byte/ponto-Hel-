@@ -8,13 +8,20 @@ const CHIP_HEIGHT = 44;
 const HIT_SLOP = (MIN_TOUCH - CHIP_HEIGHT) / 2;
 
 export function AccountChip({ signedIn, onPress }: Props) {
+  return <MapChip testID="account-chip" label={signedIn ? "Minha conta" : "Entrar"} onPress={onPress} />;
+}
+
+type ChipProps = { label: string; onPress: () => void; testID?: string; accessibilityLabel?: string; accessibilityHint?: string };
+
+/** Botão discreto flutuando sobre o mapa (conta, lista). */
+export function MapChip({ label, onPress, testID, accessibilityLabel, accessibilityHint }: ChipProps) {
   const palette = usePalette();
-  const label = signedIn ? "Minha conta" : "Entrar";
   return (
     <Pressable
-      testID="account-chip"
+      testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       hitSlop={HIT_SLOP}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, { backgroundColor: palette.elevated, borderColor: palette.border, transform: [{ scale: pressed ? 0.96 : 1 }] }]}

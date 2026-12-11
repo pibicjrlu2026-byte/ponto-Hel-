@@ -11,7 +11,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
 import { useGuidance } from "@/features/guidance/hooks/useGuidance";
-import { AccountChip } from "@/features/map/components/AccountChip";
+import { AccountChip, MapChip } from "@/features/map/components/AccountChip";
 import { MapCanvas } from "@/features/map/components/MapCanvas";
 import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
@@ -30,6 +30,7 @@ import { usePreparingShops } from "@/features/points/data/preparingShops";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
 import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { TextLink } from "@/shared/ui/TextLink";
 import { Body, Screen } from "@/shared/ui/Screen";
 import { usePalette } from "@/shared/ui/theme";
 
@@ -85,6 +86,19 @@ function MapScreen() {
       />
 
       {guidance.state.status === "idle" ? (
+        <SafeAreaView edges={["top"]} style={styles.topLeft} pointerEvents="box-none">
+          {readyPoints.length > 0 ? (
+            <MapChip
+              testID="points-list-open"
+              label="Lista"
+              accessibilityLabel="Lista e filtros dos pontos"
+              accessibilityHint="Mostra todos os pontos por distância, com filtro por tipo e por aberto agora"
+              onPress={() => setListOpen(true)}
+            />
+          ) : null}
+        </SafeAreaView>
+      ) : null}
+      {guidance.state.status === "idle" ? (
         <SafeAreaView edges={["top"]} style={styles.top} pointerEvents="box-none">
           <AccountChip signedIn={Boolean(user)} onPress={() => router.push(user ? "/conta" : "/entrar")} />
         </SafeAreaView>
@@ -115,10 +129,7 @@ function MapScreen() {
                 onDetails={() => setDetailsId(shown.item.id)}
               />
             ) : null}
-            {chosen && nearest ? <ActionButton label="Voltar ao ponto mais próximo" onPress={() => setChosenId(null)} /> : null}
-            {readyPoints.length > 0 ? (
-              <ActionButton testID="points-list-open" label="Lista e filtros dos pontos" accessibilityHint="Mostra todos os pontos por distância, com filtro por tipo e por aberto agora" onPress={() => setListOpen(true)} />
-            ) : null}
+            {chosen && nearest ? <TextLink label="Voltar ao mais próximo" accessibilityLabel="Voltar ao ponto mais próximo" onPress={() => setChosenId(null)} /> : null}
           </>
         )}
       </MapSheet>
@@ -219,5 +230,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   top: { position: "absolute", top: 0, right: 0 },
+  topLeft: { position: "absolute", top: 0, left: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
