@@ -1,7 +1,8 @@
-import { ArrowUpRight, Calculator } from "lucide-react-native";
+import { ArrowUpRight, Calculator, RotateCcw } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { noSelect } from "@/shared/ui/noSelect";
 import { calculatorPalette as c, MIN_TOUCH } from "@/shared/ui/theme";
 import { prettyCode } from "../domain/disguiseCode";
 import { DISGUISE_LESSONS, RESTART_HOLD_SECONDS, SETUP_PHASES } from "../domain/disguiseHelp";
@@ -71,16 +72,17 @@ function ForgotLesson({ done, onAct }: { done: boolean; onAct: () => void }) {
         <Pressable
           testID="lesson-hold-c"
           accessibilityRole="button"
-          accessibilityLabel="Tecla C. Segure por 3 segundos"
+          accessibilityLabel="Botão de recomeçar. Segure até encher"
           disabled={done}
           onPressIn={start}
           onPressOut={stop}
           onLongPress={onAct}
           delayLongPress={HOLD_MS}
-          style={styles.keyC}
+          style={[styles.keyC, noSelect]}
         >
           <Animated.View pointerEvents="none" style={[styles.fill, { height: done ? "100%" : height }]} />
-          <Text style={styles.keyCText}>C</Text>
+          {/* Desenho, não letra: nada para o navegador selecionar ao segurar. */}
+          <RotateCcw color={c.text} size={64} strokeWidth={2.5} />
         </Pressable>
       </View>
       <Text
@@ -150,7 +152,6 @@ const styles = StyleSheet.create({
   holdArea: { alignItems: "center", gap: 12 },
   keyC: { width: KEY, height: KEY, borderRadius: KEY / 2, backgroundColor: c.clearKey, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   fill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: c.operatorKey },
-  keyCText: { color: c.text, fontSize: 56, fontWeight: "600" },
   hint: { color: c.secondaryText, fontSize: 17 },
   title: { color: c.text, fontSize: 30, fontWeight: "700", textAlign: "center" },
   text: { color: c.secondaryText, fontSize: 21, lineHeight: 30, textAlign: "center", maxWidth: 320 },
