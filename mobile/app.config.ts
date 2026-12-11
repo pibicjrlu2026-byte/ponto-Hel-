@@ -64,7 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Sem backup automático: tokens, sessão e código do disfarce não saem do aparelho.
     allowBackup: false,
     adaptiveIcon: {
-      backgroundColor: "#FFFFFF",
+      backgroundColor: "#1F1A1E",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
