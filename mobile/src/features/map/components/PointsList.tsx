@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { PreparingShop } from "@/features/points/data/preparingShops";
 import type { SafePoint } from "@/features/points/domain/types";
@@ -8,10 +8,8 @@ import { publicBadgeText } from "@/features/training/domain/statusText";
 import { distanceInMeters, formatDistance, type Coordinates } from "@/shared/geo/geo";
 import { useNow } from "@/shared/hooks/useNow";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
-import { ActionButton } from "@/shared/ui/ActionButton";
-import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Card, SectionTitle } from "@/shared/ui/Screen";
-import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
+import { fontSize, MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import {
   activityOptions,
   filterPoints,
@@ -47,14 +45,43 @@ function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDe
   const muted = [styles.body, { color: palette.muted }];
   const meta = [distance !== null ? formatDistance(distance) : null, point.activity, OPEN_STATUS_TEXT[openStatus(point.hours, now, point.schedule)]].filter(Boolean).join(" · ");
   return (
-    <Card>
-      <Text accessibilityRole="header" style={[styles.name, { color: palette.text }]}>
-        {point.name}
+    <Pressable
+      testID={`points-row-${point.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${point.name}. ${meta}`}
+      accessibilityHint="Abre os detalhes"
+      onPress={onDetails}
+      style={({ pressed }) => [styles.row, { borderColor: palette.border, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View style={styles.rowInfo}>
+        <Text style={[styles.name, { color: palette.text }]}>{point.name}</Text>
+        <Text style={muted}>{meta}</Text>
+        {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
+      </View>
+      <Text style={[styles.chevron, { color: palette.muted }]} importantForAccessibility="no" accessibilityElementsHidden>
+        ›
       </Text>
-      <Text style={muted}>{meta}</Text>
-      {point.training ? <TrainingBadge label={publicBadgeText(point.training)} /> : null}
-      <ActionButton testID={`points-row-${point.id}`} label="Ver detalhes" accessibilityHint={`Abre os detalhes de ${point.name}`} onPress={onDetails} />
-    </Card>
+    </Pressable>
+  );
+}
+
+/** Filtro compacto: pílula com contorno; a escolhida fica preenchida. */
+function FilterChip({ label, selected, role, onPress, testID }: { label: string; selected: boolean; role: "switch" | "radio"; onPress: () => void; testID?: string }) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        { backgroundColor: selected ? palette.primary : "transparent", borderColor: selected ? palette.primary : palette.border, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Text style={[styles.chipText, { color: selected ? palette.onPrimary : palette.text }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -83,34 +110,38 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
     <Modal visible={visible} animationType={reduceMotion ? "none" : "slide"} presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.background }]}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
-            Pontos de acolhimento
-          </Text>
-          <ActionButton testID="points-list-close" label="Voltar ao mapa" onPress={onClose} />
+          <View style={styles.header}>
+            <Pressable testID="points-list-close" accessibilityRole="button" accessibilityLabel="Voltar ao mapa" hitSlop={12} onPress={onClose} style={styles.back}>
+              <Text style={[styles.backText, { color: palette.primary }]}>‹ Voltar</Text>
+            </Pressable>
+            <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
+              Pontos
+            </Text>
+          </View>
 
-          <SectionTitle>Filtros</SectionTitle>
-          <ActionButton
-            testID="filter-open-now"
-            label="Só os abertos agora"
-            accessibilityRole="switch"
-            accessibilityState={{ checked: filter.openNow }}
-            selected={filter.openNow}
-            onPress={() => setFilter((f) => ({ ...f, openNow: !f.openNow }))}
-          />
-          {types.length > 1 ? (
-            <>
-              <Text style={[styles.body, { color: palette.text }]}>Tipo de comércio</Text>
-              <OptionGroup
-                options={types}
-                value={filter.activity ?? ALL_TYPES}
-                onChange={(value) => setFilter((f) => ({ ...f, activity: value === ALL_TYPES ? null : value }))}
-              />
-            </>
-          ) : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <FilterChip
+              testID="filter-open-now"
+              label="Abertos agora"
+              role="switch"
+              selected={filter.openNow}
+              onPress={() => setFilter((f) => ({ ...f, openNow: !f.openNow }))}
+            />
+            {types.length > 1
+              ? types.map((t) => (
+                  <FilterChip
+                    key={t.value}
+                    label={t.label}
+                    role="radio"
+                    selected={(filter.activity ?? ALL_TYPES) === t.value}
+                    onPress={() => setFilter((f) => ({ ...f, activity: t.value === ALL_TYPES ? null : t.value }))}
+                  />
+                ))
+              : null}
+          </ScrollView>
 
           <Text accessibilityLiveRegion="polite" style={[styles.body, { color: palette.muted }]}>
             {listSummary(listed.length, me !== null, filtered)}
-            {filter.openNow ? " Pontos sem horário informado ficam de fora." : ""}
           </Text>
           <View style={styles.list}>
             {listed.map((item) => (
@@ -121,9 +152,7 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
           {preparing.length > 0 ? (
             <>
               <SectionTitle>Em preparação</SectionTitle>
-              <Text style={[styles.body, { color: palette.muted }]}>
-                Comércios que a equipe do projeto está preparando. Ainda não acolhem: se precisar de ajuda, procure um ponto da lista acima.
-              </Text>
+              <Text style={[styles.body, { color: palette.muted }]}>Ainda não acolhem.</Text>
               <View style={styles.list}>
                 {preparing.map((shop) => (
                   <Card key={`${shop.name}|${shop.neighborhood ?? ""}`}>
@@ -154,7 +183,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   title: { fontSize: fontSize.title, fontWeight: "800" },
-  list: { gap: spacing.sm },
+  list: {},
   name: { fontSize: 18, fontWeight: "700" },
   body: { fontSize: 16, lineHeight: 22 },
+  header: { gap: spacing.xs },
+  chips: { gap: spacing.xs, paddingRight: spacing.lg },
+  chip: { minHeight: MIN_TOUCH, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, justifyContent: "center" },
+  chipText: { fontSize: 15, fontWeight: "600" },
+  back: { minHeight: MIN_TOUCH, justifyContent: "center", alignSelf: "flex-start" },
+  backText: { fontSize: fontSize.body, fontWeight: "600" },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowInfo: { flex: 1, gap: 4 },
+  chevron: { fontSize: 28, fontWeight: "300" },
 });

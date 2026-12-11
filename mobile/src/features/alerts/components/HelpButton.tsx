@@ -6,7 +6,13 @@ import type { PointRole } from "../domain/helpMessages";
 import { useHelpRequest, type HelpPoint } from "../hooks/useHelpRequest";
 
 /** point: o destino do modo GPS, o ponto escolhido na lista ou o mais próximo (role diz qual). */
-type Props = { point: HelpPoint | null; role: PointRole; coords: Coordinates | null };
+type Props = {
+  point: HelpPoint | null;
+  role: PointRole;
+  coords: Coordinates | null;
+  /** Depois do alerta enviado: na tela inicial, leva até o ponto avisado. */
+  onSent?: () => void;
+};
 
 const HINT: Record<PointRole, string> = {
   nearest: "Envia sua localização ao ponto mais próximo e aos contatos de confiança",
@@ -19,15 +25,15 @@ const HINT: Record<PointRole, string> = {
  * aceitaram o convite. Sem login, o botão leva ao Entrar em vez de sumir: o
  * tour promete "ajuda em um toque" e ela precisa saber o que falta.
  */
-export function HelpButton({ point, role, coords }: Props) {
+export function HelpButton({ point, role, coords, onSent }: Props) {
   const router = useRouter();
   const { user } = useAuth();
-  const { available, send, sending } = useHelpRequest(point, role, coords);
+  const { available, send, sending } = useHelpRequest(point, role, coords, onSent);
   if (!user) {
     return (
       <ActionButton
         testID="help-signin"
-        label="Entre para avisar ponto e contatos"
+        label="Entrar para gerar alerta"
         accessibilityHint="O alerta precisa de uma conta para chegar aos seus contatos"
         variant="primary"
         onPress={() => router.push("/entrar")}
@@ -39,7 +45,7 @@ export function HelpButton({ point, role, coords }: Props) {
     <ActionButton
       testID="help-button"
       variant="primary"
-      label="Avisar ponto e contatos"
+      label="Gerar alerta de ajuda"
       busyLabel="Enviando alerta…"
       busy={sending}
       accessibilityHint={HINT[role]}
