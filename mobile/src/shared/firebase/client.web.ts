@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import * as firebaseAuth from "firebase/auth";
+import { initializeAuth, type Auth, type Persistence } from "firebase/auth";
 import { initializeFirestore, type Firestore } from "firebase/firestore";
 
 const config: FirebaseOptions = {
@@ -16,14 +17,22 @@ export const firebaseConfigured = Boolean(config.apiKey && config.projectId && c
 type Services = { auth: Auth; db: Firestore };
 let services: Services | null = null;
 
-/** Web app: no navegador o getAuth guarda a sessão no IndexedDB desta origem. */
+// Os tipos de "firebase/auth" no projeto são os do React Native; no bundle web
+// o módulo é o do navegador e traz estas persistências.
+const browserAuth = firebaseAuth as unknown as { indexedDBLocalPersistence: Persistence; browserLocalPersistence: Persistence };
+
+/**
+ * Web app: sessão no IndexedDB desta origem (ou localStorage). Sem o resolvedor
+ * de popup/redirect do getAuth, que carregaria apis.google.com (barrado pela CSP
+ * e desnecessário: o login é por CPF e senha).
+ */
 export function getFirebase(): Services {
   if (!firebaseConfigured) {
     throw new Error("Firebase não configurado. Preencha as variáveis EXPO_PUBLIC_FIREBASE_* (veja .env.example).");
   }
   if (services) return services;
   const app = getApps().length ? getApp() : initializeApp(config);
-  const auth = getAuth(app);
+  const auth = initializeAuth(app, { persistence: [browserAuth.indexedDBLocalPersistence, browserAuth.browserLocalPersistence] });
   const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   services = { auth, db };
   return services;
