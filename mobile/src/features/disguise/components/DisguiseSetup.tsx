@@ -56,7 +56,7 @@ export function DisguiseSetup({ changing = false, purpose = "main", onDone, onCa
   const { state, busy, onKey } = useDisguiseSetup(changing || duress, teach ? () => setLesson(0) : onDone, purpose);
   if (lesson !== null) {
     const next = () => (lesson + 1 < DISGUISE_LESSONS.length ? setLesson(lesson + 1) : onDone());
-    return <DisguiseLessons step={lesson} code={state.first} onNext={next} />;
+    return <DisguiseLessons key={lesson} step={lesson} code={state.first} onNext={next} />;
   }
   const title = (duress ? DURESS_TITLE : TITLE)[state.step];
   const hint = duress && state.step === "create" ? DURESS_HINT : HINT[state.step];

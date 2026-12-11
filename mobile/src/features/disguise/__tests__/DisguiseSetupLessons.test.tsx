@@ -1,5 +1,6 @@
 import { act } from "react";
 import { createRoot, type TestInstance } from "test-renderer";
+import { LESSON_PAUSE_MS } from "../components/DisguiseLessons";
 import { DisguiseSetup } from "../components/DisguiseSetup";
 import { DISGUISE_LESSONS } from "../domain/disguiseHelp";
 import { createLockService } from "../domain/lockService";
@@ -42,26 +43,53 @@ async function mount(props: { changing?: boolean } = {}) {
   const type = async (keys: string) => {
     for (const k of keys) await press(k === "=" ? "calc-key-equals" : `calc-key-${k}`);
   };
-  return { store, onDone, texts, press, type };
+  return { root, store, onDone, texts, press, type };
 }
 
-describe("primeiro código do disfarce em 3 fases", () => {
-  it("cria o código, ensina a esconder o app e o que fazer se esquecer, e só então termina", async () => {
-    const { store, onDone, texts, press, type } = await mount();
+const keyC = (r: ReturnType<typeof createRoot>) => r.container.queryAll((n) => n.props.testID === "lesson-hold-c" && typeof n.props.onResponderGrant === "function")[0]!;
+const touch = () => ({
+  persist: () => undefined,
+  currentTarget: { measure: () => undefined },
+  nativeEvent: { locationX: 0, locationY: 0, pageX: 0, pageY: 0, timestamp: Date.now(), touches: [], changedTouches: [] },
+});
+
+describe("primeiro código do disfarce em 3 fases, aprendendo com a ação", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("só sai de cada lição depois de fazer a ação: tocar no botão da calculadora e segurar o C", async () => {
+    const { root, store, onDone, texts, press, type } = await mount();
     expect(texts()).toContain("Crie seu código");
     await type("2580=");
     expect(texts()).toContain("Repita o código");
     await type("2580=");
     expect(store.save).toHaveBeenCalledWith("2580");
 
+    // Fase 2: sem botão "Próximo"; esperar não adianta.
     expect(texts()).toContain(DISGUISE_LESSONS[0]!.title);
     expect(texts().join(" ")).toContain("Código salvo: 2580");
-    expect(onDone).not.toHaveBeenCalled();
-    await press("disguise-lesson-next");
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(texts()).toContain(DISGUISE_LESSONS[0]!.text);
+    await press("lesson-quick-exit");
+    expect(texts()).toContain(DISGUISE_LESSONS[0]!.done);
+    await act(async () => jest.advanceTimersByTime(LESSON_PAUSE_MS));
 
-    expect(texts()).toContain("Esqueceu o código?");
-    expect(texts().join(" ")).toMatch(/Segure o C por 3 segundos/);
-    await press("disguise-lesson-next");
+    // Fase 3: depois do código definido; soltar antes não conta, segurar 3 s conclui.
+    expect(texts()).toContain(DISGUISE_LESSONS[1]!.title);
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(onDone).not.toHaveBeenCalled();
+    // Soltar com 1 s não conclui.
+    await act(async () => keyC(root).props.onResponderGrant(touch()));
+    await act(async () => jest.advanceTimersByTime(1000));
+    await act(async () => keyC(root).props.onResponderRelease(touch()));
+    expect(texts()).toContain("Segure mais um pouco.");
+    expect(texts()).not.toContain(DISGUISE_LESSONS[1]!.done);
+    // Segurar 3 s conclui.
+    await act(async () => keyC(root).props.onResponderGrant(touch()));
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(texts()).toContain(DISGUISE_LESSONS[1]!.done);
+    expect(store.reset).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(LESSON_PAUSE_MS));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 

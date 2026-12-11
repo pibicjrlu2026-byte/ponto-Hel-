@@ -25,13 +25,18 @@ export const DURESS_HINT = 'Um código diferente do seu. Na calculadora, ele só
 
 /**
  * Fases do primeiro código, para quem tem pouca familiaridade com celular:
- * uma ideia por tela, frase curta e um desenho grande.
+ * uma ideia por tela e a própria ação para seguir (sem botão "Próximo").
  */
-export type DisguiseLesson = { id: "hide" | "forgot"; title: string; text: string; button: string };
+export type DisguiseLesson = { id: "hide" | "forgot"; title: string; text: string; done: string };
 
 export const DISGUISE_LESSONS: DisguiseLesson[] = [
-  { id: "hide", title: "Esconder o app", text: "Toque neste botão em qualquer tela. O app vira calculadora na hora.", button: "Próximo" },
-  { id: "forgot", title: "Esqueceu o código?", text: `Segure o C por ${RESTART_HOLD_SECONDS} segundos. Depois, entre com seu CPF e senha.`, button: "Entendi" },
+  { id: "hide", title: "Esconder o app", text: "Toque no botão da calculadora, lá em cima.", done: "Isso! Em qualquer tela, ele vira calculadora." },
+  {
+    id: "forgot",
+    title: "Se esquecer o código",
+    text: "Segure o C até encher.",
+    done: "Isso! Depois, você entra com CPF e senha e cria outro código.",
+  },
 ];
 
 /** Total de fases do primeiro acesso: criar o código + as lições. */
