@@ -49,6 +49,19 @@ describe("formação no Firestore", () => {
     assert.deepEqual((await repo.findTrainee("padaria"))?.personal, { version: 1, completedAt: NOW, score: 90 });
     assert.equal((await repo.find("padaria"))?.training?.score, 90);
   });
+  it("estabelecimento sem ponto faz a formação; o selo vai para o ponto quando ele existir", async () => {
+    const repo = new FirestorePartnerTrainingRepository(fake.asFirestore());
+    fake.store.set("users/loja", { role: "company" });
+    fake.store.set("users/maria", { role: "user" });
+    assert.equal(await repo.findTrainee("maria"), null);
+    assert.deepEqual(await repo.findTrainee("loja"), { personUid: "loja", role: "owner", point: { uid: "loja", training: null }, personal: null });
+    await repo.saveCompletion("loja", "loja", { version: 1, completedAt: NOW, score: 90, dueAt: null });
+    assert.equal(fake.store.has("points/loja"), false);
+    assert.deepEqual((await repo.findTrainee("loja"))?.point.training, { version: 1, completedAt: NOW, score: 90, dueAt: null });
+    fake.store.set("points/loja", { name: "Loja", status: "pending" });
+    assert.deepEqual((await repo.findTrainee("loja"))?.point.training, { version: 1, completedAt: NOW, score: 90, dueAt: null });
+    assert.equal((await repo.find("loja"))?.training?.score, 90);
+  });
   it("legado: selo sem registro por pessoa é da dona", async () => {
     const repo = new FirestorePartnerTrainingRepository(fake.asFirestore());
     const antiga = { version: 1, completedAt: Timestamp.fromMillis(NOW - 9000), score: 85, dueAt: null };

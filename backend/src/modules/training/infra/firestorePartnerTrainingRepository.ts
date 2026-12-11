@@ -19,14 +19,29 @@ const personDoc = (t: PersonTraining) => ({ version: t.version, completedAt: Tim
  *
  * Legado: pontos antigos não têm registro em trainees; o selo conta como
  * formação da dona.
+ *
+ * Antes do cadastro do ponto: a conta de estabelecimento já pode fazer a
+ * formação. A conclusão fica em points/{uid}/trainees/{uid} e vira o selo
+ * quando o ponto existir (na leitura seguinte ou na decisão da equipe).
  */
 export class FirestorePartnerTrainingRepository implements PartnerTrainingRepository {
   constructor(private readonly db: Firestore) {}
 
   async findTrainee(uid: string): Promise<Trainee | null> {
     const own = await this.find(uid);
-    if (!own) return null;
-    return { personUid: uid, role: "owner", point: own, personal: (await this.personal(own.uid, uid)) ?? (await this.legacyOwnerRecord(own)) };
+    if (!own) {
+      if (!(await this.isCompany(uid))) return null;
+      const personal = await this.personal(uid, uid);
+      return { personUid: uid, role: "owner", point: { uid, training: personal && { ...personal, dueAt: null } }, personal };
+    }
+    const personal = (await this.personal(own.uid, uid)) ?? (await this.legacyOwnerRecord(own));
+    if (!own.training && personal) {
+      // Fez a formação antes de cadastrar o ponto: o selo passa para o ponto agora.
+      const training: PointTraining = { ...personal, dueAt: null };
+      await this.db.doc(`points/${uid}`).update({ training: pointTrainingDoc(training) });
+      return { personUid: uid, role: "owner", point: { ...own, training }, personal };
+    }
+    return { personUid: uid, role: "owner", point: own, personal };
   }
 
   async find(pointUid: string): Promise<PartnerPoint | null> {
@@ -35,9 +50,11 @@ export class FirestorePartnerTrainingRepository implements PartnerTrainingReposi
   }
 
   async saveCompletion(pointUid: string, personUid: string, training: PointTraining): Promise<void> {
+    const point = this.db.doc(`points/${pointUid}`);
     const batch = this.db.batch();
     batch.set(this.db.doc(`points/${pointUid}/trainees/${personUid}`), personDoc(training));
-    batch.update(this.db.doc(`points/${pointUid}`), { training: pointTrainingDoc(training) });
+    // Sem ponto ainda: só a conclusão da pessoa; o selo vem quando o ponto for cadastrado.
+    if ((await point.get()).exists) batch.update(point, { training: pointTrainingDoc(training) });
     await batch.commit();
   }
 
@@ -48,6 +65,10 @@ export class FirestorePartnerTrainingRepository implements PartnerTrainingReposi
 
   async setDueAt(uid: string, dueAt: number): Promise<void> {
     await this.db.doc(`points/${uid}`).update({ "training.dueAt": Timestamp.fromMillis(dueAt) });
+  }
+
+  private async isCompany(uid: string): Promise<boolean> {
+    return (await this.db.doc(`users/${uid}`).get()).get("role") === "company";
   }
 
   private async personal(pointUid: string, personUid: string): Promise<PersonTraining | null> {
