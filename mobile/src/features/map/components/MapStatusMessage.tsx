@@ -1,7 +1,7 @@
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { offlineListNotice } from "@/features/points/domain/pointsCache";
 import type { SafePointsState } from "@/features/points/hooks/useSafePoints";
-import { ActionButton } from "@/shared/ui/ActionButton";
+import { TextLink } from "@/shared/ui/TextLink";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import type { UserLocationState } from "../hooks/useUserLocation";
 
@@ -43,7 +43,7 @@ export function MapStatusMessage(props: Props) {
       {messages.map((message) => (
         <View key={message.text} style={styles.box}>
           <Text style={[styles.text, { color: palette.text }]}>{message.text}</Text>
-          {message.action ? <ActionButton label={message.action.label} onPress={message.action.onPress} /> : null}
+          {message.action ? <TextLink label={message.action.label} onPress={message.action.onPress} /> : null}
         </View>
       ))}
     </View>
@@ -51,6 +51,6 @@ export function MapStatusMessage(props: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.sm },
+  box: { gap: spacing.xs },
   text: { fontSize: 16, lineHeight: 22 },
 });
