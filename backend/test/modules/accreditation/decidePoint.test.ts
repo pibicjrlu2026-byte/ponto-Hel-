@@ -65,6 +65,12 @@ describe("credenciamento (issue #112)", () => {
     assert.equal(fake.store.get("points/padaria")?.status, "pending");
     assert.equal(decisions().length, 0);
   });
+  it("formação feita antes do cadastro vira o selo do ponto na decisão", async () => {
+    const feita = { version: 1, completedAt: Timestamp.fromMillis(NOW - 1000), score: 90 };
+    fake.store.set("points/padaria/trainees/padaria", feita);
+    await decide().execute("chefe", { pointId: "padaria", status: "liberado", criteria: ALL, reason: null });
+    assert.deepEqual(fake.store.get("points/padaria")?.training, { ...feita, dueAt: null });
+  });
   it("falha no push não desfaz a decisão", async () => {
     pushFails = true;
     const r = await decide().execute("chefe", { pointId: "padaria", status: "liberado", criteria: ALL, reason: null });

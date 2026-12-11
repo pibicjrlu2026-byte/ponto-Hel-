@@ -33,22 +33,41 @@ function Header({ title }: { title: string }) {
   );
 }
 
-/** Ainda sem cadastro: o primeiro passo é preencher os dados do ponto. */
+/** Abriu a formação automaticamente nesta abertura do app (primeiro acesso). */
+let trainingOpened = false;
+
+/** Primeiro acesso: a formação ainda não começou, então o início leva direto para ela. */
+function useOpenTrainingFirst(state: ReturnType<typeof useTrainingStatus>["trainingState"]) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!shouldOpenTraining(state, trainingOpened)) return;
+    trainingOpened = true;
+    router.push("/formacao");
+  }, [state, router]);
+}
+
+/** Ainda sem cadastro: formação (pode ser feita antes) e os dados do ponto. */
 function NoPoint() {
   const router = useRouter();
   const { profile, profileLoading } = useAuth();
+  const training = useTrainingStatus();
+  useOpenTrainingFirst(training.trainingState);
   const confirmFirst = needsEmailVerification(profile, profileLoading);
   return (
-    <Card highlighted>
-      <Body>Cadastre o seu estabelecimento. A equipe do projeto confere antes de mostrar no mapa.</Body>
-      {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do estabelecimento. Toque em Cadastrar o ponto para receber o código.</Body> : null}
-      <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
-    </Card>
+    <>
+      <Card highlighted>
+        <Body>Cadastre o seu estabelecimento. A equipe do projeto confere antes de mostrar no mapa.</Body>
+        {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do estabelecimento. Toque em Cadastrar o ponto para receber o código.</Body> : null}
+        <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
+      </Card>
+      <SectionTitle>Formação</SectionTitle>
+      <TrainingStatusCard {...training} />
+      <HowToHelpLink />
+      <InstallHint />
+    </>
   );
 }
 
-/** Abriu a formação automaticamente nesta abertura do app (primeiro acesso). */
-let trainingOpened = false;
 
 function Metric({ value, label }: { value: number; label: string }) {
   const palette = usePalette();
@@ -68,12 +87,7 @@ function PointHome({ uid, point }: { uid: string; point: MyPoint }) {
   const waiting = waitingAlerts(alerts);
   const metrics = helpMetrics(alerts, Date.now());
   const note = decisionNote(point);
-  // Primeiro acesso: a formação ainda não começou, então o início leva direto para ela.
-  useEffect(() => {
-    if (!shouldOpenTraining(training.trainingState, trainingOpened)) return;
-    trainingOpened = true;
-    router.push("/formacao");
-  }, [training.trainingState, router]);
+  useOpenTrainingFirst(training.trainingState);
 
   return (
     <>

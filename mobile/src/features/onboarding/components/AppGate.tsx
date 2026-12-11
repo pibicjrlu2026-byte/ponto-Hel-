@@ -1,15 +1,16 @@
 import { StatusBar } from "expo-status-bar";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Calculator } from "@/features/disguise/components/Calculator";
 import { DisguiseSetup } from "@/features/disguise/components/DisguiseSetup";
 import { QuickExitButton } from "@/features/disguise/components/QuickExitButton";
 import { RestartWithAccount } from "@/features/disguise/components/RestartWithAccount";
 import { FIRST_UNLOCK_HINT } from "@/features/disguise/domain/lockService";
-import { isDisguised } from "../domain/appMode";
+import { isDisguised, modeFromAccount } from "../domain/appMode";
 import { AppModeContext } from "../hooks/AppModeContext";
 import { useAppGate } from "../hooks/useAppGate";
 import { useIdleLock } from "../hooks/useIdleLock";
+import { useSignedInRole } from "../hooks/useSignedInRole";
 import { FirstAccessTour } from "./FirstAccessTour";
 
 type Props = { children: ReactNode; setupFooter?: ReactNode };
@@ -17,7 +18,8 @@ type Props = { children: ReactNode; setupFooter?: ReactNode };
 /**
  * Primeiro acesso: tour. Usuária: calculadora (ou criação do código) antes do app.
  * Depois de criar o código ela volta à calculadora e entra com ele (issue #180).
- * Estabelecimento: o app direto, sem disfarce.
+ * Estabelecimento: o app direto, sem disfarce, também quando a conta já está
+ * logada e o aparelho ainda está no tour ou na criação do código.
  */
 export function AppGate({ children, setupFooter }: Props) {
   const { gate, mode, firstUnlock, open, chooseMode, resetMode, lock, restart, codeSaved } = useAppGate();
@@ -25,6 +27,12 @@ export function AppGate({ children, setupFooter }: Props) {
   const ctx = useMemo(() => ({ mode, chooseMode, resetMode, lockForNewCode: codeSaved }), [mode, chooseMode, resetMode, codeSaved]);
   const disguisedOpen = gate === "open" && isDisguised(mode);
   const onActivity = useIdleLock(disguisedOpen, lock);
+  // Estabelecimento logado: nada de tour de novo nem de código do disfarce.
+  const role = useSignedInRole(gate === "tour" || gate === "setup");
+  const follow = modeFromAccount(gate, role, mode);
+  useEffect(() => {
+    if (follow) void chooseMode(follow);
+  }, [follow, chooseMode]);
 
   return (
     <AppModeContext.Provider value={ctx}>

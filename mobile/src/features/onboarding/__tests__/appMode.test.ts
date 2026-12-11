@@ -1,4 +1,4 @@
-import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, homeFor, initialGate, isDisguised, locksOn, resolveMode } from "../domain/appMode";
+import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, homeFor, initialGate, isDisguised, locksOn, modeFromAccount, resolveMode } from "../domain/appMode";
 import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
 
 describe("primeiro acesso e modo do aparelho", () => {
@@ -77,5 +77,14 @@ describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
   it("celular da usuária continua no mapa, com ou sem conta", () => {
     expect(homeFor("user", false, null)).toBe("map");
     expect(homeFor("user", true, "user")).toBe("map");
+  });
+  it("estabelecimento já logado pula o tour e o código; nunca abre a calculadora trancada", () => {
+    expect(modeFromAccount("tour", "company", null)).toBe("company");
+    expect(modeFromAccount("setup", "company", "user")).toBe("company");
+    expect(modeFromAccount("locked", "company", "user")).toBeNull();
+    expect(modeFromAccount("open", "company", "user")).toBeNull();
+    expect(modeFromAccount("tour", "user", null)).toBeNull();
+    expect(modeFromAccount("tour", null, null)).toBeNull();
+    expect(modeFromAccount("open", "company", "company")).toBeNull();
   });
 });

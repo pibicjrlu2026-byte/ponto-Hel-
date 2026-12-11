@@ -39,9 +39,9 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
 - Quero editar nome, horário e e-mail do ponto sem complicação.
 
 **Fluxo**
-1. Tour → "Meu estabelecimento" → Entrar ou Criar conta (sem disfarce, sem código de coação, sem contatos).
-2. Confirma o e-mail do estabelecimento e cadastra o ponto (Dados do ponto).
-3. **Primeiro acesso com o ponto cadastrado:** a formação ainda não iniciada abre sozinha (uma vez por abertura do app).
+1. Tour → "Meu estabelecimento" → Entrar ou Criar conta (sem disfarce, sem código de coação, sem contatos). Se a conta do estabelecimento já está logada no aparelho, o app pula o tour e a criação do código, mesmo que alguém tenha escolhido "Eu, para minha segurança".
+2. **Primeiro acesso:** a formação ainda não iniciada abre sozinha (uma vez por abertura do app), com ou sem o ponto cadastrado.
+3. Confirma o e-mail do estabelecimento e cadastra o ponto (Dados do ponto). A formação feita antes do cadastro vale: vira o selo do ponto quando ele é cadastrado ou aprovado.
 4. Início:
    - **Alertas não atendidos** (novos e em atendimento), com "Estou atendendo" e o encerramento com desfecho. "Histórico de alertas" leva aos encerrados.
    - **Código de segurança** (ponto aprovado): quem pediu ajuda diz o código e a equipe confere.
