@@ -6,7 +6,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 ## O que já funciona
 
-- **Mapa público** com os pontos aprovados, sem login: Google Maps quando o build tem `GOOGLE_MAPS_ANDROID_KEY`, OpenStreetMap (MapLibre) sem chave.
+- **Mapa público** com os pontos aprovados, sem login: Google Maps quando o build tem `GOOGLE_MAPS_ANDROID_KEY` (Android) ou `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` (app web), OpenStreetMap (MapLibre) sem chave ou se o Google recusar a chave.
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
 - Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). **"Me leve até lá"** liga o modo GPS: rota a pé pelas ruas desenhada no mapa, próxima virada em destaque, quanto falta, recálculo quando a pessoa sai do caminho e aviso de chegada. Sem internet, a rota vira linha reta. Também dá para abrir em outro app de mapas.
 - Botão de emergência com confirmação antes de abrir o discador no 190.

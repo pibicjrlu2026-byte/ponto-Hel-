@@ -80,11 +80,14 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
 
   it("o app web em /app (iPhone) só fala com o próprio site, os mapas e o Firebase; não recebe a CSP da página", () => {
     const firebase = ["https://firestore.googleapis.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com"];
+    // Google Maps JavaScript API (quando o build tem a chave web): script e dados só dos hosts do Google Maps.
+    const googleMaps = ["https://maps.googleapis.com", "https://*.gstatic.com"];
     for (const path of ["/app", "/app/", "/app/index.html", "/app/_expo/static/js/web/entry.js", "/app/criar-conta"]) {
       const headers = headersFor(vercel.headers, path);
       const csp = parseCsp(headers["Content-Security-Policy"] ?? "");
-      assert.deepEqual(csp["script-src"], ["'self'"], path);
-      assert.deepEqual(csp["connect-src"], ["'self'", TILES, ...firebase], path);
+      assert.deepEqual(csp["script-src"], ["'self'", "https://maps.googleapis.com", "https://maps.gstatic.com"], path);
+      assert.deepEqual(csp["connect-src"], ["'self'", TILES, ...firebase, ...googleMaps], path);
+      assert.ok(!csp["script-src"]!.some((s) => s.includes("*")), `${path}: script-src sem curinga`);
       assert.deepEqual(csp["frame-ancestors"], ["'none'"], path);
       for (const [key, value] of Object.entries(PAGE_EXPECTED)) assert.equal(headers[key], value, `${path}: ${key}`);
       assert.ok(!(headers["Content-Security-Policy"] ?? "").includes("unsafe-eval"), path);
