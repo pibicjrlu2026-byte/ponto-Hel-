@@ -78,11 +78,12 @@ describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
     expect(homeFor("user", false, null)).toBe("map");
     expect(homeFor("user", true, "user")).toBe("map");
   });
-  it("estabelecimento já logado pula o tour e o código; nunca abre a calculadora trancada", () => {
+  it("estabelecimento logado nunca fica no tour, na criação do código nem na calculadora", () => {
     expect(modeFromAccount("tour", "company", null)).toBe("company");
     expect(modeFromAccount("setup", "company", "user")).toBe("company");
-    expect(modeFromAccount("locked", "company", "user")).toBeNull();
-    expect(modeFromAccount("open", "company", "user")).toBeNull();
+    expect(modeFromAccount("locked", "company", "user")).toBe("company");
+    expect(modeFromAccount("open", "company", "user")).toBe("company");
+    expect(modeFromAccount("loading", "company", null)).toBeNull();
     expect(modeFromAccount("tour", "user", null)).toBeNull();
     expect(modeFromAccount("tour", null, null)).toBeNull();
     expect(modeFromAccount("open", "company", "company")).toBeNull();

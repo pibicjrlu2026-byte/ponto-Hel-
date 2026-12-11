@@ -16,6 +16,9 @@
     <style id="expo-reset">
       html, body { height: 100%; }
       body { overflow: hidden; background: #1F1A1E; }
+      /* Segurar um botão (o C da calculadora) não seleciona o texto nem abre o menu do navegador. */
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
   </head>

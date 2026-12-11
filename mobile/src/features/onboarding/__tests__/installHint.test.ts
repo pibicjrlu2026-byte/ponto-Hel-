@@ -24,3 +24,12 @@ describe("dica de instalar o app web (iPhone)", () => {
     expect(INSTALL_STEPS.ios.map((s) => s.title).join(" ")).toContain("Adicionar à Tela de Início");
   });
 });
+
+describe("passos para o estabelecimento", () => {
+  it("o último passo fala do ícone do Ponto Helô, não da calculadora", () => {
+    const { installSteps } = jest.requireActual("../domain/installHint") as typeof import("../domain/installHint");
+    expect(installSteps("ios", true).at(-1)?.text).toBe("O ícone do Ponto Helô na sua tela.");
+    expect(installSteps("ios", false).at(-1)?.text).toMatch(/calculadora/);
+    expect(installSteps("android", true).map((s) => s.title)).toEqual(installSteps("android", false).map((s) => s.title));
+  });
+});
