@@ -23,6 +23,7 @@ export type MenuIcon =
   | "more";
 
 export type MenuItemId =
+  | "painel"
   | "alertas"
   | "contatos"
   | "estabelecimento"
@@ -66,6 +67,7 @@ const ITEMS = {
   formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
   admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
+  painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
   pesquisadora: item("coleta", "Sou pesquisadora do projeto", "fieldwork", { href: "/coleta" }),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
@@ -84,6 +86,8 @@ const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items 
 function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
   if (!verified) return [];
   return [
+    // Equipe do projeto: o painel vem primeiro.
+    ...when(research === "researcher" || admin, ITEMS.painel),
     ITEMS.alertas,
     ...when(role === "user", ITEMS.contatos),
     ...when(role === "company", ITEMS.formacao, ITEMS.estabelecimento),

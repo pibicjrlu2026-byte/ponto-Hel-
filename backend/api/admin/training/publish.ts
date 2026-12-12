@@ -59,6 +59,12 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
 };
 
 const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** GET /api/admin/training?action=protocol: protocolo atual com o gabarito (só a equipe). */
+  async protocol(request) {
+    const uid = await authorize(request, "insights");
+    const protocol = await requireServerServices().getProtocolForStaff.execute(uid);
+    return json({ protocol: protocol ? { ...protocol, publishedAt: new Date(protocol.publishedAt).toISOString() } : null });
+  },
   /**
    * GET /api/admin/export?token=... (link do app) ou com Authorization e
    * ?dataset=&format=&territorio=&de=&ate=. Base territorial sem dados pessoais.

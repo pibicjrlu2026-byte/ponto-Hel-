@@ -6,7 +6,7 @@ import { FirestoreAccreditationRepository } from "../modules/accreditation/infra
 import { ClearHistory } from "../modules/account/clearHistory.js";
 import { DeleteAccount } from "../modules/account/deleteAccount.js";
 import { GetProfile } from "../modules/account/getProfile.js";
-import { FirestoreAdminDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
+import { FirestoreStaffDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
 import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
 import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
@@ -44,6 +44,7 @@ import { PublishProtocolVersion } from "../modules/training/publishProtocolVersi
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
 import { FirestoreFieldworkStore, FirestoreResearcherCodeStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
+import { GetProtocolForStaff } from "../modules/training/getProtocolForStaff.js";
 import { RedeemResearcherCode } from "../modules/fieldwork/redeemResearcherCode.js";
 import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
 import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
@@ -98,7 +99,8 @@ export function createServerServices(
   const protocols = new FirestoreProtocolRepository(db);
   const partners = new FirestorePartnerTrainingRepository(db);
   const trainingEvents = new FirestoreTrainingEventLog(db);
-  const admins = new FirestoreAdminDirectory(db);
+  // Painel de auditoria: admins e pesquisadoras decidem pontos, protocolos e indicadores.
+  const admins = new FirestoreStaffDirectory(db);
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
   const recovery = new FirestoreRecoveryStore(db);
@@ -122,6 +124,7 @@ export function createServerServices(
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
+    getProtocolForStaff: new GetProtocolForStaff(admins, protocols),
     publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock),
     decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),

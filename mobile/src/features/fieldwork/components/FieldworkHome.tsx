@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { useFieldVisits } from "../hooks/useFieldVisits";
@@ -67,11 +67,18 @@ function Dashboard() {
 /** Entrada da coleta: pedido de acesso ou painel da pesquisadora. Nada daqui vai para o mapa público. */
 export function FieldworkHome() {
   const r = useResearcher();
+  const router = useRouter();
+  const before = useRef(r.status);
+  // Acabou de entrar com o código: vai direto para o painel de pesquisa.
+  useEffect(() => {
+    if (r.status === "researcher" && (before.current === "none" || before.current === "requested")) router.replace("/pesquisa");
+    before.current = r.status;
+  }, [r.status, router]);
   return (
     <Screen title={TITLE}>
       {r.status === "loading" ? <Body muted>Carregando…</Body> : null}
-      {r.status === "none" ? <RequestAccess r={r} /> : null}
-      {r.status === "requested" ? <Body>Pedido enviado. Assim que um admin liberar, a coleta aparece aqui.</Body> : null}
+      {r.status === "requested" ? <Body>Pedido enviado. Se você já tem o código da equipe, entre com ele agora.</Body> : null}
+      {r.status === "none" || r.status === "requested" ? <RequestAccess r={r} /> : null}
       {r.status === "researcher" ? <Dashboard /> : null}
     </Screen>
   );

@@ -458,6 +458,14 @@ describe("coleta em campo", () => {
     await assertFails(deleteDoc(doc(db(ana), "researchers/bia")));
     await assertSucceeds(deleteDoc(doc(db(chefe), "researchers/cris")));
   });
+  it("pesquisadora vê o painel de auditoria (pontos pendentes, CNPJ, formação); usuária comum não", async () => {
+    await assertSucceeds(getDoc(doc(db(ana), "points/pendente")));
+    await assertSucceeds(getDocs(query(collection(db(ana), "points"), where("status", "==", "pending"))));
+    await assertSucceeds(getDoc(doc(db(ana), "companies/loja")));
+    await assertSucceeds(getDocs(collection(db(ana), "points/loja/trainees")));
+    await assertFails(getDoc(doc(db(cris), "points/pendente")));
+    await assertFails(getDoc(doc(db(cris), "companies/loja")));
+  });
   it("pesquisadora registra visita válida; outras pessoas não", async () => {
     await assertSucceeds(setDoc(doc(db(ana), "mappedShops/v1"), visita()));
     await assertFails(setDoc(doc(db(cris), "mappedShops/v2"), visita({ createdBy: "cris", createdByName: "Cris" })));

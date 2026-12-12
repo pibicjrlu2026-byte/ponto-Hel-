@@ -23,7 +23,7 @@ function Row({ label, value }: { label: string; value: string | null }) {
 }
 
 /** Todos os dados do cadastro, o checklist de critérios e a decisão (issue #112). */
-function Review({ point, onDecided }: { point: AdminPoint; onDecided: () => void }) {
+export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided: () => void }) {
   const palette = usePalette();
   const r = usePointReview(point, onDecided);
   const d = r.details;
@@ -90,7 +90,7 @@ export function PointReviewCard({ point, onDecided }: { point: AdminPoint; onDec
     <Card>
       <Text style={[styles.title, { color: palette.text }]}>{point.name}</Text>
       {open ? (
-        <Review point={point} onDecided={onDecided} />
+        <PointReview point={point} onDecided={onDecided} />
       ) : (
         <>
           {point.address ? <Body muted>{point.address}</Body> : null}

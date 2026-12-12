@@ -10,6 +10,9 @@ service cloud.firestore {
     function verified() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function isUid(uid) { return signedIn() && request.auth.uid == uid; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // Equipe do projeto: admins e pesquisadoras (painel de auditoria). Liberar ou
+    // retirar pesquisadoras continua só com admin.
+    function isStaff() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/researchers/$(request.auth.uid))); }
     function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
     function isCompany() { return verified() && userDoc(request.auth.uid).data.role == 'company'; }
     // E-mail do estabelecimento confirmado (issue #181). emailVerifiedAt só é gravado pela API.
@@ -36,7 +39,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isUid(uid);
       // A equipe do projeto vê o nome de quem cadastrou o ponto (issue #112).
-      allow get: if isAdmin();
+      allow get: if isStaff();
       // Consentimento (LGPD, issue #77): versão do termo aceito e quando.
       allow create: if isUid(uid)
         && request.resource.data.keys().hasOnly(['name', 'role', 'consentVersion', 'consentAt', 'createdAt'])
@@ -113,7 +116,7 @@ service cloud.firestore {
           && groupAt(data.schedule, 0) && groupAt(data.schedule, 1) && groupAt(data.schedule, 2) && groupAt(data.schedule, 3)
           && groupAt(data.schedule, 4) && groupAt(data.schedule, 5) && groupAt(data.schedule, 6));
       }
-      allow read: if resource.data.status == 'liberado' || isUid(uid) || isAdmin();
+      allow read: if resource.data.status == 'liberado' || isUid(uid) || isStaff();
       allow create: if isUid(uid) && isCompany() && companyVerified()
         && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'lat', 'lng', 'territory', 'status', 'createdAt'])
         && optTerritory(request.resource.data)
@@ -144,7 +147,7 @@ service cloud.firestore {
       // só de usuária com conta e só para ponto aprovado. Não são públicas: quem
       // avaliou um ponto de acolhimento não deve ficar exposto.
       match /reviews/{authorUid} {
-        allow read: if isUid(authorUid) || isUid(uid) || isAdmin();
+        allow read: if isUid(authorUid) || isUid(uid) || isStaff();
         allow create, update: if isUid(authorUid) && verified()
           && userDoc(authorUid).data.role == 'user'
           && get(/databases/$(database)/documents/points/$(uid)).data.status == 'liberado'
@@ -158,26 +161,26 @@ service cloud.firestore {
 
       // Trilha da formação do ponto: gravada só pela API, lida pela dona e por admins.
       match /trainingEvents/{eventId} {
-        allow read: if isUid(uid) || isAdmin();
+        allow read: if isUid(uid) || isStaff();
         allow write: if false;
       }
 
       // Formação de cada pessoa do ponto (dona ou equipe): gravada só pela API.
       match /trainees/{personUid} {
-        allow read: if isUid(uid) || isUid(personUid) || isAdmin();
+        allow read: if isUid(uid) || isUid(personUid) || isStaff();
         allow write: if false;
       }
 
       // Decisões de credenciamento (quem, quando, critérios, motivo): só inclusão, pela API.
       match /decisions/{decisionId} {
-        allow read: if isUid(uid) || isAdmin();
+        allow read: if isUid(uid) || isStaff();
         allow write: if false;
       }
     }
 
     // Dados privados do estabelecimento (CNPJ). Só a dona e admins.
     match /companies/{uid} {
-      allow read: if isUid(uid) || isAdmin();
+      allow read: if isUid(uid) || isStaff();
       allow create, update: if isUid(uid) && isCompany()
         && request.resource.data.keys().hasOnly(['cnpj'])
         && request.resource.data.cnpj is string

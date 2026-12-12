@@ -29,13 +29,15 @@ describe("menu de Minha conta (issue #184)", () => {
   it("quem pediu ou tem o papel de pesquisadora vê o item direto", () => {
     expect(ids(menu({ research: "requested" }), "app")).toContain("coleta");
     expect(labels(menu({ research: "researcher" }))).toContain("Coleta em campo");
+    expect(ids(menu({ research: "researcher" }), "app")[0]).toBe("painel");
+    expect(ids(menu({ research: "requested" }), "app")).not.toContain("painel");
     expect(menu({ research: "researcher" }).some((g) => g.id === "other")).toBe(false);
     expect(menu({ research: "loading" }).some((g) => g.id === "other")).toBe(false);
   });
 
   it("estabelecimento: dados do ponto, sem disfarce nem itens da usuária", () => {
     const m = menu({ role: "company", mode: "company", admin: true });
-    expect(ids(m, "app")).toEqual(["alertas", "formacao", "estabelecimento", "admin", "indicadores"]);
+    expect(ids(m, "app")).toEqual(["painel", "alertas", "formacao", "estabelecimento", "admin", "indicadores"]);
     expect(ids(m, "security")).toEqual(["sobre"]);
     expect(m.some((g) => g.id === "other")).toBe(false);
   });
