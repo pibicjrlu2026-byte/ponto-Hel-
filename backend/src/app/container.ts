@@ -6,7 +6,7 @@ import { FirestoreAccreditationRepository } from "../modules/accreditation/infra
 import { ClearHistory } from "../modules/account/clearHistory.js";
 import { DeleteAccount } from "../modules/account/deleteAccount.js";
 import { GetProfile } from "../modules/account/getProfile.js";
-import { FirestoreStaffDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
+import { FirestoreAdminDirectory, FirestoreStaffDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
 import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
 import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
@@ -62,6 +62,8 @@ import { ManageRecoveryEmail } from "../modules/passwordReset/manageRecoveryEmai
 import type { EmailSender } from "../modules/passwordReset/ports.js";
 import { RequestPasswordReset } from "../modules/passwordReset/requestPasswordReset.js";
 import { appDownloadUrl, passwordResetPageUrl, serviceAccount } from "../shared/config.js";
+import { FirestoreUserAdminStore } from "../modules/userAdmin/infra/firestoreUserAdminStore.js";
+import { ManageUsers } from "../modules/userAdmin/userAdmin.js";
 import { systemClock, type Clock } from "../shared/clock.js";
 import { adminApp } from "../shared/firebase/adminApp.js";
 import { RestAdminAuth, type AdminAuth } from "../shared/firebase/restAdminAuth.js";
@@ -84,7 +86,7 @@ const authMissing = async (): Promise<never> => {
   throw new Error("Firebase Auth não configurado");
 };
 /** Sem o Auth do Admin (testes de composição), excluir conta falha antes de apagar o login. */
-const noAuth: AdminAuth = { deleteUser: authMissing, getUserByEmail: authMissing, updateUser: authMissing, revokeRefreshTokens: authMissing };
+const noAuth: AdminAuth = { deleteUser: authMissing, getUserByEmail: authMissing, updateUser: authMissing, revokeRefreshTokens: authMissing, setDisabled: authMissing, lookupMany: authMissing };
 
 export function createServerServices(
   db: Firestore,
@@ -146,6 +148,8 @@ export function createServerServices(
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
     /** Admin ou pesquisadora (registro de operações do painel). */
     isStaff: (uid: string) => admins.isAdmin(uid),
+    // Administração (só admins/): contas, níveis de acesso, link de senha e código da equipe.
+    manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, passwordResetPageUrl()),
     redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
   };
 }

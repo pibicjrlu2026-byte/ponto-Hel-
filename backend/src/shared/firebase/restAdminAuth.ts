@@ -11,7 +11,12 @@ export interface AdminAuth {
   getUserByEmail(email: string): Promise<{ uid: string }>;
   updateUser(uid: string, props: { password: string }): Promise<unknown>;
   revokeRefreshTokens(uid: string): Promise<void>;
+  setDisabled(uid: string, disabled: boolean): Promise<void>;
+  lookupMany(uids: string[]): Promise<LoginInfo[]>;
 }
+
+/** Dados de login que a administração vê (sem e-mail interno nem documento). */
+export type LoginInfo = { uid: string; disabled: boolean; createdAtMs: number | null; lastLoginMs: number | null };
 
 /** Quem fornece o token de acesso da conta de serviço (a credencial do app Admin). */
 export type AccessTokenSource = { getAccessToken(): Promise<{ access_token: string }> };
@@ -76,6 +81,30 @@ export class RestAdminAuth implements AdminAuth {
 
   async updateUser(uid: string, props: { password: string }): Promise<unknown> {
     return this.call("accounts:update", { localId: uid, password: props.password });
+  }
+
+  /** Liga ou desliga o login da conta (conta desativada não entra). */
+  async setDisabled(uid: string, disabled: boolean): Promise<void> {
+    await this.call("accounts:update", { localId: uid, disableUser: disabled });
+  }
+
+  /** Data de criação, último acesso e se está desativada, de até 100 contas por vez. */
+  async lookupMany(uids: string[]): Promise<LoginInfo[]> {
+    const out: LoginInfo[] = [];
+    for (let i = 0; i < uids.length; i += 100) {
+      const json = await this.call("accounts:lookup", { localId: uids.slice(i, i + 100) });
+      for (const u of (json.users as Record<string, unknown>[] | undefined) ?? []) {
+        const n = (v: unknown) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null);
+        out.push({ uid: String(u.localId), disabled: u.disabled === true, createdAtMs: n(u.createdAt), lastLoginMs: n(u.lastLoginAt) });
+      }
+    }
+    return out;
+  }
+
+  /** Cria a conta de login (só pelo script da administração); a senha é trocada depois pelo link de uso único. */
+  async createUser(email: string, password: string): Promise<{ uid: string }> {
+    const json = await this.call("accounts", { email, password });
+    return { uid: String(json.localId) };
   }
 
   /** Invalida as sessões abertas: tokens emitidos antes de agora deixam de valer. */
