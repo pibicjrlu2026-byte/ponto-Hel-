@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { firestoreFieldworkRepository, type FieldworkRepository, type ResearcherStatus } from "../data/fieldworkRepository";
+import { fieldworkApi } from "../data/fieldworkApi";
 import { roleCache } from "../data/roleCache";
+import { ApiError } from "@/shared/api/client";
 import { SEND_TIMEOUT_MS, withTimeout } from "../useCases/syncVisits";
 
 /** Papel de pesquisadora da conta atual e o pedido de acesso. */
@@ -38,5 +40,17 @@ export function useResearcher(repo: FieldworkRepository = firestoreFieldworkRepo
     }
   });
 
-  return { status, error, request, canRequest: profile?.role === "user" };
+  const redeem = useGuardedAction(async (code: string) => {
+    if (!user) return;
+    try {
+      await fieldworkApi.redeemCode(code);
+      setError(null);
+      setStatus("researcher");
+      await roleCache.write(user.uid, "researcher");
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 429 ? "Muitas tentativas. Espere 15 minutos." : e instanceof ApiError && e.status === 403 ? "Código inválido." : "Sem conexão. Tente de novo.");
+    }
+  });
+
+  return { status, error, request, redeem, canRequest: profile?.role === "user" };
 }

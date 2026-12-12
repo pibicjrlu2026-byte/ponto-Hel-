@@ -43,7 +43,8 @@ import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTr
 import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
-import { FirestoreFieldworkStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
+import { FirestoreFieldworkStore, FirestoreResearcherCodeStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
+import { RedeemResearcherCode } from "../modules/fieldwork/redeemResearcherCode.js";
 import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
 import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
 import { ConfirmVerificationCode } from "../modules/emailVerification/confirmVerificationCode.js";
@@ -136,6 +137,7 @@ export function createServerServices(
     sendShopInvite: new SendShopInvite(fieldwork, mailer, clock, appDownloadUrl()),
     listShopStages: new ListShopStages(fieldwork, clock),
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
+    redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
   };
 }
 
