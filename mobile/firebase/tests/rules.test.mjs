@@ -124,10 +124,12 @@ describe("pontos de acolhimento", () => {
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
     await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
   });
-  it("estabelecimento sem e-mail confirmado não cadastra ponto (issue #181)", async () => {
+  // TEMPORÁRIO (testes de usabilidade): o e-mail não trava o cadastro. Ao voltar a
+  // exigir (companyVerified nas regras), troque assertSucceeds por assertFails.
+  it("versão de teste: estabelecimento sem e-mail confirmado já cadastra ponto (issue #181)", async () => {
     await seed((d) => setDoc(doc(d, "users/sem-email"), { name: "Sem", role: "company", createdAt: Timestamp.now() }));
     const semEmail = { uid: "sem-email", token: {} };
-    await assertFails(setDoc(doc(db(semEmail), "points/sem-email"), { name: "Sem", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(db(semEmail), "points/sem-email"), { name: "Sem", lat: -9.5, lng: -35.7, status: "pending", createdAt: serverTimestamp() }));
   });
   it("usuária comum não cadastra ponto", async () => {
     await assertFails(setDoc(doc(db(ana), "points/ana"), { name: "X", lat: 0, lng: 0, status: "pending", createdAt: serverTimestamp() }));

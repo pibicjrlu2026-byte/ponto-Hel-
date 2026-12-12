@@ -15,10 +15,19 @@ export const RESEND_COOLDOWN_S = 60;
 export const CODE_NOT_SENT = "Não deu para enviar o código agora. Tente mais tarde.";
 
 /**
+ * TEMPORÁRIO (testes de usabilidade, dez/2026): o cadastro do ponto não exige
+ * e-mail confirmado enquanto o envio de e-mail (SMTP) não está configurado.
+ * Para voltar a exigir: true aqui, companyVerified() nas regras e
+ * EMAIL_VERIFICATION_REQUIRED em backend/src/modules/fieldwork/stage.ts.
+ */
+export const EMAIL_VERIFICATION_REQUIRED = false;
+
+/**
  * Estabelecimento sem e-mail confirmado vê "Confirme seu e-mail" antes de tudo.
  * Perfil guardado por versão antiga (sem o campo) espera a leitura do servidor.
  */
-export function needsEmailVerification(profile: Profile | null, loading: boolean): boolean {
+export function needsEmailVerification(profile: Profile | null, loading: boolean, required = EMAIL_VERIFICATION_REQUIRED): boolean {
+  if (!required) return false;
   if (profile?.role !== "company" || profile.emailVerified === true) return false;
   return profile.emailVerified === false || !loading;
 }

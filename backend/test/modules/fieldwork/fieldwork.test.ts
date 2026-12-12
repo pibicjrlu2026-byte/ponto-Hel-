@@ -7,7 +7,7 @@ import { FirestoreFieldworkStore } from "../../../src/modules/fieldwork/infra/fi
 import { newInviteCode, RESEND_COOLDOWN_MS, shopInviteEmail } from "../../../src/modules/fieldwork/invite.js";
 import { ListPreparingShops, ListShopStages } from "../../../src/modules/fieldwork/listShopStages.js";
 import { SendShopInvite } from "../../../src/modules/fieldwork/sendShopInvite.js";
-import { publicStage, shopStage, type ShopFacts } from "../../../src/modules/fieldwork/stage.js";
+import { EMAIL_VERIFICATION_REQUIRED, publicStage, shopStage, type ShopFacts } from "../../../src/modules/fieldwork/stage.js";
 import { disabledEmailSender } from "../../../src/modules/passwordReset/infra/smtpEmailSender.js";
 import type { EmailSender } from "../../../src/modules/passwordReset/ports.js";
 import type { EmailMessage } from "../../../src/modules/passwordReset/recovery.js";
@@ -53,7 +53,8 @@ describe("etapa do comércio mapeado", () => {
   it("segue do convite até o mapa", () => {
     assert.equal(shopStage(facts({}), NOW), "convite_pendente");
     assert.equal(shopStage(facts({ inviteEmailSentAt: NOW }), NOW), "convite_enviado");
-    assert.equal(shopStage(facts({ pointUid: "p" }), NOW), "confirmando_email");
+    // Versão de teste: sem e-mail confirmado, já vai para o cadastro do ponto.
+    assert.equal(shopStage(facts({ pointUid: "p" }), NOW), EMAIL_VERIFICATION_REQUIRED ? "confirmando_email" : "cadastrando_ponto");
     assert.equal(shopStage(facts({ pointUid: "p", emailVerified: true }), NOW), "cadastrando_ponto");
     assert.equal(shopStage(facts({ pointUid: "p", emailVerified: true, point: { status: "pending", training: null } }), NOW), "em_formacao");
     assert.equal(shopStage(facts({ pointUid: "p", emailVerified: true, point: { status: "pending", training: trained } }), NOW), "aguardando_aprovacao");
