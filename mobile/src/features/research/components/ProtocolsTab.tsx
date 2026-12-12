@@ -3,13 +3,31 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { confirmDialog } from "@/shared/ui/confirm";
 import { noSelect } from "@/shared/ui/noSelect";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
 import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 import { researchRepository } from "../data/researchRepository";
-import { MAX_OPTIONS, nextQuestionId, questionProblem, removeQuestion, replaceQuestion, type DraftModule, type DraftQuestion, type StaffProtocol } from "../domain/protocolDraft";
+import {
+  contentToText,
+  MAX_OPTIONS,
+  moduleProblem,
+  newModule,
+  nextQuestionId,
+  protocolProblem,
+  questionProblem,
+  removeModule,
+  removeQuestion,
+  replaceModule,
+  replaceQuestion,
+  textToContent,
+  type DraftModule,
+  type DraftQuestion,
+  type LibraryDraft,
+  type LibraryEntry,
+  type LibrarySummary,
+} from "../domain/protocolDraft";
+import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { Chips } from "./Chips";
 
 function QuestionView({ q, onEdit }: { q: DraftQuestion; onEdit: () => void }) {
@@ -71,64 +89,206 @@ function QuestionEditor({ initial, onSave, onRemove, onCancel }: { initial: Draf
   );
 }
 
-/** 02. Protocolos: perguntas da formação com gabarito; publicar cria uma nova versão. */
+/** 02. Protocolos: biblioteca (um é o padrão) e o editor de módulos e perguntas. */
 export function ProtocolsTab() {
+  const [openId, setOpenId] = useState<string | null>(null);
+  return openId ? <ProtocolEditor id={openId} onBack={() => setOpenId(null)} /> : <ProtocolList onOpen={setOpenId} />;
+}
+
+function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "info" }) {
   const p = usePalette();
-  const [current, setCurrent] = useState<StaffProtocol | null | undefined>(undefined);
-  const [modules, setModules] = useState<DraftModule[]>([]);
-  const [moduleId, setModuleId] = useState<string>("");
-  const [editing, setEditing] = useState<DraftQuestion | null>(null);
-  const [note, setNote] = useState("");
+  return (
+    <View style={[styles.tagPill, { backgroundColor: p[`${tone}Surface`] }]}>
+      <Text style={[styles.tagText, { color: p[tone] }]}>{label}</Text>
+    </View>
+  );
+}
+
+function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
+  const p = usePalette();
+  const [list, setList] = useState<LibrarySummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState<string>("blank");
 
   const load = async () => {
     try {
-      const protocol = await researchRepository.protocol();
-      setCurrent(protocol);
-      setModules(protocol?.modules ?? []);
-      setModuleId((id) => id || protocol?.modules[0]?.id || "");
+      setList(await researchRepository.protocols());
       setError(null);
     } catch {
-      setCurrent(null);
-      setError("Não foi possível carregar o protocolo.");
+      setList([]);
+      setError("Não foi possível carregar os protocolos.");
     }
   };
   useEffect(() => {
     void load();
   }, []);
 
-  const changed = current ? JSON.stringify(current.modules) !== JSON.stringify(modules) : false;
-  const publish = useGuardedAction(async () => {
-    if (!current) return;
-    const ok = await confirmDialog({
-      title: `Publicar a versão ${current.version + 1}?`,
-      message: `Os estabelecimentos serão avisados e terão ${current.graceDays} dias para refazer a formação.`,
-      confirmLabel: "Publicar",
-    });
-    if (!ok) return;
+  const create = useGuardedAction(async () => {
     try {
-      await researchRepository.publish(current, modules, note);
-      setNotice(`Versão ${current.version + 1} publicada.`);
-      setNote("");
-      await load();
+      const entry = await researchRepository.createProtocol(name.trim(), from === "blank" ? undefined : from);
+      setCreating(false);
+      setName("");
+      onOpen(entry.id);
     } catch {
-      setError("Não foi possível publicar. Confira as perguntas e tente de novo.");
+      setError("Não foi possível criar o protocolo.");
     }
   });
 
-  if (current === undefined) return <Body muted>Carregando…</Body>;
-  const module = modules.find((m) => m.id === moduleId);
+  if (list === null) return <Body muted>Carregando…</Body>;
+  const standard = list.find((e) => e.isDefault);
   return (
     <>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Protocolo & perguntas</Text>
-      {current ? <Body muted>Versão {current.version} publicada em {new Date(current.publishedAt).toLocaleDateString("pt-BR")}.</Body> : null}
+      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Protocolos</Text>
+      <Body muted>O protocolo padrão é o que os estabelecimentos fazem. Os outros ficam guardados até virarem padrão.</Body>
+      <ErrorText>{error}</ErrorText>
+      {list.map((e) => (
+        <Card key={e.id} raised highlighted={e.isDefault}>
+          <View style={styles.row}>
+            <Text style={[styles.cardTitle, { color: p.text }]}>{e.name}</Text>
+            {e.isDefault ? <Tag label={`PADRÃO${e.publishedVersion ? ` · v${e.publishedVersion}` : ""}`} tone="success" /> : null}
+            {!e.complete ? <Tag label="INCOMPLETO" tone="warning" /> : null}
+          </View>
+          {e.description ? <Body muted>{e.description}</Body> : null}
+          <Body muted>{`${e.modules} ${e.modules === 1 ? "módulo" : "módulos"} · ${e.questions} ${e.questions === 1 ? "pergunta" : "perguntas"}`}</Body>
+          <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" onPress={() => onOpen(e.id)} />
+        </Card>
+      ))}
+      {creating ? (
+        <Card highlighted>
+          <Field testID="protocolo-nome" label="Nome do novo protocolo" value={name} onChangeText={setName} maxLength={80} />
+          <Body>Começar de:</Body>
+          <Chips items={[{ id: "blank", label: "Em branco" }, ...(standard ? [{ id: standard.id, label: `Cópia de ${standard.name}` }] : [])]} value={from} onChange={setFrom} />
+          <ActionButton testID="protocolo-criar" label="Criar protocolo" variant="primary" disabled={!name.trim()} busy={create.isRunning} busyLabel="Criando…" onPress={() => void create.trigger()} />
+          <TextLink label="Cancelar" onPress={() => setCreating(false)} />
+        </Card>
+      ) : (
+        <ActionButton testID="protocolo-novo" label="+ Novo protocolo" variant="primary" onPress={() => setCreating(true)} />
+      )}
+    </>
+  );
+}
+
+type Confirm = "publish" | "delete-protocol" | "delete-module" | null;
+
+function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
+  const p = usePalette();
+  const [entry, setEntry] = useState<LibraryEntry | null | undefined>(undefined);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [modules, setModules] = useState<DraftModule[]>([]);
+  const [moduleId, setModuleId] = useState("");
+  const [editing, setEditing] = useState<DraftQuestion | null>(null);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const apply = (e: LibraryEntry) => {
+    setEntry(e);
+    setName(e.name);
+    setDescription(e.description);
+    setModules(e.draft.modules);
+    setModuleId((cur) => (e.draft.modules.some((m) => m.id === cur) ? cur : (e.draft.modules[0]?.id ?? "")));
+  };
+  useEffect(() => {
+    researchRepository.protocolEntry(id).then(apply, () => {
+      setEntry(null);
+      setError("Não foi possível abrir o protocolo.");
+    });
+  }, [id]);
+
+  const dirty = entry ? name !== entry.name || description !== entry.description || JSON.stringify(modules) !== JSON.stringify(entry.draft.modules) : false;
+  const draft = (): LibraryDraft => ({ graceDays: entry?.draft.graceDays ?? 30, reviewNote: null, modules });
+
+  const save = useGuardedAction(async () => {
+    try {
+      apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
+      setNotice("Rascunho salvo.");
+      setError(null);
+    } catch {
+      setError("Não foi possível salvar. Confira os campos e tente de novo.");
+    }
+  });
+
+  const publish = useGuardedAction(async () => {
+    try {
+      if (dirty) apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
+      const { version } = await researchRepository.makeDefault(id, note);
+      apply(await researchRepository.protocolEntry(id));
+      setConfirm(null);
+      setNote("");
+      setNotice(`Publicado como padrão: versão ${version}. Os estabelecimentos foram avisados.`);
+      setError(null);
+    } catch {
+      setConfirm(null);
+      setError("Não foi possível publicar. Confira se todos os módulos estão completos.");
+    }
+  });
+
+  const remove = useGuardedAction(async () => {
+    try {
+      await researchRepository.deleteProtocol(id);
+      onBack();
+    } catch {
+      setConfirm(null);
+      setError("Não foi possível apagar o protocolo.");
+    }
+  });
+
+  if (entry === undefined) return <Body muted>Carregando…</Body>;
+  if (entry === null)
+    return (
+      <>
+        <TextLink label="‹ Protocolos" onPress={onBack} />
+        <ErrorText>{error}</ErrorText>
+      </>
+    );
+
+  const module = modules.find((m) => m.id === moduleId);
+  const blocking = protocolProblem(modules);
+  const setModule = (m: DraftModule) => setModules(replaceModule(modules, m));
+  return (
+    <>
+      <TextLink testID="protocolo-voltar" label="‹ Protocolos" onPress={onBack} />
+      <View style={styles.row}>
+        <Text accessibilityRole="header" style={[styles.title, styles.grow, { color: p.text }]}>{entry.name}</Text>
+        {entry.isDefault ? <Tag label={`PADRÃO${entry.publishedVersion ? ` · v${entry.publishedVersion}` : ""}`} tone="success" /> : null}
+      </View>
       <ErrorText>{error}</ErrorText>
       {notice ? <Body>{notice}</Body> : null}
-      <Chips items={modules.map((m, i) => ({ id: m.id, label: `Módulo ${i + 1}` }))} value={moduleId} onChange={(id) => { setModuleId(id); setEditing(null); }} />
+      <Field label="Nome do protocolo" value={name} onChangeText={setName} maxLength={80} />
+      <Field label="Descrição (só a equipe vê)" value={description} onChangeText={setDescription} maxLength={300} multiline />
+
+      <SectionTitle>Módulos</SectionTitle>
+      <Chips items={modules.map((m, i) => ({ id: m.id, label: `${i + 1}. ${m.title}` }))} value={moduleId} onChange={(mid) => { setModuleId(mid); setEditing(null); }} />
+      <ActionButton
+        testID="modulo-novo"
+        label="+ Novo módulo"
+        onPress={() => {
+          const m = newModule(modules);
+          setModules([...modules, m]);
+          setModuleId(m.id);
+          setEditing(null);
+        }}
+      />
       {module ? (
         <>
-          <SectionTitle>{module.title}</SectionTitle>
+          <Card raised>
+            <Field testID="modulo-titulo" label="Título do módulo" value={module.title} onChangeText={(title) => setModule({ ...module, title })} maxLength={120} />
+            <Field label="Resumo (uma frase)" value={module.summary} onChangeText={(summary) => setModule({ ...module, summary })} maxLength={400} multiline />
+            <Field
+              label="Conteúdo (deixe uma linha em branco entre os parágrafos)"
+              value={contentToText(module.content)}
+              onChangeText={(t) => setModule({ ...module, content: t.trim() ? t.split(/\n\s*\n/) : [] })}
+              onBlur={() => setModule({ ...module, content: textToContent(contentToText(module.content)) })}
+              multiline
+            />
+            {moduleProblem(module) ? <Tag label={moduleProblem(module)!} tone="warning" /> : null}
+            <ActionButton testID="modulo-apagar" label="Apagar este módulo" variant="danger" onPress={() => setConfirm("delete-module")} />
+          </Card>
+          <SectionTitle>{`Perguntas do módulo (${module.questions.length})`}</SectionTitle>
           {module.questions.map((q) =>
             editing?.id === q.id ? (
               <QuestionEditor
@@ -147,15 +307,64 @@ export function ProtocolsTab() {
           ) : null}
           {!editing ? <ActionButton testID="nova-pergunta" label="+ Nova pergunta" variant="primary" onPress={() => setEditing({ id: nextQuestionId(module), prompt: "", options: ["", "", ""], answer: 0 })} /> : null}
         </>
-      ) : null}
-      {changed ? (
-        <Card highlighted>
-          <Body>Há mudanças não publicadas.</Body>
-          <Field label="O que mudou (aparece para os estabelecimentos)" value={note} onChangeText={setNote} maxLength={300} multiline />
-          <ActionButton label={`Publicar versão ${(current?.version ?? 0) + 1}`} variant="primary" busy={publish.isRunning} busyLabel="Publicando…" onPress={() => void publish.trigger()} />
-          <TextLink label="Descartar mudanças" onPress={() => setModules(current?.modules ?? [])} />
-        </Card>
-      ) : null}
+      ) : (
+        <Body muted>Nenhum módulo ainda. Toque em "+ Novo módulo".</Body>
+      )}
+
+      <SectionTitle>Salvar e publicar</SectionTitle>
+      {dirty ? <ActionButton testID="protocolo-salvar" label="Salvar rascunho" variant="primary" busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} /> : <Body muted>Tudo salvo.</Body>}
+      {blocking ? <Body muted>{`Para publicar: ${blocking}`}</Body> : null}
+      <ActionButton
+        testID="protocolo-publicar"
+        label={entry.isDefault ? `Publicar versão ${(entry.publishedVersion ?? 0) + 1}` : "Tornar padrão e publicar"}
+        variant={entry.isDefault ? "primary" : "secondary"}
+        disabled={blocking !== null}
+        onPress={() => setConfirm("publish")}
+      />
+      {!entry.isDefault ? <ActionButton testID="protocolo-apagar" label="Apagar protocolo" variant="danger" onPress={() => setConfirm("delete-protocol")} /> : null}
+
+      <ConfirmModal
+        testID="confirmar-publicar"
+        visible={confirm === "publish"}
+        title={entry.isDefault ? "Publicar nova versão?" : `Tornar "${name}" o padrão?`}
+        message={`Os estabelecimentos passam a fazer este protocolo e são avisados. Quem já tinha a formação ganha ${entry.draft.graceDays} dias para refazer.`}
+        confirmLabel="Publicar"
+        busy={publish.isRunning}
+        busyLabel="Publicando…"
+        onConfirm={() => void publish.trigger()}
+        onCancel={() => setConfirm(null)}
+      >
+        <Field label="O que mudou (aparece para os estabelecimentos)" value={note} onChangeText={setNote} maxLength={300} multiline />
+      </ConfirmModal>
+      <ConfirmModal
+        testID="confirmar-apagar-protocolo"
+        visible={confirm === "delete-protocol"}
+        tone="danger"
+        title="Apagar este protocolo?"
+        message={`"${entry.name}" e todos os módulos e perguntas dele serão apagados. Não dá para desfazer.`}
+        confirmLabel="Apagar protocolo"
+        busy={remove.isRunning}
+        busyLabel="Apagando…"
+        onConfirm={() => void remove.trigger()}
+        onCancel={() => setConfirm(null)}
+      />
+      <ConfirmModal
+        testID="confirmar-apagar-modulo"
+        visible={confirm === "delete-module" && Boolean(module)}
+        tone="danger"
+        title="Apagar este módulo?"
+        message={module ? `"${module.title}" e as ${module.questions.length} perguntas dele saem do protocolo quando você salvar.` : undefined}
+        confirmLabel="Apagar módulo"
+        onConfirm={() => {
+          if (module) {
+            const rest = removeModule(modules, module.id);
+            setModules(rest);
+            setModuleId(rest[0]?.id ?? "");
+          }
+          setConfirm(null);
+        }}
+        onCancel={() => setConfirm(null)}
+      />
     </>
   );
 }
@@ -168,6 +377,10 @@ const styles = StyleSheet.create({
   optionText: { fontSize: 15 },
   tag: { fontSize: 11, fontWeight: "800", letterSpacing: 0.5, marginTop: 2 },
   grow: { flex: 1 },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
+  cardTitle: { fontSize: 18, fontWeight: "800", flexShrink: 1 },
+  tagPill: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: "flex-start" },
+  tagText: { fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
   editRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
 });

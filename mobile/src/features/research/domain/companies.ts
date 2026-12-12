@@ -8,7 +8,7 @@ export const COMPANY_FILTERS: { id: CompanyFilter; label: string }[] = [
   { id: "todos", label: "Todos" },
   { id: "pendentes", label: "Pendentes" },
   { id: "ativos", label: "Ativos" },
-  { id: "bloqueados", label: "Bloqueados" },
+  { id: "bloqueados", label: "Desativados" },
 ];
 
 const STATUS_OF: Record<Exclude<CompanyFilter, "todos">, Company["status"]> = { pendentes: "pending", ativos: "liberado", bloqueados: "bloqueado" };
@@ -39,4 +39,4 @@ export function countCompanies(list: readonly Company[]): Record<CompanyFilter, 
 
 export const formatCnpj = (d: string) => digits(d).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
-export const STATUS_BADGE: Record<Company["status"], string> = { pending: "Pendente", liberado: "Selo ativo", bloqueado: "Bloqueado" };
+export const STATUS_BADGE: Record<Company["status"], string> = { pending: "Pendente", liberado: "Selo ativo", bloqueado: "Desativado" };

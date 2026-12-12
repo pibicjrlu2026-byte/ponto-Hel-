@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ManageProtocolLibrary, parseLibraryDraft, type LibraryEntry, type ProtocolLibraryRepository } from "../../../src/modules/training/library.js";
+import type { Protocol, ProtocolDraft } from "../../../src/modules/training/protocol.js";
+
+const q = (id: string) => ({ id, prompt: "Pergunta?", options: ["Sim", "Não"], answer: 0 });
+const mod = (id: string, questions = [q(`${id}-q1`)]) => ({ id, title: `Módulo ${id}`, summary: "Resumo", content: ["Texto"], questions });
+const current: Protocol = { version: 2, publishedAt: 1000, contentHash: "h", graceDays: 30, reviewNote: null, modules: [mod("m1")] };
+
+function setup(staff = (uid: string) => uid === "ana") {
+  const store = new Map<string, LibraryEntry>();
+  const repo: ProtocolLibraryRepository = {
+    list: async () => [...store.values()].map((e) => structuredClone(e)),
+    get: async (id) => (store.has(id) ? structuredClone(store.get(id)!) : null),
+    save: async (e) => void store.set(e.id, structuredClone(e)),
+    remove: async (id) => void store.delete(id),
+  };
+  const published: ProtocolDraft[] = [];
+  let version = current.version;
+  const publisher = { execute: async (_uid: string, draft: ProtocolDraft) => (published.push(draft), { version: ++version, contentHash: "x", publishedAt: 5, pointsToUpdate: 0, notified: 0 }) };
+  let n = 0;
+  const lib = new ManageProtocolLibrary({ isAdmin: async (u) => staff(u) }, repo, { current: async () => current, publish: async () => undefined }, publisher, { now: () => 2000 }, () => `p-${++n}`);
+  return { lib, store, published };
+}
+
+describe("biblioteca de protocolos", () => {
+  it("o protocolo publicado aparece como padrão na primeira vez", async () => {
+    const { lib } = setup();
+    const list = await lib.list("ana");
+    assert.equal(list.length, 1);
+    assert.deepEqual([list[0]!.id, list[0]!.name, list[0]!.isDefault, list[0]!.publishedVersion, list[0]!.modules, list[0]!.questions, list[0]!.complete], ["padrao", "Protocolo padrão", true, 2, 1, 1, true]);
+    assert.equal((await lib.get("ana", "padrao")).draft.modules[0]!.questions[0]!.answer, 0);
+  });
+
+  it("só a equipe lê ou muda", async () => {
+    const { lib } = setup();
+    await assert.rejects(lib.list("zoe"), { reason: "not_admin" });
+    await assert.rejects(lib.create("zoe", { name: "X" }), { reason: "not_admin" });
+  });
+
+  it("cria vazio ou como cópia; edita módulos e perguntas; apaga", async () => {
+    const { lib } = setup();
+    const empty = await lib.create("ana", { name: "Novo" });
+    assert.equal(empty.draft.modules.length, 0);
+    const copy = await lib.create("ana", { name: "Cópia", copyFrom: "padrao" });
+    assert.equal(copy.draft.modules[0]!.id, "m1");
+    // Módulo novo ainda sem pergunta pode ser salvo.
+    const edited = await lib.update("ana", copy.id, { draft: { modules: [mod("m1"), mod("m2", [])] } });
+    assert.equal(edited.draft.modules.length, 2);
+    assert.equal((await lib.list("ana")).find((e) => e.id === copy.id)!.complete, false);
+    await lib.remove("ana", empty.id);
+    assert.deepEqual((await lib.list("ana")).map((e) => e.id).sort(), ["p-2", "padrao"]);
+  });
+
+  it("não apaga o padrão nem salva pergunta incompleta", async () => {
+    const { lib } = setup();
+    await lib.list("ana");
+    await assert.rejects(lib.remove("ana", "padrao"), { reason: "default_protocol" });
+    await assert.rejects(lib.update("ana", "padrao", { draft: { modules: [mod("m1", [{ ...q("x"), options: ["só uma"] }])] } }), { reason: "incomplete_protocol" });
+    await assert.rejects(lib.get("ana", "nao-existe"), { reason: "protocol_not_found" });
+  });
+
+  it("tornar padrão publica nova versão e troca o padrão; incompleto não publica", async () => {
+    const { lib, published } = setup();
+    const draft = await lib.create("ana", { name: "Versão nova" });
+    await assert.rejects(lib.makeDefault("ana", draft.id, null), { reason: "incomplete_protocol" });
+    await lib.update("ana", draft.id, { draft: { modules: [mod("a"), mod("b")] } });
+    const result = await lib.makeDefault("ana", draft.id, "Mais um módulo");
+    assert.equal(result.version, 3);
+    assert.equal(published[0]!.reviewNote, "Mais um módulo");
+    const list = await lib.list("ana");
+    assert.deepEqual(list.filter((e) => e.isDefault).map((e) => e.id), [draft.id]);
+    assert.equal(list[0]!.id, draft.id, "o padrão vem primeiro");
+    assert.equal(list.find((e) => e.id === "padrao")!.isDefault, false);
+  });
+
+  it("rascunho: módulo precisa de id e título; pergunta precisa estar completa", () => {
+    assert.ok(parseLibraryDraft({ modules: [] }));
+    assert.equal(parseLibraryDraft({ modules: [{ id: "A B", title: "x", questions: [] }] }), null);
+    assert.equal(parseLibraryDraft({ modules: [{ id: "m", title: "", questions: [] }] }), null);
+    assert.equal(parseLibraryDraft({ modules: [mod("m"), mod("m")] }), null);
+  });
+});

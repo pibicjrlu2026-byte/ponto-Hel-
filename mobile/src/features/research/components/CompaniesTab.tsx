@@ -1,8 +1,12 @@
 import { useRouter } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PointReview } from "@/features/admin/components/PointReviewCard";
+import { ACCREDITATION_CRITERIA } from "@/features/admin/domain/criteria";
+import { REASON_MAX_LENGTH } from "@/features/admin/domain/decision";
+import { usePointReview } from "@/features/admin/hooks/usePointReview";
+import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { noSelect } from "@/shared/ui/noSelect";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
@@ -13,9 +17,52 @@ import type { useCompanies } from "../hooks/useCompanies";
 import { Chips } from "./Chips";
 import { StatusBadge } from "./StatusBadge";
 
+/**
+ * Desativar ou reativar um ponto numa janela própria, sem dúvida do que está
+ * acontecendo: desativar pede o motivo (o estabelecimento vê); reativar pede o
+ * checklist de credenciamento.
+ */
+function StatusModal({ c, visible, onClose, onDecided }: { c: Company; visible: boolean; onClose: () => void; onDecided: () => void }) {
+  const r = usePointReview(c, () => {
+    onClose();
+    onDecided();
+  });
+  const deactivate = c.status === "liberado";
+  return (
+    <ConfirmModal
+      testID={`status-${c.id}`}
+      visible={visible}
+      tone={deactivate ? "danger" : "primary"}
+      title={deactivate ? `Desativar ${c.name}?` : `Reativar ${c.name}?`}
+      message={
+        deactivate
+          ? "O ponto sai do mapa na hora e deixa de receber alertas. O estabelecimento é avisado com o motivo abaixo."
+          : "O ponto volta ao mapa e a receber alertas. Confira os critérios de credenciamento."
+      }
+      confirmLabel={deactivate ? "Desativar ponto" : "Reativar ponto"}
+      busy={r.decide.isRunning}
+      busyLabel="Salvando…"
+      confirmDisabled={deactivate ? !r.reason.trim() : r.criteria.length === 0}
+      onConfirm={() => void r.decide.trigger(deactivate ? "bloqueado" : "liberado")}
+      onCancel={onClose}
+    >
+      {deactivate ? (
+        <Field testID={`motivo-${c.id}`} label="Motivo (obrigatório; o estabelecimento vê)" value={r.reason} onChangeText={r.setReason} maxLength={REASON_MAX_LENGTH} multiline />
+      ) : (
+        ACCREDITATION_CRITERIA.map((k) => {
+          const checked = r.criteria.includes(k.id);
+          return <ActionButton key={k.id} label={`${checked ? "✓ " : ""}${k.label}`} accessibilityRole="checkbox" accessibilityState={{ checked }} selected={checked} onPress={() => r.toggle(k.id)} />;
+        })
+      )}
+      <ErrorText>{r.error}</ErrorText>
+    </ConfirmModal>
+  );
+}
+
 function CompanyCard({ c, onDecided, onDetails }: { c: Company; onDecided: () => void; onDetails: () => void }) {
   const p = usePalette();
   const [reviewing, setReviewing] = useState(false);
+  const [changing, setChanging] = useState(false);
   const active = c.status === "liberado";
   return (
     <Card raised>
@@ -24,23 +71,27 @@ function CompanyCard({ c, onDecided, onDetails }: { c: Company; onDecided: () =>
           <Text style={[styles.name, { color: p.text }]}>{c.name}</Text>
           <Text style={[styles.cnpj, { color: p.muted }]}>{c.cnpj ? `CNPJ ${formatCnpj(c.cnpj)}` : "CNPJ não informado"}</Text>
         </View>
-        <View style={styles.toggle}>
-          {/* Ligar pede o checklist de aprovação; desligar pede o motivo do bloqueio (a API confere). */}
-          <Switch
-            testID={`toggle-${c.id}`}
-            value={active}
-            onValueChange={() => setReviewing(true)}
-            trackColor={{ true: p.primary, false: p.border }}
-            accessibilityLabel={active ? `Desativar ${c.name}` : `Ativar ${c.name}`}
-          />
-          <Text style={[styles.toggleText, { color: active ? p.primary : p.muted }]}>{active ? "ATIVADO" : "DESATIVADO"}</Text>
-        </View>
+        <StatusBadge status={c.status} />
       </View>
       <View style={styles.row}>
-        <StatusBadge status={c.status} />
+        {c.status === "pending" ? (
+          <Pressable onPress={() => setReviewing((r) => !r)} style={[styles.small, noSelect, { borderColor: p.border }]}>
+            <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Validar</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            testID={`toggle-${c.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={active ? `Desativar ${c.name}` : `Reativar ${c.name}`}
+            onPress={() => setChanging(true)}
+            style={[styles.small, noSelect, { borderColor: active ? p.danger : p.success, backgroundColor: active ? p.dangerSurface : p.successSurface }]}
+          >
+            <Text selectable={false} style={[styles.smallText, { color: active ? p.danger : p.success }]}>{active ? "Desativar ponto" : "Reativar ponto"}</Text>
+          </Pressable>
+        )}
         <View style={styles.grow} />
-        <Pressable onPress={c.status === "pending" ? () => setReviewing((r) => !r) : onDetails} style={[styles.small, noSelect, { borderColor: p.border }]}>
-          <Text selectable={false} style={[styles.smallText, { color: p.text }]}>{c.status === "pending" ? "Validar" : "Ver detalhes"}</Text>
+        <Pressable onPress={onDetails} style={[styles.small, noSelect, { borderColor: p.border }]}>
+          <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Ver detalhes</Text>
         </Pressable>
       </View>
       {reviewing ? (
@@ -49,6 +100,7 @@ function CompanyCard({ c, onDecided, onDetails }: { c: Company; onDecided: () =>
           <TextLink label="Fechar" onPress={() => setReviewing(false)} />
         </>
       ) : null}
+      {changing ? <StatusModal c={c} visible onClose={() => setChanging(false)} onDecided={onDecided} /> : null}
     </Card>
   );
 }
@@ -93,8 +145,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   name: { fontSize: 17, fontWeight: "800" },
   cnpj: { fontSize: 14 },
-  toggle: { alignItems: "center", gap: 2 },
-  toggleText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
   row: { flexDirection: "row", alignItems: "center" },
   small: { borderWidth: 1, borderRadius: 10, paddingHorizontal: spacing.sm, paddingVertical: 6 },
   smallText: { fontSize: 14, fontWeight: "700" },

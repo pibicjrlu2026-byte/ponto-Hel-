@@ -335,6 +335,10 @@ service cloud.firestore {
     match /trainingVersions/{version} {
       allow read, write: if false;
     }
+    // Biblioteca de protocolos da equipe (com gabarito): só o servidor.
+    match /protocolLibrary/{id} {
+      allow read, write: if false;
+    }
 
     // Coleta em campo (issue #113). Pesquisadoras são liberadas por um admin e
     // registram comércios em uma coleção que nunca vai para o mapa público.

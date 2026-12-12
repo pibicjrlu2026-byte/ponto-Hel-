@@ -34,3 +34,57 @@ export function replaceQuestion(modules: DraftModule[], moduleId: string, questi
 export function removeQuestion(modules: DraftModule[], moduleId: string, questionId: string): DraftModule[] {
   return modules.map((m) => (m.id === moduleId ? { ...m, questions: m.questions.filter((q) => q.id !== questionId) } : m));
 }
+
+/** Protocolo da biblioteca da equipe (vários; um é o padrão, o que os estabelecimentos fazem). */
+export type LibrarySummary = {
+  id: string;
+  name: string;
+  description: string;
+  isDefault: boolean;
+  publishedVersion: number | null;
+  modules: number;
+  questions: number;
+  /** Todo módulo tem título, resumo, conteúdo e pergunta: pode virar padrão. */
+  complete: boolean;
+  updatedAt: string;
+};
+export type LibraryDraft = { graceDays: number; reviewNote: string | null; modules: DraftModule[] };
+export type LibraryEntry = Omit<LibrarySummary, "modules" | "questions" | "complete"> & { draft: LibraryDraft };
+
+/** ID do módulo novo: m1, m2… sem repetir. */
+export function nextModuleId(modules: DraftModule[]): string {
+  const used = new Set(modules.map((m) => m.id));
+  let n = modules.length + 1;
+  while (used.has(`m${n}`)) n++;
+  return `m${n}`;
+}
+
+export const newModule = (modules: DraftModule[]): DraftModule => ({ id: nextModuleId(modules), title: `Módulo ${modules.length + 1}`, summary: "", content: [], questions: [] });
+
+export const replaceModule = (modules: DraftModule[], module: DraftModule): DraftModule[] => modules.map((m) => (m.id === module.id ? module : m));
+
+export const removeModule = (modules: DraftModule[], id: string): DraftModule[] => modules.filter((m) => m.id !== id);
+
+/** Conteúdo do módulo: um parágrafo por bloco separado por linha em branco. */
+export const contentToText = (content: string[]): string => content.join("\n\n");
+export const textToContent = (text: string): string[] =>
+  text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+/** O que falta para o módulo poder ser publicado; null se está pronto. */
+export function moduleProblem(m: DraftModule): string | null {
+  if (!m.title.trim()) return "Dê um título ao módulo.";
+  if (!m.summary.trim()) return "Escreva o resumo do módulo.";
+  if (m.content.length === 0) return "Escreva o conteúdo do módulo.";
+  if (m.questions.length === 0) return "Inclua ao menos uma pergunta.";
+  return null;
+}
+
+/** O que impede tornar padrão; null se pode publicar. */
+export function protocolProblem(modules: DraftModule[]): string | null {
+  if (modules.length === 0) return "Inclua ao menos um módulo.";
+  const i = modules.findIndex((m) => moduleProblem(m) !== null);
+  return i < 0 ? null : `Módulo ${i + 1}: ${moduleProblem(modules[i]!)}`;
+}
