@@ -3,7 +3,6 @@ import { useState, type ReactNode } from "react";
 import type { Edge } from "react-native-safe-area-context";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ErrorText, Field, Screen } from "@/shared/ui/Screen";
-import { LOGIN_DOCUMENTS } from "../domain/accountTypes";
 import { documentLabel, documentMaskLength } from "../domain/documentId";
 import { useSignInForm } from "../hooks/useSignInForm";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
@@ -42,18 +41,19 @@ export function SignInForm({ edges, footer }: Props = {}) {
         options={[
           { value: "user", label: "Usuária" },
           { value: "company", label: "Estabelecimento" },
+          { value: "team", label: "Equipe do projeto" },
         ]}
         value={f.profile}
         onChange={f.setProfile}
       />
       <Field
-        label={documentLabel(LOGIN_DOCUMENTS)}
-        placeholder={documentLabel(LOGIN_DOCUMENTS)}
+        label={documentLabel(f.documents)}
+        placeholder={documentLabel(f.documents)}
         testID="documento"
         value={f.document}
         onChangeText={f.setDocument}
         keyboardType="number-pad"
-        maxLength={documentMaskLength(LOGIN_DOCUMENTS)}
+        maxLength={documentMaskLength(f.documents)}
         autoComplete="off"
       />
       <Field label="Senha" testID="senha" value={f.password} onChangeText={f.setPassword} secureTextEntry autoComplete="current-password" />

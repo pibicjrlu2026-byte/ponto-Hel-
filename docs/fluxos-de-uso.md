@@ -5,10 +5,10 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
 | | Usuária (mulher) | Estabelecimento |
 |---|---|---|
 | Objetivo | Pedir ajuda rápido e chegar a um lugar seguro | Receber o alerta, acolher e manter a formação em dia |
-| Disfarce de calculadora | Sim, com código e código de coação | Não: abre direto |
+| Disfarce de calculadora | Sim, com código | Não: abre direto |
 | Início | Mapa com **Gerar alerta de ajuda** | **Alertas não atendidos**, auxílios e formação |
 | Contatos de confiança | Sim | Não |
-| Minha conta | Histórico, contatos, disfarce, coação, limpar histórico | Histórico de alertas, **Formação**, Dados do ponto |
+| Minha conta | Histórico, contatos, disfarce, limpar histórico | Dados do ponto (solicitações e formação são abas do início) |
 
 ## Usuária
 
@@ -23,7 +23,6 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
    1. **Crie seu código** (digitar, "=", repetir).
    2. **Esconder o app:** ela toca no botão de calculadora (a tela só segue com o toque).
    3. **Se esquecer o código:** ela segura o C até o círculo encher (simulação, nada é apagado). Na calculadora de verdade, isso leva a entrar com CPF e senha.
-   O código de coação fica em Minha conta, para quem quiser.
 2. O app abre como calculadora. Com o código, mostra o mapa. Na primeira vez: no navegador do celular, como pôr o app na tela inicial; depois, um tour de 3 cartões ("Pular" encerra).
 3. Início: **Gerar alerta de ajuda**, **Emergência: ligar 190** e **Ver pontos**. Sem login, o botão leva ao Entrar.
 4. Alerta confirmado: vai ao ponto **aberto mais perto** (sem nenhum aberto, o mais perto sem horário informado; por último, o mais perto) e aos contatos. Em seguida a rota a pé até esse ponto começa.
@@ -39,7 +38,7 @@ O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergu
 - Quero editar nome, horário e e-mail do ponto sem complicação.
 
 **Fluxo**
-1. Tour → "Meu estabelecimento" → Entrar ou Criar conta (sem disfarce, sem código de coação, sem contatos). Se a conta do estabelecimento já está logada no aparelho, o app pula o tour e a criação do código, mesmo que alguém tenha escolhido "Eu, para minha segurança".
+1. Tour → "Meu estabelecimento" → Entrar ou Criar conta (sem disfarce e sem contatos). Se a conta do estabelecimento já está logada no aparelho, o app pula o tour e a criação do código, mesmo que alguém tenha escolhido "Eu, para minha segurança".
 2. **Primeiro acesso:** a formação ainda não iniciada abre sozinha (uma vez por abertura do app), com ou sem o ponto cadastrado.
 3. Confirma o e-mail do estabelecimento e cadastra o ponto (Dados do ponto). A formação feita antes do cadastro vale: vira o selo do ponto quando ele é cadastrado ou aprovado.
 4. Início:

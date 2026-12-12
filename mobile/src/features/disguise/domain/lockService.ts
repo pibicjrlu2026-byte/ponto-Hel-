@@ -30,7 +30,11 @@ export function createLockService(store: DisguiseCodeStore, access: SensitiveAcc
     async unlock(typed: string): Promise<CodeCheck> {
       if (typed.length < CODE_MIN) return WRONG;
       const result = await check(typed);
-      if (result.ok) access.confirm();
+      if (result.ok) {
+        access.confirm();
+        // O código de coação saiu do app: um que tenha ficado guardado é apagado.
+        void store.clearDuress().catch(() => undefined);
+      }
       return result;
     },
 

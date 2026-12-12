@@ -21,11 +21,11 @@ function QuestionView({ q, onEdit }: { q: DraftQuestion; onEdit: () => void }) {
       {q.options.map((o, i) => {
         const right = i === q.answer;
         return (
-          <View key={i} style={[styles.option, { backgroundColor: right ? p.primarySurface : p.dangerSurface, borderColor: right ? p.primary : p.danger }]}>
-            {right ? <Check color={p.primary} size={18} /> : <X color={p.danger} size={18} />}
+          <View key={i} style={[styles.option, { backgroundColor: right ? p.successSurface : p.dangerSurface, borderColor: right ? p.success : p.danger }]}>
+            {right ? <Check color={p.success} size={18} /> : <X color={p.danger} size={18} />}
             <View style={styles.grow}>
               <Text style={[styles.optionText, { color: p.text }]}>{o}</Text>
-              <Text style={[styles.tag, { color: right ? p.primary : p.danger }]}>{right ? "RESPOSTA CERTA" : "RESPOSTA ERRADA"}</Text>
+              <Text style={[styles.tag, { color: right ? p.success : p.danger }]}>{right ? "RESPOSTA CERTA" : "RESPOSTA ERRADA"}</Text>
             </View>
           </View>
         );
@@ -50,7 +50,7 @@ function QuestionEditor({ initial, onSave, onRemove, onCancel }: { initial: Draf
             accessibilityState={{ selected: q.answer === i }}
             accessibilityLabel={`Marcar a resposta ${i + 1} como certa`}
             onPress={() => setQ({ ...q, answer: i })}
-            style={[styles.radio, noSelect, { borderColor: p.primary, backgroundColor: q.answer === i ? p.primary : "transparent" }]}
+            style={[styles.radio, noSelect, { borderColor: p.success, backgroundColor: q.answer === i ? p.success : "transparent" }]}
           />
           <View style={styles.grow}>
             <Field label={`Resposta ${i + 1}${q.answer === i ? " (certa)" : ""}`} value={o} onChangeText={(t) => setOption(i, t)} maxLength={200} />

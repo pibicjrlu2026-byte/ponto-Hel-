@@ -29,6 +29,8 @@ import { homeFor } from "@/features/onboarding/domain/appMode";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { useKeepUnlocked } from "@/features/onboarding/hooks/useIdleLock";
 import { PartnerHome } from "@/features/partner/components/PartnerHome";
+import { ResearchPanel } from "@/features/research/components/ResearchPanel";
+import { useTeam } from "@/features/team/hooks/useTeam";
 import type { SafePoint } from "@/features/points/domain/types";
 import { usePreparingShops } from "@/features/points/data/preparingShops";
 import { useSafePoints } from "@/features/points/hooks/useSafePoints";
@@ -225,7 +227,10 @@ function AccountError() {
 export default function HomeScreen() {
   const { user, profile, profileChecked } = useAuth();
   const { mode, resetMode } = useAppMode();
-  switch (homeFor(mode, Boolean(user), profile?.role ?? null, profileChecked)) {
+  const { team } = useTeam();
+  switch (homeFor(mode, Boolean(user), profile?.role ?? null, profileChecked, team)) {
+    case "team":
+      return <ResearchPanel home />;
     case "partner":
       return (
         <EmailVerificationGate deferrable>

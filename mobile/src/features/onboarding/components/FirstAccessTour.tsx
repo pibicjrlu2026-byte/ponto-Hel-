@@ -1,4 +1,4 @@
-import { ArrowLeft, Award, BellRing, Calculator, MapPin, Store, UserRound, Vibrate, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Award, BarChart3, BellRing, Calculator, MapPin, Store, UserRound, Vibrate, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +16,7 @@ const ICONS: Record<TourIcon, LucideIcon> = {
   award: Award,
   user: UserRound,
   store: Store,
+  chart: BarChart3,
 };
 
 function Dots({ step }: { step: TourStep }) {

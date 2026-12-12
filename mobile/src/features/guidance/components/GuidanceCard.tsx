@@ -5,8 +5,6 @@ import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { openInMapsAppAfterWarning } from "@/shared/maps/externalMaps";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { useActiveHelp } from "@/features/alerts/hooks/useActiveHelp";
-import { CallButton } from "@/features/emergency/components/CallButton";
-import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { formatDuration, isOffRoute, remainingSeconds } from "../domain/route";
 import type { ActiveGuidance, Guidance } from "../hooks/useGuidance";
@@ -116,7 +114,7 @@ function Arrived({ guidance, onStop }: { guidance: Guidance & { status: "active"
       ) : (
         <ActionButton label="Encerrar rota" variant="primary" onPress={onStop} />
       )}
-      <CallButton number={EMERGENCY_NUMBER} label={`Ligar ${EMERGENCY_NUMBER} (se precisar)`} message="A polícia atende emergências." variant="emergency" />
+      {/* O 190 fica no botão vermelho fixo do mapa: um só, sem repetir aqui. */}
     </Panel>
   );
 }

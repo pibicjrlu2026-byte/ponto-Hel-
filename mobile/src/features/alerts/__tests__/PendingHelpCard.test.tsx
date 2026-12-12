@@ -35,14 +35,14 @@ describe("cartão do alerta que ainda não saiu (issue #75)", () => {
     await act(() => pendingHelpStore.clear());
   });
 
-  it("só aparece com pedido guardado, diz que não saiu e oferece o 190", async () => {
+  it("só aparece com pedido guardado, diz que não saiu (o 190 fica só no botão fixo do mapa)", async () => {
     const root = newRoot();
     act(() => root.render(<PendingHelpCard />));
     expect(byId(root, "pending-help")).toBeUndefined();
     await act(() => pendingHelpStore.save(pending));
     expect(texts(root)).toEqual(expect.arrayContaining(["O alerta ainda não saiu"]));
     expect(texts(root).join(" ")).toMatch(/guardado às 14:30/);
-    expect(byId(root, "pending-call-190")).toBeDefined();
+    expect(byId(root, "pending-call-190")).toBeUndefined();
   });
 
   it("tentar agora reenvia e avisa se ainda está sem conexão", async () => {

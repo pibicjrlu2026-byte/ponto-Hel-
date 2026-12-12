@@ -388,22 +388,15 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - takeScreenshot: 10b1-dados-do-ponto
 - back
 
-# 3b. Histórico de alertas do ponto (só vibração, sem o nome dela), pela Minha conta
+# 3b. Solicitações do ponto (só vibração, sem o nome dela): aba Solicitações, o único lugar do histórico
 - scrollUntilVisible:
     element:
-      id: "account-chip"
-    direction: UP
+      id: "home-historico"
     timeout: 10000
 - tapOn:
-    id: "account-chip"
-- scrollUntilVisible:
-    element:
-      id: "menu-alertas"
-    timeout: 10000
-- tapOn:
-    id: "menu-alertas"
+    id: "home-historico"
 - extendedWaitUntil:
-    visible: "Histórico de alertas"
+    visible: "Concluídas"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000

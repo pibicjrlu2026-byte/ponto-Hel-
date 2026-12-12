@@ -1,16 +1,16 @@
+import type { TourProfile } from "../domain/tour";
 import * as SecureStore from "expo-secure-store";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { getFirebase } from "@/shared/firebase/client";
-import type { AppMode } from "../domain/appMode";
 
-const deviceKey = (mode: AppMode) => `tour.device.${mode}`;
+const deviceKey = (mode: TourProfile) => `tour.device.${mode}`;
 
 /** Versão do tour vista no aparelho (primeiro acesso, antes de ter conta). */
 export const deviceTour = {
-  async get(mode: AppMode): Promise<string | null> {
+  async get(mode: TourProfile): Promise<string | null> {
     return SecureStore.getItemAsync(deviceKey(mode)).catch(() => null);
   },
-  async set(mode: AppMode, version: string): Promise<void> {
+  async set(mode: TourProfile, version: string): Promise<void> {
     await SecureStore.setItemAsync(deviceKey(mode), version).catch(() => undefined);
   },
 };
