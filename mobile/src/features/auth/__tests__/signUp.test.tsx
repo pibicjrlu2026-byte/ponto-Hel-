@@ -72,16 +72,16 @@ describe("Entrar mínimo (issue #183)", () => {
     await press(tree, "Criar conta");
     expect(mockPush).toHaveBeenCalledWith("/criar-conta");
   });
-  it("sempre pergunta antes se é usuária ou estabelecimento", async () => {
+  it("sempre pergunta antes quem vai entrar: usuária, estabelecimento ou equipe", async () => {
     const tree = await render(<SignInForm />);
     const [g] = tree.queryAll((n) => n.type === "TestOptions");
     expect(g!.props.value).toBeNull();
-    expect(g!.props.options.map((o: { value: string }) => o.value)).toEqual(["user", "company"]);
+    expect(g!.props.options.map((o: { value: string }) => o.value)).toEqual(["user", "company", "team"]);
     await type(tree, "documento", "11222333000181");
     await type(tree, "senha", "senhaboa123");
     await press(tree, "Entrar");
     expect(mockSignIn).not.toHaveBeenCalled();
-    expect(tree.queryAll((n) => n.type === "Text" && n.props.children === "Escolha antes: usuária ou estabelecimento.").length).toBe(1);
+    expect(tree.queryAll((n) => n.type === "Text" && n.props.children === "Escolha antes quem vai entrar.").length).toBe(1);
   });
   it("entra com CNPJ", async () => {
     const tree = await render(<SignInForm />);

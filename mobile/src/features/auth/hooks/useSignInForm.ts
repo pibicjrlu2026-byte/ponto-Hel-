@@ -4,7 +4,6 @@ import { loginDocuments, signInProblem } from "../domain/accountTypes";
 import { authErrorMessage } from "../domain/authErrors";
 import { DocumentId, formatDocument } from "../domain/documentId";
 import { profileCheck, profileMismatch, type SignInProfile } from "../domain/profileAccess";
-import { firestoreFieldworkRepository } from "@/features/fieldwork/data/fieldworkRepository";
 import { researcherStore } from "@/features/fieldwork/data/researcherStore";
 import type { Role } from "../domain/types";
 import { useAuth } from "./AuthProvider";
@@ -43,7 +42,8 @@ export function useSignInForm() {
         let team = false;
         if (uid && loaded?.role === "user") {
           const [research, admin] = await Promise.all([
-            firestoreFieldworkRepository.status(uid).catch(() => null),
+            // Carregado só aqui: o Entrar não puxa o Firestore da coleta ao abrir.
+            import("@/features/fieldwork/data/fieldworkRepository").then((m) => m.firestoreFieldworkRepository.status(uid)).catch(() => null),
             account.isAdmin(uid).catch(() => false),
           ]);
           if (research) researcherStore.set(uid, research);
