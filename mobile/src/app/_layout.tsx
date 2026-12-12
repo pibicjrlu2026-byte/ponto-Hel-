@@ -7,10 +7,15 @@ import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { NotificationRouter } from "@/features/notifications/components/NotificationRouter";
 import { registerForPush } from "@/features/notifications/data/push";
+import { UpdateNotice } from "@/features/updates/components/UpdateNotice";
 import { AppGate } from "@/features/onboarding/components/AppGate";
 import { AccountTour } from "@/features/onboarding/components/AccountTour";
 import { ModeSync } from "@/features/onboarding/components/ModeSync";
+import { installGlobalErrorReporting } from "@/shared/observability/errorReporter";
+import { ScreenTracker } from "@/shared/observability/ScreenTracker";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
+
+installGlobalErrorReporting();
 
 /** Token de push renovado a cada login e abertura (muda ao reinstalar ou atualizar). */
 const refreshPush = (profile: { role: string }) => void registerForPush(profile);
@@ -43,6 +48,8 @@ export default function RootLayout() {
             <NotificationRouter />
             <ModeSync />
             <AccountTour />
+            <ScreenTracker />
+            <UpdateNotice />
           </AuthProvider>
         </ThemeProvider>
       </AppGate>

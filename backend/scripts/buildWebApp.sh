@@ -10,6 +10,12 @@ OUT="$ROOT/backend/public/app"
 cd "$ROOT/mobile"
 [ -d node_modules ] || npm ci
 rm -rf "$OUT"
+# Identidade desta build: o app web compara com /app/version.json e, se o
+# servidor tiver uma build mais nova, limpa o cache e recarrega.
+COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo local)"
+BUILD="$(date -u +%Y%m%d%H%M%S)-${COMMIT:0:7}"
 WEB_BASE_URL=/app EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://ponto-helo-api.vercel.app}" \
+  EXPO_PUBLIC_WEB_BUILD="$BUILD" GIT_COMMIT="$COMMIT" BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   npx expo export --platform web --output-dir "$OUT" --clear
-echo "App web gerado em $OUT"
+printf '{"build":"%s","commit":"%s"}\n' "$BUILD" "$COMMIT" > "$OUT/version.json"
+echo "App web gerado em $OUT (build $BUILD)"

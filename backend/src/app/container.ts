@@ -140,6 +140,8 @@ export function createServerServices(
     sendShopInvite: new SendShopInvite(fieldwork, mailer, clock, appDownloadUrl()),
     listShopStages: new ListShopStages(fieldwork, clock),
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
+    /** Admin ou pesquisadora (registro de operações do painel). */
+    isStaff: (uid: string) => admins.isAdmin(uid),
     redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
   };
 }
