@@ -1,7 +1,7 @@
 import type { Coordinates } from "@/shared/geo/geo";
 import type { AlertTarget, IncomingAlert, OutcomeType } from "./types";
 
-type RawAlert = Record<string, unknown> & { createdAt?: { toDate(): Date } | null };
+type RawAlert = Record<string, unknown> & { createdAt?: { toDate(): Date } | null; arrivedAt?: { toDate(): Date } | null };
 
 const numberOrNull = (v: unknown) => (typeof v === "number" ? v : null);
 const stringOrNull = (v: unknown) => (typeof v === "string" ? v : null);
@@ -21,6 +21,7 @@ export function toIncomingAlert(id: string, a: RawAlert): IncomingAlert {
     outcomeType: stringOrNull(a.outcomeType) as OutcomeType | null,
     closedBySender: a.closedBy === "sender",
     createdAt: a.createdAt?.toDate() ?? null,
+    arrivedAt: a.arrivedAt?.toDate() ?? null,
   };
 }
 
@@ -44,7 +45,7 @@ export function alertLocation(a: IncomingAlert): Coordinates | null {
 
 /** Resumo do alerta encerrado; quando ela cancelou, não há desfecho do ponto. */
 export function closedSummary(a: Pick<IncomingAlert, "closedBySender" | "outcomeType">, labels: Record<OutcomeType, string>): string | null {
-  if (a.closedBySender) return "Ela cancelou o alerta. A localização não é mais compartilhada.";
+  if (a.closedBySender) return "Ela encerrou o alerta (disse que está bem). A localização não é mais compartilhada.";
   return a.outcomeType ? labels[a.outcomeType] : null;
 }
 
@@ -57,4 +58,15 @@ export function helpTargets(nearestPointId: string | null, contactUids: readonly
     ...(nearestPointId ? [{ type: "company" as const, uid: nearestPointId }] : []),
     ...contactUids.map((uid) => ({ type: "contact" as const, uid })),
   ];
+}
+
+/**
+ * Etapa do atendimento no ponto, na ordem do fluxo: chegou o alerta, o ponto
+ * confirmou e acompanha a chegada, ela chegou e está sendo acolhida, encerrado.
+ */
+export type CaseStage = "novo" | "acompanhando" | "acolhendo" | "encerrado";
+export function caseStage(a: Pick<IncomingAlert, "status" | "arrivedAt">): CaseStage {
+  if (a.status === "closed") return "encerrado";
+  if (a.status === "open") return "novo";
+  return a.arrivedAt ? "acolhendo" : "acompanhando";
 }

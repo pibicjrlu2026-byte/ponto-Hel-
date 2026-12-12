@@ -38,6 +38,7 @@ export function useAlertCase(alert: IncomingAlert, repo: AlertsRepository) {
     error,
     showOnMap,
     acknowledge: () => run(() => repo.acknowledge(alert.id)),
+    markArrived: () => run(() => repo.markArrived(alert.id)),
     close: () => (outcomeType ? run(() => repo.close(alert.id, outcomeType, notes)) : Promise.resolve()),
   };
 }

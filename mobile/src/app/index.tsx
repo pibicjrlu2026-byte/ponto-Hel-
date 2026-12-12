@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
+import { FinishedHelpCard } from "@/features/alerts/components/FinishedHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
 import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
@@ -131,6 +132,7 @@ function MapScreen() {
       >
         <PendingHelpCard />
         <ActiveHelpCard />
+        <FinishedHelpCard onDone={guidance.stop} />
         {guidance.state.status !== "idle" ? (
           <GuidanceCard guidance={guidance.state} onStop={guidance.stop} onRetry={guidance.retry} />
         ) : (

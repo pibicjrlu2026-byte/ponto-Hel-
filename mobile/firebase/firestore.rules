@@ -248,7 +248,13 @@ service cloud.firestore {
         // "Estou atendendo" grava a hora do servidor uma vez só (indicador da issue #116).
         (signedIn() && receives(resource.data)
           && resource.data.status != 'closed'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt', 'acknowledgedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'outcomeType', 'closedAt', 'acknowledgedAt', 'arrivedAt'])
+          // "Ela chegou": o ponto registra uma vez só, com a hora do servidor, já em atendimento.
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['arrivedAt'])
+            || (!('arrivedAt' in resource.data)
+              && resource.data.toType == 'company'
+              && request.resource.data.status == 'acknowledged'
+              && request.resource.data.arrivedAt == request.time))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['acknowledgedAt'])
             || (!('acknowledgedAt' in resource.data)
               && request.resource.data.status == 'acknowledged'

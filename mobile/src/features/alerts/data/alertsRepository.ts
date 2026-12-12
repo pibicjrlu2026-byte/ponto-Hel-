@@ -17,6 +17,8 @@ export interface AlertsRepository {
   cancelOwn(alertIds: string[]): Promise<SendResult>;
   watchIncoming(uid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
   acknowledge(id: string): Promise<void>;
+  /** O ponto registra que ela chegou (uma vez, hora do servidor). */
+  markArrived(id: string): Promise<void>;
   /** Encerra o atendimento com o tipo de desfecho (obrigatório) e observações. */
   close(id: string, outcomeType: OutcomeType, notes: string): Promise<void>;
   /** Acompanha o último lote do trajeto da vítima (issue #107). */
@@ -82,6 +84,10 @@ export const firestoreAlertsRepository: AlertsRepository = {
   async acknowledge(id) {
     // A hora do servidor alimenta o indicador "tempo até atendimento" (issue #116).
     await updateDoc(alertRef(id), { status: "acknowledged", acknowledgedAt: serverTimestamp() });
+  },
+
+  async markArrived(id) {
+    await updateDoc(alertRef(id), { arrivedAt: serverTimestamp() });
   },
 
   async close(id, outcomeType, notes) {

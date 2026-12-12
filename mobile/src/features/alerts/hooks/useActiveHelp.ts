@@ -5,7 +5,7 @@ import { announce } from "@/shared/a11y/announce";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { useNow } from "@/shared/hooks/useNow";
 import { confirmDialog } from "@/shared/ui/confirm";
-import { activeHelpStore, isHelpActive, type ActiveHelp } from "../domain/activeHelp";
+import { activeHelpStore, finishedFrom, finishedHelpStore, isHelpActive, type ActiveHelp } from "../domain/activeHelp";
 import { CANCEL_CONFIRM, cancelNotice } from "../domain/helpMessages";
 import { cancelHelp } from "../useCases/helpService";
 
@@ -26,11 +26,22 @@ export function useActiveHelp() {
     if (!(await confirmDialog(CANCEL_CONFIRM))) return;
     const result = await cancelHelp(user.uid, current);
     activeHelpStore.set(null);
+    finishedHelpStore.set(finishedFrom(current));
     const notice = cancelNotice(result);
     announce(notice.title);
     Alert.alert(notice.title, notice.message);
   });
 
+  // "Estou em segurança" no ponto: encerra sem perguntar de novo e abre a avaliação.
+  const finish = useGuardedAction(async () => {
+    const current = activeHelpStore.get();
+    if (!current || !user) return;
+    await cancelHelp(user.uid, current);
+    activeHelpStore.set(null);
+    finishedHelpStore.set(finishedFrom(current));
+    announce("Alerta encerrado. Que bom que você está segura.");
+  });
+
   const active: ActiveHelp | null = isHelpActive(help, now) ? help : null;
-  return { help: active, cancel: cancel.trigger, cancelling: cancel.isRunning };
+  return { help: active, cancel: cancel.trigger, cancelling: cancel.isRunning, finish: finish.trigger, finishing: finish.isRunning };
 }

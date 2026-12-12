@@ -4,6 +4,9 @@ import { formatDistance } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { openInMapsAppAfterWarning } from "@/shared/maps/externalMaps";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { useActiveHelp } from "@/features/alerts/hooks/useActiveHelp";
+import { CallButton } from "@/features/emergency/components/CallButton";
+import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { formatDuration, isOffRoute, remainingSeconds } from "../domain/route";
 import type { ActiveGuidance, Guidance } from "../hooks/useGuidance";
@@ -92,16 +95,30 @@ export function GuidanceCard({ guidance, onStop, onRetry }: Props) {
       </Panel>
     );
   }
-  if (guidance.progress.arrived) {
-    return (
-      <Panel live="assertive">
-        <Text style={t.big}>Você chegou</Text>
-        <Text style={t.muted}>{guidance.to.name}. Procure alguém da equipe e diga que precisa de acolhimento.</Text>
-        <ActionButton label="Encerrar rota" variant="primary" onPress={onStop} />
-      </Panel>
-    );
-  }
+  if (guidance.progress.arrived) return <Arrived guidance={guidance} onStop={onStop} />;
   return <ActiveRoute guidance={guidance} onStop={onStop} />;
+}
+
+/** Chegou ao ponto: se o alerta foi para ele, a equipe já sabe; ela encerra quando estiver segura. */
+function Arrived({ guidance, onStop }: { guidance: Guidance & { status: "active" }; onStop: () => void }) {
+  const t = useTextStyles();
+  const { help, finish, finishing } = useActiveHelp();
+  const alerted = help?.pointId === guidance.to.id;
+  return (
+    <Panel live="assertive">
+      <Text style={t.big}>Você chegou ao ponto de apoio</Text>
+      <Text style={t.muted}>
+        {guidance.to.name}.{" "}
+        {alerted ? "A equipe foi avisada e está esperando você. Diga o código de segurança." : "Procure alguém da equipe e diga que precisa de acolhimento."}
+      </Text>
+      {alerted ? (
+        <ActionButton testID="estou-segura" label="Estou em segurança (finalizar)" variant="primary" busy={finishing} busyLabel="Encerrando…" onPress={() => void finish().then(onStop)} />
+      ) : (
+        <ActionButton label="Encerrar rota" variant="primary" onPress={onStop} />
+      )}
+      <CallButton number={EMERGENCY_NUMBER} label={`Ligar ${EMERGENCY_NUMBER} (se precisar)`} message="A polícia atende emergências." variant="emergency" />
+    </Panel>
+  );
 }
 
 const styles = StyleSheet.create({

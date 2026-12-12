@@ -71,3 +71,10 @@ export function ratingProblem(rating: number | null, comment: string): string | 
 export function withRating(requests: SentRequest[], alertId: string, rating: ServiceRating): SentRequest[] {
   return requests.map((r) => (r.point?.alertId === alertId ? { ...r, point: { ...r.point, rating, canRate: false } } : r));
 }
+
+/** Toque numa sugestão ("Equipe discreta"): entra no comentário ou sai dele. */
+export function toggleTag(comment: string, tag: string): string {
+  const parts = comment.split(/\s*[.;]\s*/).map((t) => t.trim()).filter(Boolean);
+  const next = parts.includes(tag) ? parts.filter((t) => t !== tag) : [...parts, tag];
+  return next.join(". ");
+}
