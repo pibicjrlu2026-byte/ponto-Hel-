@@ -1,4 +1,4 @@
-import { ArrowUpRight, Calculator, RotateCcw } from "lucide-react-native";
+import { ArrowUpRight, Calculator } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,6 +6,7 @@ import { noSelect } from "@/shared/ui/noSelect";
 import { calculatorPalette as c, MIN_TOUCH } from "@/shared/ui/theme";
 import { prettyCode } from "../domain/disguiseCode";
 import { DISGUISE_LESSONS, RESTART_HOLD_SECONDS, SETUP_PHASES } from "../domain/disguiseHelp";
+import { ClearGlyph } from "./ClearGlyph";
 import { PhaseDots } from "./PhaseDots";
 
 /**
@@ -72,7 +73,7 @@ function ForgotLesson({ done, onAct }: { done: boolean; onAct: () => void }) {
         <Pressable
           testID="lesson-hold-c"
           accessibilityRole="button"
-          accessibilityLabel="Botão de recomeçar. Segure até encher"
+          accessibilityLabel="Tecla C. Segure até encher"
           disabled={done}
           onPressIn={start}
           onPressOut={stop}
@@ -81,8 +82,8 @@ function ForgotLesson({ done, onAct }: { done: boolean; onAct: () => void }) {
           style={[styles.keyC, noSelect]}
         >
           <Animated.View pointerEvents="none" style={[styles.fill, { height: done ? "100%" : height }]} />
-          {/* Desenho, não letra: nada para o navegador selecionar ao segurar. */}
-          <RotateCcw color={c.text} size={64} strokeWidth={2.5} />
+          {/* A mesma tecla C da calculadora, desenhada: nada para o navegador selecionar ao segurar. */}
+          <ClearGlyph size={56} color={c.text} />
         </Pressable>
       </View>
       <Text

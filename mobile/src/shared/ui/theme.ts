@@ -6,7 +6,7 @@ import { darkMapStyle } from "@/shared/map/darkMapStyle";
 /**
  * Cores do app (issue #54): fundo neutro e quente, um único tom de destaque
  * (ameixa/rosa) usado com parcimônia e vermelho só no fundo do botão de
- * emergência. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
+ * emergência. Só rosa, violeta e vinho: "deu certo" é violeta, nada de verde. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
  * Modo escuro em camadas, sem preto puro: background < surface < elevated
  * (cartões sobre o mapa), com um leve tom de ameixa.
  */
@@ -25,9 +25,9 @@ const light = {
   border: "#DDD5D6",
   location: "#1A73E8",
   primarySurface: "#F6E8F0",
-  success: "#1B6B3E",
+  success: "#5B3A8A",
   onSuccess: "#FFFFFF",
-  successSurface: "#E2F3E8",
+  successSurface: "#EEE6F7",
   dangerSurface: "#FBE8E6",
 };
 
@@ -45,9 +45,9 @@ const dark: typeof light = {
   border: "#433B46",
   location: "#8AB4F8",
   primarySurface: "#45293D",
-  success: "#98E0B6",
-  onSuccess: "#0E2416",
-  successSurface: "#183424",
+  success: "#D2BDF2",
+  onSuccess: "#24123D",
+  successSurface: "#2E2140",
   dangerSurface: "#43221F",
 };
 
@@ -157,3 +157,15 @@ export function useMapStyle(): MapStyle {
 }
 
 export const __test = { loadDarkStyle, reset: () => (darkStyle = null) };
+
+/**
+ * Profundidade dos cartões e menus: sombra em tom de vinho, suave, no claro e
+ * no escuro (no escuro o cartão também fica mais claro que o fundo).
+ */
+export const depth = {
+  shadowColor: "#4A1937",
+  shadowOpacity: 0.12,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 4,
+} as const;

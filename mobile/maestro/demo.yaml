@@ -507,7 +507,7 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 # Código salvo: a calculadora pede o código uma terceira vez para entrar (issue #180).
 - extendedWaitUntil:
     visible:
-      id: "calculator-hint"
+      id: "calc-key-equals"
     timeout: 30000
 - takeScreenshot: 03a-digite-para-entrar
 - tapOn:

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
-import { fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
+import { depth, fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
 
 /** Campo focado pede para a tela rolar até ele ficar acima do teclado. */
 const RevealContext = createContext<() => void>(() => undefined);
@@ -120,13 +120,15 @@ export function Field({ label, onFocus, ...props }: Omit<TextInputProps, "access
 }
 
 /** Cartão neutro para agrupar um item de lista. */
-export function Card({ children, highlighted = false }: { children: ReactNode; highlighted?: boolean }) {
+export function Card({ children, highlighted = false, raised = false }: { children: ReactNode; highlighted?: boolean; raised?: boolean }) {
   const palette = usePalette();
   return (
     <View
       style={[
         styles.card,
         { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primary : palette.border },
+        // Em relevo (menus e painéis): fundo elevado, sem borda dura e com sombra vinho.
+        raised && !highlighted && [depth, styles.raised, { backgroundColor: palette.elevated, borderColor: palette.primarySurface }],
       ]}
     >
       {children}
@@ -144,4 +146,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: "700" },
   input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, fontSize: fontSize.input },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
+  // Sombra precisa de overflow visível para aparecer.
+  raised: { overflow: "visible" },
 });

@@ -34,8 +34,8 @@ export const DISGUISE_LESSONS: DisguiseLesson[] = [
   {
     id: "forgot",
     title: "Se esquecer o código",
-    text: "Segure o botão até encher.",
-    done: "Isso! Na calculadora, segure o C. Depois, entre com CPF e senha e crie outro código.",
+    text: "Segure o C até encher.",
+    done: "Isso! Depois, você entra com CPF e senha e cria outro código.",
   },
 ];
 

@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { calculatorPalette as c } from "@/shared/ui/theme";
-import { SENSITIVE_HINT } from "../domain/lockService";
 import { useLockService } from "../hooks/LockServiceContext";
 import { Calculator } from "./Calculator";
 
@@ -30,7 +29,7 @@ export function SensitiveGate({ children }: { children: ReactNode }) {
   // Acertar o código já confirma no LockService (janela de 2 min).
   return (
     <View style={styles.fill}>
-      <Calculator hint={SENSITIVE_HINT} onUnlock={() => setState("open")} />
+      <Calculator onUnlock={() => setState("open")} />
     </View>
   );
 }

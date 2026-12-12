@@ -53,3 +53,24 @@ BEGIN
 
   RETURN QUERY SELECT 'ok'::text, s.id, s.account_id, v_new;
 END $$;
+
+-- Perfis separados: conta de estabelecimento (CPF ou CNPJ) não entra na
+-- interface da usuária, e a usuária não entra no painel do estabelecimento.
+CREATE FUNCTION sec.interface_for(t app.account_type) RETURNS app.app_interface
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  SELECT CASE t WHEN 'usuaria' THEN 'usuaria'::app.app_interface ELSE 'estabelecimento'::app.app_interface END
+$$;
+
+CREATE FUNCTION sec.check_session_interface() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  t app.account_type;
+BEGIN
+  IF NEW.account_id IS NULL THEN RETURN NEW; END IF;
+  SELECT account_type INTO t FROM sec.accounts WHERE id = NEW.account_id;
+  IF NEW.interface IS DISTINCT FROM sec.interface_for(t) THEN
+    RAISE EXCEPTION 'conta % não pode abrir sessão na interface %', t, NEW.interface
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
