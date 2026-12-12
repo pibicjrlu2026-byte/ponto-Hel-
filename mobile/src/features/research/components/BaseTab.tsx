@@ -1,0 +1,42 @@
+import { Building2, CircleCheck, Clock, Ban, type LucideIcon } from "lucide-react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
+import { fontSize, depth, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { countCompanies, type Company } from "../domain/companies";
+
+function Tile({ icon: Icon, value, label }: { icon: LucideIcon; value: number; label: string }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.tile, depth, { backgroundColor: p.elevated }]} accessible accessibilityLabel={`${value} ${label}`}>
+      <Icon color={p.primary} size={22} />
+      <Text style={[styles.value, { color: p.text }]}>{value}</Text>
+      <Text style={[styles.label, { color: p.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** 04. Análise coletiva: totais da base e os indicadores do projeto (com exportação). */
+export function BaseTab({ companies }: { companies: Company[] | null }) {
+  const p = usePalette();
+  const c = countCompanies(companies ?? []);
+  return (
+    <>
+      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da base</Text>
+      <View style={styles.grid}>
+        <Tile icon={Building2} value={c.todos} label="Empresas cadastradas" />
+        <Tile icon={CircleCheck} value={c.ativos} label="Ativas (selo)" />
+        <Tile icon={Clock} value={c.pendentes} label="Pendentes" />
+        <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" />
+      </View>
+      <InsightsPanel />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  tile: { width: "47%", flexGrow: 1, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
+  value: { fontSize: 28, fontWeight: "800" },
+  label: { fontSize: 13, fontWeight: "600" },
+});

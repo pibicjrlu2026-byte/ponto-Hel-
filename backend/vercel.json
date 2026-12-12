@@ -53,6 +53,10 @@
       "destination": "/api/admin/training/publish?action=export"
     },
     {
+      "source": "/api/admin/protocol",
+      "destination": "/api/admin/training/publish?action=protocol"
+    },
+    {
       "source": "/api/admin/metrics",
       "destination": "/api/admin/training/publish?action=metrics"
     },
