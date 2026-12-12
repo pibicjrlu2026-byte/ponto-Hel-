@@ -1,6 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { authorize, authorizeUser } from "../src/app/authorize.js";
 import { requireServerServices } from "../src/app/container.js";
+import { recordClientError, requestIdOf } from "../src/shared/observability/tracer.js";
 import { endpoint } from "../src/app/endpoint.js";
 import { logUnexpectedError } from "../src/app/errorMapper.js";
 import { rateLimiterFor } from "../src/app/rateLimits.js";
@@ -40,6 +41,16 @@ export const GET = endpoint(async (request) => {
  * (email-verification) para cá.
  */
 const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
+  /**
+   * POST /api/me?action=client-error { message, screen, kind: "crash" | "api", status? }:
+   * o app relata uma falha (sem login também, limitado por IP). Sem dados pessoais:
+   * a mensagem é limpa e cortada antes de gravar.
+   */
+  async "client-error"(request, body) {
+    await enforceRateLimit(rateLimiterFor("clientError"), clientIp(request));
+    recordClientError(body, requestIdOf(request));
+    return json({ ok: true }, { status: 202 });
+  },
   /** POST /api/me?action=researcher-code { code }: conta pessoal vira pesquisadora com o código da coordenação. */
   async "researcher-code"(request, body) {
     const uid = await authorize(request, "researcherCode");

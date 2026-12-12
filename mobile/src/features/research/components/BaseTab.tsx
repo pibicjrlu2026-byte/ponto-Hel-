@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
 import { fontSize, depth, radius, spacing, usePalette } from "@/shared/ui/theme";
 import { countCompanies, type Company } from "../domain/companies";
+import type { OpsReport } from "../domain/ops";
+import { OpsCard } from "./OpsCard";
 
 function Tile({ icon: Icon, value, label }: { icon: LucideIcon; value: number; label: string }) {
   const p = usePalette();
@@ -16,7 +18,7 @@ function Tile({ icon: Icon, value, label }: { icon: LucideIcon; value: number; l
 }
 
 /** 04. Análise coletiva: totais da base e os indicadores do projeto (com exportação). */
-export function BaseTab({ companies }: { companies: Company[] | null }) {
+export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: { report: OpsReport | null; error: boolean; reload: () => Promise<void> } }) {
   const p = usePalette();
   const c = countCompanies(companies ?? []);
   return (
@@ -28,6 +30,7 @@ export function BaseTab({ companies }: { companies: Company[] | null }) {
         <Tile icon={Clock} value={c.pendentes} label="Pendentes" />
         <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" />
       </View>
+      <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} />
       <InsightsPanel />
     </>
   );

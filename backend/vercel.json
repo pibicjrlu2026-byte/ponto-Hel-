@@ -53,6 +53,14 @@
       "destination": "/api/admin/training/publish?action=export"
     },
     {
+      "source": "/api/version",
+      "destination": "/api/health?action=version"
+    },
+    {
+      "source": "/api/admin/ops",
+      "destination": "/api/admin/training/publish?action=ops"
+    },
+    {
       "source": "/api/admin/protocol",
       "destination": "/api/admin/training/publish?action=protocol"
     },
@@ -233,6 +241,24 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/app/((?!_expo/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/app",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
         }
       ]
     }

@@ -1,5 +1,6 @@
 import { API_URL } from "@/shared/config/env";
 import { getFirebase } from "@/shared/firebase/client";
+import { reportError } from "@/shared/observability/errorReporter";
 
 export class ApiError extends Error {
   constructor(
@@ -36,7 +37,12 @@ export async function apiRequest<T>(path: string, { method = "GET", body, auth =
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json = res.status === NO_CONTENT ? null : await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, (json as { title?: string } | null)?.title ?? `HTTP ${res.status}`);
+    if (!res.ok) {
+      const title = (json as { title?: string } | null)?.title ?? `HTTP ${res.status}`;
+      // Falha do servidor: fica no registro da equipe (com o X-Request-Id para cruzar com o log da API).
+      if (res.status >= 500) reportError({ kind: "api", status: res.status, message: `${method} ${path.split("?")[0]}${path.includes("action=") ? ` (${new URLSearchParams(path.split("?")[1]).get("action")})` : ""}: ${title} [${res.headers?.get?.("x-request-id") ?? "-"}]` });
+      throw new ApiError(res.status, title);
+    }
     return json as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;

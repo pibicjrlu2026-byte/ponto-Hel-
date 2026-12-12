@@ -9,6 +9,8 @@ import { decideResultJson } from "../../../src/modules/accreditation/decisionJso
 import { parseProtocolDraft } from "../../../src/modules/training/protocol.js";
 import { publishResultJson } from "../../../src/modules/training/trainingJson.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
+import { summarize } from "../../../src/shared/observability/opsLog.js";
+import { opsSink } from "../../../src/shared/observability/tracer.js";
 import { enforceRateLimit } from "../../../src/shared/http/rateLimit.js";
 import { readJsonBody } from "../../../src/shared/http/request.js";
 import { json, preflight } from "../../../src/shared/http/response.js";
@@ -59,6 +61,19 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
 };
 
 const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /**
+   * GET /api/admin/ops: registro de operações dos últimos 30 dias (falhas da API
+   * e do app, ações concluídas), com o total de falhas nas últimas 24 h. Só a equipe.
+   */
+  async ops(request) {
+    const uid = await authorize(request, "opsLog");
+    const services = requireServerServices();
+    if (!(await services.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const sink = opsSink();
+    if (!sink) throw new HttpError(503, "Serviço não configurado", { configured: false });
+    const report = summarize(await sink.recent(150), Date.now());
+    return json({ ...report, events: report.events.map((e) => ({ ...e, at: new Date(e.at).toISOString() })) });
+  },
   /** GET /api/admin/training?action=protocol: protocolo atual com o gabarito (só a equipe). */
   async protocol(request) {
     const uid = await authorize(request, "insights");

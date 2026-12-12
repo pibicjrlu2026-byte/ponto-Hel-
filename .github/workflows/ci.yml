@@ -20,7 +20,9 @@ permissions:
 concurrency:
   # A gravação manual não divide fila com os pushes: um merge não a cancela.
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  # Na main nada é cancelado: cada merge espera a vez e a última build sempre
+  # publica o APK (apk-latest). Só em PR a execução antiga é cancelada.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
