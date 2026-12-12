@@ -50,3 +50,28 @@ export function stepPosition(step: TourStep): { index: number; total: number } {
   if (step.kind === "choice") return { index: 1, total };
   return { index: 2 + step.index, total };
 }
+
+/**
+ * Versão do tour de cada perfil, tirada do próprio conteúdo: qualquer passo
+ * novo ou texto mudado gera outra versão, e toda conta desse perfil (nova ou
+ * antiga) vê o tour de novo, do começo.
+ */
+export function tourVersion(mode: AppMode): string {
+  const text = JSON.stringify([WELCOME, MODE_SLIDES[mode]]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${mode[0]}${h.toString(36)}`;
+}
+
+/** A conta precisa ver o tour? Só quando já se sabe o que ela viu (null = ainda carregando). */
+export function accountNeedsTour(mode: AppMode, seenByAccount: string | null | undefined, seenOnDevice: string | null): "show" | "credit" | "none" | "wait" {
+  if (seenByAccount === undefined) return "wait";
+  const v = tourVersion(mode);
+  if (seenByAccount === v) return "none";
+  // Acabou de ver este mesmo tour no aparelho (primeiro acesso): só registra na conta.
+  if (seenOnDevice === v) return "credit";
+  return "show";
+}
+
+/** Tour da conta: boas-vindas e as telas do perfil (a escolha de perfil já foi feita). */
+export const accountSlides = (mode: AppMode): TourSlide[] => [WELCOME, ...MODE_SLIDES[mode]];

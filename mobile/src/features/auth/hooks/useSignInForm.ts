@@ -4,14 +4,18 @@ import { LOGIN_DOCUMENTS, signInProblem } from "../domain/accountTypes";
 import { authErrorMessage } from "../domain/authErrors";
 import { DocumentId, formatDocument } from "../domain/documentId";
 import { profileCheck, profileMismatch } from "../domain/profileAccess";
-import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
+import type { AppMode } from "@/features/onboarding/domain/appMode";
 import { useAuth } from "./AuthProvider";
 
-/** Entrar: documento (CPF ou CNPJ) e senha (issue #183). Só entra a conta do perfil do aparelho. */
+export const CHOOSE_PROFILE = "Escolha antes: usuária ou estabelecimento.";
+
+/**
+ * Entrar: documento (CPF ou CNPJ) e senha (issue #183). Sempre pergunta antes
+ * se quem entra é usuária ou estabelecimento; só entra a conta do perfil escolhido.
+ */
 export function useSignInForm() {
   const { account, reload } = useAuth();
-  const { mode } = useAppMode();
-  const [wrongProfile, setWrongProfile] = useState(false);
+  const [profile, setProfile] = useState<AppMode | null>(null);
   const [document, setDocumentRaw] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -19,23 +23,21 @@ export function useSignInForm() {
   const setDocument = (value: string) => setDocumentRaw(formatDocument(value, LOGIN_DOCUMENTS));
 
   const submit = useGuardedAction(async () => {
-    const problem = signInProblem(document);
+    const problem = profile ? signInProblem(document) : CHOOSE_PROFILE;
     setError(problem);
-    setWrongProfile(false);
-    if (problem) return;
+    if (problem || !profile) return;
     try {
       // Conta do outro perfil: sai na hora, antes de abrir qualquer tela.
       const mismatch = await profileCheck.run(async () => {
         await account.signIn(DocumentId.parse(document, LOGIN_DOCUMENTS)!, password);
         const uid = account.currentUser()?.uid;
-        const profile = uid ? await account.loadProfile(uid).catch(() => null) : null;
-        const problem = profileMismatch(mode, profile?.role ?? null);
+        const loaded = uid ? await account.loadProfile(uid).catch(() => null) : null;
+        const problem = profileMismatch(profile, loaded?.role ?? null);
         if (problem) await account.signOut().catch(() => undefined);
         return problem;
       });
       if (mismatch) {
         setPassword("");
-        setWrongProfile(true);
         setError(mismatch);
         return;
       }
@@ -45,5 +47,5 @@ export function useSignInForm() {
     }
   });
 
-  return { document, setDocument, password, setPassword, error, wrongProfile, submit: submit.trigger, submitting: submit.isRunning };
+  return { profile, setProfile: (m: AppMode) => { setProfile(m); setError(null); }, document, setDocument, password, setPassword, error, submit: submit.trigger, submitting: submit.isRunning };
 }

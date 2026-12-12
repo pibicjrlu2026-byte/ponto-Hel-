@@ -55,7 +55,10 @@ service cloud.firestore {
             && shortText(request.resource.data.name, 80))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentVersion', 'consentAt'])
             && shortText(request.resource.data.consentVersion, 20)
-            && request.resource.data.consentAt == request.time));
+            && request.resource.data.consentAt == request.time)
+          // Versão do tour que a conta já viu (o tour volta quando ganha passo novo).
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tourSeen'])
+            && shortText(request.resource.data.tourSeen, 20)));
       allow delete: if isUid(uid);
 
       // Contatos de confiança: criados pelo próprio contato ao aceitar um convite.
