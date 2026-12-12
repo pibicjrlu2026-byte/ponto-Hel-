@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { STATUS_BADGE, type Company } from "../domain/companies";
 
-/** Selo ativo (verde), pendente (âmbar) ou bloqueado (vermelho). */
+/** Selo ativo (verde), pendente (âmbar) ou desativado (vermelho). */
 export function StatusBadge({ status }: { status: Company["status"] }) {
   const p = usePalette();
   const bg = status === "liberado" ? p.successSurface : status === "pending" ? p.warningSurface : p.dangerSurface;

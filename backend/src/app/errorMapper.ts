@@ -29,6 +29,9 @@ const TRAINING_PROBLEMS: Record<TrainingRejection, ProblemSpec> = {
   not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
   unknown_module: { status: 422, title: "Módulo inválido" },
   unknown_question: { status: 422, title: "Pergunta inválida" },
+  protocol_not_found: { status: 404, title: "Protocolo não encontrado" },
+  default_protocol: { status: 409, title: "O protocolo padrão não pode ser apagado. Torne outro padrão antes" },
+  incomplete_protocol: { status: 422, title: "Protocolo incompleto: todo módulo precisa de título, resumo, conteúdo e ao menos uma pergunta" },
 };
 
 const SAFETY_CODE_PROBLEMS: Record<SafetyCodeRejection, ProblemSpec> = {

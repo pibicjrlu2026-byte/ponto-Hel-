@@ -61,6 +61,10 @@
       "destination": "/api/admin/training/publish?action=ops"
     },
     {
+      "source": "/api/admin/protocols",
+      "destination": "/api/admin/training/publish?action=protocols"
+    },
+    {
       "source": "/api/admin/protocol",
       "destination": "/api/admin/training/publish?action=protocol"
     },

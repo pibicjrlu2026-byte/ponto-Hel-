@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 /** Prazo padrão para concluir uma nova versão do protocolo. */
 export const DEFAULT_GRACE_DAYS = 30;
 const MAX_GRACE_DAYS = 365;
-const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
-const MAX_MODULES = 20;
-const MAX_QUESTIONS_PER_MODULE = 10;
+export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+export const MAX_MODULES = 20;
+export const MAX_QUESTIONS_PER_MODULE = 10;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 
@@ -40,7 +40,7 @@ const isTextList = (value: unknown, min: number, max: number): value is string[]
   Array.isArray(value) && value.length >= min && value.length <= max && value.every(isText);
 const hasUniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 
-function parseQuestion(raw: unknown): Question | null {
+export function parseQuestion(raw: unknown): Question | null {
   const q = (raw ?? {}) as Partial<Record<keyof Question, unknown>>;
   if (typeof q.id !== "string" || !ID_PATTERN.test(q.id) || !isText(q.prompt) || !isTextList(q.options, MIN_OPTIONS, MAX_OPTIONS)) return null;
   if (!Number.isInteger(q.answer) || (q.answer as number) < 0 || (q.answer as number) >= q.options.length) return null;

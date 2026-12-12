@@ -45,6 +45,8 @@ import { RecordModuleProgress } from "../modules/training/recordModuleProgress.j
 import { SubmitTraining } from "../modules/training/submitTraining.js";
 import { FirestoreFieldworkStore, FirestoreResearcherCodeStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
 import { GetProtocolForStaff } from "../modules/training/getProtocolForStaff.js";
+import { ManageProtocolLibrary } from "../modules/training/library.js";
+import { FirestoreProtocolLibrary } from "../modules/training/infra/firestoreProtocolLibrary.js";
 import { RedeemResearcherCode } from "../modules/fieldwork/redeemResearcherCode.js";
 import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
 import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
@@ -101,6 +103,7 @@ export function createServerServices(
   const trainingEvents = new FirestoreTrainingEventLog(db);
   // Painel de auditoria: admins e pesquisadoras decidem pontos, protocolos e indicadores.
   const admins = new FirestoreStaffDirectory(db);
+  const publishProtocol = new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock);
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
   const recovery = new FirestoreRecoveryStore(db);
@@ -125,7 +128,8 @@ export function createServerServices(
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
     getProtocolForStaff: new GetProtocolForStaff(admins, protocols),
-    publishProtocol: new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock),
+    publishProtocol,
+    protocolLibrary: new ManageProtocolLibrary(admins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
     decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),

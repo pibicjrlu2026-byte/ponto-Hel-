@@ -8,6 +8,7 @@ import { InsightsRejectedError } from "../../../src/modules/insights/insightsErr
 import { decideResultJson } from "../../../src/modules/accreditation/decisionJson.js";
 import { parseProtocolDraft } from "../../../src/modules/training/protocol.js";
 import { publishResultJson } from "../../../src/modules/training/trainingJson.js";
+import type { LibraryEntry, LibrarySummary } from "../../../src/modules/training/library.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
 import { summarize } from "../../../src/shared/observability/opsLog.js";
 import { opsSink } from "../../../src/shared/observability/tracer.js";
@@ -17,6 +18,11 @@ import { json, preflight } from "../../../src/shared/http/response.js";
 
 /** Um protocolo completo cabe com folga nisso. */
 const MAX_BODY_BYTES = 256 * 1024;
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const entryJson = (e: LibraryEntry | LibrarySummary) => ({ ...e, createdAt: iso(e.createdAt), updatedAt: iso(e.updatedAt) });
+const idParam = (request: Request) => new URL(request.url).searchParams.get("id") ?? "";
+const libraryBody = async (request: Request) => ((await readJsonBody(request, MAX_BODY_BYTES)) ?? {}) as Record<string, unknown>;
 
 /**
  * Funções da equipe (admins/{uid}) numa função só, pelo limite de 12 do plano
@@ -32,6 +38,30 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const draft = parseProtocolDraft(await readJsonBody(request, MAX_BODY_BYTES));
     if (!draft) throw new HttpError(422, "Protocolo fora do formato esperado");
     return json(publishResultJson(await services.publishProtocol.execute(uid, draft)), { status: 201 });
+  },
+  /** POST /api/admin/protocols?action=protocol-create { name, description?, copyFrom? }: novo protocolo (vazio ou cópia). */
+  async "protocol-create"(request) {
+    const uid = await authorize(request, "trainingPublish");
+    const entry = await requireServerServices().protocolLibrary.create(uid, await libraryBody(request));
+    return json({ protocol: entryJson(entry) }, { status: 201 });
+  },
+  /** POST ...?action=protocol-update&id= { name?, description?, draft? }: salva módulos e perguntas (rascunho). */
+  async "protocol-update"(request) {
+    const uid = await authorize(request, "trainingPublish");
+    const entry = await requireServerServices().protocolLibrary.update(uid, idParam(request), await libraryBody(request));
+    return json({ protocol: entryJson(entry) });
+  },
+  /** POST ...?action=protocol-delete&id=: apaga um protocolo que não é o padrão. */
+  async "protocol-delete"(request) {
+    const uid = await authorize(request, "trainingPublish");
+    await requireServerServices().protocolLibrary.remove(uid, idParam(request));
+    return json({ deleted: true });
+  },
+  /** POST ...?action=protocol-default&id= { reviewNote? }: torna padrão e publica nova versão da formação. */
+  async "protocol-default"(request) {
+    const uid = await authorize(request, "trainingPublish");
+    const body = await libraryBody(request);
+    return json(publishResultJson(await requireServerServices().protocolLibrary.makeDefault(uid, idParam(request), body.reviewNote)), { status: 201 });
   },
   /**
    * POST /api/admin/points/decide { pointId, status: "liberado" | "bloqueado", criteria: [ids], reason? }
@@ -79,6 +109,16 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const uid = await authorize(request, "insights");
     const protocol = await requireServerServices().getProtocolForStaff.execute(uid);
     return json({ protocol: protocol ? { ...protocol, publishedAt: new Date(protocol.publishedAt).toISOString() } : null });
+  },
+  /** GET /api/admin/protocols: lista da biblioteca (o protocolo publicado entra como padrão). */
+  async protocols(request) {
+    const uid = await authorize(request, "insights");
+    return json({ protocols: (await requireServerServices().protocolLibrary.list(uid)).map(entryJson) });
+  },
+  /** GET ...?action=protocol-entry&id=: protocolo da biblioteca, com módulos, perguntas e gabarito. */
+  async "protocol-entry"(request) {
+    const uid = await authorize(request, "insights");
+    return json({ protocol: entryJson(await requireServerServices().protocolLibrary.get(uid, idParam(request))) });
   },
   /**
    * GET /api/admin/export?token=... (link do app) ou com Authorization e
