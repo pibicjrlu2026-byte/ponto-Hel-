@@ -3,6 +3,7 @@ import { AlertRejectedError, type AlertRejection } from "../modules/alerts/creat
 import { EmailVerificationRejectedError, type EmailVerificationRejection } from "../modules/emailVerification/emailVerificationError.js";
 import { FieldworkRejectedError, type FieldworkRejection } from "../modules/fieldwork/fieldworkError.js";
 import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
+import { UserAdminRejectedError, type UserAdminRejection } from "../modules/userAdmin/userAdmin.js";
 import { PasswordResetRejectedError, type PasswordResetRejection } from "../modules/passwordReset/passwordResetError.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
@@ -91,6 +92,15 @@ const FIELDWORK_PROBLEMS: Record<FieldworkRejection, ProblemSpec> = {
   not_personal_account: { status: 403, title: "O acesso de pesquisadora é só para contas pessoais" },
 };
 
+const USER_ADMIN_PROBLEMS: Record<UserAdminRejection, ProblemSpec> = {
+  not_admin: { status: 403, title: "Acesso restrito à administração" },
+  not_found: { status: 404, title: "Conta não encontrada" },
+  invalid: { status: 422, title: "Dados fora do formato esperado" },
+  self_lockout: { status: 409, title: "Você não pode tirar o próprio acesso de administração nem desativar a própria conta" },
+  weak_code: { status: 422, title: "O código precisa ter de 8 a 32 caracteres, com letras e números" },
+  not_configured: { status: 503, title: "A página de nova senha não está configurada" },
+};
+
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
 
 function knownProblem(error: unknown): ProblemSpec | null {
@@ -102,6 +112,7 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof PasswordResetRejectedError) return PASSWORD_RESET_PROBLEMS[error.reason];
   if (error instanceof EmailVerificationRejectedError) return EMAIL_VERIFICATION_PROBLEMS[error.reason];
   if (error instanceof FieldworkRejectedError) return FIELDWORK_PROBLEMS[error.reason];
+  if (error instanceof UserAdminRejectedError) return USER_ADMIN_PROBLEMS[error.reason];
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }

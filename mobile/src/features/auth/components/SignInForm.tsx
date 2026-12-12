@@ -1,3 +1,4 @@
+import { ADMIN_LOGIN_MAX_LENGTH } from "../domain/adminLogin";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import type { Edge } from "react-native-safe-area-context";
@@ -47,13 +48,15 @@ export function SignInForm({ edges, footer }: Props = {}) {
         onChange={f.setProfile}
       />
       <Field
-        label={documentLabel(f.documents)}
+        label={f.profile === "team" ? "CPF (ou login da administração)" : documentLabel(f.documents)}
         placeholder={documentLabel(f.documents)}
         testID="documento"
         value={f.document}
         onChangeText={f.setDocument}
-        keyboardType="number-pad"
-        maxLength={documentMaskLength(f.documents)}
+        keyboardType={f.profile === "team" ? "default" : "number-pad"}
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={f.profile === "team" ? ADMIN_LOGIN_MAX_LENGTH : documentMaskLength(f.documents)}
         autoComplete="off"
       />
       <Field label="Senha" testID="senha" value={f.password} onChangeText={f.setPassword} secureTextEntry autoComplete="current-password" />

@@ -36,7 +36,7 @@ describe("menu de Minha conta (issue #184)", () => {
     const researcher = menu({ research: "researcher", team: true, mode: "company" });
     expect(researcher.map((g) => g.title)).toEqual(["Equipe do projeto", "Privacidade", "Conta"]);
     expect(ids(researcher, "team")).toEqual(["coleta"]);
-    expect(ids(menu({ admin: true, research: "researcher", team: true }), "team")).toEqual(["coleta", "admin", "indicadores"]);
+    expect(ids(menu({ admin: true, research: "researcher", team: true }), "team")).toEqual(["coleta", "admin", "usuarios", "indicadores"]);
     const all = ids(researcher);
     for (const id of ["alertas", "contatos", "codigoDisfarce", "limparHistorico", "painel"]) expect(all).not.toContain(id);
   });

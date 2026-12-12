@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Store,
   Trash2,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
@@ -26,6 +27,7 @@ import { fontSize, MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import type { MenuIcon } from "../domain/menu";
 
 const ICONS: Record<MenuIcon, LucideIcon> = {
+  users: UserCog,
   history: History,
   contacts: Users,
   store: Store,
