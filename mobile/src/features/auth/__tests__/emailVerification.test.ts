@@ -1,16 +1,23 @@
-import { codeProblem, CODE_NOT_SENT, confirmErrorMessage, needsEmailVerification, sendErrorMessage } from "../domain/emailVerification";
+import { codeProblem, CODE_NOT_SENT, confirmErrorMessage, EMAIL_VERIFICATION_REQUIRED, needsEmailVerification, sendErrorMessage } from "../domain/emailVerification";
+
+describe("versão de teste: e-mail não trava o cadastro do ponto (por enquanto)", () => {
+  it("estabelecimento sem e-mail confirmado entra direto", () => {
+    expect(EMAIL_VERIFICATION_REQUIRED).toBe(false);
+    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: false }, false)).toBe(false);
+  });
+});
 
 describe("Confirme seu e-mail (issue #181)", () => {
   it("só estabelecimento sem e-mail confirmado precisa confirmar", () => {
-    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: false }, false)).toBe(true);
-    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: false }, true)).toBe(true);
-    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: true }, false)).toBe(false);
-    expect(needsEmailVerification({ name: "A", role: "user" }, false)).toBe(false);
-    expect(needsEmailVerification(null, false)).toBe(false);
+    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: false }, false, true)).toBe(true);
+    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: false }, true, true)).toBe(true);
+    expect(needsEmailVerification({ name: "P", role: "company", emailVerified: true }, false, true)).toBe(false);
+    expect(needsEmailVerification({ name: "A", role: "user" }, false, true)).toBe(false);
+    expect(needsEmailVerification(null, false, true)).toBe(false);
   });
   it("perfil antigo, sem o campo, espera o servidor antes de pedir", () => {
-    expect(needsEmailVerification({ name: "P", role: "company" }, true)).toBe(false);
-    expect(needsEmailVerification({ name: "P", role: "company" }, false)).toBe(true);
+    expect(needsEmailVerification({ name: "P", role: "company" }, true, true)).toBe(false);
+    expect(needsEmailVerification({ name: "P", role: "company" }, false, true)).toBe(true);
   });
   it("código: 6 números", () => {
     expect(codeProblem("123 456")).toBeNull();

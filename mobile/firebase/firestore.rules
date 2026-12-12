@@ -16,7 +16,9 @@ service cloud.firestore {
     function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
     function isCompany() { return verified() && userDoc(request.auth.uid).data.role == 'company'; }
     // E-mail do estabelecimento confirmado (issue #181). emailVerifiedAt só é gravado pela API.
-    function companyVerified() { return 'emailVerifiedAt' in userDoc(request.auth.uid).data; }
+    // TEMPORÁRIO (testes de usabilidade): cadastro do ponto sem e-mail confirmado.
+    // Para voltar a exigir: return 'emailVerifiedAt' in userDoc(request.auth.uid).data;
+    function companyVerified() { return true; }
     function shortText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     function optText(data, field, max) { return !(field in data) || (data[field] is string && data[field].size() <= max); }
     function validLat(v) { return v is number && v >= -90 && v <= 90; }
