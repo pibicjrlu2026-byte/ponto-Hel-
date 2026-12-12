@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { defaultLockService } from "@/features/disguise/data/defaultLockService";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { profileCheck } from "@/features/auth/domain/profileAccess";
 import { useTeam } from "@/features/team/hooks/useTeam";
@@ -18,7 +19,10 @@ export function ModeSync() {
   useEffect(() => {
     if (!profile || profileCheck.pending || !known) return;
     const target = deviceModeFor(profile.role, team);
-    if (target !== mode) void chooseMode(target);
+    if (target === mode) return;
+    // Virou pesquisadora num celular com disfarce: o código da calculadora é apagado (a equipe não tem disfarce).
+    if (team && mode === "user") void defaultLockService.reset().catch(() => undefined);
+    void chooseMode(target);
   }, [profile, team, known, mode, chooseMode]);
   return null;
 }

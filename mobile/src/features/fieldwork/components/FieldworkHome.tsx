@@ -15,10 +15,10 @@ function RequestAccess({ r }: { r: ReturnType<typeof useResearcher> }) {
   if (!r.canRequest) return <Body muted>A coleta em campo é feita por estudantes da equipe do projeto.</Body>;
   return (
     <>
-      <Body>Estudantes da equipe mapeiam comércios do bairro. Digite o código que a coordenação passou.</Body>
+      <Body>Acessar como pesquisadora: digite o código que a coordenação passou. Sua conta vira da equipe do projeto: o início passa a ser o painel da equipe e o disfarce de calculadora é desligado neste celular.</Body>
       <Field label="Código da equipe" value={code} onChangeText={setCode} maxLength={40} autoCapitalize="characters" autoCorrect={false} testID="codigo-pesquisadora" />
       <ErrorText>{r.error}</ErrorText>
-      <ActionButton label="Entrar na equipe" variant="primary" disabled={code.trim().length < 8} busy={r.redeem.isRunning} busyLabel="Conferindo…" onPress={() => void r.redeem.trigger(code)} />
+      <ActionButton testID="entrar-equipe" label="Virar pesquisadora" variant="primary" disabled={code.trim().length < 8} busy={r.redeem.isRunning} busyLabel="Conferindo…" onPress={() => void r.redeem.trigger(code)} />
       <SectionTitle>Sem código?</SectionTitle>
       <Body muted>Peça acesso; um admin do projeto libera.</Body>
       <Field label="Escola (opcional)" value={school} onChangeText={setSchool} maxLength={80} />
@@ -69,9 +69,9 @@ export function FieldworkHome() {
   const r = useResearcher();
   const router = useRouter();
   const before = useRef(r.status);
-  // Acabou de entrar com o código: vai direto para o painel de pesquisa.
+  // Acabou de entrar com o código: vira equipe e vai para o início da pesquisadora (sem disfarce).
   useEffect(() => {
-    if (r.status === "researcher" && (before.current === "none" || before.current === "requested")) router.replace("/pesquisa");
+    if (r.status === "researcher" && (before.current === "none" || before.current === "requested")) router.dismissTo("/");
     before.current = r.status;
   }, [r.status, router]);
   return (

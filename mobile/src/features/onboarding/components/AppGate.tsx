@@ -12,7 +12,8 @@ import { useAppGate } from "../hooks/useAppGate";
 import { useIdleLock } from "../hooks/useIdleLock";
 import { useSignedInRole } from "../hooks/useSignedInRole";
 import { deviceTour } from "../data/tourStore";
-import { tourVersion } from "../domain/tour";
+import { deviceModeForTour, tourVersion } from "../domain/tour";
+import { signInIntent } from "@/features/auth/domain/signInIntent";
 import { FirstAccessTour } from "./FirstAccessTour";
 
 type Props = { children: ReactNode; setupFooter?: ReactNode };
@@ -41,10 +42,12 @@ export function AppGate({ children, setupFooter }: Props) {
       <StatusBar style={gate === "locked" || gate === "setup" ? "light" : "auto"} />
       {gate === "tour" && (
         <FirstAccessTour
-          onFinish={(m) => {
+          onFinish={(choice) => {
             // A conta que entrar depois neste aparelho não vê o mesmo tour duas vezes.
-            void deviceTour.set(m, tourVersion(m));
-            void chooseMode(m);
+            void deviceTour.set(choice, tourVersion(choice));
+            // Pesquisadora: sem código do disfarce; Entrar e Criar conta já abrem em "Equipe".
+            signInIntent.set(choice === "team" ? "team" : null);
+            void chooseMode(deviceModeForTour(choice));
           }}
         />
       )}

@@ -50,6 +50,21 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
 
 export const ACCOUNT_TYPE_LIST: readonly AccountType[] = Object.values(ACCOUNT_TYPES);
 
+/** Quem cria a conta: usuária, estabelecimento ou pesquisadora (conta pessoal da equipe, sem disfarce). */
+export type SignUpProfile = Role | "team";
+export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Estabelecimento", team: "Sou pesquisadora" };
+
+/**
+ * Opções do cadastro conforme o aparelho: o celular da usuária (com disfarce)
+ * não cria estabelecimento, e o do estabelecimento não cria usuária (ela
+ * precisa do disfarce primeiro). A pesquisadora pode em qualquer um.
+ */
+export function signUpProfiles(mode: "user" | "company" | null): SignUpProfile[] {
+  if (mode === "user") return ["user", "team"];
+  if (mode === "company") return ["company", "team"];
+  return ["user", "company", "team"];
+}
+
 /** Documentos aceitos no login: qualquer um que algum tipo de conta use. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 

@@ -20,6 +20,15 @@ export class RedeemResearcherCode {
     private readonly clock: { now(): number },
   ) {}
 
+  /**
+   * Cadastro "Sou pesquisadora": confere o código antes de criar a conta (sem
+   * login; a API limita as tentativas por IP). Não diz nada além de sim/não.
+   */
+  async check(code: unknown): Promise<boolean> {
+    const stored = await this.codes.current();
+    return Boolean(stored && researcherCodeMatches(stored, code));
+  }
+
   async execute(uid: string, code: unknown): Promise<{ granted: true; already: boolean }> {
     const profile = await this.profiles.get(uid);
     if (!profile || profile.role !== "user") throw new FieldworkRejectedError("not_personal_account");

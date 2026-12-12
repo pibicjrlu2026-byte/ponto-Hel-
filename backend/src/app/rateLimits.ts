@@ -37,6 +37,8 @@ export const RATE_LIMITS = {
   fieldworkInvite: { limit: 20, windowMs: 60 * MINUTE_MS },
   // Código de pesquisadora: poucas tentativas, para não dar para adivinhar.
   researcherCode: { limit: 5, windowMs: 15 * MINUTE_MS },
+  // Cadastro "Sou pesquisadora": confere o código sem login, por IP.
+  researcherCodeCheck: { limit: 10, windowMs: 15 * MINUTE_MS },
   // Rastreabilidade: erros que o app relata (por IP) e o registro que a equipe consulta.
   clientError: { limit: 10, windowMs: MINUTE_MS },
   opsLog: { limit: 30, windowMs: MINUTE_MS },

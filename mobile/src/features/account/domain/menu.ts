@@ -72,7 +72,7 @@ const ITEMS = {
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
   painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
-  pesquisadora: item("coleta", "Sou pesquisadora do projeto", "fieldwork", { href: "/coleta" }),
+  pesquisadora: item("coleta", "Acessar como pesquisadora", "fieldwork", { href: "/coleta" }),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
   limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
   emailRecuperacao: item("emailRecuperacao", "E-mail de recuperação", "email"),
@@ -98,7 +98,6 @@ function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
   return [
     ITEMS.alertas,
     ITEMS.contatos,
-    ...when(research === "requested", ITEMS.pesquisadora),
   ];
 }
 
@@ -128,7 +127,7 @@ export function accountMenu(input: MenuInput): MenuGroup[] {
           items: [...when(isDisguised(mode) && role !== "company", ITEMS.codigoDisfarce), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
         },
         { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
-        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && research === "none", ITEMS.pesquisadora) },
+        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && (research === "none" || research === "requested"), ITEMS.pesquisadora) },
       ]
     : [
         { id: "account", title: "Conta", items: [ITEMS.entrar, ...when(canResetMode(mode), ITEMS.trocarModo)] },

@@ -89,3 +89,22 @@ describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
     expect(modeFromAccount("open", "company", "company")).toBeNull();
   });
 });
+
+describe("primeiro acesso: pesquisadora", () => {
+  it("escolher a equipe abre o celular sem disfarce e mostra as telas da equipe", () => {
+    const { deviceModeForTour, MODE_OPTIONS, FINISH_LABEL } = jest.requireActual<typeof import("../domain/tour")>("../domain/tour");
+    expect(MODE_OPTIONS.map((o) => o.mode)).toEqual(["user", "company", "team"]);
+    expect(deviceModeForTour("team")).toBe("company");
+    expect(deviceModeForTour("user")).toBe("user");
+    expect(FINISH_LABEL.team).toBe("Entrar ou criar conta");
+    const last = { kind: "slide" as const, mode: "team" as const, index: MODE_SLIDES.team.length - 1 };
+    expect(stepPosition(last)).toEqual({ index: 1 + MODE_SLIDES.team.length, total: 2 + MODE_SLIDES.team.length });
+    expect(nextStep(last, "team")).toBe("finish");
+  });
+  it("cadastro: pesquisadora em qualquer celular; usuária só onde há disfarce", () => {
+    const { signUpProfiles } = jest.requireActual<typeof import("@/features/auth/domain/accountTypes")>("@/features/auth/domain/accountTypes");
+    expect(signUpProfiles("user")).toEqual(["user", "team"]);
+    expect(signUpProfiles("company")).toEqual(["company", "team"]);
+    expect(signUpProfiles(null)).toEqual(["user", "company", "team"]);
+  });
+});

@@ -5,6 +5,7 @@ import { ADMIN_LOGIN_MAX_LENGTH, looksLikeLogin, parseAdminLogin } from "../doma
 import { authErrorMessage } from "../domain/authErrors";
 import { DocumentId, formatDocument } from "../domain/documentId";
 import { profileCheck, profileMismatch, type SignInProfile } from "../domain/profileAccess";
+import { signInIntent } from "../domain/signInIntent";
 import { researcherStore } from "@/features/fieldwork/data/researcherStore";
 import type { Role } from "../domain/types";
 import { useAuth } from "./AuthProvider";
@@ -20,7 +21,7 @@ const roleOf = (p: SignInProfile | null): Role | null => (p === "team" ? "user" 
  */
 export function useSignInForm() {
   const { account, reload } = useAuth();
-  const [profile, setProfile] = useState<SignInProfile | null>(null);
+  const [profile, setProfile] = useState<SignInProfile | null>(() => signInIntent.get());
   const [document, setDocumentRaw] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

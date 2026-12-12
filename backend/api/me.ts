@@ -56,6 +56,11 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     const uid = await authorize(request, "researcherCode");
     return json(await requireServerServices().redeemResearcherCode.execute(uid, body.code));
   },
+  /** POST /api/me?action=researcher-code-check { code }: cadastro "Sou pesquisadora" confere o código antes de criar a conta. */
+  async "researcher-code-check"(request, body) {
+    await enforceRateLimit(rateLimiterFor("researcherCodeCheck"), clientIp(request));
+    return json({ valid: await requireServerServices().redeemResearcherCode.check(body.code) }, { cache: "no-store" });
+  },
   /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
   async "clear-history"(request) {
     const uid = await authorize(request, "me");
