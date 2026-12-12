@@ -2,6 +2,8 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { parsePointTraining } from "../../training/status.js";
 import type { AccountState, FieldworkStore, MappedShopRecord } from "../ports.js";
 import type { VisitStatus } from "../stage.js";
+import type { ResearcherCodeStore } from "../redeemResearcherCode.js";
+import type { StoredResearcherCode } from "../researcherCode.js";
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
 const millis = (v: unknown): number | null => {
@@ -78,5 +80,27 @@ export class FirestoreFieldworkStore implements FieldworkStore {
 
   async markInviteSent(shopId: string, code: string, sentAtMs: number) {
     await this.db.doc(`mappedShops/${shopId}`).update({ inviteCode: code, inviteEmailSentAt: Timestamp.fromMillis(sentAtMs) });
+  }
+}
+
+/** config/researcherCode (só o servidor lê) e researchers/{uid}. */
+export class FirestoreResearcherCodeStore implements ResearcherCodeStore {
+  constructor(private readonly db: Firestore) {}
+
+  async current(): Promise<StoredResearcherCode | null> {
+    const d = (await this.db.doc("config/researcherCode").get()).data();
+    if (!d || typeof d.salt !== "string" || typeof d.hash !== "string") return null;
+    return { salt: d.salt, hash: d.hash, active: d.active !== false };
+  }
+
+  async isResearcher(uid: string): Promise<boolean> {
+    return (await this.db.doc(`researchers/${uid}`).get()).exists;
+  }
+
+  async grant(uid: string, name: string, at: number): Promise<void> {
+    const batch = this.db.batch();
+    batch.set(this.db.doc(`researchers/${uid}`), { name: name.slice(0, 80), grantedBy: "codigo", createdAt: Timestamp.fromMillis(at) });
+    batch.delete(this.db.doc(`researcherRequests/${uid}`));
+    await batch.commit();
   }
 }

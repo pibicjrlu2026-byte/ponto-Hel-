@@ -84,6 +84,8 @@ const FIELDWORK_PROBLEMS: Record<FieldworkRejection, ProblemSpec> = {
   too_soon: { status: 429, title: "O convite acabou de ser enviado. Aguarde alguns minutos para reenviar" },
   not_configured: { status: 503, title: "O envio de e-mail ainda não está configurado. Passe o código pessoalmente" },
   send_failed: { status: 503, title: "Não deu para enviar o e-mail agora. Tente mais tarde" },
+  wrong_code: { status: 403, title: "Código de pesquisadora inválido" },
+  not_personal_account: { status: 403, title: "O acesso de pesquisadora é só para contas pessoais" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };

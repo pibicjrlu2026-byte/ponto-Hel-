@@ -11,13 +11,18 @@ const TITLE = "Coleta em campo";
 
 function RequestAccess({ r }: { r: ReturnType<typeof useResearcher> }) {
   const [school, setSchool] = useState("");
+  const [code, setCode] = useState("");
   if (!r.canRequest) return <Body muted>A coleta em campo é feita por estudantes da equipe do projeto.</Body>;
   return (
     <>
-      <Body>Estudantes da equipe mapeiam comércios do bairro. Peça acesso; um admin do projeto libera.</Body>
-      <Field label="Escola (opcional)" value={school} onChangeText={setSchool} maxLength={80} />
+      <Body>Estudantes da equipe mapeiam comércios do bairro. Digite o código que a coordenação passou.</Body>
+      <Field label="Código da equipe" value={code} onChangeText={setCode} maxLength={40} autoCapitalize="characters" autoCorrect={false} testID="codigo-pesquisadora" />
       <ErrorText>{r.error}</ErrorText>
-      <ActionButton label="Pedir acesso" variant="primary" busy={r.request.isRunning} busyLabel="Enviando…" onPress={() => void r.request.trigger(school)} />
+      <ActionButton label="Entrar na equipe" variant="primary" disabled={code.trim().length < 8} busy={r.redeem.isRunning} busyLabel="Conferindo…" onPress={() => void r.redeem.trigger(code)} />
+      <SectionTitle>Sem código?</SectionTitle>
+      <Body muted>Peça acesso; um admin do projeto libera.</Body>
+      <Field label="Escola (opcional)" value={school} onChangeText={setSchool} maxLength={80} />
+      <ActionButton label="Pedir acesso" busy={r.request.isRunning} busyLabel="Enviando…" onPress={() => void r.request.trigger(school)} />
     </>
   );
 }

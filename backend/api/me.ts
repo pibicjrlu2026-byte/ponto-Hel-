@@ -40,6 +40,11 @@ export const GET = endpoint(async (request) => {
  * (email-verification) para cá.
  */
 const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
+  /** POST /api/me?action=researcher-code { code }: conta pessoal vira pesquisadora com o código da coordenação. */
+  async "researcher-code"(request, body) {
+    const uid = await authorize(request, "researcherCode");
+    return json(await requireServerServices().redeemResearcherCode.execute(uid, body.code));
+  },
   /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
   async "clear-history"(request) {
     const uid = await authorize(request, "me");

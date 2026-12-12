@@ -33,6 +33,8 @@ export const RATE_LIMITS = {
   // Coleta em campo: etapas dos comércios e convite por e-mail.
   fieldwork: { limit: 30, windowMs: MINUTE_MS },
   fieldworkInvite: { limit: 20, windowMs: 60 * MINUTE_MS },
+  // Código de pesquisadora: poucas tentativas, para não dar para adivinhar.
+  researcherCode: { limit: 5, windowMs: 15 * MINUTE_MS },
 } satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;
