@@ -339,6 +339,10 @@ service cloud.firestore {
     match /protocolLibrary/{id} {
       allow read, write: if false;
     }
+    // Registro do que a administração fez nas contas: só o servidor.
+    match /adminAudit/{id} {
+      allow read, write: if false;
+    }
 
     // Coleta em campo (issue #113). Pesquisadoras são liberadas por um admin e
     // registram comércios em uma coleção que nunca vai para o mapa público.

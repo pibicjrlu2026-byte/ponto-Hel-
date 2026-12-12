@@ -34,6 +34,12 @@ describe("código de pesquisadora", () => {
     await assert.rejects(setup("user", false).use.execute("u1", CODE), { reason: "wrong_code" });
     await assert.rejects(setup("company").use.execute("u1", CODE), { reason: "not_personal_account" });
   });
+  it("cadastro: confere o código sem conta, só sim ou não", async () => {
+    assert.equal(await setup().use.check("ph-7k2m-9qxa"), true);
+    assert.equal(await setup().use.check("PH-0000-0000"), false);
+    assert.equal(await setup().use.check(""), false);
+    assert.equal(await setup("user", false).use.check(CODE), false);
+  });
   it("não confere código curto nem tipo errado", () => {
     const stored = { salt: SALT, hash: hashResearcherCode(SALT, CODE), active: true };
     assert.equal(researcherCodeMatches(stored, 123), false);

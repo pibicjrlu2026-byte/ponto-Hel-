@@ -4,6 +4,7 @@ import { canResetMode, isDisguised, type AppMode } from "@/features/onboarding/d
 
 /** Ícone de cada item (o componente troca pelo desenho). */
 export type MenuIcon =
+  | "users"
   | "history"
   | "contacts"
   | "store"
@@ -28,6 +29,7 @@ export type MenuItemId =
   | "estabelecimento"
   | "formacao"
   | "admin"
+  | "usuarios"
   | "indicadores"
   | "coleta"
   | "codigoDisfarce"
@@ -66,10 +68,11 @@ const ITEMS = {
   estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
   formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
   admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
+  usuarios: item("usuarios", "Contas, acessos e código da equipe", "users", { href: "/usuarios" }),
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
   painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
-  pesquisadora: item("coleta", "Sou pesquisadora do projeto", "fieldwork", { href: "/coleta" }),
+  pesquisadora: item("coleta", "Acessar como pesquisadora", "fieldwork", { href: "/coleta" }),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
   limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
   emailRecuperacao: item("emailRecuperacao", "E-mail de recuperação", "email"),
@@ -85,7 +88,7 @@ const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items 
 /** Atalhos da equipe do projeto, juntos no topo da Conta dela. */
 function teamItems({ verified, admin, research }: MenuInput): MenuItem[] {
   if (!verified) return [];
-  return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.admin, ITEMS.indicadores)];
+  return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.admin, ITEMS.usuarios, ITEMS.indicadores)];
 }
 
 function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
@@ -95,7 +98,6 @@ function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
   return [
     ITEMS.alertas,
     ITEMS.contatos,
-    ...when(research === "requested", ITEMS.pesquisadora),
   ];
 }
 
@@ -125,7 +127,7 @@ export function accountMenu(input: MenuInput): MenuGroup[] {
           items: [...when(isDisguised(mode) && role !== "company", ITEMS.codigoDisfarce), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
         },
         { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
-        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && research === "none", ITEMS.pesquisadora) },
+        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && (research === "none" || research === "requested"), ITEMS.pesquisadora) },
       ]
     : [
         { id: "account", title: "Conta", items: [ITEMS.entrar, ...when(canResetMode(mode), ITEMS.trocarModo)] },

@@ -25,6 +25,7 @@ function fakeAccount(loadProfile: () => Promise<Profile | null>): AccountReposit
     available: true,
     signUp: jest.fn(),
     signIn: jest.fn(),
+    signInWithLogin: jest.fn(),
     signOut: jest.fn(),
     deleteAccount: jest.fn(),
     clearHistory: jest.fn(),

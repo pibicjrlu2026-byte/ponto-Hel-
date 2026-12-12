@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   trainingCheck: { limit: 60, windowMs: MINUTE_MS },
   trainingPublish: { limit: 5, windowMs: MINUTE_MS },
   pointDecision: { limit: 30, windowMs: MINUTE_MS },
+  // Administração de contas: correções e links de senha (cada um fica no registro de auditoria).
+  userAdmin: { limit: 30, windowMs: MINUTE_MS },
   insights: { limit: 20, windowMs: MINUTE_MS },
   usage: { limit: 30, windowMs: MINUTE_MS },
   // Recuperação de senha (issue #154): por IP e, sem dizer nada a quem pede, por CPF.
@@ -35,6 +37,8 @@ export const RATE_LIMITS = {
   fieldworkInvite: { limit: 20, windowMs: 60 * MINUTE_MS },
   // Código de pesquisadora: poucas tentativas, para não dar para adivinhar.
   researcherCode: { limit: 5, windowMs: 15 * MINUTE_MS },
+  // Cadastro "Sou pesquisadora": confere o código sem login, por IP.
+  researcherCodeCheck: { limit: 10, windowMs: 15 * MINUTE_MS },
   // Rastreabilidade: erros que o app relata (por IP) e o registro que a equipe consulta.
   clientError: { limit: 10, windowMs: MINUTE_MS },
   opsLog: { limit: 30, windowMs: MINUTE_MS },

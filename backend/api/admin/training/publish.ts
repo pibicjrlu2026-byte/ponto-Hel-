@@ -67,6 +67,24 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
    * POST /api/admin/points/decide { pointId, status: "liberado" | "bloqueado", criteria: [ids], reason? }
    * Grava a decisão com o checklist e avisa o estabelecimento (issue #112).
    */
+  /** POST ...?action=user-update&id=uid { name?, role?, point?, admin?, researcher?, disabled?, recoveryEmail? } (só admins). */
+  async "user-update"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const changed = await requireServerServices().manageUsers.update(uid, idParam(request), await libraryBody(request));
+    return json({ changed });
+  },
+  /** POST ...?action=user-reset-link&id=uid: link de uso único (1 h) para a pessoa criar a própria senha. */
+  async "user-reset-link"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const link = await requireServerServices().manageUsers.resetLink(uid, idParam(request));
+    return json({ url: link.url, expiresAt: iso(link.expiresAtMs) }, { cache: "no-store" });
+  },
+  /** POST ...?action=team-code { code }: troca o código da equipe do projeto (o antigo deixa de valer). */
+  async "team-code"(request) {
+    const uid = await authorize(request, "userAdmin");
+    await requireServerServices().manageUsers.changeTeamCode(uid, (await libraryBody(request)).code);
+    return json({ ok: true });
+  },
   async "decide-point"(request) {
     const uid = await authorize(request, "pointDecision");
     const services = requireServerServices();
@@ -109,6 +127,12 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const uid = await authorize(request, "insights");
     const protocol = await requireServerServices().getProtocolForStaff.execute(uid);
     return json({ protocol: protocol ? { ...protocol, publishedAt: new Date(protocol.publishedAt).toISOString() } : null });
+  },
+  /** GET ...?action=users: todas as contas com nível de acesso e dados do ponto (só admins). */
+  async users(request) {
+    const uid = await authorize(request, "userAdmin");
+    const users = await requireServerServices().manageUsers.list(uid);
+    return json({ users: users.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
   },
   /** GET /api/admin/protocols: lista da biblioteca (o protocolo publicado entra como padrão). */
   async protocols(request) {
