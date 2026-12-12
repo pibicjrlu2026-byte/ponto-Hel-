@@ -30,7 +30,7 @@ function Dots({ step }: { step: TourStep }) {
   );
 }
 
-function Slide({ slide }: { slide: TourSlide }) {
+export function Slide({ slide }: { slide: TourSlide }) {
   const p = usePalette();
   const Icon = ICONS[slide.icon];
   return (

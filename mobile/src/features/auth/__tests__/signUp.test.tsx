@@ -42,6 +42,10 @@ const type = async (tree: Tree, testID: string, value: string) => {
   const [field] = tree.queryAll((n) => n.props.testID === testID && typeof n.props.onChangeText === "function");
   await act(async () => field!.props.onChangeText(value));
 };
+const choose = async (tree: Tree, value: "user" | "company") => {
+  const [g] = tree.queryAll((n) => n.type === "TestOptions");
+  await act(async () => g!.props.onChange(value));
+};
 const press = async (tree: Tree, label: string) => {
   const [b] = tree.queryAll((n) => n.type === "TestButton" && n.props.label === label);
   await act(async () => b!.props.onPress());
@@ -68,8 +72,20 @@ describe("Entrar mínimo (issue #183)", () => {
     await press(tree, "Criar conta");
     expect(mockPush).toHaveBeenCalledWith("/criar-conta");
   });
+  it("sempre pergunta antes se é usuária ou estabelecimento", async () => {
+    const tree = await render(<SignInForm />);
+    const [g] = tree.queryAll((n) => n.type === "TestOptions");
+    expect(g!.props.value).toBeNull();
+    expect(g!.props.options.map((o: { value: string }) => o.value)).toEqual(["user", "company"]);
+    await type(tree, "documento", "11222333000181");
+    await type(tree, "senha", "senhaboa123");
+    await press(tree, "Entrar");
+    expect(mockSignIn).not.toHaveBeenCalled();
+    expect(tree.queryAll((n) => n.type === "Text" && n.props.children === "Escolha antes: usuária ou estabelecimento.").length).toBe(1);
+  });
   it("entra com CNPJ", async () => {
     const tree = await render(<SignInForm />);
+    await choose(tree, "company");
     await type(tree, "documento", "11222333000181");
     await type(tree, "senha", "senhaboa123");
     await press(tree, "Entrar");

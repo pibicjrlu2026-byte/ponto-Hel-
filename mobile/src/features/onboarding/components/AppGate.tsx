@@ -11,6 +11,8 @@ import { AppModeContext } from "../hooks/AppModeContext";
 import { useAppGate } from "../hooks/useAppGate";
 import { useIdleLock } from "../hooks/useIdleLock";
 import { useSignedInRole } from "../hooks/useSignedInRole";
+import { deviceTour } from "../data/tourStore";
+import { tourVersion } from "../domain/tour";
 import { FirstAccessTour } from "./FirstAccessTour";
 
 type Props = { children: ReactNode; setupFooter?: ReactNode };
@@ -37,7 +39,15 @@ export function AppGate({ children, setupFooter }: Props) {
   return (
     <AppModeContext.Provider value={ctx}>
       <StatusBar style={gate === "locked" || gate === "setup" ? "light" : "auto"} />
-      {gate === "tour" && <FirstAccessTour onFinish={(m) => void chooseMode(m)} />}
+      {gate === "tour" && (
+        <FirstAccessTour
+          onFinish={(m) => {
+            // A conta que entrar depois neste aparelho não vê o mesmo tour duas vezes.
+            void deviceTour.set(m, tourVersion(m));
+            void chooseMode(m);
+          }}
+        />
+      )}
       {gate === "setup" && <DisguiseSetup onDone={codeSaved} footer={setupFooter} />}
       {gate === "locked" && !restarting && <Calculator onUnlock={open} onForgot={() => setRestarting(true)} />}
       {gate === "locked" && restarting && (

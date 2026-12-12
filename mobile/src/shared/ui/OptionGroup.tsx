@@ -9,15 +9,17 @@ type Props<T extends string | number> = {
   value: T | null;
   onChange: (value: T) => void;
   direction?: "row" | "column";
+  /** Cada opção ganha o testID `${testID}-${valor}`. */
+  testID?: string;
 };
 
 /** Grupo de escolha única (papel no cadastro, nota, desfecho do atendimento). */
-export function OptionGroup<T extends string | number>({ options, value, onChange, direction = "row" }: Props<T>) {
+export function OptionGroup<T extends string | number>({ options, value, onChange, direction = "row", testID }: Props<T>) {
   return (
     <View accessibilityRole="radiogroup" style={direction === "row" ? styles.row : styles.column}>
       {options.map((o) => (
         <View key={String(o.value)} style={direction === "row" ? styles.flex : undefined}>
-          <ActionButton label={o.label} accessibilityRole="radio" selected={o.value === value} onPress={() => onChange(o.value)} />
+          <ActionButton testID={testID ? `${testID}-${o.value}` : undefined} label={o.label} accessibilityRole="radio" selected={o.value === value} onPress={() => onChange(o.value)} />
         </View>
       ))}
     </View>

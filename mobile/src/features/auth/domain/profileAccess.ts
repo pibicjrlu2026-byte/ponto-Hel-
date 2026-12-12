@@ -8,8 +8,8 @@ import type { Role } from "./types";
  */
 export function profileMismatch(mode: AppMode | null, role: Role | null): string | null {
   if (!role) return null;
-  if (mode === "company" && role !== "company") return "Esta conta é pessoal. Aqui só entram estabelecimentos.";
-  if (mode !== "company" && role === "company") return "Esta conta é de estabelecimento. Ela não entra no app pessoal.";
+  if (mode === "company" && role !== "company") return "Esta conta é pessoal. Escolha \"Usuária\" para entrar.";
+  if (mode !== "company" && role === "company") return "Esta conta é de estabelecimento. Escolha \"Estabelecimento\" para entrar.";
   return null;
 }
 

@@ -8,6 +8,7 @@ import { EmergencyButton } from "@/features/emergency/components/EmergencyButton
 import { NotificationRouter } from "@/features/notifications/components/NotificationRouter";
 import { registerForPush } from "@/features/notifications/data/push";
 import { AppGate } from "@/features/onboarding/components/AppGate";
+import { AccountTour } from "@/features/onboarding/components/AccountTour";
 import { ModeSync } from "@/features/onboarding/components/ModeSync";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
 
@@ -41,6 +42,7 @@ export default function RootLayout() {
             </Stack>
             <NotificationRouter />
             <ModeSync />
+            <AccountTour />
           </AuthProvider>
         </ThemeProvider>
       </AppGate>

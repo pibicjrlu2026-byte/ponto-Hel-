@@ -124,6 +124,12 @@ describe("pontos de acolhimento", () => {
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
     await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
   });
+  it("a conta grava só a versão do tour que viu", async () => {
+    await assertSucceeds(updateDoc(doc(db(ana), "users/ana"), { tourSeen: "u1abc" }));
+    await assertFails(updateDoc(doc(db(ana), "users/ana"), { tourSeen: "x".repeat(21) }));
+    await assertFails(updateDoc(doc(db(ana), "users/ana"), { tourSeen: "u2", role: "company" }));
+    await assertFails(updateDoc(doc(db({ uid: "cris" }), "users/ana"), { tourSeen: "u3" }));
+  });
   // TEMPORÁRIO (testes de usabilidade): o e-mail não trava o cadastro. Ao voltar a
   // exigir (companyVerified nas regras), troque assertSucceeds por assertFails.
   it("versão de teste: estabelecimento sem e-mail confirmado já cadastra ponto (issue #181)", async () => {

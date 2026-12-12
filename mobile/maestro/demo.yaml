@@ -67,6 +67,9 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "documento"
     timeout: 20000
+# Deslogado, o Entrar sempre pergunta quem vai entrar.
+- tapOn:
+    id: "entrar-como-company"
 - tapOn:
     id: "documento"
 - inputText: ${PARTNER_CPF}
@@ -88,6 +91,14 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "partner-home"
     timeout: 30000
+# Conta que ainda não viu a versão atual do tour do seu perfil: vê o tour, mesmo já usada.
+- repeat:
+    while:
+      visible:
+        id: "account-tour"
+    commands:
+      - tapOn:
+          id: "tour-next"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 05-meu-estabelecimento-formacao
@@ -445,6 +456,8 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       id: "documento"
     timeout: 20000
 - tapOn:
+    id: "entrar-como-user"
+- tapOn:
     id: "documento"
 - inputText: ${CPF}
 - tapOn:
@@ -524,6 +537,14 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "account-chip"
     timeout: 30000
+# Conta que ainda não viu a versão atual do tour do seu perfil: vê o tour, mesmo já usada.
+- repeat:
+    while:
+      visible:
+        id: "account-tour"
+    commands:
+      - tapOn:
+          id: "tour-next"
 - takeScreenshot: 13-login-feito
 
 # Tour do mapa na primeira vez (3 cartões): mostra o primeiro e pula.
