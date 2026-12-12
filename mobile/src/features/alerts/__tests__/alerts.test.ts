@@ -55,7 +55,7 @@ describe("alertas recebidos", () => {
     const cancelado = toIncomingAlert("f", { toType: "company", toUid: "loja", status: "closed", closedBy: "sender", lat: -9.5, lng: -35.7 });
     expect(cancelado.closedBySender).toBe(true);
     expect(alertLocation(cancelado)).toBeNull();
-    expect(closedSummary(cancelado, OUTCOME_TYPES)).toMatch(/Ela cancelou/);
+    expect(closedSummary(cancelado, OUTCOME_TYPES)).toMatch(/Ela encerrou o alerta/);
     const atendido = toIncomingAlert("g", { toType: "company", toUid: "loja", status: "closed", outcomeType: "acolhida" });
     expect(atendido.closedBySender).toBe(false);
     expect(closedSummary(atendido, OUTCOME_TYPES)).toBe("Acolhida no local");
@@ -107,5 +107,19 @@ describe("mensagens do pedido de ajuda", () => {
     expect(helpResultNotice({ sent: 2, failed: 0 }).message).toMatch(/^2 destinatários avisados\. .*30 minutos/);
     expect(helpResultAnnouncement({ sent: 2, failed: 0 })).toBe("Alerta enviado para 2 destinatários.");
     expect(helpResultAnnouncement({ sent: 0, failed: 1 })).toMatch(/não enviado/);
+  });
+});
+
+describe("avaliação rápida depois do acolhimento", () => {
+  it("sugestão entra e sai do comentário com um toque", () => {
+    const { toggleTag } = jest.requireActual("../domain/history") as typeof import("../domain/history");
+    expect(toggleTag("", "Equipe discreta")).toBe("Equipe discreta");
+    expect(toggleTag("Equipe discreta", "Me senti segura")).toBe("Equipe discreta. Me senti segura");
+    expect(toggleTag("Equipe discreta. Me senti segura", "Equipe discreta")).toBe("Me senti segura");
+  });
+  it("o alerta do ponto encerrado abre a avaliação; só contatos, não", () => {
+    const { finishedFrom } = jest.requireActual("../domain/activeHelp") as typeof import("../domain/activeHelp");
+    expect(finishedFrom({ key: "k1", pointId: "loja", pointName: "Padaria" })).toEqual({ alertId: "k1_loja", pointName: "Padaria" });
+    expect(finishedFrom({ key: "k1", pointId: null, pointName: null })).toBeNull();
   });
 });

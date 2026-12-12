@@ -17,6 +17,10 @@ export function ActiveHelpCard() {
   if (!help) return null;
   return (
     <View style={styles.box}>
+      <View style={[styles.status, { backgroundColor: palette.primarySurface }]}>
+        <View style={[styles.dot, { backgroundColor: palette.primary }]} />
+        <Text style={[styles.statusText, { color: palette.text }]}>Alerta ativo · {help.pointId ? "ponto avisado" : "contatos avisados"} · trajeto compartilhado</Text>
+      </View>
       <Text style={[styles.title, { color: palette.text }]} accessibilityRole="header">
         {help.pointId ? `Alerta enviado ${help.pointName ? `para ${help.pointName}` : "ao ponto"}` : "Alerta enviado aos contatos"}
       </Text>
@@ -45,4 +49,7 @@ export function ActiveHelpCard() {
 const styles = StyleSheet.create({
   box: { gap: spacing.sm },
   title: { fontSize: 18, fontWeight: "700", lineHeight: 24 },
+  status: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderRadius: 12, paddingHorizontal: spacing.sm, paddingVertical: 8 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  statusText: { flex: 1, fontSize: 14, fontWeight: "700" },
 });

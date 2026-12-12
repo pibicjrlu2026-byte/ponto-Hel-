@@ -25,13 +25,18 @@ type Listener = () => void;
 
 /** Guarda o pedido em andamento na memória (some ao fechar o app, como o trajeto). */
 export function createActiveHelpStore() {
-  let current: ActiveHelp | null = null;
+  return createMemoryStore<ActiveHelp>();
+}
+
+/** Valor em memória com aviso a quem observa (useSyncExternalStore). */
+export function createMemoryStore<T>() {
+  let current: T | null = null;
   const listeners = new Set<Listener>();
   const emit = () => listeners.forEach((l) => l());
   return {
     get: () => current,
-    set(help: ActiveHelp | null) {
-      current = help;
+    set(value: T | null) {
+      current = value;
       emit();
     },
     subscribe(listener: Listener) {
@@ -43,3 +48,12 @@ export function createActiveHelpStore() {
 
 export type ActiveHelpStore = ReturnType<typeof createActiveHelpStore>;
 export const activeHelpStore = createActiveHelpStore();
+
+/** Ela encerrou o alerta do ponto: pede a avaliação do atendimento (opcional). */
+export type FinishedHelp = { alertId: string; pointName: string | null };
+export const finishedHelpStore = createMemoryStore<FinishedHelp>();
+
+/** O ID do alerta do ponto é a chave do pedido + o uid do ponto. */
+export function finishedFrom(help: Pick<ActiveHelp, "key" | "pointId" | "pointName">): FinishedHelp | null {
+  return help.pointId ? { alertId: `${help.key}_${help.pointId}`, pointName: help.pointName } : null;
+}

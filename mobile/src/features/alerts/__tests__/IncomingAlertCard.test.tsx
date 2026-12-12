@@ -27,6 +27,7 @@ function fakeRepo() {
     cancelOwn: jest.fn(),
     watchIncoming: jest.fn(() => () => undefined),
     acknowledge: jest.fn(),
+    markArrived: jest.fn(),
     close: jest.fn(),
     watchLatestFix: jest.fn((_id, onChange) => {
       push = onChange;
@@ -65,11 +66,39 @@ async function render(element: React.ReactElement) {
 let lastRoot: ReturnType<typeof createRoot> | null = null;
 const howToHelpButton = () => lastRoot!.container.queryAll((n) => n.props.testID === "how-to-help" && typeof n.props.onClick === "function")[0];
 
+const press = (id: string) => act(async () => lastRoot!.container.queryAll((n) => n.props.testID === id && typeof n.props.onClick === "function")[0]!.props.onClick({ nativeEvent: {} }));
+
+describe("etapas do acolhimento no ponto", () => {
+  it("novo: confirma o recebimento", async () => {
+    const { repo } = fakeRepo();
+    const text = await render(<IncomingAlertCard alert={alert()} repo={repo} />);
+    expect(text()).toContain("Confirmar recebimento e preparar sala");
+    await press("confirmar-recebimento");
+    expect(repo.acknowledge).toHaveBeenCalledWith("k1_loja");
+  });
+  it("acompanhando: checklist e registrar a chegada", async () => {
+    const { repo } = fakeRepo();
+    const text = await render(<IncomingAlertCard alert={alert({ status: "acknowledged" })} repo={repo} />);
+    expect(text()).toContain("Acompanhando a chegada");
+    expect(text()).toContain("Sala reservada e discreta pronta");
+    await press("registrar-chegada");
+    expect(repo.markArrived).toHaveBeenCalledWith("k1_loja");
+  });
+  it("acolhendo: protocolo, concluir e 190", async () => {
+    const { repo } = fakeRepo();
+    const text = await render(<IncomingAlertCard alert={alert({ status: "acknowledged", arrivedAt: new Date() })} repo={repo} />);
+    expect(text()).toContain("Acolhimento em curso");
+    expect(text()).toContain("Protocolo de acolhimento");
+    expect(text()).toContain("Concluir acolhimento");
+    expect(text()).toContain("Suporte de emergência 190");
+  });
+});
+
 describe("alerta recebido pelo estabelecimento", () => {
   it("não mostra o nome e mostra o código de segurança", async () => {
     const { repo } = fakeRepo();
     const text = await render(<IncomingAlertCard alert={alert({ fromName: "Ana Souza" })} repo={repo} />);
-    expect(text()).toContain("Pedido de ajuda no seu ponto");
+    expect(text()).toContain("Novo alerta de acolhimento");
     expect(text()).not.toMatch(/Ana/);
     expect(text()).toContain("48 21");
   });
@@ -100,7 +129,7 @@ describe("alerta recebido pelo estabelecimento", () => {
   it("alerta cancelado por ela: sem \"Ver onde ela está\" nem código (issue #146)", async () => {
     const { repo } = fakeRepo();
     const text = await render(<IncomingAlertCard alert={alert({ status: "closed", closedBySender: true, lat: -9.5, lng: -35.7 })} repo={repo} />);
-    expect(text()).toContain("Ela cancelou o alerta");
+    expect(text()).toContain("Ela encerrou o alerta");
     expect(text()).not.toContain("Ver onde ela está");
     expect(text()).not.toContain("Código de segurança");
     expect(repo.watchLatestFix).not.toHaveBeenCalled();

@@ -609,6 +609,10 @@ describe("indicadores (issue #116)", () => {
     await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "acknowledged", acknowledgedAt: Timestamp.fromMillis(0) }));
     await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { status: "open", acknowledgedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "acknowledged", acknowledgedAt: serverTimestamp() }));
+    // Chegada: só já em atendimento, uma vez, com a hora do servidor.
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { arrivedAt: Timestamp.fromMillis(0) }));
+    await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { arrivedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { arrivedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(db(loja), "alerts/a1"), { acknowledgedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(doc(db(loja), "alerts/a1"), { status: "closed", outcomeType: "acolhida", closedAt: serverTimestamp() }));
   });

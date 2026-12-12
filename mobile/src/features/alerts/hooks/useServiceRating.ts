@@ -4,7 +4,7 @@ import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ratingProblem } from "../domain/history";
 
 /** Formulário "Avaliar atendimento": nota de 1 a 5 e comentário opcional. */
-export function useServiceRating(alertId: string, rate: (alertId: string, rating: number, comment: string) => Promise<void>) {
+export function useServiceRating(alertId: string, rate: (alertId: string, rating: number, comment: string) => Promise<void>, onSaved?: () => void) {
   const [rating, setRating] = useState<Rating | null>(null);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -15,6 +15,7 @@ export function useServiceRating(alertId: string, rate: (alertId: string, rating
     if (problem || rating === null) return;
     try {
       await rate(alertId, rating, comment);
+      onSaved?.();
     } catch {
       setError("Não foi possível enviar a avaliação.");
     }

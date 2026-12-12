@@ -55,6 +55,8 @@ export type IncomingAlert = {
   /** Ela cancelou o alerta (issue #146). */
   closedBySender: boolean;
   createdAt: Date | null;
+  /** O ponto registrou que ela chegou (hora do servidor). */
+  arrivedAt?: Date | null;
 };
 
 export type SendResult = { sent: number; failed: number };
