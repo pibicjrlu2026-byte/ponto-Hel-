@@ -9,6 +9,8 @@ export interface AccountRepository {
   readonly available: boolean;
   signUp(input: SignUpInput): Promise<void>;
   signIn(document: DocumentId, password: string): Promise<void>;
+  /** Conta só de administração: login de letras no lugar do CPF. */
+  signInWithLogin(login: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   /** Apaga a conta e tudo ligado a ela, pelo servidor (issue #147). */
   deleteAccount(): Promise<void>;
