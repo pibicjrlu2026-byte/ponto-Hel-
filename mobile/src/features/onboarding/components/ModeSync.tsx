@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { profileCheck } from "@/features/auth/domain/profileAccess";
 import { useAppMode } from "../hooks/AppModeContext";
 
 /**
@@ -10,7 +11,7 @@ export function ModeSync() {
   const { profile } = useAuth();
   const { mode, chooseMode } = useAppMode();
   useEffect(() => {
-    if (profile && profile.role !== mode) void chooseMode(profile.role);
+    if (profile && profile.role !== mode && !profileCheck.pending) void chooseMode(profile.role);
   }, [profile, mode, chooseMode]);
   return null;
 }

@@ -2,6 +2,9 @@
 
 CREATE TYPE app.account_type        AS ENUM ('usuaria', 'parceira');
 
+-- Interface do app em que a sessão foi aberta: cada tipo de conta só entra na sua.
+CREATE TYPE app.app_interface       AS ENUM ('usuaria', 'estabelecimento', 'backoffice');
+
 CREATE TYPE app.account_status      AS ENUM ('ativa', 'bloqueada', 'exclusao_solicitada', 'excluida');
 
 CREATE TYPE app.verification_status AS ENUM ('pendente', 'em_analise', 'verificada', 'rejeitada', 'suspensa');

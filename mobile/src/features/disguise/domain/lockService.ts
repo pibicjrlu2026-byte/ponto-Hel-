@@ -3,11 +3,6 @@ import { CODE_MIN } from "./disguiseCode";
 import type { SetupPurpose } from "./setupMachine";
 import type { SensitiveAccess } from "./sensitiveAccess";
 
-/** Primeira entrada depois de criar ou trocar o código (issue #180): ela digita o código uma 3ª vez. */
-export const FIRST_UNLOCK_HINT = "Digite seu código e = para entrar";
-
-/** Dica da calculadora que protege contatos e alertas (issue #147). */
-export const SENSITIVE_HINT = "Digite o código e = para abrir.";
 
 const WRONG: CodeCheck = { ok: false, waitMs: 0 };
 

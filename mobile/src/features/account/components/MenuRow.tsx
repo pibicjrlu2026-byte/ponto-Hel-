@@ -99,7 +99,7 @@ export function MenuSection({ title, children }: { title: string; children: Reac
   return (
     <View style={styles.section}>
       <SectionTitle>{title}</SectionTitle>
-      <Card>{children}</Card>
+      <Card raised>{children}</Card>
     </View>
   );
 }

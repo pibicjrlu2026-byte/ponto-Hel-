@@ -6,6 +6,7 @@ CREATE TABLE sec.user_sessions (
   account_id        uuid REFERENCES sec.accounts (id) ON DELETE CASCADE,
   admin_user_id     uuid REFERENCES sec.admin_users (id) ON DELETE CASCADE,
   device_id         uuid REFERENCES app.devices (id) ON DELETE SET NULL,
+  interface         app.app_interface NOT NULL,     -- onde a sessão vale; ver sec.check_session_interface()
   token_hash        sec.sha256 NOT NULL,             -- SHA-256 do access token opaco atual
   access_expires_at timestamptz NOT NULL,            -- TTL curto (ex.: 15 min)
   expires_at        timestamptz NOT NULL,            -- validade absoluta da sessão (ex.: 90 dias)
@@ -16,8 +17,12 @@ CREATE TABLE sec.user_sessions (
   revoke_reason     text CHECK (char_length(revoke_reason) <= 60),
   PRIMARY KEY (id, created_at),
   CHECK (num_nonnulls(account_id, admin_user_id) = 1),
+  CHECK ((admin_user_id IS NOT NULL) = (interface = 'backoffice')),
   CHECK (access_expires_at <= expires_at AND expires_at > created_at)
 ) PARTITION BY RANGE (created_at);
+
+COMMENT ON COLUMN sec.user_sessions.interface IS
+  'Interface do login. Conta de estabelecimento (parceira) só abre sessão em ''estabelecimento''; usuária só em ''usuaria''. Garantido por gatilho.';
 
 COMMENT ON TABLE sec.user_sessions IS
   'Sessões (registro de acesso a aplicação, Marco Civil art. 15: manter IP/data por 6 meses). Só o hash do token.';

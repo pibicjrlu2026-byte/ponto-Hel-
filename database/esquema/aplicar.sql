@@ -55,6 +55,7 @@
 \ir entidades/ocorrencias/gatilhos.sql
 \ir entidades/avaliacoes/gatilhos.sql
 \ir entidades/auditoria/gatilhos.sql
+\ir entidades/sessoes/gatilhos.sql
 
 -- Partições
 \ir entidades/sessoes/particoes.sql

@@ -6,6 +6,7 @@ import { ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { LOGIN_DOCUMENTS } from "../domain/accountTypes";
 import { documentLabel, documentMaskLength } from "../domain/documentId";
 import { useSignInForm } from "../hooks/useSignInForm";
+import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 export function SignInForm({ edges, footer }: Props = {}) {
   const router = useRouter();
   const f = useSignInForm();
+  const { mode, chooseMode } = useAppMode();
   const [forgot, setForgot] = useState(false);
 
   if (forgot) {
@@ -46,6 +48,9 @@ export function SignInForm({ edges, footer }: Props = {}) {
       />
       <Field label="Senha" testID="senha" value={f.password} onChangeText={f.setPassword} secureTextEntry autoComplete="current-password" />
       <ErrorText>{f.error}</ErrorText>
+      {f.wrongProfile && mode !== "company" ? (
+        <ActionButton testID="ir-estabelecimento" label="Entrar como estabelecimento" variant="secondary" onPress={() => void chooseMode("company")} />
+      ) : null}
       <ActionButton testID="enviar" label="Entrar" busyLabel="Aguarde…" busy={f.submitting} variant="primary" pill onPress={() => void f.submit()} />
       <ActionButton testID="esqueci-senha" label="Esqueceu a senha?" variant="link" onPress={() => setForgot(true)} />
       <ActionButton testID="criar-conta" label="Criar conta" variant="link" onPress={() => router.push("/criar-conta")} />

@@ -36,7 +36,9 @@ describe("SensitiveGate (issue #147)", () => {
   it("no celular da usuária pede o código antes de mostrar", async () => {
     const { root, text } = await render("user", store(true));
     expect(text()).not.toContain("Contatos da Ana");
-    expect(text()).toContain("Digite o código");
+    // Só a calculadora, sem nenhuma dica na tela (sigilo).
+    expect(text()).not.toContain("código");
+    expect(text()).toContain("÷");
     act(() => root.unmount());
   });
   it("já confirmado há pouco, ou no estabelecimento, ou sem disfarce: abre direto", async () => {
