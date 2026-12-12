@@ -82,7 +82,13 @@ export function signUpProblem(form: SignUpForm): string | null {
   return form.consent ? null : "Para criar a conta, confirme que leu e concorda com o uso dos dados.";
 }
 
-/** Login: só confere o documento (CPF ou CNPJ). */
-export function signInProblem(document: string): string | null {
-  return DocumentId.parse(document, LOGIN_DOCUMENTS) ? null : "CPF ou CNPJ inválido. Confira os números.";
+/**
+ * Documentos aceitos no Entrar para o perfil escolhido: a usuária entra só com
+ * CPF; CNPJ aparece só para estabelecimento. Antes de escolher, só CPF.
+ */
+export const loginDocuments = (role: Role | null): readonly DocumentKind[] => (role ? ACCOUNT_TYPES[role].documents : ACCOUNT_TYPES.user.documents);
+
+/** Login: só confere o documento aceito para o perfil (CPF; ou CNPJ, se estabelecimento). */
+export function signInProblem(document: string, accepted: readonly DocumentKind[] = LOGIN_DOCUMENTS): string | null {
+  return DocumentId.parse(document, accepted) ? null : `${documentLabel(accepted)} inválido. Confira os números.`;
 }

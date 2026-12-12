@@ -1,0 +1,32 @@
+import { deviceModeFor, homeFor } from "@/features/onboarding/domain/appMode";
+import { accountSlides, tourVersion } from "@/features/onboarding/domain/tour";
+import { isTeam, teamKnown } from "../domain/team";
+
+describe("equipe do projeto: terceiro tipo de usuário", () => {
+  it("é equipe a conta pessoal com código da equipe ou admin; estabelecimento nunca", () => {
+    expect(isTeam("user", false, "researcher")).toBe(true);
+    expect(isTeam("user", true, "none")).toBe(true);
+    expect(isTeam("user", false, "requested")).toBe(false);
+    expect(isTeam("company", true, "researcher")).toBe(false);
+  });
+
+  it("só decide depois de conferir o perfil e o papel de pesquisadora", () => {
+    expect(teamKnown("user", false, "researcher")).toBe(false);
+    expect(teamKnown("user", true, "loading")).toBe(false);
+    expect(teamKnown("user", true, "none")).toBe(true);
+    expect(teamKnown("company", false, "loading")).toBe(true);
+  });
+
+  it("o início da equipe é o painel, sem mapa nem pedido de ajuda, e o aparelho fica sem disfarce", () => {
+    expect(homeFor("company", true, "user", true, true)).toBe("team");
+    expect(homeFor("user", true, "user", true, false)).toBe("map");
+    expect(deviceModeFor("user", true)).toBe("company");
+    expect(deviceModeFor("user", false)).toBe("user");
+  });
+
+  it("tem o próprio tour, com versão própria", () => {
+    expect(accountSlides("team").map((s) => s.title)).toContain("Painel da equipe");
+    expect(tourVersion("team")).toMatch(/^t/);
+    expect(tourVersion("team")).not.toBe(tourVersion("user"));
+  });
+});

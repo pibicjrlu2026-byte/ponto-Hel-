@@ -6,7 +6,7 @@ describe("esqueci o código (issue #144)", () => {
     expect(NO_RECOVERY_NOTE).toMatch(/não pode ser recuperado/);
     expect(HOW_IT_WORKS.message).toContain(`${RESTART_HOLD_SECONDS} segundos`);
     expect(HOW_IT_WORKS.message).toMatch(/CPF e senha/);
-    expect(HOW_IT_WORKS.message).toMatch(/coação/);
+    expect(HOW_IT_WORKS.message).not.toMatch(/coação/);
     expect(HOW_IT_WORKS.message).toMatch(/190/);
   });
 

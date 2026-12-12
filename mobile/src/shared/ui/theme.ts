@@ -4,9 +4,11 @@ import { useColorScheme } from "react-native";
 import { darkMapStyle } from "@/shared/map/darkMapStyle";
 
 /**
- * Cores do app (issue #54): fundo neutro e quente, um único tom de destaque
- * (ameixa/rosa) usado com parcimônia e vermelho só no fundo do botão de
- * emergência. Só rosa, violeta e vinho: "deu certo" é violeta, nada de verde. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
+ * Cores do app (issue #54): fundo neutro e quente, ameixa/rosa como cor da
+ * marca e vermelho só no fundo do botão de emergência. Para o app não ficar
+ * num tom só, cada tipo de informação tem a sua cor: verde = certo/ativo/
+ * concluído, azul = informação e pedidos, âmbar = pendente/atenção, verde-água
+ * = acolhimento. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
  * Modo escuro em camadas, sem preto puro: background < surface < elevated
  * (cartões sobre o mapa), com um leve tom de ameixa.
  */
@@ -25,10 +27,21 @@ const light = {
   border: "#DDD5D6",
   location: "#1A73E8",
   primarySurface: "#F6E8F0",
-  success: "#5B3A8A",
+  success: "#1B6B3F",
   onSuccess: "#FFFFFF",
-  successSurface: "#EEE6F7",
+  successSurface: "#E3F3E8",
   dangerSurface: "#FBE8E6",
+  info: "#1D5A9E",
+  infoSurface: "#E5EEF9",
+  warning: "#8A5300",
+  warningSurface: "#FDF0D8",
+  teal: "#0E6B63",
+  tealSurface: "#DDF1EE",
+  /** Campos: digitável (claro, com borda forte) e bloqueado (cinza, tracejado). */
+  inputBackground: "#FFFFFF",
+  inputBorder: "#9C8F98",
+  lockedBackground: "#ECE8E8",
+  lockedText: "#4F474F",
 };
 
 const dark: typeof light = {
@@ -45,10 +58,20 @@ const dark: typeof light = {
   border: "#433B46",
   location: "#8AB4F8",
   primarySurface: "#45293D",
-  success: "#D2BDF2",
-  onSuccess: "#24123D",
-  successSurface: "#2E2140",
+  success: "#8FD6A8",
+  onSuccess: "#0B2A17",
+  successSurface: "#17311F",
   dangerSurface: "#43221F",
+  info: "#A4C6F2",
+  infoSurface: "#1B2A3D",
+  warning: "#F0C470",
+  warningSurface: "#3A2B12",
+  teal: "#82D3C9",
+  tealSurface: "#142F2C",
+  inputBackground: "#3A333D",
+  inputBorder: "#8C8090",
+  lockedBackground: "#241F26",
+  lockedText: "#B8AEB6",
 };
 
 export type Palette = typeof light;

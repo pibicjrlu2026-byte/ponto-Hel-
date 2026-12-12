@@ -9,7 +9,6 @@ import { IncomingAlertCard } from "@/features/alerts/components/IncomingAlertCar
 import { useIncomingAlerts } from "@/features/alerts/hooks/useIncomingAlerts";
 import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
-import { TrainingStatusCard } from "@/features/training/components/TrainingStatusCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
 import { needsEmailVerification } from "@/features/auth/domain/emailVerification";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
@@ -73,8 +72,6 @@ function NoPoint({ go }: { go: Go }) {
         {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do estabelecimento. Toque em Cadastrar o ponto para receber o código.</Body> : null}
         <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
       </Card>
-      <SectionTitle>Formação</SectionTitle>
-      <TrainingStatusCard {...training} />
       <HowToHelpLink />
       <InstallHint />
     </>
@@ -82,12 +79,14 @@ function NoPoint({ go }: { go: Go }) {
 }
 
 
-function Metric({ icon: Icon, value, label }: { icon: LucideIcon; value: string; label: string }) {
+type Tone = "info" | "teal" | "warning";
+
+function Metric({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: string; label: string; tone: Tone }) {
   const p = usePalette();
   return (
     <View style={[styles.metric, depth, { backgroundColor: p.elevated }]} accessible accessibilityLabel={`${value} ${label}`}>
-      <View style={[styles.metricIcon, { backgroundColor: p.primarySurface }]}>
-        <Icon color={p.primary} size={20} />
+      <View style={[styles.metricIcon, { backgroundColor: p[`${tone}Surface`] }]}>
+        <Icon color={p[tone]} size={20} />
       </View>
       <Text style={[styles.metricValue, { color: p.text }]}>{value}</Text>
       <Text style={[styles.metricLabel, { color: p.muted }]}>{label}</Text>
@@ -111,9 +110,9 @@ function PointHome({ uid, point, go }: { uid: string; point: MyPoint; go: Go }) 
       {note ? <Body muted>{note}</Body> : null}
 
       <View testID="home-metricas" style={styles.metrics}>
-        <Metric icon={MessageCircleWarning} value={String(metrics.total)} label="Solicitações" />
-        <Metric icon={HandHeart} value={String(metrics.helped)} label="Acolhimentos" />
-        <Metric icon={Star} value={reviews && reviews.count > 0 ? rating : String(reviews?.count ?? "—")} label="Avaliações" />
+        <Metric icon={MessageCircleWarning} value={String(metrics.total)} label="Solicitações" tone="info" />
+        <Metric icon={HandHeart} value={String(metrics.helped)} label="Acolhimentos" tone="teal" />
+        <Metric icon={Star} value={reviews && reviews.count > 0 ? rating : String(reviews?.count ?? "—")} label="Avaliações" tone="warning" />
       </View>
 
       <SectionTitle>Solicitações ativas</SectionTitle>
@@ -133,8 +132,6 @@ function PointHome({ uid, point, go }: { uid: string; point: MyPoint; go: Go }) 
       <SectionTitle>Guia rápido</SectionTitle>
       <HowToHelpLink />
 
-      <SectionTitle>Formação</SectionTitle>
-      <TrainingStatusCard {...training} />
       <InstallHint />
     </>
   );

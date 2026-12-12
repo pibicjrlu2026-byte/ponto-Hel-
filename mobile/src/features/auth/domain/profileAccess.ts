@@ -1,15 +1,20 @@
 import type { AppMode } from "@/features/onboarding/domain/appMode";
 import type { Role } from "./types";
 
+/** Perfil escolhido no Entrar: usuária, estabelecimento ou equipe do projeto. */
+export type SignInProfile = AppMode | "team";
+
 /**
- * Perfis separados: a conta de estabelecimento (CPF ou CNPJ) não entra no app
- * da usuária, e a usuária não entra no painel do estabelecimento. O aparelho em
- * modo usuária só aceita conta de usuária; em modo estabelecimento, só de estabelecimento.
+ * Perfis separados: cada conta só entra pelo próprio perfil. A mensagem diz só
+ * que o documento não é daquele perfil e sugere o outro; nunca confirma que o
+ * documento está cadastrado como outro tipo de conta.
  */
-export function profileMismatch(mode: AppMode | null, role: Role | null): string | null {
+export function profileMismatch(chosen: SignInProfile | null, role: Role | null, team = false): string | null {
   if (!role) return null;
-  if (mode === "company" && role !== "company") return "Esta conta é pessoal. Escolha \"Usuária\" para entrar.";
-  if (mode !== "company" && role === "company") return "Esta conta é de estabelecimento. Escolha \"Estabelecimento\" para entrar.";
+  if (chosen === "company" && role !== "company") return "Este CPF não é de um estabelecimento. Tente entrar como Usuária.";
+  if (chosen !== "company" && role === "company") return "Este documento não é de uma usuária. Tente entrar como Estabelecimento.";
+  if (chosen === "team" && !team) return "Este CPF não é da equipe do projeto. Tente entrar como Usuária.";
+  if (chosen !== "team" && team) return "Este CPF não é de uma usuária. Tente entrar como Equipe.";
   return null;
 }
 

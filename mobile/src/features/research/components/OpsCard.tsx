@@ -53,7 +53,7 @@ export function OpsCard({ report, error, onReload }: { report: OpsReport | null;
         {report && events.length === 0 ? <Body muted>{filter === "erros" ? "Nenhuma falha registrada nos últimos 30 dias." : "Nada registrado."}</Body> : null}
         {events.map((e, i) => {
           const Icon = e.level === "error" ? CircleAlert : CircleCheck;
-          const color = e.level === "error" ? p.danger : p.primary;
+          const color = e.level === "error" ? p.danger : p.success;
           return (
             <View key={`${e.requestId}-${i}`} style={[styles.row, { borderTopColor: p.border }]}>
               <Icon color={color} size={18} />

@@ -9,6 +9,7 @@ import { MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import { accountTour, deviceTour } from "../data/tourStore";
 import { accountNeedsTour, accountSlides, tourVersion } from "../domain/tour";
 import { Slide } from "./FirstAccessTour";
+import { useTeam } from "@/features/team/hooks/useTeam";
 
 /**
  * Tour da conta: toda conta que ainda não viu a versão atual do tour do seu
@@ -21,7 +22,9 @@ export function AccountTour() {
   const [show, setShow] = useState(false);
   const [index, setIndex] = useState(0);
   const uid = user?.uid ?? null;
-  const role = profileChecked ? (profile?.role ?? null) : null;
+  const { team, known } = useTeam();
+  // Conta pessoal espera saber se é da equipe: a equipe tem o próprio tour.
+  const role = profileChecked && known && profile ? (team ? "team" : profile.role) : null;
 
   useEffect(() => {
     setShow(false);

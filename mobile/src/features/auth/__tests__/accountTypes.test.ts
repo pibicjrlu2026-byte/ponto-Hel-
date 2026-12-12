@@ -42,3 +42,14 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     for (const bad of ["", "maria", "maria@gmail", "ma ria@gmail.com", "a@b@c.com"]) expect(emailProblem(bad)).not.toBeNull();
   });
 });
+
+describe("documentos do Entrar por perfil", () => {
+  it("usuária entra só com CPF; CNPJ só no perfil estabelecimento", () => {
+    const { loginDocuments, signInProblem } = jest.requireActual("../domain/accountTypes");
+    expect(loginDocuments("user")).toEqual(["cpf"]);
+    expect(loginDocuments(null)).toEqual(["cpf"]);
+    expect(loginDocuments("company")).toEqual(["cnpj", "cpf"]);
+    expect(signInProblem("11.222.333/0001-81", loginDocuments("user"))).toMatch(/^CPF inválido/);
+    expect(signInProblem("11.222.333/0001-81", loginDocuments("company"))).toBeNull();
+  });
+});

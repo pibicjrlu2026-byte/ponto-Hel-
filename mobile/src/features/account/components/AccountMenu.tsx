@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
-import { DuressCodeSection } from "@/features/disguise/components/DuressCodeSection";
+import { useTeam } from "@/features/team/hooks/useTeam";
 import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
@@ -48,12 +48,6 @@ function Item({ item, actions, onNotice }: { item: MenuItem; actions: Actions; o
   switch (item.id) {
     case "codigoDisfarce":
       return <ChangeDisguiseCodeButton renderTrigger={(open) => <MenuRow {...row} onPress={open} />} />;
-    case "codigoCoacao":
-      return (
-        <MenuDisclosure {...row}>
-          <DuressCodeSection onNotice={onNotice} />
-        </MenuDisclosure>
-      );
     case "emailRecuperacao":
       return (
         <MenuDisclosure {...row}>
@@ -79,10 +73,11 @@ function Item({ item, actions, onNotice }: { item: MenuItem; actions: Actions; o
 export function AccountMenu() {
   const { user, profile, verified, admin } = useAuth();
   const { status: research } = useResearcher();
+  const { team } = useTeam();
   const { mode } = useAppMode();
   const actions = useAccountActions();
   const [notice, setNotice] = useState<string | null>(null);
-  const groups = accountMenu({ signedIn: Boolean(user), verified, role: profile?.role ?? null, admin, mode, research });
+  const groups = accountMenu({ signedIn: Boolean(user), verified, role: profile?.role ?? null, admin, mode, research, team });
 
   return (
     <Screen title={ACCOUNT_TITLE}>

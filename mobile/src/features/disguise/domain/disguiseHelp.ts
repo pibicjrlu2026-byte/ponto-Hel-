@@ -13,7 +13,6 @@ export const HOW_IT_WORKS = {
     'Para abrir o app, digite o código na calculadora e toque em "=".',
     `Esqueceu o código? Segure a tecla C por ${RESTART_HOLD_SECONDS} segundos e entre com seu CPF e senha para criar outro.`,
     "Dentro do app, o botão de calculadora no canto da tela volta para cá na hora.",
-    "Em Minha conta você pode criar um código de coação: ele mostra só a calculadora comum, sem abrir o app.",
     `Emergência: ${EMERGENCY_NUMBER} e "=" chama a Polícia; ${WOMEN_HELPLINE} e "=" chama a Central da Mulher.`,
   ]
     .map((line) => `• ${line}`)

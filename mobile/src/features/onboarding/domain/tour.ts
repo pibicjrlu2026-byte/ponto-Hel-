@@ -1,6 +1,9 @@
 import type { AppMode } from "./appMode";
 
-export type TourIcon = "map" | "alert" | "calculator" | "vibrate" | "award" | "user" | "store";
+export type TourIcon = "map" | "alert" | "calculator" | "vibrate" | "award" | "user" | "store" | "chart";
+
+/** Perfis com tour: os dois modos do aparelho e a equipe do projeto. */
+export type TourProfile = AppMode | "team";
 
 export type TourSlide = { icon: TourIcon; title: string; text: string };
 
@@ -16,7 +19,7 @@ export const MODE_OPTIONS: { mode: AppMode; icon: TourIcon; title: string; text:
   { mode: "company", icon: "store", title: "Meu estabelecimento", text: "Alertas, formação e selo do ponto." },
 ];
 
-export const MODE_SLIDES: Record<AppMode, TourSlide[]> = {
+export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
   user: [
     { icon: "alert", title: "Ajuda em um toque", text: "O alerta vai para o ponto mais perto e para seus contatos." },
     { icon: "calculator", title: "Disfarce de calculadora", text: "O app abre como calculadora. Só o seu código mostra o mapa." },
@@ -24,6 +27,11 @@ export const MODE_SLIDES: Record<AppMode, TourSlide[]> = {
   company: [
     { icon: "vibrate", title: "Alerta discreto", text: "Só vibração, sem o nome dela e com código de segurança." },
     { icon: "award", title: "Formação e selo", text: "Faça a formação. Depois que a equipe aprovar, o ponto aparece no mapa com o selo." },
+  ],
+  team: [
+    { icon: "chart", title: "Painel da equipe", text: "Empresas, protocolos, relatórios e a base ficam nas abas de baixo." },
+    { icon: "store", title: "Validar estabelecimentos", text: "Confira o cadastro e ative ou desative o selo com o checklist." },
+    { icon: "user", title: "Só funções da equipe", text: "Coleta em campo e aprovações ficam na aba Conta. Para pedir ajuda, use uma conta pessoal." },
   ],
 };
 
@@ -56,7 +64,7 @@ export function stepPosition(step: TourStep): { index: number; total: number } {
  * novo ou texto mudado gera outra versão, e toda conta desse perfil (nova ou
  * antiga) vê o tour de novo, do começo.
  */
-export function tourVersion(mode: AppMode): string {
+export function tourVersion(mode: TourProfile): string {
   const text = JSON.stringify([WELCOME, MODE_SLIDES[mode]]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
@@ -64,7 +72,7 @@ export function tourVersion(mode: AppMode): string {
 }
 
 /** A conta precisa ver o tour? Só quando já se sabe o que ela viu (null = ainda carregando). */
-export function accountNeedsTour(mode: AppMode, seenByAccount: string | null | undefined, seenOnDevice: string | null): "show" | "credit" | "none" | "wait" {
+export function accountNeedsTour(mode: TourProfile, seenByAccount: string | null | undefined, seenOnDevice: string | null): "show" | "credit" | "none" | "wait" {
   if (seenByAccount === undefined) return "wait";
   const v = tourVersion(mode);
   if (seenByAccount === v) return "none";
@@ -74,4 +82,4 @@ export function accountNeedsTour(mode: AppMode, seenByAccount: string | null | u
 }
 
 /** Tour da conta: boas-vindas e as telas do perfil (a escolha de perfil já foi feita). */
-export const accountSlides = (mode: AppMode): TourSlide[] => [WELCOME, ...MODE_SLIDES[mode]];
+export const accountSlides = (mode: TourProfile): TourSlide[] => [WELCOME, ...MODE_SLIDES[mode]];

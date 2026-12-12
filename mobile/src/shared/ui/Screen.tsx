@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Lock } from "lucide-react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
 import { depth, fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
@@ -99,19 +100,46 @@ export function ErrorText({ children }: { children: ReactNode }) {
 }
 
 /** Campo com rótulo visível, que também é o nome acessível (issue #72). */
-export function Field({ label, onFocus, ...props }: Omit<TextInputProps, "accessibilityLabel"> & { label: string }) {
+/**
+ * Campo de texto. Digitável: fundo claro, borda forte e contorno na cor da marca
+ * ao tocar. Bloqueado (editable={false}): fundo cinza, borda tracejada, cadeado
+ * e "não editável" no rótulo, para ninguém tentar digitar onde não pode.
+ */
+export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omit<TextInputProps, "accessibilityLabel"> & { label: string }) {
   const palette = usePalette();
   const reveal = useContext(RevealContext);
+  const [focused, setFocused] = useState(false);
+  const locked = editable === false;
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: palette.text }]}>{label}</Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, { color: locked ? palette.lockedText : palette.text }]}>{label}</Text>
+        {locked ? (
+          <View style={styles.lockedTag}>
+            <Lock size={13} color={palette.lockedText} />
+            <Text style={[styles.lockedTagText, { color: palette.lockedText }]}>não editável</Text>
+          </View>
+        ) : null}
+      </View>
       <TextInput
-        accessibilityLabel={label}
+        accessibilityLabel={locked ? `${label}, não editável` : label}
+        accessibilityState={{ disabled: locked }}
         placeholderTextColor={palette.muted}
-        style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
+        editable={editable}
+        style={[
+          styles.input,
+          locked
+            ? [styles.lockedInput, { color: palette.lockedText, borderColor: palette.border, backgroundColor: palette.lockedBackground }]
+            : { color: palette.text, borderColor: focused ? palette.primary : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground },
+        ]}
         onFocus={(e) => {
+          setFocused(true);
           reveal();
           onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
         }}
         {...props}
       />
@@ -144,6 +172,10 @@ const styles = StyleSheet.create({
   body: { fontSize: fontSize.body, lineHeight: 23 },
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: "700" },
+  labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+  lockedTag: { flexDirection: "row", alignItems: "center", gap: 4 },
+  lockedTagText: { fontSize: 12, fontWeight: "700" },
+  lockedInput: { borderStyle: "dashed", borderWidth: 1.5 },
   input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, fontSize: fontSize.input },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
   // Sombra precisa de overflow visível para aparecer.

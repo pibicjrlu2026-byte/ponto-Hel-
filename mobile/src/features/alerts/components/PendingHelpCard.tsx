@@ -1,6 +1,4 @@
 import { StyleSheet, Text, View } from "react-native";
-import { CallButton } from "@/features/emergency/components/CallButton";
-import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { PENDING_TITLE, pendingMessage } from "../domain/pendingHelp";
@@ -21,13 +19,6 @@ export function PendingHelpCard() {
       </Text>
       <Text style={[styles.text, { color: palette.text }]}>{pendingMessage(pending)}</Text>
       {note ? <Text style={[styles.text, { color: palette.text }]}>{note}</Text> : null}
-      <CallButton
-        testID="pending-call-190"
-        number={EMERGENCY_NUMBER}
-        label={`Ligar ${EMERGENCY_NUMBER} agora`}
-        message="O alerta ainda não saiu. Você será levada ao discador com o número da Polícia Militar."
-        variant="emergency"
-      />
       <ActionButton testID="pending-retry" label="Tentar enviar agora" busy={retrying} busyLabel="Tentando…" onPress={() => void retry()} />
       <ActionButton
         testID="pending-cancel"

@@ -6,11 +6,11 @@ import { countCompanies, type Company } from "../domain/companies";
 import type { OpsReport } from "../domain/ops";
 import { OpsCard } from "./OpsCard";
 
-function Tile({ icon: Icon, value, label }: { icon: LucideIcon; value: number; label: string }) {
+function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: number; label: string; tone: "info" | "success" | "warning" | "danger" }) {
   const p = usePalette();
   return (
     <View style={[styles.tile, depth, { backgroundColor: p.elevated }]} accessible accessibilityLabel={`${value} ${label}`}>
-      <Icon color={p.primary} size={22} />
+      <Icon color={p[tone]} size={22} />
       <Text style={[styles.value, { color: p.text }]}>{value}</Text>
       <Text style={[styles.label, { color: p.muted }]}>{label}</Text>
     </View>
@@ -25,10 +25,10 @@ export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: 
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da base</Text>
       <View style={styles.grid}>
-        <Tile icon={Building2} value={c.todos} label="Empresas cadastradas" />
-        <Tile icon={CircleCheck} value={c.ativos} label="Ativas (selo)" />
-        <Tile icon={Clock} value={c.pendentes} label="Pendentes" />
-        <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" />
+        <Tile icon={Building2} value={c.todos} label="Empresas cadastradas" tone="info" />
+        <Tile icon={CircleCheck} value={c.ativos} label="Ativas (selo)" tone="success" />
+        <Tile icon={Clock} value={c.pendentes} label="Pendentes" tone="warning" />
+        <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" tone="danger" />
       </View>
       <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} />
       <InsightsPanel />
