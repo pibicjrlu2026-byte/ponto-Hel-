@@ -38,6 +38,18 @@ Cada estabelecimento credenciado recebe o selo **"Ponto de Acolhimento"** e apar
 
 Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/telas/demo.mp4), do tour do primeiro acesso ao modo escuro. Todas as telas em [`mobile/docs/telas`](mobile/docs/telas). Os prints e o vídeo saem do workflow de CI (`gravar=true`), que roda o roteiro [`mobile/maestro/demo.yaml`](mobile/maestro/demo.yaml) num emulador Android com as [contas de teste](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Usu%C3%A1rios-de-Teste).
 
+### Tipos de usuário e o que cada um faz
+
+Cada conta tem um só perfil. No Entrar o app sempre pergunta **Usuária** ou **Estabelecimento** e só aceita a conta do perfil escolhido. A equipe do projeto (pesquisadoras e coordenação) usa uma conta pessoal com acesso extra.
+
+| Perfil | Como entra | O que pode fazer no app |
+|---|---|---|
+| **Visitante** | Sem conta | Ver o mapa público dos pontos aprovados (no app e na [web](https://ponto-helo-api.vercel.app/)), ver detalhes e traçar a rota a pé. |
+| **Usuária** | CPF e senha, perfil "Usuária" | Tudo do visitante, mais: app disfarçado de calculadora com código próprio, código de coação, pedido de ajuda ao ponto mais próximo e aos contatos de confiança (com trajeto compartilhado por 30 min), botão do 190, acompanhar o alerta até chegar, dizer "Estou em segurança", avaliar o atendimento, histórico dos próprios alertas e apagar histórico ou conta. |
+| **Estabelecimento (ponto de apoio)** | CPF ou CNPJ e senha, perfil "Estabelecimento" | Cadastrar o ponto, fazer a formação (5 fases, nota no servidor), receber alertas só com vibração, conferir o código de segurança, conduzir o acolhimento em etapas (confirmar recebimento, registrar chegada, concluir), ver solicitações por situação, avaliações e o selo no mapa. Sem disfarce. |
+| **Pesquisadora (equipe)** | Conta pessoal + **código da equipe** (Minha conta → Outros acessos) | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de falhas do sistema. |
+| **Admin (coordenação)** | Conta pessoal marcada como admin pelo console | Tudo da pesquisadora, mais liberar e retirar pesquisadoras. |
+
 ### Histórias de usuário em telas
 
 **0. Primeiro acesso.** *Como pessoa que acabou de instalar, quero saber para que serve o app e dizer quem vai usar o celular.* Um tour curto, sem conta, explica o app e pergunta se é para a própria segurança (com disfarce) ou para um estabelecimento (sem disfarce).
@@ -82,6 +94,24 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 |---|---|---|---|
 | <img src="mobile/docs/telas/10d-sobre-e-transparencia.png" width="180" alt="Versão, commit e o que o app acessa"> | <img src="mobile/docs/telas/10f-tela-nao-encontrada.png" width="180" alt="Tela não encontrada com o botão Voltar ao mapa"> | <img src="mobile/docs/telas/22-modo-escuro-mapa.png" width="180" alt="Mapa e painel do ponto no modo escuro"> | <img src="mobile/docs/telas/23-modo-escuro-conta.png" width="180" alt="Minha conta no modo escuro"> |
 
+**7. Entrar sempre pergunta o perfil, e o tour acompanha a conta.** *Como pessoa que vai entrar, quero dizer se sou usuária ou estabelecimento; como conta antiga, quero ver os passos novos do tour.* Deslogado, o Entrar pergunta "Quem vai entrar?" sem nada marcado. Cada conta guarda a versão do tour que já viu. Quando a equipe muda ou acrescenta um passo, todas as contas daquele perfil veem o tour de novo, do começo, mesmo que já usem o app.
+
+| Entrar: quem vai entrar? | Tour da conta |
+|---|---|
+| <img src="mobile/docs/telas/24-entrar-quem-vai-entrar.jpg" width="180" alt="Tela Entrar com a pergunta Quem vai entrar e as opções Usuária e Estabelecimento"> | <img src="mobile/docs/telas/25-tour-da-conta.jpg" width="180" alt="Tour da conta do estabelecimento: Alerta discreto, só vibração e código de segurança"> |
+
+**8. Estabelecimento acompanha tudo num painel.** *Como estabelecimento, quero ver de relance se estou ativo, os pedidos e minha formação.* O início mostra o selo, os números (solicitações, acolhimentos, nota das avaliações), os pedidos ativos, o código de segurança e o guia rápido. Abas embaixo: Início, Solicitações (Em aberto, Em andamento, Concluídas, com o 190 sempre à mão), Formação e Conta. Quando chega um alerta, o atendimento segue em etapas: confirmar o recebimento e preparar a sala, registrar a chegada dela e concluir o acolhimento.
+
+| Início | Solicitações | Formação | Conta |
+|---|---|---|---|
+| <img src="mobile/docs/telas/26-painel-estabelecimento-inicio.jpg" width="180" alt="Início do estabelecimento com selo Ponto de Acolhimento ativo, métricas, pedidos ativos e código de segurança"> | <img src="mobile/docs/telas/27-painel-estabelecimento-solicitacoes.jpg" width="180" alt="Solicitações com filtros Em aberto, Em andamento e Concluídas e o botão Suporte emergencial 190"> | <img src="mobile/docs/telas/28-painel-estabelecimento-formacao.jpg" width="180" alt="Formação básica em dia, versão 1, com as cinco medalhas"> | <img src="mobile/docs/telas/29-painel-estabelecimento-conta.jpg" width="180" alt="Minha conta do estabelecimento: histórico, formação, dados do ponto, sobre e sair"> |
+
+**9. Usuária chega ao ponto e encerra.** *Como usuária, quero saber que fui recebida e dizer que estou bem.* Com o alerta ativo, uma faixa mostra "Alerta ativo · ponto avisado · trajeto compartilhado". Ao chegar, ela vê "Você chegou ao ponto de apoio" e pode tocar em **Estou em segurança (finalizar)**, que encerra o alerta. Em seguida avalia o atendimento com estrelas e respostas rápidas ("Equipe discreta", "Me senti segura"…).
+
+**10. Equipe do projeto audita a rede.** *Como pesquisadora, quero cadastrar e acompanhar os estabelecimentos e a formação.* Depois de entrar com o código da equipe, o app abre o **Painel da equipe** com quatro abas. **Empresas:** busca por nome ou CNPJ, filtros (Todos, Pendentes, Ativos, Bloqueados), chave de ativar/desativar com checklist ou motivo, Validar e Ver detalhes. **Protocolos:** perguntas de cada módulo com a resposta certa marcada, para editar, incluir, remover e publicar nova versão. **Relatórios:** status, pessoas formadas, nota média, avaliação e histórico de credenciamento de cada estabelecimento. **Base:** totais por situação, indicadores com exportação e a **Saúde do sistema**. Quando algo falhou nas últimas 24 h, um aviso aparece no topo do painel. O painel não mostra quem pediu ajuda: os atendimentos aparecem só como números.
+
+**11. Todo mundo fica na versão mais nova.** *Como pessoa usando o app, quero saber quando há atualização.* Se o APK instalado estiver atrás da última release do repositório, o app mostra **Atualização pendente** com o botão para baixar. O app web confere a versão no servidor: ao abrir, limpa o cache e recarrega sozinho; com o app já aberto, mostra o aviso com **Atualizar agora**. O aviso nunca aparece na calculadora do disfarce.
+
 Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Hist%C3%B3rias-de-Usu%C3%A1rio).
 
 - **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
@@ -92,7 +122,12 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 - **Código de segurança**: o ponto confere quem pediu ajuda com um código que muda sozinho.
 - **Modo escuro em camadas** no app e no site, com o mapa escuro legível.
 - **Privacidade, termos e acessibilidade** em páginas próprias no site, ligadas também no app.
-- **Login com CPF (ou CNPJ, para estabelecimento) e senha**, com consentimento registrado (LGPD). O estabelecimento confirma o e-mail por código antes de cadastrar o ponto.
+- **Login com CPF (ou CNPJ, para estabelecimento) e senha**, com consentimento registrado (LGPD). O Entrar sempre pergunta o perfil e recusa a conta do outro perfil. A confirmação de e-mail do estabelecimento está **desligada por enquanto** (versão de teste, até o envio de e-mail estar configurado).
+- **Tour por conta**: cada conta vê a versão atual do tour do seu perfil; passo novo faz todas as contas verem de novo.
+- **Painel do estabelecimento** com abas (Início, Solicitações, Formação, Conta) e o **acolhimento em etapas** (recebimento, chegada, conclusão), com o 190 sempre à mão.
+- **Painel da equipe** (pesquisadoras com o código da equipe e admins): empresas, protocolos, auditoria individual, métricas da base e exportação.
+- **Rastreabilidade**: toda chamada da API fica no log (com `X-Request-Id`). Falhas da API e do app, e as ações concluídas, ficam 30 dias no registro de operações. A equipe vê esse registro e recebe o aviso no painel. Nada de dados pessoais no registro.
+- **Aviso de atualização**: APK atrás da última release mostra "Atualização pendente"; o app web limpa o cache e recarrega quando sai uma versão nova.
 - **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
 ## Estrutura
