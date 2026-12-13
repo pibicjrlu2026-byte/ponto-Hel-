@@ -1,4 +1,3 @@
-import { ADMIN_LOGIN_MAX_LENGTH } from "../domain/adminLogin";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import type { Edge } from "react-native-safe-area-context";
@@ -6,8 +5,7 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { documentLabel, documentMaskLength } from "../domain/documentId";
 import { useSignInForm } from "../hooks/useSignInForm";
-import { OptionGroup } from "@/shared/ui/OptionGroup";
-import { Body } from "@/shared/ui/Screen";
+import { LOGIN_DOCUMENTS } from "../domain/accountTypes";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 type Props = {
@@ -36,27 +34,15 @@ export function SignInForm({ edges, footer }: Props = {}) {
 
   return (
     <Screen title="Entrar" edges={edges}>
-      <Body>Quem vai entrar?</Body>
-      <OptionGroup
-        testID="entrar-como"
-        options={[
-          { value: "user", label: "Usuária" },
-          { value: "company", label: "Estabelecimento" },
-          { value: "team", label: "Equipe do projeto" },
-        ]}
-        value={f.profile}
-        onChange={f.setProfile}
-      />
       <Field
-        label={f.profile === "team" ? "CPF (ou login da administração)" : documentLabel(f.documents)}
-        placeholder={documentLabel(f.documents)}
+        label={documentLabel(LOGIN_DOCUMENTS)}
+        placeholder={documentLabel(LOGIN_DOCUMENTS)}
         testID="documento"
         value={f.document}
         onChangeText={f.setDocument}
-        keyboardType={f.profile === "team" ? "default" : "number-pad"}
-        autoCapitalize="none"
+        keyboardType="number-pad"
         autoCorrect={false}
-        maxLength={f.profile === "team" ? ADMIN_LOGIN_MAX_LENGTH : documentMaskLength(f.documents)}
+        maxLength={documentMaskLength(LOGIN_DOCUMENTS)}
         autoComplete="off"
       />
       <Field label="Senha" testID="senha" value={f.password} onChangeText={f.setPassword} secureTextEntry autoComplete="current-password" />

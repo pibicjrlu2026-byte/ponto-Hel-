@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { hashResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
-import { parseResetToken } from "../../../src/modules/passwordReset/recovery.js";
-import { ADMIN_RESET_TTL_MS, ManageUsers, UserAdminRejectedError, type AuditEntry, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
+import { ManageUsers, UserAdminRejectedError, type AuditEntry, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
 import type { StoredResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
 
 function setup() {
@@ -17,7 +16,6 @@ function setup() {
   const emails = new Map<string, string>();
   const disabled = new Set<string>();
   const revoked: string[] = [];
-  const tokens = new Map<string, { secretHash: string; expiresAtMs: number }>();
   const audit: AuditEntry[] = [];
   let code: StoredResearcherCode | null = null;
   const store: UserAdminStore = {
@@ -42,10 +40,9 @@ function setup() {
   const recovery = {
     setRecoveryEmail: async (uid: string, e: string) => void emails.set(uid, e),
     removeRecoveryEmail: async (uid: string) => void emails.delete(uid),
-    saveResetToken: async (uid: string, t: { secretHash: string; expiresAtMs: number }) => void tokens.set(uid, t),
   };
-  const users = new ManageUsers({ isAdmin: async (u) => admins.has(u) }, store, logins, recovery, { now: () => 10_000 }, "https://x.test/redefinir.html");
-  return { users, profiles, points, admins, researchers, emails, disabled, revoked, tokens, audit, code: () => code };
+  const users = new ManageUsers({ isAdmin: async (u) => admins.has(u) }, store, logins, recovery, { now: () => 10_000 });
+  return { users, profiles, points, admins, researchers, emails, disabled, revoked, audit, code: () => code };
 }
 
 const rejects = (p: Promise<unknown>, reason: string) => assert.rejects(p, (e) => e instanceof UserAdminRejectedError && e.reason === reason);
@@ -94,18 +91,6 @@ describe("administração de contas", () => {
     await rejects(t.users.update("adm", "adm", { admin: false }), "self_lockout");
     await rejects(t.users.update("adm", "adm", { disabled: true }), "self_lockout");
     await rejects(t.users.update("adm", "ninguem", { name: "X" }), "not_found");
-  });
-
-  it("link de senha: uso único, 1 hora, a administração não escolhe a senha", async () => {
-    const t = setup();
-    const link = await t.users.resetLink("adm", "ana");
-    assert.equal(link.expiresAtMs, 10_000 + ADMIN_RESET_TTL_MS);
-    const token = link.url.split("#")[1]!;
-    assert.ok(link.url.startsWith("https://x.test/redefinir.html#"));
-    assert.equal(parseResetToken(token)!.uid, "ana");
-    assert.equal(t.tokens.get("ana")!.expiresAtMs, link.expiresAtMs);
-    assert.equal(t.audit.at(-1)!.action, "reset-link");
-    await rejects(t.users.resetLink("ana", "adm"), "not_admin");
   });
 
   it("troca o código da equipe e recusa código fraco", async () => {

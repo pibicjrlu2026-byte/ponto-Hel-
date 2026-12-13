@@ -148,8 +148,8 @@ export function createServerServices(
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
     /** Admin ou pesquisadora (registro de operações do painel). */
     isStaff: (uid: string) => admins.isAdmin(uid),
-    // Administração (só admins/): contas, níveis de acesso, link de senha e código da equipe.
-    manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, passwordResetPageUrl()),
+    // Administração (só admins/): contas, níveis de acesso e código da equipe.
+    manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock),
     redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
   };
 }

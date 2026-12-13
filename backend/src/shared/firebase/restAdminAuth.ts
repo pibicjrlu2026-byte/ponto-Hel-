@@ -101,12 +101,6 @@ export class RestAdminAuth implements AdminAuth {
     return out;
   }
 
-  /** Cria a conta de login (só pelo script da administração); a senha é trocada depois pelo link de uso único. */
-  async createUser(email: string, password: string): Promise<{ uid: string }> {
-    const json = await this.call("accounts", { email, password });
-    return { uid: String(json.localId) };
-  }
-
   /** Invalida as sessões abertas: tokens emitidos antes de agora deixam de valer. */
   async revokeRefreshTokens(uid: string): Promise<void> {
     await this.call("accounts:update", { localId: uid, validSince: String(Math.floor(Date.now() / 1000)) });

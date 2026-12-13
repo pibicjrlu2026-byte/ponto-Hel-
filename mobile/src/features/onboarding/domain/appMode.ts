@@ -62,7 +62,7 @@ export const modeFromAccount = (gate: Gate, role: AppMode | null, mode: AppMode 
 
 export const gateAfterNewCode = (mode: AppMode | null): Gate => (mode === "company" ? "open" : "locked");
 
-/** Modo do aparelho para a conta: equipe do projeto abre direto, sem disfarce. */
+/** Modo do aparelho: contas pessoais com acesso de equipe abrem direto, sem disfarce. */
 export const deviceModeFor = (role: AppMode, team: boolean): AppMode => (team ? "company" : role);
 
 export type Home = "partner" | "team" | "signIn" | "loading" | "accountError" | "map";
@@ -72,9 +72,10 @@ export type Home = "partner" | "team" | "signIn" | "loading" | "accountError" | 
  * conta (o mapa não aparece antes do login) e espera o perfil depois de entrar.
  * Uma usuária que entra nele vai para o mapa (o ModeSync liga o disfarce).
  */
-export function homeFor(mode: AppMode | null, signedIn: boolean, role: AppMode | null, profileChecked = false, team = false): Home {
+export function homeFor(mode: AppMode | null, signedIn: boolean, role: AppMode | null, profileChecked = false, team = false, accessChecked = true): Home {
   if (role === "company") return "partner";
-  // Equipe do projeto: o início é o painel, sem mapa nem pedido de ajuda.
+  if (role === "user" && !accessChecked) return "loading";
+  // Conta pessoal com acesso de equipe: painel, sem mapa nem pedido de ajuda.
   if (role === "user" && team) return "team";
   if (role === "user") return "map";
   if (mode !== "company") return "map";

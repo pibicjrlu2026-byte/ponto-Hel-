@@ -1,4 +1,5 @@
-import { ACCOUNT_TYPES, documentFieldLabel, emptySignUp, signInProblem, signUpProblem } from "../domain/accountTypes";
+import { ACCOUNT_TYPES, documentFieldLabel, emptySignUp, signInProblem, signUpProblem, signUpProfiles } from "../domain/accountTypes";
+import { DocumentId } from "../domain/documentId";
 import { emailProblem } from "../domain/email";
 
 const user = { ...emptySignUp("user"), name: "Ana", document: "529.982.247-25", password: "senhaboa123", consent: true };
@@ -35,21 +36,28 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     expect(signInProblem("529.982.247-25")).toBeNull();
     expect(signInProblem("11.222.333/0001-81")).toBeNull();
     expect(signInProblem("123")).toMatch(/CPF ou CNPJ inválido/);
+    expect(signInProblem("admin")).toMatch(/CPF ou CNPJ inválido/);
+    expect(signInProblem("admin52998224725")).toMatch(/CPF ou CNPJ inválido/);
+  });
+
+  it("login permite o CPF administrativo excepcional sem permitir seu cadastro", () => {
+    expect(signInProblem("111.111.111-11")).toBeNull();
+    expect(DocumentId.parseForLogin("11111111111", ["cpf"])?.digits).toBe("11111111111");
+    expect(DocumentId.parseForLogin("admin11111111111", ["cpf"])).toBeNull();
+    expect(DocumentId.parseForLogin("22222222222", ["cpf"])).toBeNull();
+    expect(DocumentId.parseForLogin("11111111111", ["cnpj"])).toBeNull();
+    expect(DocumentId.parse("11111111111", ["cpf"])).toBeNull();
+    expect(signUpProblem({ ...user, document: "11111111111" })).toMatch(/CPF inválido/);
+  });
+
+  it("cadastro unificado deixa pesquisadora/admin como acessos posteriores da conta pessoal", () => {
+    expect(signUpProfiles("user")).toEqual(["user"]);
+    expect(signUpProfiles("company")).toEqual(["company"]);
+    expect(signUpProfiles(null)).toEqual(["user", "company"]);
   });
 
   it("e-mail: forma simples, sem espaços", () => {
     expect(emailProblem("  Maria@Gmail.com ")).toBeNull();
     for (const bad of ["", "maria", "maria@gmail", "ma ria@gmail.com", "a@b@c.com"]) expect(emailProblem(bad)).not.toBeNull();
-  });
-});
-
-describe("documentos do Entrar por perfil", () => {
-  it("usuária entra só com CPF; CNPJ só no perfil estabelecimento", () => {
-    const { loginDocuments, signInProblem } = jest.requireActual("../domain/accountTypes");
-    expect(loginDocuments("user")).toEqual(["cpf"]);
-    expect(loginDocuments(null)).toEqual(["cpf"]);
-    expect(loginDocuments("company")).toEqual(["cnpj", "cpf"]);
-    expect(signInProblem("11.222.333/0001-81", loginDocuments("user"))).toMatch(/^CPF inválido/);
-    expect(signInProblem("11.222.333/0001-81", loginDocuments("company"))).toBeNull();
   });
 });

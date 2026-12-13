@@ -4,13 +4,11 @@ import type { LoginInfo } from "../../shared/firebase/restAdminAuth.js";
 import type { AdminDirectory } from "../account/ports.js";
 import { hashResearcherCode, normalizeResearcherCode, type StoredResearcherCode } from "../fieldwork/researcherCode.js";
 import type { RecoveryStore } from "../passwordReset/ports.js";
-import { newResetToken } from "../passwordReset/recovery.js";
 
 /**
  * Administração de contas (só admins, coleção admins/): ver e corrigir dados,
- * níveis de acesso, e-mail de recuperação e gerar link de uso único para a
- * pessoa criar uma senha nova. A administração nunca define nem vê senha, nem
- * o CPF/CNPJ (só existe o resumo). Toda ação fica no registro de auditoria.
+ * níveis de acesso e e-mail de recuperação. A administração nunca define nem
+ * vê senha, nem o CPF/CNPJ (só existe o resumo). Toda ação fica no registro de auditoria.
  */
 export type Role = "user" | "company";
 export type PointFields = { name: string; activity: string; address: string; phone: string; hours: string };
@@ -52,15 +50,13 @@ export interface LoginAdmin {
   revokeRefreshTokens(uid: string): Promise<void>;
 }
 
-export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout" | "weak_code" | "not_configured";
+export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout" | "weak_code";
 export class UserAdminRejectedError extends Error {
   constructor(readonly reason: UserAdminRejection) {
     super(reason);
   }
 }
 
-/** Link de redefinição gerado pela administração: vale 1 hora e uma vez só. */
-export const ADMIN_RESET_TTL_MS = 60 * 60_000;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const LIMITS: Record<keyof PointFields, number> = { name: 80, activity: 80, address: 160, phone: 20, hours: 80 };
 
@@ -86,9 +82,8 @@ export class ManageUsers {
     private readonly admins: AdminDirectory,
     private readonly store: UserAdminStore,
     private readonly logins: LoginAdmin,
-    private readonly recovery: Pick<RecoveryStore, "setRecoveryEmail" | "removeRecoveryEmail" | "saveResetToken">,
+    private readonly recovery: Pick<RecoveryStore, "setRecoveryEmail" | "removeRecoveryEmail">,
     private readonly clock: Clock,
-    private readonly resetPageUrl: string | null,
   ) {}
 
   private async requireAdmin(uid: string) {
@@ -182,23 +177,6 @@ export class ManageUsers {
     }
     if (changed.length) await this.store.audit({ actorUid: actor, targetUid: uid, action: "update", fields: changed, at: now });
     return changed;
-  }
-
-  /**
-   * Link de uso único (1 hora) para a pessoa criar a própria senha. A
-   * administração entrega o link; a senha nova só a pessoa sabe. As sessões
-   * abertas caem quando ela troca.
-   */
-  async resetLink(actor: string, uid: string): Promise<{ url: string; expiresAtMs: number }> {
-    await this.requireAdmin(actor);
-    if (!this.resetPageUrl) throw new UserAdminRejectedError("not_configured");
-    if (!(await this.store.profile(uid))) throw new UserAdminRejectedError("not_found");
-    const now = this.clock.now();
-    const { token, secretHash } = newResetToken(uid);
-    const expiresAtMs = now + ADMIN_RESET_TTL_MS;
-    await this.recovery.saveResetToken(uid, { secretHash, expiresAtMs });
-    await this.store.audit({ actorUid: actor, targetUid: uid, action: "reset-link", fields: [], at: now });
-    return { url: `${this.resetPageUrl}#${token}`, expiresAtMs };
   }
 
   /** Troca o código da equipe: o antigo deixa de valer na hora; quem já é pesquisadora continua. */

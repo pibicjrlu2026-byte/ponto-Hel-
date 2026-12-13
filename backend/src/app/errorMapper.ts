@@ -98,7 +98,6 @@ const USER_ADMIN_PROBLEMS: Record<UserAdminRejection, ProblemSpec> = {
   invalid: { status: 422, title: "Dados fora do formato esperado" },
   self_lockout: { status: 409, title: "Você não pode tirar o próprio acesso de administração nem desativar a própria conta" },
   weak_code: { status: 422, title: "O código precisa ter de 8 a 32 caracteres, com letras e números" },
-  not_configured: { status: 503, title: "A página de nova senha não está configurada" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };

@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
-import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import type { TextInputProps } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
-import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { SIGN_UP_LABELS, documentFieldLabel, type AccountType, type SignUpField, type SignUpForm as Form } from "../domain/accountTypes";
 import { documentMaskLength } from "../domain/documentId";
 import { useSignUpForm } from "../hooks/useSignUpForm";
@@ -35,7 +33,6 @@ const FIELD_KEYS: Record<SignUpField, keyof Form> = { name: "name", document: "d
  */
 export function SignUpForm() {
   const router = useRouter();
-  const { mode } = useAppMode();
   const f = useSignUpForm();
   const { form, type, update, error, submit, submitting } = f;
 
@@ -43,20 +40,6 @@ export function SignUpForm() {
     <Screen title="Criar conta">
       <Body muted>Você é:</Body>
       <OptionGroup testID="cadastro-perfil" options={f.profiles.map((p) => ({ value: p, label: SIGN_UP_LABELS[p] }))} value={f.profile} onChange={f.chooseProfile} />
-      {f.profile === "team" ? (
-        <>
-          <Body muted>Conta da equipe do projeto: sem disfarce de calculadora. Precisa do código que a coordenação passou.</Body>
-          <Field
-            testID="cadastro-codigo-equipe"
-            label="Código de pesquisadora (obrigatório)"
-            value={f.teamCode}
-            onChangeText={f.setTeamCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={40}
-          />
-        </>
-      ) : null}
       {type.fields.map((field) => (
         <Field
           key={`${type.role}-${field}`}
@@ -71,15 +54,6 @@ export function SignUpForm() {
       <Checkbox testID="cadastro-consent" label="Li e concordo com os termos" checked={form.consent} onChange={(v) => update("consent", v)} />
       <ErrorText>{error}</ErrorText>
       <ActionButton testID="enviar" label="Criar conta" busyLabel="Aguarde…" busy={submitting} variant="primary" pill onPress={() => void submit()} />
-      <ConfirmModal
-        testID="oferta-usuaria"
-        visible={f.offerUser}
-        title="Código de pesquisadora inválido"
-        message={`O código não foi informado ou não confere. Deseja criar uma conta de usuária comum?${mode === "user" ? "" : " Antes, você cria o código do disfarce de calculadora; depois volta aqui para terminar."}`}
-        confirmLabel="Criar conta de usuária"
-        onConfirm={f.becomeUser}
-        onCancel={f.keepTrying}
-      />
       <ActionButton label="Já tenho conta" variant="link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/entrar"))} />
     </Screen>
   );
