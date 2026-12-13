@@ -1,0 +1,38 @@
+name: Publicar web na Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Disparar deploy de produção
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Acionar Deploy Hook da Vercel
+        env:
+          VERCEL_PRODUCTION_DEPLOY_HOOK: ${{ secrets.VERCEL_PRODUCTION_DEPLOY_HOOK }}
+        run: |
+          if [[ -z "$VERCEL_PRODUCTION_DEPLOY_HOOK" ]]; then
+            echo "::error::Configure o secret VERCEL_PRODUCTION_DEPLOY_HOOK com o Deploy Hook de produção da branch main."
+            exit 1
+          fi
+
+          response="$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
+            --request POST "$VERCEL_PRODUCTION_DEPLOY_HOOK")"
+          printf '%s' "$response" | jq -er '
+            if (.job.id | type) == "string" and (.job.state | type) == "string" then
+              "Deploy Vercel criado: \(.job.id) (\(.job.state))"
+            else
+              error("Resposta do Deploy Hook sem job.id/job.state")
+            end'

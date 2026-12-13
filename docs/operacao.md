@@ -26,6 +26,7 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 | `GOOGLE_MAPS_WEB_KEY` | Chave da Maps JavaScript API para o app web em `/app` (opcional; vai no código do navegador, então é pública por natureza e quem protege é a restrição) | Google Cloud → Credenciais → criar chave com **restrição de sites** `https://ponto-helo-api.vercel.app/*` e **só a Maps JavaScript API**; atualizar o secret, gerar o app web com `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` e publicar; apagar a antiga. Não reaproveitar a chave do Android: ela é restrita ao app e não funciona no navegador. |
 | `GOOGLE_SERVICES_JSON` | `google-services.json` em base64 (push FCM) | Firebase → Configurações do projeto → app Android → baixar de novo; `base64 -i google-services.json` e atualizar o secret. Muda só se o app Android for recriado. |
 | `DEMO_CPF`, `DEMO_PASSWORD`, `DEMO_PARTNER_CPF`, `DEMO_PARTNER_PASSWORD` | Contas de teste da gravação no emulador | Trocar a senha da conta no Firebase Authentication e atualizar o secret. Nunca usar CPF ou senha de pessoa real. |
+| `VERCEL_PRODUCTION_DEPLOY_HOOK` | URL secreta do Deploy Hook de produção, acionado pelo GitHub Actions em cada push/merge na `main` | Vercel → projeto `ponto-helo-api` → Settings → Git → Deploy Hooks: criar um hook para `main` (branch de produção) e salvar a URL como secret do repositório. Se vazar, revogar o hook e criar outro; atualizar o secret. |
 
 ### Vercel (projeto `ponto-helo-api` → Settings → Environment Variables) **[dona]**
 
@@ -35,6 +36,17 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 | `CRON_SECRET` | Senha que o Vercel Cron envia à rotina de retenção | Gerar um valor aleatório (`openssl rand -hex 32`), atualizar a variável e fazer redeploy. A Vercel passa a enviar o novo valor sozinha. |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` | Identificação pública do projeto | Junto com a chave de API do app (acima). |
 | `OSRM_URL` | Opcional, servidor de rotas | Não é segredo. |
+
+## Publicação automática na Vercel
+
+O workflow `.github/workflows/vercel-production-deploy.yml` dispara a cada push em `main`, incluindo cada merge de PR, e pode ser executado manualmente nessa branch. Para habilitar:
+
+1. Em `ponto-helo-api` → **Settings → Git → Production Branch**, confirme `main`.
+2. Em **Settings → Git → Deploy Hooks**, crie um hook ligado à branch `main`.
+3. No GitHub → **Settings → Secrets and variables → Actions**, salve a URL completa como `VERCEL_PRODUCTION_DEPLOY_HOOK`.
+4. Execute manualmente **Publicar web na Vercel** na branch `main` para publicar o código que já está integrado; depois, cada novo merge aciona o deploy automaticamente.
+
+O hook é uma credencial de deploy: não a coloque no repositório nem em logs. O workflow valida a resposta da Vercel e falha explicitamente se o secret estiver ausente ou o hook não aceitar a requisição. A geração do bundle `/app` continua no `buildCommand` de `backend/vercel.json`.
 
 ### Firebase / Google Cloud **[dona]**
 

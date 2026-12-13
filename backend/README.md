@@ -6,7 +6,7 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 
 `https://ponto-helo-api.vercel.app/` serve a página estática de `public/` (sem etapa de build): lista e mapa dos pontos aprovados, sem login, lidos de `GET /api/points`. JavaScript puro (`public/app.js` e as regras puras em `public/lib.js`, verificados pelo `tsc` via JSDoc em `tsconfig.web.json`).
 
-`https://ponto-helo-api.vercel.app/app` serve o app Expo para web, incluindo o mesmo login usado no Android. O `buildCommand` do `vercel.json` executa `scripts/buildWebApp.sh` a cada deploy e publica o export em `public/app`; o CI valida esse mesmo caminho para que alterações nas telas não dependam de um build manual.
+`https://ponto-helo-api.vercel.app/app` serve o app Expo para web, incluindo o mesmo login usado no Android. O `buildCommand` do `vercel.json` executa `scripts/buildWebApp.sh` a cada deploy e publica o export em `public/app`; o CI valida esse mesmo caminho. Com o secret do Deploy Hook configurado, cada push/merge em `main` aciona o workflow `Publicar web na Vercel`, para que o `/app` acompanhe a versão integrada mais recente.
 
 - **Privacidade:** a localização da visitante só é pedida ao tocar no botão e nunca sai do aparelho; a distância é calculada no navegador e a página busca a lista inteira (`?limite=200`). Só aparecem os campos que a API já publica. O site não guarda nada no navegador (nem a lista, nem a posição) e o título da aba é neutro, para não deixar rastro no aparelho (issue #148); a página orienta a usar aba anônima.
 - **MapLibre GL JS 6.21.0** copiada sem alterações do pacote npm para `public/vendor/maplibre-gl@6.21.0/` (com `LICENSE.txt`, BSD-3-Clause). Nada vem de CDN. O teste `test/web/page.test.ts` confere o SHA-256 de cada arquivo. Para atualizar: `npm pack maplibre-gl@X`, copiar `dist/maplibre-gl.mjs`, `dist/maplibre-gl-worker.mjs`, `dist/maplibre-gl.css` e `LICENSE.txt` para uma pasta nova `maplibre-gl@X/`, apagar a antiga e trocar a versão e os hashes em `app.js` e no teste.
@@ -131,4 +131,4 @@ npx tsx scripts/serve.ts  # rotas públicas e a página de public/ sem a CLI da 
 
 Rotação de cada uma: [`docs/operacao.md`](../docs/operacao.md#segredos-e-rotação). De onde vem cada uma: wiki [Chaves e Configuração](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Chaves-e-Configura%C3%A7%C3%A3o).
 
-Publicar: `npx vercel deploy --prod` dentro de `backend/` (projeto `ponto-helo-api`).
+Configuração obrigatória para publicação automática: crie um Deploy Hook de produção para a branch `main` em `ponto-helo-api` → **Settings → Git → Deploy Hooks** e salve a URL no secret `VERCEL_PRODUCTION_DEPLOY_HOOK` do GitHub. Consulte [`docs/operacao.md`](../docs/operacao.md#publicação-automática-na-vercel). Publicação manual de emergência: `npx vercel deploy --prod` dentro de `backend/` (projeto `ponto-helo-api`).
