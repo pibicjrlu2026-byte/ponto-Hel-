@@ -89,7 +89,7 @@ const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items 
 /** Atalhos de pesquisa/admin, juntos no topo da Conta. */
 function teamItems({ verified, admin, research }: MenuInput): MenuItem[] {
   if (!verified) return [];
-  return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.admin, ITEMS.usuarios, ITEMS.indicadores)];
+  return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.painel)];
 }
 
 function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {

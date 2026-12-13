@@ -51,5 +51,6 @@ export function useResearchersAdmin(repo: ResearchersAdminRepository = firestore
     if (ok) await run(() => repo.revoke(p.uid));
   };
 
-  return { requests, researchers, error, grant, deny, revoke };
+  const dismissError = useCallback(() => setError(null), []);
+  return { requests, researchers, error, grant, deny, revoke, dismissError };
 }

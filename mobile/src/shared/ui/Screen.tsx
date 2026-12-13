@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { Lock } from "lucide-react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
@@ -91,12 +91,19 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-export function ErrorText({ children }: { children: ReactNode }) {
+export function ErrorText({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
   const palette = usePalette();
   return children ? (
-    <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.body, { color: palette.danger }]}>
-      {children}
-    </Text>
+    <View style={styles.errorRow}>
+      <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.body, styles.errorBody, { color: palette.danger }]}>
+        {children}
+      </Text>
+      {onDismiss ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Dispensar aviso de falha" onPress={onDismiss} style={styles.dismissError}>
+          <Text style={{ color: palette.danger, fontWeight: "700" }}>Dispensar</Text>
+        </Pressable>
+      ) : null}
+    </View>
   ) : null;
 }
 
@@ -171,6 +178,9 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3, marginBottom: spacing.xs },
   section: { fontSize: 13, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", marginTop: spacing.md },
   body: { fontSize: fontSize.body, lineHeight: 23 },
+  errorRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  errorBody: { flex: 1 },
+  dismissError: { minHeight: MIN_TOUCH, justifyContent: "center", paddingHorizontal: spacing.xs },
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: "700" },
   labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },

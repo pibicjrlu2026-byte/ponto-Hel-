@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Timestamp } from "firebase-admin/firestore";
+import { newResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
 import { newAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
 import { FirestoreUserAdminStore } from "../../../src/modules/userAdmin/infra/firestoreUserAdminStore.js";
 import { FakeFirestore } from "../../support/fakeFirestore.js";
@@ -37,6 +38,26 @@ describe("decisão de pedido de pesquisadora no Firestore", () => {
       assert.equal((stored.expiresAt as Timestamp).toMillis(), issued.stored.expiresAt);
       assert.equal(JSON.stringify(stored).includes(issued.code), false);
       assert.equal(JSON.stringify(stored).includes("52998224725"), false);
+    });
+
+    it("lista somente metadados dos códigos e cancela um código ainda emitido atomicamente", async () => {
+      const db = new FakeFirestore(() => NOW);
+      const invite = newAdminInvite("52998224725", NOW);
+      const researcher = newResearcherCode(NOW);
+      await new FirestoreUserAdminStore(db.asFirestore()).createAdminInvite(invite.stored, "admin-1", NOW);
+      await new FirestoreUserAdminStore(db.asFirestore()).createResearcherCode(researcher.stored, "admin-1", NOW);
+      const store = new FirestoreUserAdminStore(db.asFirestore());
+
+      const codes = await store.accessCodes();
+      assert.deepEqual(codes.map(({ type }) => type), ["researcher", "admin"]);
+      assert.equal(JSON.stringify(codes).includes(invite.code), false);
+      assert.equal(JSON.stringify(codes).includes(invite.stored.documentHash), false);
+      assert.equal(JSON.stringify(codes).includes(invite.stored.hash), false);
+
+      assert.equal(await store.revokeAccessCode("researcher", researcher.stored.id, "admin-1", NOW), "revoked");
+      assert.equal(db.store.get(`researcherCodes/${researcher.stored.id}`)?.state, "revoked");
+      assert.equal(await store.revokeAccessCode("researcher", researcher.stored.id, "admin-1", NOW), "inactive");
+      assert.equal(await store.revokeAccessCode("admin", "f".repeat(64), "admin-1", NOW), "not_found");
     });
   });
 

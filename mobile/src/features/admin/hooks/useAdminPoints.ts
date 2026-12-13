@@ -23,5 +23,6 @@ export function useAdminPoints(repo: AdminRepository = firestoreAdminRepository)
     void load();
   }, [load]);
 
-  return { status, setStatus, points, error, reload: load };
+  const dismissError = useCallback(() => setError(null), []);
+  return { status, setStatus, points, error, reload: load, dismissError };
 }

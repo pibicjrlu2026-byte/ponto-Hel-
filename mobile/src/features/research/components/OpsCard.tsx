@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
@@ -49,6 +49,7 @@ function OpsEventDetails({
   if (!event) return null;
   const category = OPS_CATEGORY_LABELS[opsCategory(event)];
   const reviewStatus = event.reviewStatus ?? "open";
+  const reviewable = event.level !== "info";
   const updateReview = async (status: Exclude<OpsReviewStatus, "open">) => {
     if (!event.id) return;
     setSaving(true);
@@ -82,9 +83,9 @@ function OpsEventDetails({
           <Detail label="Resposta" value={`HTTP ${event.status || "sem resposta"} · ${event.durationMs} ms`} />
           <Detail label="ID de rastreabilidade" value={event.requestId || "Não disponível"} />
           <Detail label="Erro registrado" value={event.message ?? "Nenhum detalhe de erro registrado"} />
-          <Detail label="Situação da revisão" value={OPS_REVIEW_LABELS[reviewStatus]} />
-          {event.reviewedBy ? <Detail label="Revisado por (UID)" value={event.reviewedBy} /> : null}
-          {event.reviewedAt ? <Detail label="Última revisão" value={fullWhen(event.reviewedAt)} /> : null}
+          {reviewable ? <Detail label="Situação da revisão" value={OPS_REVIEW_LABELS[reviewStatus]} /> : null}
+          {reviewable && event.reviewedBy ? <Detail label="Revisado por (UID)" value={event.reviewedBy} /> : null}
+          {reviewable && event.reviewedAt ? <Detail label="Última revisão" value={fullWhen(event.reviewedAt)} /> : null}
           <Detail label="Usuário solicitante" value="Não identificado nos registros (minimização de dados)." />
           <Detail label="Dispositivo e sistema operacional" value="Não coletados pelo registro atual." />
           <Detail label="Localização" value="Localização GPS e endereço não são armazenados nos eventos." />
@@ -92,21 +93,25 @@ function OpsEventDetails({
             label="Dados da transação"
             value="Somente método, rota, status, duração e mensagem sanitizada. Corpos, cabeçalhos, credenciais e dados pessoais não são retidos."
           />
-          <Text style={[styles.detailLabel, { color: p.muted }]}>Marcar como</Text>
-          {OPS_REVIEW_OPTIONS.map((option) => (
-            <ActionButton
-              key={option.id}
-              testID={`ops-review-${option.id}`}
-              label={option.label}
-              variant={reviewStatus === option.id ? "primary" : "secondary"}
-              selected={reviewStatus === option.id}
-              disabled={saving || !event.id}
-              busy={savingStatus === option.id}
-              busyLabel="Salvando…"
-              onPress={() => void updateReview(option.id)}
-            />
-          ))}
-          <ErrorText>{reviewError}</ErrorText>
+          {reviewable ? (
+            <>
+              <Text style={[styles.detailLabel, { color: p.muted }]}>Marcar como</Text>
+              {OPS_REVIEW_OPTIONS.map((option) => (
+                <ActionButton
+                  key={option.id}
+                  testID={`ops-review-${option.id}`}
+                  label={option.label}
+                  variant={reviewStatus === option.id ? "primary" : "secondary"}
+                  selected={reviewStatus === option.id}
+                  disabled={saving || !event.id}
+                  busy={savingStatus === option.id}
+                  busyLabel="Salvando…"
+                  onPress={() => void updateReview(option.id)}
+                />
+              ))}
+            </>
+          ) : null}
+          <ErrorText onDismiss={() => setReviewError(null)}>{reviewError}</ErrorText>
           <ActionButton label="Fechar detalhes" variant="secondary" onPress={onClose} />
         </ScrollView>
       </View>
@@ -149,12 +154,14 @@ export function OpsCard({
   const p = usePalette();
   const [filter, setFilter] = useState<OpsFilter>("erros");
   const [selected, setSelected] = useState<OpsEvent | null>(null);
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const events = report ? filterOps(report.events, filter).slice(0, 30) : [];
+  useEffect(() => setErrorDismissed(false), [error, report]);
   return (
     <>
       <SectionTitle>Saúde do sistema</SectionTitle>
       <Card raised>
-        {error ? <Body muted>Não foi possível carregar o registro agora.</Body> : null}
+        {error && !errorDismissed ? <ErrorText onDismiss={() => setErrorDismissed(true)}>Não foi possível carregar o registro agora.</ErrorText> : null}
         {!report && !error ? <Body muted>Carregando…</Body> : null}
         {report ? (
           <View style={styles.stats}>
@@ -171,8 +178,8 @@ export function OpsCard({
         <Chips items={OPS_FILTERS} value={filter} onChange={setFilter} />
         {report && events.length === 0 ? <Body muted>{filter === "erros" ? "Nenhuma falha registrada nos últimos 30 dias." : "Nada registrado."}</Body> : null}
         {events.map((e, i) => {
-          const Icon = e.level === "error" ? CircleAlert : CircleCheck;
-          const color = e.level === "error" ? p.danger : p.success;
+          const Icon = e.level === "error" ? CircleAlert : e.level === "warn" ? TriangleAlert : CircleCheck;
+          const color = e.level === "error" ? p.danger : e.level === "warn" ? p.warning : p.success;
           return (
             <Pressable
               key={`${e.requestId}-${i}`}
@@ -191,7 +198,7 @@ export function OpsCard({
                 <Text style={[styles.meta, { color: p.muted }]}>
                   {when(e.at)} · {e.source === "app" ? "app" : "API"} · {e.route}
                 </Text>
-                <Text style={[styles.reviewMeta, { color: p.info }]}>{OPS_REVIEW_LABELS[e.reviewStatus ?? "open"]}</Text>
+                {e.level !== "info" ? <Text style={[styles.reviewMeta, { color: p.info }]}>{OPS_REVIEW_LABELS[e.reviewStatus ?? "open"]}</Text> : null}
                 {e.message ? <Text style={[styles.meta, { color: p.muted }]}>{e.message}</Text> : null}
               </View>
             </Pressable>

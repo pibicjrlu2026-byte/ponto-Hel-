@@ -5,6 +5,7 @@ import { signupEmailMemory } from "../data/apiEmailVerifier";
 import type { EmailVerifier } from "../domain/emailVerification";
 
 const mockReload = jest.fn(async () => undefined);
+const roots: ReturnType<typeof createRoot>[] = [];
 jest.mock("../hooks/AuthProvider", () => ({ useAuth: () => ({ reload: mockReload }) }));
 jest.mock("@/shared/api/client", () => ({ apiRequest: jest.fn() }));
 jest.mock("@/shared/hooks/useGuardedAction", () => ({
@@ -37,9 +38,16 @@ function fakeVerifier(over: Partial<EmailVerifier> = {}): EmailVerifier {
 
 async function render(verifier: EmailVerifier) {
   const root = createRoot({ textComponentTypes: ["Text"] });
+  roots.push(root);
   await act(async () => root.render(<ConfirmEmailScreen verifier={verifier} />));
   return root.container;
 }
+
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount();
+  });
+});
 
 beforeEach(() => {
   mockReload.mockClear();
@@ -93,6 +101,7 @@ describe("tela Confirme seu e-mail (issue #181)", () => {
     const verifier = fakeVerifier({ send: jest.fn(async () => Promise.reject(new Error("503"))) });
     const onLater = jest.fn();
     const root = createRoot({ textComponentTypes: ["Text"] });
+    roots.push(root);
     await act(async () => root.render(<ConfirmEmailScreen verifier={verifier} onLater={onLater} onSignOut={jest.fn()} fullScreen />));
     const tree = root.container;
     await type(tree, "confirmar-email", "contato@padaria.com.br");

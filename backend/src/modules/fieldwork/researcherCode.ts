@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { newHumanAccessCode } from "../../shared/humanAccessCode.js";
 
 export type ResearcherCodeState = "issued" | "redeemed" | "revoked";
 export type StoredResearcherCode = { id: string; salt: string; hash: string; state: ResearcherCodeState; expiresAt: number };
@@ -13,7 +14,7 @@ export const researcherCodeId = (raw: unknown): string =>
   createHash("sha256").update(`ponto-helo:researcher-code:v1:${normalizeResearcherCode(raw)}`).digest("hex");
 
 export function newResearcherCode(now: number): { code: string; stored: StoredResearcherCode } {
-  const code = `PH-${randomBytes(8).toString("hex").toUpperCase()}`;
+  const code = newHumanAccessCode("PH");
   const normalized = normalizeResearcherCode(code);
   const salt = randomBytes(16).toString("hex");
   return {

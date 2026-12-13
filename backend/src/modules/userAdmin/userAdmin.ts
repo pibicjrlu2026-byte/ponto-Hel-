@@ -33,6 +33,17 @@ export type AdminUserRow = {
 export type AuditEntry = { actorUid: string; targetUid: string | null; action: string; fields: string[]; at: number };
 export type ResearcherRequestDecision = "grant" | "deny";
 export type ResearcherRequestResolution = "granted" | "denied" | "not_found" | "not_personal_account";
+export type AccessCodeType = "researcher" | "admin";
+export type AccessCodeState = "issued" | "redeemed" | "revoked" | "expired";
+export type ManagedAccessCode = {
+  id: string;
+  type: AccessCodeType;
+  state: AccessCodeState;
+  createdAt: number;
+  expiresAt: number;
+  redeemedAt: number | null;
+};
+export type AccessCodeRevocation = "revoked" | "not_found" | "inactive";
 
 export interface UserAdminStore {
   profiles(): Promise<{ uid: string; name: string; role: Role }[]>;
@@ -46,6 +57,8 @@ export interface UserAdminStore {
   recoveryEmails(): Promise<Set<string>>;
   createResearcherCode(code: StoredResearcherCode, by: string, at: number): Promise<void>;
   createAdminInvite(invite: StoredAdminInvite, by: string, at: number): Promise<void>;
+  accessCodes(): Promise<ManagedAccessCode[]>;
+  revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation>;
   audit(entry: AuditEntry): Promise<void>;
 }
 
@@ -55,7 +68,7 @@ export interface LoginAdmin {
   revokeRefreshTokens(uid: string): Promise<void>;
 }
 
-export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout";
+export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout" | "inactive_code";
 export class UserAdminRejectedError extends Error {
   constructor(readonly reason: UserAdminRejection) {
     super(reason);
@@ -192,16 +205,16 @@ export class ManageUsers {
   }
 
   /** Emite um código individual, de uso único e com validade de sete dias. */
-  async issueResearcherCode(actor: string): Promise<{ code: string; expiresAt: number }> {
+  async issueResearcherCode(actor: string): Promise<{ id: string; code: string; expiresAt: number }> {
     await this.requireAdmin(actor);
     const now = this.clock.now();
     const issued = newResearcherCode(now);
     await this.store.createResearcherCode(issued.stored, actor, now);
     await this.store.audit({ actorUid: actor, targetUid: null, action: "researcher-code-issued", fields: [], at: now });
-    return { code: issued.code, expiresAt: issued.stored.expiresAt };
+    return { id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt };
   }
 
-  async issueAdminInvite(actor: string, rawCpf: unknown): Promise<{ code: string; expiresAt: number }> {
+  async issueAdminInvite(actor: string, rawCpf: unknown): Promise<{ id: string; code: string; expiresAt: number }> {
     await this.requireAdmin(actor);
     if (typeof rawCpf !== "string" || rawCpf.length > 32 || !/^[\d\s()./-]+$/.test(rawCpf) || !isValidCpf(rawCpf)) {
       throw new UserAdminRejectedError("invalid");
@@ -210,7 +223,36 @@ export class ManageUsers {
     const issued = newAdminInvite(normalizedDocument(rawCpf), now);
     await this.store.createAdminInvite(issued.stored, actor, now);
     await this.store.audit({ actorUid: actor, targetUid: null, action: "admin-invite-issued", fields: [], at: now });
-    return { code: issued.code, expiresAt: issued.stored.expiresAt };
+    return { id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt };
+  }
+
+  async listAccessCodes(actor: string): Promise<ManagedAccessCode[]> {
+    await this.requireAdmin(actor);
+    const now = this.clock.now();
+    return (await this.store.accessCodes())
+      .map((code) => ({
+        ...code,
+        state: code.state === "issued" && code.expiresAt <= now ? "expired" : code.state,
+      }))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  async revokeAccessCode(actor: string, rawType: unknown, rawId: unknown): Promise<void> {
+    await this.requireAdmin(actor);
+    if ((rawType !== "researcher" && rawType !== "admin") || typeof rawId !== "string" || !/^[a-f0-9]{64}$/.test(rawId)) {
+      throw new UserAdminRejectedError("invalid");
+    }
+    const now = this.clock.now();
+    const result = await this.store.revokeAccessCode(rawType, rawId, actor, now);
+    if (result === "not_found") throw new UserAdminRejectedError("not_found");
+    if (result === "inactive") throw new UserAdminRejectedError("inactive_code");
+    await this.store.audit({
+      actorUid: actor,
+      targetUid: null,
+      action: "access-code-revoked",
+      fields: [rawType === "researcher" ? "researcherCode" : "adminInvite"],
+      at: now,
+    });
   }
 
   async resolveResearcherRequest(actor: string, uid: unknown, decision: unknown): Promise<void> {

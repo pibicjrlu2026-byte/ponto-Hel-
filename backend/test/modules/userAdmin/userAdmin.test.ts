@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
 import { adminInviteMatches, ADMIN_INVITE_TTL_MS, type StoredAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
-import { ManageUsers, UserAdminRejectedError, type AuditEntry, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
+import { ManageUsers, UserAdminRejectedError, type AccessCodeType, type AuditEntry, type ManagedAccessCode, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
 import type { StoredResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
 
 function setup() {
@@ -18,6 +18,7 @@ function setup() {
   const disabled = new Set<string>();
   const revoked: string[] = [];
   const audit: AuditEntry[] = [];
+  const accessCodes: ManagedAccessCode[] = [];
   let code: StoredResearcherCode | null = null;
   let adminInvite: StoredAdminInvite | null = null;
   const store: UserAdminStore = {
@@ -42,8 +43,22 @@ function setup() {
     admins: async () => new Set(admins),
     researchers: async () => new Set(researchers),
     recoveryEmails: async () => new Set(emails.keys()),
-    createResearcherCode: async (c) => void (code = c),
-    createAdminInvite: async (invite) => void (adminInvite = invite),
+    createResearcherCode: async (c, _by, at) => {
+      code = c;
+      accessCodes.push({ id: c.id, type: "researcher", state: c.state, createdAt: at, expiresAt: c.expiresAt, redeemedAt: null });
+    },
+    createAdminInvite: async (invite, _by, at) => {
+      adminInvite = invite;
+      accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null });
+    },
+    accessCodes: async () => accessCodes.map((item) => ({ ...item })),
+    revokeAccessCode: async (type: AccessCodeType, id: string, _by, at) => {
+      const found = accessCodes.find((item) => item.type === type && item.id === id);
+      if (!found) return "not_found";
+      if (found.state !== "issued" || found.expiresAt <= at) return "inactive";
+      found.state = "revoked";
+      return "revoked";
+    },
     resolveResearcherRequest: async (_uid, decision) => decision === "grant" ? "granted" : "denied",
     audit: async (e) => void audit.push(e),
   };
@@ -112,7 +127,7 @@ describe("administração de contas", () => {
     await rejects(t.users.issueResearcherCode("ana"), "not_admin");
     const issued = await t.users.issueResearcherCode("adm");
     const c = t.code()!;
-    assert.match(issued.code, /^PH-[A-F0-9]{16}$/);
+    assert.match(issued.code, /^PH-[2-9A-HJ-NP-Z]{4}(?:-[2-9A-HJ-NP-Z]{4}){2}$/);
     assert.equal(issued.expiresAt, 10_000 + 7 * 24 * 60 * 60 * 1000);
     assert.equal(researcherCodeMatches(c, issued.code, 10_000), true);
     assert.equal(c.state, "issued");
@@ -127,13 +142,34 @@ describe("administração de contas", () => {
     await rejects(t.users.issueAdminInvite("adm", "529abc98224725"), "invalid");
     const issued = await t.users.issueAdminInvite("adm", "529.982.247-25");
     const invite = t.adminInvite()!;
-    assert.match(issued.code, /^AD-[A-F0-9]{16}$/);
+    assert.match(issued.code, /^AD-[2-9A-HJ-NP-Z]{4}(?:-[2-9A-HJ-NP-Z]{4}){2}$/);
     assert.equal(issued.expiresAt, 10_000 + ADMIN_INVITE_TTL_MS);
     assert.equal(adminInviteMatches(invite, issued.code, "52998224725", 10_000), true);
     assert.equal(adminInviteMatches(invite, issued.code, "11144477735", 10_000), false);
     assert.equal(adminInviteMatches(invite, issued.code, "52998224725", issued.expiresAt), false);
     assert.equal(t.audit.at(-1)!.action, "admin-invite-issued");
     assert.equal(JSON.stringify(t.audit).includes("52998224725"), false);
+  });
+
+  it("admin lista metadados e cancela somente códigos ainda ativos", async () => {
+    const t = setup();
+    await rejects(t.users.listAccessCodes("ana"), "not_admin");
+    const issued = await t.users.issueResearcherCode("adm");
+    const invite = await t.users.issueAdminInvite("adm", "52998224725");
+    const codes = await t.users.listAccessCodes("adm");
+    assert.deepEqual(codes.map(({ type }) => type).sort(), ["admin", "researcher"]);
+    assert.equal(JSON.stringify(codes).includes(issued.code), false);
+    await t.users.revokeAccessCode("adm", "researcher", issued.id);
+    assert.equal((await t.users.listAccessCodes("adm")).find((code) => code.type === "researcher")!.state, "revoked");
+    await rejects(t.users.revokeAccessCode("adm", "researcher", issued.id), "inactive_code");
+    await rejects(t.users.revokeAccessCode("ana", "admin", invite.id), "not_admin");
+    assert.equal(t.audit.at(-1)!.action, "access-code-revoked");
+  });
+
+  it("recusa tipo e identificador de código inválidos", async () => {
+    const t = setup();
+    await rejects(t.users.revokeAccessCode("adm", "admin", "abc"), "invalid");
+    await rejects(t.users.revokeAccessCode("adm", "other", "a".repeat(64)), "invalid");
   });
 
   it("não concede pesquisadora a contas de empresa", async () => {

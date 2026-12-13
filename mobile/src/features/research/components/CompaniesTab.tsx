@@ -59,7 +59,7 @@ function StatusModal({ c, visible, onClose, onDecided }: { c: Company; visible: 
   );
 }
 
-function CompanyCard({ c, onDecided, onDetails }: { c: Company; onDecided: () => void; onDetails: () => void }) {
+function CompanyCard({ c, onDecided, onDetails, isAdmin }: { c: Company; onDecided: () => void; onDetails: () => void; isAdmin: boolean }) {
   const p = usePalette();
   const [reviewing, setReviewing] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -74,39 +74,43 @@ function CompanyCard({ c, onDecided, onDetails }: { c: Company; onDecided: () =>
         <StatusBadge status={c.status} />
       </View>
       <View style={styles.row}>
-        {c.status === "pending" ? (
-          <Pressable onPress={() => setReviewing((r) => !r)} style={[styles.small, noSelect, { borderColor: p.border }]}>
-            <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Validar</Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            testID={`toggle-${c.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={active ? `Desativar ${c.name}` : `Reativar ${c.name}`}
-            onPress={() => setChanging(true)}
-            style={[styles.small, noSelect, { borderColor: active ? p.danger : p.success, backgroundColor: active ? p.dangerSurface : p.successSurface }]}
-          >
-            <Text selectable={false} style={[styles.smallText, { color: active ? p.danger : p.success }]}>{active ? "Desativar ponto" : "Reativar ponto"}</Text>
-          </Pressable>
-        )}
+          {isAdmin ? (
+            c.status === "pending" ? (
+              <Pressable onPress={() => setReviewing((r) => !r)} style={[styles.small, noSelect, { borderColor: p.border }]}>
+                <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Validar</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                testID={`toggle-${c.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={active ? `Desativar ${c.name}` : `Reativar ${c.name}`}
+                onPress={() => setChanging(true)}
+                style={[styles.small, noSelect, { borderColor: active ? p.danger : p.success, backgroundColor: active ? p.dangerSurface : p.successSurface }]}
+              >
+                <Text selectable={false} style={[styles.smallText, { color: active ? p.danger : p.success }]}>{active ? "Desativar ponto" : "Reativar ponto"}</Text>
+              </Pressable>
+            )
+          ) : null}
         <View style={styles.grow} />
-        <Pressable onPress={onDetails} style={[styles.small, noSelect, { borderColor: p.border }]}>
-          <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Ver detalhes</Text>
-        </Pressable>
+        {isAdmin ? (
+          <Pressable onPress={onDetails} style={[styles.small, noSelect, { borderColor: p.border }]}>
+            <Text selectable={false} style={[styles.smallText, { color: p.text }]}>Ver detalhes</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {reviewing ? (
+      {isAdmin && reviewing ? (
         <>
           <PointReview point={c} onDecided={() => { setReviewing(false); onDecided(); }} />
           <TextLink label="Fechar" onPress={() => setReviewing(false)} />
         </>
       ) : null}
-      {changing ? <StatusModal c={c} visible onClose={() => setChanging(false)} onDecided={onDecided} /> : null}
+      {isAdmin && changing ? <StatusModal c={c} visible onClose={() => setChanging(false)} onDecided={onDecided} /> : null}
     </Card>
   );
 }
 
 /** 01. Gestão de empresas: busca, filtros, ativar/desativar e validar. */
-export function CompaniesTab({ data, onDetails }: { data: ReturnType<typeof useCompanies>; onDetails: (id: string) => void }) {
+export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: ReturnType<typeof useCompanies>; onDetails: (id: string) => void; isAdmin?: boolean }) {
   const router = useRouter();
   const p = usePalette();
   const [filter, setFilter] = useState<CompanyFilter>("todos");
@@ -125,11 +129,11 @@ export function CompaniesTab({ data, onDetails }: { data: ReturnType<typeof useC
       </View>
       <Field label="Buscar por CNPJ ou nome" value={search} onChangeText={setSearch} autoCorrect={false} testID="busca-empresas" />
       <Chips items={COMPANY_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={setFilter} />
-      <ErrorText>{data.error}</ErrorText>
+      <ErrorText onDismiss={data.dismissError}>{data.error}</ErrorText>
       {data.companies === null && !data.error ? <Body muted>Carregando…</Body> : null}
       {data.companies && shown.length === 0 ? <Body muted>Nenhum estabelecimento encontrado.</Body> : null}
       {shown.map((c) => (
-        <CompanyCard key={c.id} c={c} onDecided={() => void data.reload()} onDetails={() => onDetails(c.id)} />
+        <CompanyCard key={c.id} c={c} isAdmin={isAdmin} onDecided={() => void data.reload()} onDetails={() => onDetails(c.id)} />
       ))}
       <ActionButton label="Coleta em campo (comércios mapeados)" onPress={() => router.push("/coleta")} />
     </>

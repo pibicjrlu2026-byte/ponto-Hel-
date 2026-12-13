@@ -100,6 +100,7 @@ const USER_ADMIN_PROBLEMS: Record<UserAdminRejection, ProblemSpec> = {
   not_found: { status: 404, title: "Conta não encontrada" },
   invalid: { status: 422, title: "Dados fora do formato esperado" },
   self_lockout: { status: 409, title: "Você não pode tirar o próprio acesso de administração nem desativar a própria conta" },
+  inactive_code: { status: 409, title: "Só códigos ainda não usados e válidos podem ser cancelados" },
 };
 
 const OPS_REVIEW_PROBLEMS: Record<"invalid" | "not_found", ProblemSpec> = {

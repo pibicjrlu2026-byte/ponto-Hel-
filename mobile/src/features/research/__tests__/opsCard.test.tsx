@@ -40,4 +40,36 @@ describe("detalhes e revisão do registro de operações", () => {
     expect(onReview).toHaveBeenCalledWith("event-1", "reviewed");
     await act(async () => root.unmount());
   });
+
+  it("eventos concluídos continuam expansíveis, mas não oferecem classificação", async () => {
+    const successReport: OpsReport = {
+      ...report,
+      errors24h: 0,
+      events: [{ ...report.events[0]!, level: "info", status: 201, message: null }],
+    };
+    const root = createRoot({ textComponentTypes: ["Text"] });
+    await act(async () => root.render(<OpsCard report={successReport} error={false} onReload={() => undefined} onReview={jest.fn(async () => undefined)} />));
+    const completed = root.container.queryAll((n) => n.props.testID === "chip-concluidos" && typeof n.props.onClick === "function")[0]!;
+    await act(async () => completed.props.onClick({ nativeEvent: {} }));
+    const row = root.container.queryAll((n) => n.props.testID === "ops-event-0" && typeof n.props.onClick === "function")[0]!;
+    await act(async () => row.props.onClick({ nativeEvent: {} }));
+    expect(root.container.queryAll((n) => n.props.testID === "ops-event-details")).toHaveLength(1);
+    expect(root.container.queryAll((n) => typeof n.props.testID === "string" && n.props.testID.startsWith("ops-review-"))).toHaveLength(0);
+    await act(async () => root.unmount());
+  });
+
+  it("eventos de alerta ainda permitem classificação", async () => {
+    const alertReport: OpsReport = {
+      ...report,
+      events: [{ ...report.events[0]!, level: "warn" }],
+    };
+    const root = createRoot({ textComponentTypes: ["Text"] });
+    await act(async () => root.render(<OpsCard report={alertReport} error={false} onReload={() => undefined} onReview={jest.fn(async () => undefined)} />));
+    const allEvents = root.container.queryAll((n) => n.props.testID === "chip-tudo" && typeof n.props.onClick === "function")[0]!;
+    await act(async () => allEvents.props.onClick({ nativeEvent: {} }));
+    const row = root.container.queryAll((n) => n.props.testID === "ops-event-0" && typeof n.props.onClick === "function")[0]!;
+    await act(async () => row.props.onClick({ nativeEvent: {} }));
+    expect(root.container.queryAll((n) => n.props.testID === "ops-review-reviewed")).toHaveLength(1);
+    await act(async () => root.unmount());
+  });
 });

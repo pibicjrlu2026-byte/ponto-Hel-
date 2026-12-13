@@ -15,7 +15,7 @@ export function ResearchersAdmin() {
   return (
     <>
       <SectionTitle>Pesquisadoras da coleta em campo</SectionTitle>
-      <ErrorText>{a.error}</ErrorText>
+      <ErrorText onDismiss={a.dismissError}>{a.error}</ErrorText>
       {a.requests.length === 0 ? <Body muted>Nenhum pedido de acesso.</Body> : null}
       {a.requests.map((r) => (
         <Card key={r.uid}>
