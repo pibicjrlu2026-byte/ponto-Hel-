@@ -51,7 +51,8 @@ O hook é uma credencial de deploy: não a coloque no repositório nem em logs. 
 
 ### Firebase / Google Cloud **[dona]**
 
-- A conta de serviço usada pela API é a única com acesso administrativo ao banco. Não criar outras chaves; quem precisar testar usa o emulador.
+- A conta de serviço usada pela API mantém o acesso administrativo rotineiro ao banco. Não criar chaves adicionais; quem precisar testar usa o emulador.
+- Para o bootstrap excepcional do primeiro admin, a pessoa autorizada usa sua própria sessão do Google no Cloud Shell e executa `npm run admin:bootstrap:first-invite` em `backend/`. O script confere o projeto `ponto-helo`, exige confirmação interativa, não aceita conta de serviço, verifica admins/convites/lock e registra o operador em `adminAudit`. O convite é de uso único, dura 24 horas e só guarda hashes; a pessoa convidada cria a própria senha no cadastro normal. Nunca envie senha, MFA, token ou chave de serviço por chat.
 - O banco PostgreSQL de `database/` (Neon) usa `DATABASE_URL` e `DATABASE_URL_UNPOOLED`: rotacionar a senha do papel no painel do Neon e atualizar onde estiver configurado.
 - O protótipo `web/` (legado) cita variáveis do Supabase e Gemini no `.env.example`; não há projeto ativo. Se alguma chave antiga ainda existir no painel do provedor, revogar.
 
