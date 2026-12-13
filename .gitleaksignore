@@ -1,0 +1,7 @@
+# Synthetic invitation-code examples from PR #226; current fixtures use low-entropy values.
+6b69e0cba6f64827fb936c5fa7b8dc13edb0de69:backend/test/modules/accountRegistration/registerAccount.test.ts:generic-api-key:62
+6b69e0cba6f64827fb936c5fa7b8dc13edb0de69:mobile/src/features/auth/__tests__/signUp.test.tsx:generic-api-key:136
+6b69e0cba6f64827fb936c5fa7b8dc13edb0de69:mobile/src/features/auth/__tests__/signUp.test.tsx:generic-api-key:142
+c223d059aee0b038b8e321cf9c57490de0ee9dd6:backend/test/modules/accountRegistration/registerAccount.test.ts:generic-api-key:62
+c223d059aee0b038b8e321cf9c57490de0ee9dd6:mobile/src/features/auth/__tests__/signUp.test.tsx:generic-api-key:136
+c223d059aee0b038b8e321cf9c57490de0ee9dd6:mobile/src/features/auth/__tests__/signUp.test.tsx:generic-api-key:142
