@@ -6,6 +6,9 @@ import { FirestoreAccreditationRepository } from "../modules/accreditation/infra
 import { ClearHistory } from "../modules/account/clearHistory.js";
 import { DeleteAccount } from "../modules/account/deleteAccount.js";
 import { GetProfile } from "../modules/account/getProfile.js";
+import { RegisterAccount } from "../modules/accountRegistration/registerAccount.js";
+import { UpdateCompanyDocument } from "../modules/accountRegistration/updateCompanyDocument.js";
+import { FirestoreAccountRegistrationStore, FirestoreCompanyDocumentStore } from "../modules/accountRegistration/infra/firestoreAccountRegistrationStore.js";
 import { FirestoreAdminDirectory, FirestoreStaffDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
 import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
@@ -115,6 +118,8 @@ export function createServerServices(
   const fieldwork = new FirestoreFieldworkStore(db);
   return {
     getProfile: new GetProfile(profiles),
+    registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock),
+    updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts),
     listSentAlerts: new ListSentAlerts(alerts, clock),
@@ -148,7 +153,7 @@ export function createServerServices(
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
     /** Admin ou pesquisadora (registro de operações do painel). */
     isStaff: (uid: string) => admins.isAdmin(uid),
-    // Administração (só admins/): contas, níveis de acesso e código da equipe.
+    // Administração (só admins/): contas, níveis de acesso e códigos de pesquisadora.
     manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock),
     redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
   };

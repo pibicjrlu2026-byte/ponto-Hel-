@@ -1,4 +1,5 @@
-import { collection, doc, getDocs, serverTimestamp, writeBatch, deleteDoc } from "firebase/firestore";
+import { collection, doc, getDocs } from "firebase/firestore";
+import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
 
 export type ResearcherRequest = { uid: string; name: string; school: string | null };
@@ -8,8 +9,7 @@ export type Researcher = { uid: string; name: string };
 export interface ResearchersAdminRepository {
   listRequests(): Promise<ResearcherRequest[]>;
   listResearchers(): Promise<Researcher[]>;
-  grant(request: ResearcherRequest, adminUid: string): Promise<void>;
-  deny(uid: string): Promise<void>;
+  resolveRequest(uid: string, decision: "grant" | "deny"): Promise<void>;
   revoke(uid: string): Promise<void>;
 }
 
@@ -29,19 +29,19 @@ export const firestoreResearchersAdminRepository: ResearchersAdminRepository = {
     return snap.docs.map((d) => ({ uid: d.id, name: String(d.data().name ?? "") })).sort(byName);
   },
 
-  /** Cria o papel e apaga o pedido juntos. */
-  async grant(request, adminUid) {
-    const batch = writeBatch(db());
-    batch.set(doc(db(), "researchers", request.uid), { name: request.name, grantedBy: adminUid, createdAt: serverTimestamp() });
-    batch.delete(doc(db(), "researcherRequests", request.uid));
-    await batch.commit();
-  },
-
-  async deny(uid) {
-    await deleteDoc(doc(db(), "researcherRequests", uid));
+  async resolveRequest(uid, decision) {
+    await apiRequest(`/api/admin/training/publish?action=researcher-request&id=${encodeURIComponent(uid)}`, {
+      method: "POST",
+      auth: true,
+      body: { decision },
+    });
   },
 
   async revoke(uid) {
-    await deleteDoc(doc(db(), "researchers", uid));
+    await apiRequest(`/api/admin/training/publish?action=user-update&id=${encodeURIComponent(uid)}`, {
+      method: "POST",
+      auth: true,
+      body: { researcher: false },
+    });
   },
 };

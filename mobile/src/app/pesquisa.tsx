@@ -3,7 +3,7 @@ import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
 import { ResearchPanel } from "@/features/research/components/ResearchPanel";
 import { Body, Screen } from "@/shared/ui/Screen";
 
-/** Painel de pesquisa e auditoria: só pesquisadoras (código da equipe) e admins. */
+/** Painel de pesquisa e auditoria: só contas com acesso de pesquisadora ou admin. */
 export default function PesquisaScreen() {
   const { admin } = useAuth();
   const { status } = useResearcher();

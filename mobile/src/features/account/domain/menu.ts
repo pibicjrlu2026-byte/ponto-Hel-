@@ -68,7 +68,7 @@ const ITEMS = {
   estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
   formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
   admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
-  usuarios: item("usuarios", "Contas, acessos e código da equipe", "users", { href: "/usuarios" }),
+  usuarios: item("usuarios", "Contas, acessos e códigos de pesquisadora", "users", { href: "/usuarios" }),
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
   painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),

@@ -117,14 +117,31 @@ describe("Criar conta (issues #181 e #183)", () => {
     const send = jest.spyOn(apiEmailVerifier, "send");
     const tree = await render(<SignUpForm />);
     expect(options(tree)).toEqual(["user"]);
-    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-password"]);
+    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-researcherCode", "cadastro-adminInviteCode", "cadastro-password"]);
     await type(tree, "cadastro-name", "Ana");
     await type(tree, "cadastro-document", "52998224725");
+    await type(tree, "cadastro-researcherCode", "PH-7K2M-9QXA");
     await type(tree, "cadastro-password", "senhaboa123");
     await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
-    expect((mockSignUp.mock.calls[0]![0] as { role: string }).role).toBe("user");
+    expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({ role: "user", researcherCode: "PH-7K2M-9QXA" }));
     expect(send).not.toHaveBeenCalled();
+  });
+  it("cria nova conta admin com convite vinculado ao CPF, sem compartilhar senha", async () => {
+    mockMode = "user";
+    const tree = await render(<SignUpForm />);
+    await type(tree, "cadastro-name", "Bia");
+    await type(tree, "cadastro-document", "52998224725");
+    await type(tree, "cadastro-adminInviteCode", "AD-1234567890ABCDEF");
+    await type(tree, "cadastro-password", "senhaboa123");
+    await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
+    await press(tree, "Criar conta");
+    expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({
+      role: "user",
+      adminInviteCode: "AD-1234567890ABCDEF",
+      document: expect.objectContaining({ kind: "cpf", digits: "52998224725" }),
+    }));
+    expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("researcherCode");
   });
   it("só pergunta o tipo se o celular ainda não tem modo", async () => {
     mockMode = null;

@@ -1,13 +1,6 @@
 import type { ProfileRepository } from "../account/ports.js";
 import { FieldworkRejectedError } from "./fieldworkError.js";
-import { researcherCodeMatches, type StoredResearcherCode } from "./researcherCode.js";
-
-export interface ResearcherCodeStore {
-  current(): Promise<StoredResearcherCode | null>;
-  isResearcher(uid: string): Promise<boolean>;
-  /** Cria researchers/{uid} e apaga o pedido pendente, se houver. */
-  grant(uid: string, name: string, at: number): Promise<void>;
-}
+import type { ResearcherCodeStore } from "./researcherCodePorts.js";
 
 /**
  * Estudante do projeto vira pesquisadora com o código que a coordenação passa
@@ -23,10 +16,9 @@ export class RedeemResearcherCode {
   async execute(uid: string, code: unknown): Promise<{ granted: true; already: boolean }> {
     const profile = await this.profiles.get(uid);
     if (!profile || profile.role !== "user") throw new FieldworkRejectedError("not_personal_account");
-    if (await this.codes.isResearcher(uid)) return { granted: true, already: true };
-    const stored = await this.codes.current();
-    if (!stored || !researcherCodeMatches(stored, code)) throw new FieldworkRejectedError("wrong_code");
-    await this.codes.grant(uid, profile.name, this.clock.now());
-    return { granted: true, already: false };
+    const result = await this.codes.redeem(uid, profile.name, code, this.clock.now());
+    if (result === "invalid") throw new FieldworkRejectedError("wrong_code");
+    if (result === "not_personal_account") throw new FieldworkRejectedError("not_personal_account");
+    return { granted: true, already: result === "already" };
   }
 }

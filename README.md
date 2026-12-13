@@ -40,15 +40,15 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 
 ### Tipos de usuário e o que cada um faz
 
-Cada conta tem um só perfil. O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha, e o app carrega os acessos depois da autenticação. Usuárias, pesquisadoras e admins usam CPF; estabelecimentos usam CPF ou CNPJ. Pesquisadoras e admins são acessos da conta pessoal, não perfis de login separados.
+O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha; depois de validar a credencial, o servidor carrega os acessos da conta. Usuárias, pesquisadoras e admins usam CPF; estabelecimentos usam CPF ou CNPJ. Pesquisadora e admin são acessos ligados a uma conta pessoal, não logins separados.
 
 | Perfil | Como entra | O que pode fazer no app |
 |---|---|---|
 | **Visitante** | Sem conta | Ver o mapa público dos pontos aprovados (no app e na [web](https://ponto-helo-api.vercel.app/)), ver detalhes e traçar a rota a pé. |
 | **Usuária** | CPF e senha | Tudo do visitante, mais: app disfarçado de calculadora com código próprio, código de coação, pedido de ajuda ao ponto mais próximo e aos contatos de confiança (com trajeto compartilhado por 30 min), botão do 190, acompanhar o alerta até chegar, dizer "Estou em segurança", avaliar o atendimento, histórico dos próprios alertas e apagar histórico ou conta. |
 | **Estabelecimento (ponto de apoio)** | CPF ou CNPJ e senha | Cadastrar o ponto, fazer a formação (5 fases, nota no servidor), receber alertas só com vibração, conferir o código de segurança, conduzir o acolhimento em etapas (confirmar recebimento, registrar chegada, concluir), ver solicitações por situação, avaliações e o selo no mapa. Sem disfarce. |
-| **Pesquisadora (equipe)** | Conta pessoal com CPF + código da coordenação em Minha conta → Outros acessos | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de falhas do sistema. |
-| **Admin (coordenação)** | Conta pessoal com CPF, marcada como admin pelo console | Tudo da pesquisadora, mais liberar e retirar pesquisadoras. |
+| **Pesquisadora (equipe)** | Conta pessoal com CPF e código individual de uso único, informado no cadastro ou em Minha conta | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de operações. |
+| **Admin (coordenação)** | Conta pessoal com CPF e acesso administrativo concedido no backend | Tudo da pesquisadora, mais gerenciar estabelecimentos, pesquisadoras e usuárias. Admins podem convidar novas pessoas com código de uso único vinculado a CPF; a pessoa define a própria senha. O seed de referência existe apenas para emuladores locais de desenvolvimento/teste; não cria contas em produção. |
 
 ### Histórias de usuário em telas
 
@@ -94,11 +94,11 @@ Cada conta tem um só perfil. O Entrar é unificado: a pessoa informa CPF ou CNP
 |---|---|---|---|
 | <img src="mobile/docs/telas/10d-sobre-e-transparencia.png" width="180" alt="Versão, commit e o que o app acessa"> | <img src="mobile/docs/telas/10f-tela-nao-encontrada.png" width="180" alt="Tela não encontrada com o botão Voltar ao mapa"> | <img src="mobile/docs/telas/22-modo-escuro-mapa.png" width="180" alt="Mapa e painel do ponto no modo escuro"> | <img src="mobile/docs/telas/23-modo-escuro-conta.png" width="180" alt="Minha conta no modo escuro"> |
 
-**7. Entrar sempre pergunta o perfil, e o tour acompanha a conta.** *Como pessoa que vai entrar, quero dizer se sou usuária ou estabelecimento; como conta antiga, quero ver os passos novos do tour.* Deslogado, o Entrar pergunta "Quem vai entrar?" sem nada marcado. Cada conta guarda a versão do tour que já viu. Quando a equipe muda ou acrescenta um passo, todas as contas daquele perfil veem o tour de novo, do começo, mesmo que já usem o app.
+**7. Login integrado e permissões resolvidas no servidor.** *Como pessoa que vai entrar, quero usar um único formulário; como pesquisadora, quero ativar meu acesso com um código individual enviado pela coordenação.* O login aceita CPF para conta pessoal/admin e CPF ou CNPJ para estabelecimento; o perfil não é escolhido antes da autenticação. No cadastro pessoal, o código opcional válido concede acesso de pesquisadora. O mesmo acesso também pode ser resgatado depois em Minha conta. Cada conta guarda a versão do tour que já viu.
 
-| Entrar: quem vai entrar? | Tour da conta |
+| Login por documento | Tour da conta |
 |---|---|
-| <img src="mobile/docs/telas/24-entrar-quem-vai-entrar.jpg" width="180" alt="Tela Entrar com a pergunta Quem vai entrar e as opções Usuária e Estabelecimento"> | <img src="mobile/docs/telas/25-tour-da-conta.jpg" width="180" alt="Tour da conta do estabelecimento: Alerta discreto, só vibração e código de segurança"> |
+| <img src="mobile/docs/telas/04a-entrar.png" width="180" alt="Tela de login unificado por CPF ou CNPJ e senha"> | <img src="mobile/docs/telas/25-tour-da-conta.jpg" width="180" alt="Tour da conta do estabelecimento: alerta discreto, só vibração e código de segurança"> |
 
 **8. Estabelecimento acompanha tudo num painel.** *Como estabelecimento, quero ver de relance se estou ativo, os pedidos e minha formação.* O início mostra o selo, os números (solicitações, acolhimentos, nota das avaliações), os pedidos ativos, o código de segurança e o guia rápido. Abas embaixo: Início, Solicitações (Em aberto, Em andamento, Concluídas, com o 190 sempre à mão), Formação e Conta. Quando chega um alerta, o atendimento segue em etapas: confirmar o recebimento e preparar a sala, registrar a chegada dela e concluir o acolhimento.
 
@@ -108,7 +108,7 @@ Cada conta tem um só perfil. O Entrar é unificado: a pessoa informa CPF ou CNP
 
 **9. Usuária chega ao ponto e encerra.** *Como usuária, quero saber que fui recebida e dizer que estou bem.* Com o alerta ativo, uma faixa mostra "Alerta ativo · ponto avisado · trajeto compartilhado". Ao chegar, ela vê "Você chegou ao ponto de apoio" e pode tocar em **Estou em segurança (finalizar)**, que encerra o alerta. Em seguida avalia o atendimento com estrelas e respostas rápidas ("Equipe discreta", "Me senti segura"…).
 
-**10. Equipe do projeto audita a rede.** *Como pesquisadora, quero cadastrar e acompanhar os estabelecimentos e a formação.* Depois de entrar com o código da equipe, o app abre o **Painel da equipe** com quatro abas. **Empresas:** busca por nome ou CNPJ, filtros (Todos, Pendentes, Ativos, Bloqueados), chave de ativar/desativar com checklist ou motivo, Validar e Ver detalhes. **Protocolos:** perguntas de cada módulo com a resposta certa marcada, para editar, incluir, remover e publicar nova versão. **Relatórios:** status, pessoas formadas, nota média, avaliação e histórico de credenciamento de cada estabelecimento. **Base:** totais por situação, indicadores com exportação e a **Saúde do sistema**. Quando algo falhou nas últimas 24 h, um aviso aparece no topo do painel. O painel não mostra quem pediu ajuda: os atendimentos aparecem só como números.
+**10. Equipe do projeto audita a rede.** *Como pesquisadora, quero cadastrar e acompanhar os estabelecimentos e a formação.* Após o login unificado, as contas autorizadas veem o **Painel da equipe** com quatro abas. **Empresas:** busca por nome ou CNPJ, filtros (Todos, Pendentes, Ativos, Bloqueados), chave de ativar/desativar com checklist ou motivo, Validar e Ver detalhes. **Protocolos:** perguntas de cada módulo com a resposta certa marcada, para editar, incluir, remover e publicar nova versão. **Relatórios:** status, pessoas formadas, nota média, avaliação e histórico de credenciamento. **Base:** totais por situação, indicadores com exportação e a **Saúde do sistema**. Os registros de operações são clicáveis, classificados e podem ser marcados como em análise, revisados ou ignorados; exibem apenas metadados seguros, sem conteúdo bruto, localização ou informações do dispositivo.
 
 **11. Todo mundo fica na versão mais nova.** *Como pessoa usando o app, quero saber quando há atualização.* Se o APK instalado estiver atrás da última release do repositório, o app mostra **Atualização pendente** com o botão para baixar. O app web confere a versão no servidor: ao abrir, limpa o cache e recarrega sozinho; com o app já aberto, mostra o aviso com **Atualizar agora**. O aviso nunca aparece na calculadora do disfarce.
 
@@ -116,17 +116,18 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 
 - **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
 - **Mapa na web** ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/)), sem instalar o app: lista e mapa dos mesmos pontos, ordenados pela distância se a visitante permitir a localização (calculada só no aparelho), com "Como chegar" e o link do APK.
+- **App web instalável** ([ponto-helo-api.vercel.app/app](https://ponto-helo-api.vercel.app/app)): versão Expo para Safari/iPhone, com o mesmo login unificado por CPF/CNPJ; o Vercel recompila as telas a cada deploy.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce** (só para a usuária): o app abre como calculadora e só mostra o mapa com o código.
 - **Emblemas da formação**: uma medalha por fase e o emblema mestre "Ponto de Apoio Certificado", nos temas claro e escuro.
 - **Código de segurança**: o ponto confere quem pediu ajuda com um código que muda sozinho.
 - **Modo escuro em camadas** no app e no site, com o mapa escuro legível.
 - **Privacidade, termos e acessibilidade** em páginas próprias no site, ligadas também no app.
-- **Login com CPF (ou CNPJ, para estabelecimento) e senha**, com consentimento registrado (LGPD). O Entrar sempre pergunta o perfil e recusa a conta do outro perfil. A confirmação de e-mail do estabelecimento está **desligada por enquanto** (versão de teste, até o envio de e-mail estar configurado).
+- **Login e cadastro unificados por documento**, com resolução do perfil após autenticação e consentimento registrado (LGPD). A conta pessoal aceita apenas CPF; o estabelecimento aceita CPF ou CNPJ. Os códigos opcionais de pesquisadora e convite admin são individuais e de uso único; o de pesquisadora expira em sete dias e o convite admin em 24 horas.
 - **Tour por conta**: cada conta vê a versão atual do tour do seu perfil; passo novo faz todas as contas verem de novo.
 - **Painel do estabelecimento** com abas (Início, Solicitações, Formação, Conta) e o **acolhimento em etapas** (recebimento, chegada, conclusão), com o 190 sempre à mão.
-- **Painel da equipe** (pesquisadoras com o código da equipe e admins): empresas, protocolos, auditoria individual, métricas da base e exportação.
-- **Rastreabilidade**: toda chamada da API fica no log (com `X-Request-Id`). Falhas da API e do app, e as ações concluídas, ficam 30 dias no registro de operações. A equipe vê esse registro e recebe o aviso no painel. Nada de dados pessoais no registro.
+- **Painel da equipe** (pesquisadoras e admins autorizadas): empresas, protocolos, auditoria individual, métricas da base e exportação.
+- **Rastreabilidade**: chamadas da API têm `X-Request-Id`; falhas e ações concluídas ficam 30 dias no registro de operações. A equipe pode abrir os detalhes e registrar a triagem. O registro não armazena corpos de requisição, localização, dispositivo ou sistema operacional.
 - **Aviso de atualização**: APK atrás da última release mostra "Atualização pendente"; o app web limpa o cache e recarrega quando sai uma versão nova.
 - **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
 
@@ -134,7 +135,7 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 
 | Pasta | O que é | Tecnologia |
 |---|---|---|
-| [`mobile/`](mobile) | App Android | TypeScript, React Native, Expo SDK 58 |
+| [`mobile/`](mobile) | App Android e app web instalável em `/app` | TypeScript, React Native, Expo SDK 58 |
 | [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) e mapa público na web (`backend/public/`) | TypeScript, Vercel Functions, Firebase Admin, FCM; página em JavaScript puro com MapLibre |
 | [`database/`](database) | Banco PostgreSQL de escala e analytics, um diretório por entidade (rodando no Neon, ainda não usado pelo app) | PostgreSQL 18, PostGIS, pgvector |
 | [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação e prints do mapa na web | — |

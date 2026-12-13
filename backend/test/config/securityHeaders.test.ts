@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { headersFor, type VercelHeaderRule } from "../../scripts/vercelHeaders.js";
 
-type VercelConfig = { outputDirectory?: string; headers: VercelHeaderRule[] };
+type VercelConfig = { outputDirectory?: string; buildCommand?: string; headers: VercelHeaderRule[] };
 
 const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as VercelConfig;
 
@@ -108,5 +108,9 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
 
   it("só public/ é publicado como arquivo estático (nada de src/ ou test/)", () => {
     assert.equal(vercel.outputDirectory, "public");
+  });
+
+  it("gera o app Expo web no deploy Vercel", () => {
+    assert.equal(vercel.buildCommand, "bash scripts/buildWebApp.sh");
   });
 });

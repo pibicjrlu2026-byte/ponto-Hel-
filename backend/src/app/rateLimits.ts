@@ -22,6 +22,7 @@ export const RATE_LIMITS = {
   pointDecision: { limit: 30, windowMs: MINUTE_MS },
   // Administração de contas: correções e links de senha (cada um fica no registro de auditoria).
   userAdmin: { limit: 30, windowMs: MINUTE_MS },
+  adminInviteIssue: { limit: 5, windowMs: 15 * MINUTE_MS },
   insights: { limit: 20, windowMs: MINUTE_MS },
   usage: { limit: 30, windowMs: MINUTE_MS },
   // Recuperação de senha (issue #154): por IP e, sem dizer nada a quem pede, por CPF.
@@ -29,6 +30,8 @@ export const RATE_LIMITS = {
   passwordResetCpf: { limit: 3, windowMs: 15 * MINUTE_MS },
   passwordResetConfirm: { limit: 10, windowMs: MINUTE_MS },
   recoveryEmail: { limit: 10, windowMs: MINUTE_MS },
+  accountRegistration: { limit: 5, windowMs: 15 * MINUTE_MS },
+  companyDocument: { limit: 10, windowMs: MINUTE_MS },
   // Confirmação do e-mail do estabelecimento (issue #181): consulta/confirmação por minuto e envios por hora.
   emailVerification: { limit: 10, windowMs: MINUTE_MS },
   emailVerificationSend: { limit: 5, windowMs: 60 * MINUTE_MS },

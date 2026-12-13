@@ -1,13 +1,118 @@
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react-native";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { Body, Card, SectionTitle } from "@/shared/ui/Screen";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionButton } from "@/shared/ui/ActionButton";
+import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
-import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { filterOps, opsLabel, OPS_FILTERS, type OpsFilter, type OpsReport } from "../domain/ops";
+import { depth, radius, spacing, usePalette } from "@/shared/ui/theme";
+import {
+  filterOps,
+  opsCategory,
+  opsLabel,
+  OPS_CATEGORY_LABELS,
+  OPS_FILTERS,
+  OPS_REVIEW_LABELS,
+  OPS_REVIEW_OPTIONS,
+  type OpsEvent,
+  type OpsFilter,
+  type OpsReport,
+  type OpsReviewStatus,
+} from "../domain/ops";
 import { Chips } from "./Chips";
 
 const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fullWhen = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "medium" });
+
+function Detail({ label, value, testID }: { label: string; value: string; testID?: string }) {
+  const p = usePalette();
+  return (
+    <View style={styles.detail}>
+      <Text style={[styles.detailLabel, { color: p.muted }]}>{label}</Text>
+      <Text testID={testID} selectable style={[styles.detailValue, { color: p.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+function OpsEventDetails({
+  event,
+  onClose,
+  onReview,
+}: {
+  event: OpsEvent | null;
+  onClose: () => void;
+  onReview: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void>;
+}) {
+  const p = usePalette();
+  const [saving, setSaving] = useState(false);
+  const [savingStatus, setSavingStatus] = useState<Exclude<OpsReviewStatus, "open"> | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  if (!event) return null;
+  const category = OPS_CATEGORY_LABELS[opsCategory(event)];
+  const reviewStatus = event.reviewStatus ?? "open";
+  const updateReview = async (status: Exclude<OpsReviewStatus, "open">) => {
+    if (!event.id) return;
+    setSaving(true);
+    setSavingStatus(status);
+    setReviewError(null);
+    try {
+      await onReview(event.id, status);
+      onClose();
+    } catch {
+      setReviewError("Não foi possível atualizar a revisão. Tente novamente.");
+    } finally {
+      setSaving(false);
+      setSavingStatus(null);
+    }
+  };
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fechar detalhes" onPress={onClose} />
+        <ScrollView
+          testID="ops-event-details"
+          accessibilityViewIsModal
+          style={[styles.detailsCard, depth, { backgroundColor: p.elevated, borderColor: p.border }]}
+          contentContainerStyle={styles.detailsContent}
+        >
+          <Text accessibilityRole="header" style={[styles.detailsTitle, { color: p.text }]}>{opsLabel(event)}</Text>
+          <Detail label="Classificação" value={category} testID="ops-category" />
+          <Detail label="Data e hora" value={fullWhen(event.at)} />
+          <Detail label="Origem" value={event.source === "app" ? "Aplicativo" : "API"} />
+          <Detail label="Solicitação" value={`${event.method} ${event.route}`} />
+          <Detail label="Resposta" value={`HTTP ${event.status || "sem resposta"} · ${event.durationMs} ms`} />
+          <Detail label="ID de rastreabilidade" value={event.requestId || "Não disponível"} />
+          <Detail label="Erro registrado" value={event.message ?? "Nenhum detalhe de erro registrado"} />
+          <Detail label="Situação da revisão" value={OPS_REVIEW_LABELS[reviewStatus]} />
+          {event.reviewedBy ? <Detail label="Revisado por (UID)" value={event.reviewedBy} /> : null}
+          {event.reviewedAt ? <Detail label="Última revisão" value={fullWhen(event.reviewedAt)} /> : null}
+          <Detail label="Usuário solicitante" value="Não identificado nos registros (minimização de dados)." />
+          <Detail label="Dispositivo e sistema operacional" value="Não coletados pelo registro atual." />
+          <Detail label="Localização" value="Localização GPS e endereço não são armazenados nos eventos." />
+          <Detail
+            label="Dados da transação"
+            value="Somente método, rota, status, duração e mensagem sanitizada. Corpos, cabeçalhos, credenciais e dados pessoais não são retidos."
+          />
+          <Text style={[styles.detailLabel, { color: p.muted }]}>Marcar como</Text>
+          {OPS_REVIEW_OPTIONS.map((option) => (
+            <ActionButton
+              key={option.id}
+              testID={`ops-review-${option.id}`}
+              label={option.label}
+              variant={reviewStatus === option.id ? "primary" : "secondary"}
+              selected={reviewStatus === option.id}
+              disabled={saving || !event.id}
+              busy={savingStatus === option.id}
+              busyLabel="Salvando…"
+              onPress={() => void updateReview(option.id)}
+            />
+          ))}
+          <ErrorText>{reviewError}</ErrorText>
+          <ActionButton label="Fechar detalhes" variant="secondary" onPress={onClose} />
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
 
 /** Aviso no topo do painel quando algo deu errado nas últimas 24 h. */
 export function OpsAlert({ report, onOpen }: { report: OpsReport | null; onOpen: () => void }) {
@@ -15,21 +120,35 @@ export function OpsAlert({ report, onOpen }: { report: OpsReport | null; onOpen:
   if (!report || report.errors24h === 0) return null;
   return (
     <View testID="ops-alerta" accessibilityRole="alert" style={[styles.alert, { backgroundColor: p.dangerSurface, borderColor: p.danger }]}>
-      <TriangleAlert color={p.danger} size={22} />
+      <View style={[styles.alertIcon, { backgroundColor: p.danger }]}>
+        <TriangleAlert color={p.onEmergency} size={20} />
+      </View>
       <View style={styles.grow}>
         <Text style={[styles.alertTitle, { color: p.danger }]}>
           {report.errors24h === 1 ? "1 falha" : `${report.errors24h} falhas`} no sistema nas últimas 24 h
         </Text>
-        <TextLink label="Ver o registro" onPress={onOpen} />
+        <Text style={[styles.alertHint, { color: p.muted }]}>Abra o registro para consultar e classificar.</Text>
       </View>
+      <TextLink label="Ver detalhes" onPress={onOpen} />
     </View>
   );
 }
 
 /** Saúde do sistema: falhas e ações concluídas (rastreabilidade), sem dados de quem usou. */
-export function OpsCard({ report, error, onReload }: { report: OpsReport | null; error: boolean; onReload: () => void }) {
+export function OpsCard({
+  report,
+  error,
+  onReload,
+  onReview,
+}: {
+  report: OpsReport | null;
+  error: boolean;
+  onReload: () => void;
+  onReview: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void>;
+}) {
   const p = usePalette();
   const [filter, setFilter] = useState<OpsFilter>("erros");
+  const [selected, setSelected] = useState<OpsEvent | null>(null);
   const events = report ? filterOps(report.events, filter).slice(0, 30) : [];
   return (
     <>
@@ -55,7 +174,14 @@ export function OpsCard({ report, error, onReload }: { report: OpsReport | null;
           const Icon = e.level === "error" ? CircleAlert : CircleCheck;
           const color = e.level === "error" ? p.danger : p.success;
           return (
-            <View key={`${e.requestId}-${i}`} style={[styles.row, { borderTopColor: p.border }]}>
+            <Pressable
+              key={`${e.requestId}-${i}`}
+              testID={`ops-event-${i}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir detalhes: ${opsLabel(e)}, status ${e.status || "sem resposta"}`}
+              onPress={() => setSelected(e)}
+              style={[styles.row, { borderTopColor: p.border }]}
+            >
               <Icon color={color} size={18} />
               <View style={styles.grow}>
                 <Text style={[styles.what, { color: p.text }]}>
@@ -65,20 +191,24 @@ export function OpsCard({ report, error, onReload }: { report: OpsReport | null;
                 <Text style={[styles.meta, { color: p.muted }]}>
                   {when(e.at)} · {e.source === "app" ? "app" : "API"} · {e.route}
                 </Text>
+                <Text style={[styles.reviewMeta, { color: p.info }]}>{OPS_REVIEW_LABELS[e.reviewStatus ?? "open"]}</Text>
                 {e.message ? <Text style={[styles.meta, { color: p.muted }]}>{e.message}</Text> : null}
               </View>
-            </View>
+            </Pressable>
           );
         })}
         <TextLink label="Atualizar" onPress={onReload} />
       </Card>
+      <OpsEventDetails event={selected} onClose={() => setSelected(null)} onReview={onReview} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  alert: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
-  alertTitle: { fontSize: 16, fontWeight: "800" },
+  alert: { flexDirection: "row", gap: spacing.sm, alignItems: "center", borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
+  alertIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  alertTitle: { fontSize: 16, lineHeight: 21, fontWeight: "800" },
+  alertHint: { fontSize: 13, lineHeight: 18 },
   grow: { flex: 1, gap: 2 },
   stats: { flexDirection: "row" },
   stat: { flex: 1, alignItems: "center", gap: 2 },
@@ -87,4 +217,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   what: { fontSize: 15, fontWeight: "700" },
   meta: { fontSize: 12 },
+  reviewMeta: { fontSize: 12, fontWeight: "700" },
+  backdrop: { flex: 1, backgroundColor: "rgba(20,16,20,0.55)", justifyContent: "center", padding: spacing.lg },
+  detailsCard: { borderWidth: 2, borderRadius: radius.card, maxHeight: "90%", maxWidth: 560, width: "100%", alignSelf: "center" },
+  detailsContent: { padding: spacing.lg, gap: spacing.md },
+  detailsTitle: { fontSize: 22, fontWeight: "800" },
+  detail: { gap: spacing.xs },
+  detailLabel: { fontSize: 13, fontWeight: "700" },
+  detailValue: { fontSize: 15, lineHeight: 21 },
 });

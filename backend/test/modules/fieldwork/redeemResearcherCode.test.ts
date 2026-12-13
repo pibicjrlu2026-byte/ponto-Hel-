@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RedeemResearcherCode, type ResearcherCodeStore } from "../../../src/modules/fieldwork/redeemResearcherCode.js";
-import { hashResearcherCode, researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
+import { RedeemResearcherCode } from "../../../src/modules/fieldwork/redeemResearcherCode.js";
+import type { ResearcherCodeStore } from "../../../src/modules/fieldwork/researcherCodePorts.js";
+import { hashResearcherCode, researcherCodeId, researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
 import type { Profile, ProfileRepository } from "../../../src/modules/account/ports.js";
 
 const SALT = "sal";
@@ -10,12 +11,21 @@ const CODE = "PH-7K2M-9QXA";
 function setup(role: Profile["role"] = "user", active = true) {
   const granted: string[] = [];
   const researchers = new Set<string>();
+  const stored = {
+    id: researcherCodeId(CODE),
+    salt: SALT,
+    hash: hashResearcherCode(SALT, CODE),
+    state: active ? ("issued" as const) : ("revoked" as const),
+    expiresAt: 1000,
+  };
   const codes: ResearcherCodeStore = {
-    current: async () => ({ salt: SALT, hash: hashResearcherCode(SALT, CODE), active }),
-    isResearcher: async (uid) => researchers.has(uid),
-    grant: async (uid) => {
+    redeem: async (uid, _name, code, at) => {
+      if (role !== "user") return "not_personal_account";
+      if (researchers.has(uid)) return "already";
+      if (!researcherCodeMatches(stored, code, at)) return "invalid";
       granted.push(uid);
       researchers.add(uid);
+      return "granted";
     },
   };
   const profiles: ProfileRepository = { get: async (uid) => ({ uid, name: "Ana", role }), contactsOf: async () => [] };
@@ -34,9 +44,10 @@ describe("código de pesquisadora", () => {
     await assert.rejects(setup("user", false).use.execute("u1", CODE), { reason: "wrong_code" });
     await assert.rejects(setup("company").use.execute("u1", CODE), { reason: "not_personal_account" });
   });
-  it("não confere código curto nem tipo errado", () => {
-    const stored = { salt: SALT, hash: hashResearcherCode(SALT, CODE), active: true };
-    assert.equal(researcherCodeMatches(stored, 123), false);
-    assert.equal(researcherCodeMatches(stored, "PH7"), false);
+  it("não confere código curto, inválido ou vencido", () => {
+    const stored = { id: researcherCodeId(CODE), salt: SALT, hash: hashResearcherCode(SALT, CODE), state: "issued" as const, expiresAt: 0 };
+    assert.equal(researcherCodeMatches(stored, 123, 0), false);
+    assert.equal(researcherCodeMatches(stored, "PH7", 0), false);
+    assert.equal(researcherCodeMatches(stored, CODE, 0), false);
   });
 });

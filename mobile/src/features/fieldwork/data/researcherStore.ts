@@ -2,7 +2,7 @@ import type { ResearcherStatus } from "./fieldworkRepository";
 
 /**
  * Papel de pesquisadora de cada conta, um só para o app inteiro: quando ela
- * entra com o código da equipe, o início, o menu e o tour mudam na hora, sem
+ * ganha acesso de pesquisadora, o início, o menu e o tour mudam na hora, sem
  * esperar outra tela recarregar.
  */
 const values = new Map<string, ResearcherStatus>();

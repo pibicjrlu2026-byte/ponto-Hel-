@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { confirmDialog } from "@/shared/ui/confirm";
 import {
   firestoreResearchersAdminRepository,
@@ -10,7 +9,6 @@ import {
 
 /** Tela do admin: pedidos de acesso e pesquisadoras ativas. */
 export function useResearchersAdmin(repo: ResearchersAdminRepository = firestoreResearchersAdminRepository) {
-  const { user } = useAuth();
   const [requests, setRequests] = useState<ResearcherRequest[]>([]);
   const [researchers, setResearchers] = useState<Researcher[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -42,8 +40,8 @@ export function useResearchersAdmin(repo: ResearchersAdminRepository = firestore
     [load],
   );
 
-  const grant = (r: ResearcherRequest) => (user ? run(() => repo.grant(r, user.uid)) : Promise.resolve());
-  const deny = (r: ResearcherRequest) => run(() => repo.deny(r.uid));
+  const grant = (r: ResearcherRequest) => run(() => repo.resolveRequest(r.uid, "grant"));
+  const deny = (r: ResearcherRequest) => run(() => repo.resolveRequest(r.uid, "deny"));
   const revoke = async (p: Researcher) => {
     const ok = await confirmDialog({
       title: "Retirar acesso?",

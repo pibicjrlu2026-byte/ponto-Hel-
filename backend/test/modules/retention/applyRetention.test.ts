@@ -13,6 +13,8 @@ class MemoryRetentionStore implements RetentionStore {
   lastLocations = new Map<string, number>();
   notifications = new Map<string, number>();
   invites = new Map<string, number>();
+  researcherCodes = new Map<string, number>();
+  adminInvites = new Map<string, number>();
   failOn: string | null = null;
 
   async alertsCreatedBefore(cutoff: number, limit: number) {
@@ -39,6 +41,14 @@ class MemoryRetentionStore implements RetentionStore {
     return [...this.invites].filter(([, at]) => at < cutoff).map(([code]) => code).slice(0, limit);
   }
   async deleteInvites(codes: string[]) { for (const c of codes) this.invites.delete(c); }
+  async researcherCodesExpiredBefore(cutoff: number, limit: number) {
+    return [...this.researcherCodes].filter(([, expiresAt]) => expiresAt < cutoff).map(([id]) => id).slice(0, limit);
+  }
+  async deleteResearcherCodes(ids: string[]) { for (const id of ids) this.researcherCodes.delete(id); }
+  async adminInvitesExpiredBefore(cutoff: number, limit: number) {
+    return [...this.adminInvites].filter(([, expiresAt]) => expiresAt < cutoff).map(([id]) => id).slice(0, limit);
+  }
+  async deleteAdminInvites(ids: string[]) { for (const id of ids) this.adminInvites.delete(id); }
   private fail(step: string) { if (this.failOn === step) throw new Error(`falha simulada em ${step}`); }
 }
 
@@ -64,7 +74,7 @@ describe("retenção: regras", () => {
 });
 
 describe("retenção: rotina diária", () => {
-  it("anonimiza só os alertas vencidos e apaga trajeto, localização parada e envios antigos", async () => {
+  it("anonimiza só os alertas vencidos e apaga dados expirados", async () => {
     const store = new MemoryRetentionStore();
     store.alerts.set("velho", alert("velho", NOW - YEAR - 10 * DAY));
     store.alerts.set("novo", alert("novo", NOW - 30 * DAY));
@@ -75,15 +85,21 @@ describe("retenção: rotina diária", () => {
     store.notifications.set("n-novo", NOW - DAY);
     store.invites.set("VENCIDO2", NOW - 60_000);
     store.invites.set("VALIDO23", NOW + DAY);
+    store.researcherCodes.set("code-expired", NOW - 1);
+    store.researcherCodes.set("code-valid", NOW + DAY);
+    store.adminInvites.set("invite-expired", NOW - 1);
+    store.adminInvites.set("invite-valid", NOW + DAY);
 
     const report = await new ApplyRetention(store, fixedClock).execute();
 
-    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, complete: true, failed: [] });
+    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, researcherCodesDeleted: 1, adminInvitesDeleted: 1, complete: true, failed: [] });
     assert.deepEqual([...store.alerts.keys()], ["novo"]);
     assert.deepEqual([...store.summaries.keys()], ["velho"]);
     assert.deepEqual([...store.lastLocations.keys()], ["bia"]);
     assert.deepEqual([...store.notifications.keys()], ["n-novo"]);
     assert.deepEqual([...store.invites.keys()], ["VALIDO23"]);
+    assert.deepEqual([...store.researcherCodes.keys()], ["code-valid"]);
+    assert.deepEqual([...store.adminInvites.keys()], ["invite-valid"]);
   });
   it("rodar de novo não muda nada", async () => {
     const store = new MemoryRetentionStore();

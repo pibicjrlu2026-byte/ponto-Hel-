@@ -39,7 +39,15 @@ export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier) {
     setError(problem);
     if (problem) return;
     try {
-      await account.signUp({ name: form.name, role: form.role, password: form.password, document: DocumentId.parse(form.document, type.documents)! });
+      await account.signUp({
+        name: form.name,
+        role: form.role,
+        password: form.password,
+        document: DocumentId.parse(form.document, type.documents)!,
+        consent: form.consent,
+        ...(form.role === "user" && form.researcherCode.trim() ? { researcherCode: form.researcherCode.trim() } : {}),
+        ...(form.role === "user" && form.adminInviteCode.trim() ? { adminInviteCode: form.adminInviteCode.trim() } : {}),
+      });
     } catch (e) {
       setError(authErrorMessage(e));
       return;

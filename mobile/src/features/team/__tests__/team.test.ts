@@ -3,7 +3,7 @@ import { accountSlides, tourVersion } from "@/features/onboarding/domain/tour";
 import { isTeam, teamKnown } from "../domain/team";
 
 describe("equipe do projeto: terceiro tipo de usuário", () => {
-  it("é equipe a conta pessoal com código da equipe ou admin; estabelecimento nunca", () => {
+  it("é equipe a conta pessoal com acesso de pesquisadora ou admin; estabelecimento nunca", () => {
     expect(isTeam("user", false, "researcher")).toBe(true);
     expect(isTeam("user", true, "none")).toBe(true);
     expect(isTeam("user", false, "requested")).toBe(false);

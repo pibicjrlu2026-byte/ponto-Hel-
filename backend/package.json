@@ -8,7 +8,8 @@
   "scripts": {
     "test": "tsx --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.web.json",
-    "coverage": "c8 --all --src=src --include=\"src/**/*.ts\" --exclude=\"src/**/ports.ts\" --reporter=text --reporter=json-summary --reporter=lcov tsx --test \"test/**/*.test.ts\""
+    "coverage": "c8 --all --src=src --include=\"src/**/*.ts\" --exclude=\"src/**/ports.ts\" --reporter=text --reporter=json-summary --reporter=lcov tsx --test \"test/**/*.test.ts\"",
+    "seed:admin:emulator": "tsx scripts/seed-admin.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.2",

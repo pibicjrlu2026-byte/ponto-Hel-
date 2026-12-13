@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { Timestamp } from "firebase-admin/firestore";
+import { FirestoreAccountRegistrationStore } from "../../../src/modules/accountRegistration/infra/firestoreAccountRegistrationStore.js";
+import { RegistrationRejectedError } from "../../../src/modules/accountRegistration/registrationError.js";
+import { adminInviteId, newAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
+import { hashResearcherCode, researcherCodeId } from "../../../src/modules/fieldwork/researcherCode.js";
+import { FakeFirestore } from "../../support/fakeFirestore.js";
+
+const CODE = "PH-7K2M-9QXA";
+const NOW = 1_800_000_000_000;
+const CPF = "52998224725";
+const OTHER_CPF = "11144477735";
+const account = (uid: string, researcherCode: string | null, adminInviteCode: string | null = null, document = CPF) => ({
+  uid,
+  name: "Ana",
+  role: "user" as const,
+  document,
+  documentKind: "cpf" as const,
+  researcherCode,
+  adminInviteCode,
+  at: NOW,
+});
+
+describe("cadastro no Firestore", () => {
+  it("cria perfil e consome o código de pesquisadora na mesma transação", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const id = researcherCodeId(CODE);
+    db.store.set(`researcherCodes/${id}`, {
+      salt: "test-salt",
+      hash: hashResearcherCode("test-salt", CODE),
+      state: "issued",
+      expiresAt: Timestamp.fromMillis(NOW + 1_000),
+    });
+
+    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", CODE));
+
+    assert.equal(db.store.get("users/ana")?.role, "user");
+    assert.equal(db.store.get("researchers/ana")?.grantedBy, "code");
+    assert.equal(db.store.get(`researcherCodes/${id}`)?.state, "redeemed");
+    assert.equal(db.store.get(`researcherCodes/${id}`)?.usedBy, "ana");
+  });
+
+  it("não grava perfil nem consome o código quando ele é inválido", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const id = researcherCodeId(CODE);
+    db.store.set(`researcherCodes/${id}`, {
+      salt: "test-salt",
+      hash: hashResearcherCode("test-salt", CODE),
+      state: "issued",
+      expiresAt: Timestamp.fromMillis(NOW - 1),
+    });
+
+    await assert.rejects(
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", CODE)),
+      (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_researcher_code",
+    );
+    assert.equal(db.store.has("users/ana"), false);
+    assert.equal(db.store.get(`researcherCodes/${id}`)?.state, "issued");
+  });
+
+  it("cria a conta admin e consome o convite vinculado ao CPF na mesma transação", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const issued = newAdminInvite(CPF, NOW);
+    db.store.set(`adminInvitations/${issued.stored.id}`, {
+      ...issued.stored,
+      expiresAt: Timestamp.fromMillis(issued.stored.expiresAt),
+      issuedBy: "admin-1",
+    });
+
+    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("new-admin", null, issued.code));
+
+    assert.equal(db.store.get("users/new-admin")?.role, "user");
+    assert.equal(db.store.get("admins/new-admin")?.grantedBy, "admin-1");
+    assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.state, "redeemed");
+    assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.redeemedBy, "new-admin");
+    await assert.rejects(
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("second-admin", null, issued.code)),
+      (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",
+    );
+    assert.equal(db.store.has("users/second-admin"), false);
+  });
+
+  it("não cria conta nem consome o convite com CPF diferente ou conta já existente", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const issued = newAdminInvite(CPF, NOW);
+    const invitePath = `adminInvitations/${issued.stored.id}`;
+    db.store.set(invitePath, { ...issued.stored, expiresAt: Timestamp.fromMillis(issued.stored.expiresAt), issuedBy: "admin-1" });
+
+    await assert.rejects(
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("wrong-person", null, issued.code, OTHER_CPF)),
+      (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",
+    );
+    assert.equal(db.store.has("users/wrong-person"), false);
+    assert.equal(db.store.get(invitePath)?.state, "issued");
+
+    db.store.set("users/existing", { name: "Ana", role: "user" });
+    await assert.rejects(
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("existing", null, issued.code)),
+      (error) => error instanceof RegistrationRejectedError && error.reason === "account_conflict",
+    );
+    assert.equal(db.store.has("admins/existing"), false);
+    assert.equal(db.store.get(invitePath)?.state, "issued");
+  });
+});

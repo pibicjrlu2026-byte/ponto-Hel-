@@ -12,7 +12,10 @@ export const userAdminRepository = {
   async update(uid: string, patch: UserPatch): Promise<string[]> {
     return (await apiRequest<{ changed: string[] }>(withId("user-update", uid), { method: "POST", auth: true, body: patch })).changed;
   },
-  async changeTeamCode(code: string): Promise<void> {
-    await apiRequest(`${BASE}?action=team-code`, { method: "POST", auth: true, body: { code } });
+  async issueResearcherCode(): Promise<{ code: string; expiresAt: string }> {
+    return apiRequest<{ code: string; expiresAt: string }>(`${BASE}?action=researcher-code-issue`, { method: "POST", auth: true, body: {} });
+  },
+  async issueAdminInvite(cpf: string): Promise<{ code: string; expiresAt: string }> {
+    return apiRequest<{ code: string; expiresAt: string }>(`${BASE}?action=admin-invite-issue`, { method: "POST", auth: true, body: { cpf } });
   },
 };

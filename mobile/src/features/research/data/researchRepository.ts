@@ -5,7 +5,7 @@ import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
 import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
 import type { Company } from "../domain/companies";
-import type { OpsReport } from "../domain/ops";
+import type { OpsReport, OpsReviewStatus } from "../domain/ops";
 import type { DraftModule, LibraryDraft, LibraryEntry, LibrarySummary, StaffProtocol } from "../domain/protocolDraft";
 
 export type Trainee = { uid: string; version: number; score: number; completedAt: Date | null };
@@ -18,6 +18,9 @@ export const researchRepository = {
   /** Registro de operações da equipe: falhas (API e app) e ações concluídas, 30 dias. */
   async ops(): Promise<OpsReport> {
     return apiRequest<OpsReport>("/api/admin/ops", { auth: true });
+  },
+  async reviewOpsEvent(eventId: string, status: Exclude<OpsReviewStatus, "open">): Promise<void> {
+    await apiRequest("/api/admin/training/publish?action=ops-review", { method: "POST", auth: true, body: { eventId, status } });
   },
   async companies(): Promise<Company[]> {
     const lists = await Promise.all((["pending", "liberado", "bloqueado"] as const).map((s) => firestoreAdminRepository.list(s)));

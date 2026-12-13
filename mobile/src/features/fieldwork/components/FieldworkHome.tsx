@@ -77,7 +77,7 @@ export function FieldworkHome() {
   return (
     <Screen title={TITLE}>
       {r.status === "loading" ? <Body muted>Carregando…</Body> : null}
-      {r.status === "requested" ? <Body>Pedido enviado. Se você já tem o código da equipe, entre com ele agora.</Body> : null}
+      {r.status === "requested" ? <Body>Pedido enviado. Se você já tem um código de pesquisadora, resgate-o aqui.</Body> : null}
       {r.status === "none" || r.status === "requested" ? <RequestAccess r={r} /> : null}
       {r.status === "researcher" ? <Dashboard /> : null}
     </Screen>

@@ -9,6 +9,9 @@ import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
 import { TrainingRejectedError, type TrainingRejection } from "../modules/training/trainingError.js";
 import { HttpError } from "../shared/http/httpError.js";
+import { OpsReviewRejectedError } from "../shared/observability/reviewOpsEvent.js";
+import { RegistrationRejectedError, type RegistrationError } from "../modules/accountRegistration/registrationError.js";
+import { CompanyDocumentRejectedError } from "../modules/accountRegistration/updateCompanyDocument.js";
 import { problem } from "../shared/http/response.js";
 
 export type ErrorLogger = (message: string, error: unknown) => void;
@@ -97,7 +100,28 @@ const USER_ADMIN_PROBLEMS: Record<UserAdminRejection, ProblemSpec> = {
   not_found: { status: 404, title: "Conta não encontrada" },
   invalid: { status: 422, title: "Dados fora do formato esperado" },
   self_lockout: { status: 409, title: "Você não pode tirar o próprio acesso de administração nem desativar a própria conta" },
-  weak_code: { status: 422, title: "O código precisa ter de 8 a 32 caracteres, com letras e números" },
+};
+
+const OPS_REVIEW_PROBLEMS: Record<"invalid" | "not_found", ProblemSpec> = {
+  invalid: { status: 422, title: "Situação de revisão inválida" },
+  not_found: { status: 404, title: "Evento não encontrado" },
+};
+
+const REGISTRATION_PROBLEMS: Record<RegistrationError, ProblemSpec> = {
+  invalid_payload: { status: 422, title: "Dados de cadastro fora do formato esperado" },
+  invalid_name: { status: 422, title: "Nome inválido" },
+  invalid_document: { status: 422, title: "CPF ou CNPJ inválido" },
+  role_document_mismatch: { status: 422, title: "Esta conta deve ser cadastrada com CPF" },
+  identity_mismatch: { status: 403, title: "O documento não corresponde à conta autenticada" },
+  consent_required: { status: 422, title: "É necessário aceitar os termos para criar a conta" },
+  invalid_researcher_code: { status: 422, title: "Código de pesquisadora inválido, usado ou vencido" },
+  invalid_admin_invite: { status: 422, title: "Convite de administração inválido, usado ou vencido" },
+  account_conflict: { status: 409, title: "Esta conta já possui outro perfil" },
+};
+
+const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj", ProblemSpec> = {
+  not_company: { status: 403, title: "Apenas empresas podem alterar o CNPJ" },
+  invalid_cnpj: { status: 422, title: "CNPJ inválido" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };
@@ -112,6 +136,9 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof EmailVerificationRejectedError) return EMAIL_VERIFICATION_PROBLEMS[error.reason];
   if (error instanceof FieldworkRejectedError) return FIELDWORK_PROBLEMS[error.reason];
   if (error instanceof UserAdminRejectedError) return USER_ADMIN_PROBLEMS[error.reason];
+  if (error instanceof OpsReviewRejectedError) return OPS_REVIEW_PROBLEMS[error.reason];
+  if (error instanceof RegistrationRejectedError) return REGISTRATION_PROBLEMS[error.reason];
+  if (error instanceof CompanyDocumentRejectedError) return COMPANY_DOCUMENT_PROBLEMS[error.reason];
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }

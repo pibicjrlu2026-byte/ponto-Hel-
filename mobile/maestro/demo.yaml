@@ -67,9 +67,6 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "documento"
     timeout: 20000
-# Deslogado, o Entrar sempre pergunta quem vai entrar.
-- tapOn:
-    id: "entrar-como-company"
 - tapOn:
     id: "documento"
 - inputText: ${PARTNER_CPF}
@@ -448,8 +445,6 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     visible:
       id: "documento"
     timeout: 20000
-- tapOn:
-    id: "entrar-como-user"
 - tapOn:
     id: "documento"
 - inputText: ${CPF}

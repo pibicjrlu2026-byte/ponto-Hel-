@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
 import { fontSize, depth, radius, spacing, usePalette } from "@/shared/ui/theme";
 import { countCompanies, type Company } from "../domain/companies";
-import type { OpsReport } from "../domain/ops";
+import type { OpsReport, OpsReviewStatus } from "../domain/ops";
 import { OpsCard } from "./OpsCard";
 
 function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: number; label: string; tone: "info" | "success" | "warning" | "danger" }) {
@@ -18,7 +18,7 @@ function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: num
 }
 
 /** 04. Análise coletiva: totais da base e os indicadores do projeto (com exportação). */
-export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: { report: OpsReport | null; error: boolean; reload: () => Promise<void> } }) {
+export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: { report: OpsReport | null; error: boolean; reload: () => Promise<void>; review: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void> } }) {
   const p = usePalette();
   const c = countCompanies(companies ?? []);
   return (
@@ -30,7 +30,7 @@ export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: 
         <Tile icon={Clock} value={c.pendentes} label="Pendentes" tone="warning" />
         <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" tone="danger" />
       </View>
-      <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} />
+      <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} onReview={ops.review} />
       <InsightsPanel />
     </>
   );
