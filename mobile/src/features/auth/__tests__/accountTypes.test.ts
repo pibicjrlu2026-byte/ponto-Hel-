@@ -7,7 +7,7 @@ const company = { ...emptySignUp("company"), name: "Padaria", document: "11.222.
 
 describe("tipos de conta (issues #181, #183 e #187)", () => {
   it("cada tipo diz seus campos e documentos", () => {
-    expect(ACCOUNT_TYPES.user.fields).toEqual(["name", "document", "researcherCode", "password"]);
+    expect(ACCOUNT_TYPES.user.fields).toEqual(["name", "document", "researcherCode", "adminInviteCode", "password"]);
     expect(ACCOUNT_TYPES.company.fields).toEqual(["name", "document", "email", "password"]);
     expect(documentFieldLabel(ACCOUNT_TYPES.user)).toBe("CPF");
     expect(documentFieldLabel(ACCOUNT_TYPES.company)).toBe("CNPJ ou CPF");
@@ -22,6 +22,8 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     expect(signUpProblem({ ...user, password: "fraca" })).toMatch(/pelo menos 8/);
     expect(signUpProblem({ ...user, consent: false })).toMatch(/concorda/);
     expect(signUpProblem({ ...user, researcherCode: "x".repeat(41) })).toMatch(/até 40/);
+    expect(signUpProblem({ ...user, adminInviteCode: "x".repeat(41) })).toMatch(/até 40/);
+    expect(signUpProblem({ ...user, researcherCode: "PH-12345678", adminInviteCode: "AD-12345678" })).toMatch(/apenas um código/);
   });
 
   it("estabelecimento: CNPJ ou CPF e e-mail obrigatório", () => {

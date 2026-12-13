@@ -48,7 +48,7 @@ O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha; depois de validar a
 | **Usuária** | CPF e senha | Tudo do visitante, mais: app disfarçado de calculadora com código próprio, código de coação, pedido de ajuda ao ponto mais próximo e aos contatos de confiança (com trajeto compartilhado por 30 min), botão do 190, acompanhar o alerta até chegar, dizer "Estou em segurança", avaliar o atendimento, histórico dos próprios alertas e apagar histórico ou conta. |
 | **Estabelecimento (ponto de apoio)** | CPF ou CNPJ e senha | Cadastrar o ponto, fazer a formação (5 fases, nota no servidor), receber alertas só com vibração, conferir o código de segurança, conduzir o acolhimento em etapas (confirmar recebimento, registrar chegada, concluir), ver solicitações por situação, avaliações e o selo no mapa. Sem disfarce. |
 | **Pesquisadora (equipe)** | Conta pessoal com CPF e código individual de uso único, informado no cadastro ou em Minha conta | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de operações. |
-| **Admin (coordenação)** | Conta pessoal com CPF e acesso administrativo concedido no backend | Tudo da pesquisadora, mais gerenciar estabelecimentos, pesquisadoras e usuárias. O seed de referência existe apenas para emuladores locais de desenvolvimento/teste; não cria contas em produção. |
+| **Admin (coordenação)** | Conta pessoal com CPF e acesso administrativo concedido no backend | Tudo da pesquisadora, mais gerenciar estabelecimentos, pesquisadoras e usuárias. Admins podem convidar novas pessoas com código de uso único vinculado a CPF; a pessoa define a própria senha. O seed de referência existe apenas para emuladores locais de desenvolvimento/teste; não cria contas em produção. |
 
 ### Histórias de usuário em telas
 
@@ -116,13 +116,14 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 
 - **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
 - **Mapa na web** ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/)), sem instalar o app: lista e mapa dos mesmos pontos, ordenados pela distância se a visitante permitir a localização (calculada só no aparelho), com "Como chegar" e o link do APK.
+- **App web instalável** ([ponto-helo-api.vercel.app/app](https://ponto-helo-api.vercel.app/app)): versão Expo para Safari/iPhone, com o mesmo login unificado por CPF/CNPJ; o Vercel recompila as telas a cada deploy.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
 - **Modo disfarce** (só para a usuária): o app abre como calculadora e só mostra o mapa com o código.
 - **Emblemas da formação**: uma medalha por fase e o emblema mestre "Ponto de Apoio Certificado", nos temas claro e escuro.
 - **Código de segurança**: o ponto confere quem pediu ajuda com um código que muda sozinho.
 - **Modo escuro em camadas** no app e no site, com o mapa escuro legível.
 - **Privacidade, termos e acessibilidade** em páginas próprias no site, ligadas também no app.
-- **Login e cadastro unificados por documento**, com resolução do perfil após autenticação e consentimento registrado (LGPD). A conta pessoal aceita apenas CPF; o estabelecimento aceita CPF ou CNPJ. O código opcional de pesquisadora é individual, de uso único e expira em sete dias.
+- **Login e cadastro unificados por documento**, com resolução do perfil após autenticação e consentimento registrado (LGPD). A conta pessoal aceita apenas CPF; o estabelecimento aceita CPF ou CNPJ. Os códigos opcionais de pesquisadora e convite admin são individuais e de uso único; o de pesquisadora expira em sete dias e o convite admin em 24 horas.
 - **Tour por conta**: cada conta vê a versão atual do tour do seu perfil; passo novo faz todas as contas verem de novo.
 - **Painel do estabelecimento** com abas (Início, Solicitações, Formação, Conta) e o **acolhimento em etapas** (recebimento, chegada, conclusão), com o 190 sempre à mão.
 - **Painel da equipe** (pesquisadoras e admins autorizadas): empresas, protocolos, auditoria individual, métricas da base e exportação.
@@ -134,7 +135,7 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 
 | Pasta | O que é | Tecnologia |
 |---|---|---|
-| [`mobile/`](mobile) | App Android | TypeScript, React Native, Expo SDK 58 |
+| [`mobile/`](mobile) | App Android e app web instalável em `/app` | TypeScript, React Native, Expo SDK 58 |
 | [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) e mapa público na web (`backend/public/`) | TypeScript, Vercel Functions, Firebase Admin, FCM; página em JavaScript puro com MapLibre |
 | [`database/`](database) | Banco PostgreSQL de escala e analytics, um diretório por entidade (rodando no Neon, ainda não usado pelo app) | PostgreSQL 18, PostGIS, pgvector |
 | [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação e prints do mapa na web | — |

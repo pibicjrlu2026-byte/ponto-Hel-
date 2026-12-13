@@ -51,7 +51,7 @@ async function createOrResume(id: string, password: string) {
 export const firebaseAccountRepository: AccountRepository = {
   available: firebaseConfigured,
 
-  async signUp({ name, document, password, role, consent, researcherCode }) {
+  async signUp({ name, document, password, role, consent, researcherCode, adminInviteCode }) {
     const { auth } = getFirebase();
     const id = await loginId(document);
     const account = await createOrResume(id, password);
@@ -65,6 +65,7 @@ export const firebaseAccountRepository: AccountRepository = {
         document: document.digits,
         consent,
         ...(researcherCode ? { researcherCode } : {}),
+        ...(adminInviteCode ? { adminInviteCode } : {}),
       },
     });
   },

@@ -15,4 +15,7 @@ export const userAdminRepository = {
   async issueResearcherCode(): Promise<{ code: string; expiresAt: string }> {
     return apiRequest<{ code: string; expiresAt: string }>(`${BASE}?action=researcher-code-issue`, { method: "POST", auth: true, body: {} });
   },
+  async issueAdminInvite(cpf: string): Promise<{ code: string; expiresAt: string }> {
+    return apiRequest<{ code: string; expiresAt: string }>(`${BASE}?action=admin-invite-issue`, { method: "POST", auth: true, body: { cpf } });
+  },
 };

@@ -21,12 +21,14 @@ function fieldProps(type: AccountType, field: SignUpField): FieldProps {
       return { label: "E-mail", keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" };
     case "researcherCode":
       return { label: "Código de pesquisadora (opcional)", autoCapitalize: "characters", autoCorrect: false, maxLength: 40 };
+    case "adminInviteCode":
+      return { label: "Convite de administração (opcional)", autoCapitalize: "characters", autoCorrect: false, maxLength: 40 };
     case "password":
       return { label: "Senha", placeholder: "8 ou mais, com letras e números", secureTextEntry: true, autoComplete: "new-password" };
   }
 }
 
-const FIELD_KEYS: Record<SignUpField, keyof Form> = { name: "name", document: "document", email: "email", researcherCode: "researcherCode", password: "password" };
+const FIELD_KEYS: Record<SignUpField, keyof Form> = { name: "name", document: "document", email: "email", researcherCode: "researcherCode", adminInviteCode: "adminInviteCode", password: "password" };
 
 /**
  * Criar conta, em tela própria (issue #183). O tipo de conta já foi escolhido no
@@ -52,6 +54,7 @@ export function SignUpForm() {
         />
       ))}
       {type.role === "user" ? <Body muted>Com um código válido da equipe, sua conta já começa como pesquisadora. O código é de uso único e tem validade de sete dias.</Body> : null}
+      {type.role === "user" ? <Body muted>Se recebeu um convite de administração, informe o código aqui. Ele é individual, vinculado ao seu CPF e válido por 24 horas. Você cria sua própria senha.</Body> : null}
       {type.requiresVerifiedEmail ? <Body muted>Vamos mandar um código para confirmar o e-mail.</Body> : null}
       <Body muted>{type.consentText}</Body>
       <Checkbox testID="cadastro-consent" label="Li e concordo com os termos" checked={form.consent} onChange={(v) => update("consent", v)} />

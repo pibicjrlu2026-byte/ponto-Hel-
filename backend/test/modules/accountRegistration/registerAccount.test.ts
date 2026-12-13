@@ -35,6 +35,7 @@ describe("registro de conta no servidor", () => {
       document: CPF,
       documentKind: "cpf",
       researcherCode: null,
+      adminInviteCode: null,
       at: 1234,
     });
   });
@@ -62,6 +63,20 @@ describe("registro de conta no servidor", () => {
     await rejects(
       t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, researcherCode: "PH-TEST-1234" })),
       "invalid_researcher_code",
+    );
+  });
+
+  it("encaminha convite admin apenas para cadastro pessoal e não combina códigos", async () => {
+    const t = setup();
+    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ adminInviteCode: "AD-1234567890ABCDEF" }));
+    assert.equal(t.saved[0]!.adminInviteCode, "AD-1234567890ABCDEF");
+    await rejects(
+      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, adminInviteCode: "AD-1234567890ABCDEF" })),
+      "invalid_admin_invite",
+    );
+    await rejects(
+      t.use.execute("uid-2", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-1234567890ABCDEF" })),
+      "invalid_admin_invite",
     );
   });
 });

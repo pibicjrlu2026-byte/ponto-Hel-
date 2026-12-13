@@ -14,10 +14,11 @@ export type RegistrationRequest = {
   document?: unknown;
   consent?: unknown;
   researcherCode?: unknown;
+  adminInviteCode?: unknown;
   [key: string]: unknown;
 };
 
-const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "researcherCode"]);
+const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "researcherCode", "adminInviteCode"]);
 const DOCUMENT_POLICY: Record<Role, readonly DocumentKind[]> = { user: ["cpf"], company: ["cpf", "cnpj"] };
 const validName = (value: string) => value.length > 0 && value.length <= 80 && !/[\u0000-\u001f\u007f]/.test(value);
 
@@ -57,6 +58,14 @@ export class RegisterAccount {
       researcherCode = input.researcherCode;
     }
 
+    let adminInviteCode: string | null = null;
+    if (input.adminInviteCode !== undefined && input.adminInviteCode !== null && input.adminInviteCode !== "") {
+      if (role !== "user" || typeof input.adminInviteCode !== "string" || input.adminInviteCode.length > 40 || researcherCode) {
+        throw new RegistrationRejectedError("invalid_admin_invite");
+      }
+      adminInviteCode = input.adminInviteCode;
+    }
+
     await this.store.register({
       uid,
       name,
@@ -64,6 +73,7 @@ export class RegisterAccount {
       document: document.digits,
       documentKind: document.kind,
       researcherCode,
+      adminInviteCode,
       at: this.clock.now(),
     });
     return { registered: true };

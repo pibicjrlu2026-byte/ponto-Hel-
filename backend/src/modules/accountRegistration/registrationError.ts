@@ -6,6 +6,7 @@ export type RegistrationError =
   | "identity_mismatch"
   | "consent_required"
   | "invalid_researcher_code"
+  | "invalid_admin_invite"
   | "account_conflict";
 
 export class RegistrationRejectedError extends Error {

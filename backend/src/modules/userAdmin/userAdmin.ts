@@ -3,6 +3,8 @@ import type { LoginInfo } from "../../shared/firebase/restAdminAuth.js";
 import type { AdminDirectory } from "../account/ports.js";
 import { newResearcherCode, type StoredResearcherCode } from "../fieldwork/researcherCode.js";
 import type { RecoveryStore } from "../passwordReset/ports.js";
+import { isValidCpf, normalizedDocument } from "../authentication/documentId.js";
+import { newAdminInvite, type StoredAdminInvite } from "./adminInvite.js";
 
 /**
  * Administração de contas (só admins, coleção admins/): ver e corrigir dados,
@@ -43,6 +45,7 @@ export interface UserAdminStore {
   resolveResearcherRequest(uid: string, decision: ResearcherRequestDecision, by: string, at: number): Promise<ResearcherRequestResolution>;
   recoveryEmails(): Promise<Set<string>>;
   createResearcherCode(code: StoredResearcherCode, by: string, at: number): Promise<void>;
+  createAdminInvite(invite: StoredAdminInvite, by: string, at: number): Promise<void>;
   audit(entry: AuditEntry): Promise<void>;
 }
 
@@ -195,6 +198,18 @@ export class ManageUsers {
     const issued = newResearcherCode(now);
     await this.store.createResearcherCode(issued.stored, actor, now);
     await this.store.audit({ actorUid: actor, targetUid: null, action: "researcher-code-issued", fields: [], at: now });
+    return { code: issued.code, expiresAt: issued.stored.expiresAt };
+  }
+
+  async issueAdminInvite(actor: string, rawCpf: unknown): Promise<{ code: string; expiresAt: number }> {
+    await this.requireAdmin(actor);
+    if (typeof rawCpf !== "string" || rawCpf.length > 32 || !/^[\d\s()./-]+$/.test(rawCpf) || !isValidCpf(rawCpf)) {
+      throw new UserAdminRejectedError("invalid");
+    }
+    const now = this.clock.now();
+    const issued = newAdminInvite(normalizedDocument(rawCpf), now);
+    await this.store.createAdminInvite(issued.stored, actor, now);
+    await this.store.audit({ actorUid: actor, targetUid: null, action: "admin-invite-issued", fields: [], at: now });
     return { code: issued.code, expiresAt: issued.stored.expiresAt };
   }
 

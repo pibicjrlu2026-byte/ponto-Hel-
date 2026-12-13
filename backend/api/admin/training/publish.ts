@@ -92,6 +92,16 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const issued = await requireServerServices().manageUsers.issueResearcherCode(uid);
     return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
   },
+  /** POST ...?action=admin-invite-issue { cpf }: emite convite de administração, válido por 24 horas e de uso único. */
+  async "admin-invite-issue"(request) {
+    const uid = await authorize(request, "adminInviteIssue");
+    const body = await libraryBody(request);
+    if (typeof body.cpf !== "string" || Object.keys(body).some((key) => key !== "cpf")) {
+      throw new HttpError(422, "Dados fora do formato esperado");
+    }
+    const issued = await requireServerServices().manageUsers.issueAdminInvite(uid, body.cpf);
+    return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
+  },
   /** POST ...?action=researcher-request&id=uid { decision: "grant" | "deny" }: processa o pedido no servidor. */
   async "researcher-request"(request) {
     const uid = await authorize(request, "userAdmin");

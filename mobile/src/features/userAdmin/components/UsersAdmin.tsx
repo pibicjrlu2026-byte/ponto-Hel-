@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { DocumentId, formatDocument } from "@/features/auth/domain/documentId";
 import { Chips } from "@/features/research/components/Chips";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -52,6 +53,68 @@ function TeamCodeCard() {
         busy={save.isRunning}
         busyLabel="Emitindo…"
         onConfirm={() => void save.trigger()}
+        onCancel={() => setConfirm(false)}
+      />
+    </Card>
+  );
+}
+
+function AdminInviteCard() {
+  const [cpf, setCpf] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [issued, setIssued] = useState<{ code: string; expiresAt: string; targetSuffix: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const issue = useGuardedAction(async () => {
+    const document = DocumentId.parse(cpf, ["cpf"]);
+    if (!document) {
+      setError("Informe um CPF válido.");
+      setConfirm(false);
+      return;
+    }
+    try {
+      const result = await userAdminRepository.issueAdminInvite(document.digits);
+      setIssued({ ...result, targetSuffix: document.digits.slice(-4) });
+      setCpf("");
+      setError(null);
+    } catch (e) {
+      setError(errorText(e, "Não foi possível emitir o convite."));
+    }
+    setConfirm(false);
+  });
+  return (
+    <Card raised>
+      <SectionTitle>Convidar nova pessoa administradora</SectionTitle>
+      <Body muted>O convite fica vinculado ao CPF, pode ser usado uma vez e vence em 24 horas. A pessoa informa CPF e código no cadastro e define a própria senha. O código não será exibido novamente.</Body>
+      <Field
+        testID="cpf-convite-admin"
+        label="CPF da pessoa"
+        value={cpf}
+        onChangeText={(value) => setCpf(formatDocument(value, ["cpf"]))}
+        keyboardType="number-pad"
+        maxLength={14}
+      />
+      <ErrorText>{error}</ErrorText>
+      {issued ? (
+        <Body>
+          {`Convite para CPF final ${issued.targetSuffix}: ${issued.code}. Válido até ${new Date(issued.expiresAt).toLocaleString("pt-BR")}. Compartilhe diretamente com a pessoa.`}
+        </Body>
+      ) : null}
+      <ActionButton
+        testID="emitir-convite-admin"
+        label="Emitir convite de administração"
+        variant="primary"
+        disabled={!cpf.trim()}
+        busy={issue.isRunning}
+        onPress={() => setConfirm(true)}
+      />
+      <ConfirmModal
+        visible={confirm}
+        title="Emitir convite de administração?"
+        message="Quem tiver o código precisará usar o CPF vinculado para criar a conta e escolher a própria senha. O convite expira em 24 horas."
+        confirmLabel="Emitir convite"
+        busy={issue.isRunning}
+        busyLabel="Emitindo…"
+        onConfirm={() => void issue.trigger()}
         onCancel={() => setConfirm(false)}
       />
     </Card>
@@ -173,6 +236,7 @@ export function UsersAdmin() {
   return (
     <>
       <TeamCodeCard />
+      <AdminInviteCard />
       <SectionTitle>{`Contas (${all.length})`}</SectionTitle>
       <Field testID="busca-contas" label="Buscar por nome ou ponto" value={search} onChangeText={setSearch} autoCorrect={false} />
       <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => setFilter(f as UserFilter)} />

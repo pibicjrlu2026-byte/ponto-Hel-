@@ -148,6 +148,12 @@ describe("pontos de acolhimento", () => {
   it("ninguém se torna admin pelo app", async () => {
     await assertFails(setDoc(doc(db(ana), "admins/ana"), { since: serverTimestamp() }));
   });
+  it("convites de admin só são acessíveis pelo servidor", async () => {
+    const ref = doc(db(chefe), "adminInvitations/hashed-id");
+    await assertFails(getDoc(ref));
+    await assertFails(setDoc(ref, { hash: "client-created" }));
+    await assertFails(deleteDoc(ref));
+  });
 });
 
 describe("alertas", () => {

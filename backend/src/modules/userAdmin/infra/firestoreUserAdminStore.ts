@@ -1,5 +1,6 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { StoredResearcherCode } from "../../fieldwork/researcherCode.js";
+import type { StoredAdminInvite } from "../adminInvite.js";
 import type { AccessPatch, AccessUpdateResult, AuditEntry, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
 
 const ids = async (db: Firestore, col: string) => new Set((await db.collection(col).select().get()).docs.map((d) => d.id));
@@ -110,6 +111,19 @@ export class FirestoreUserAdminStore implements UserAdminStore {
       hash: code.hash,
       state: code.state,
       expiresAt: Timestamp.fromMillis(code.expiresAt),
+      issuedBy: by,
+      createdAt: Timestamp.fromMillis(at),
+    });
+  }
+
+  async createAdminInvite(invite: StoredAdminInvite, by: string, at: number) {
+    await this.db.doc(`adminInvitations/${invite.id}`).create({
+      salt: invite.salt,
+      hash: invite.hash,
+      documentSalt: invite.documentSalt,
+      documentHash: invite.documentHash,
+      state: invite.state,
+      expiresAt: Timestamp.fromMillis(invite.expiresAt),
       issuedBy: by,
       createdAt: Timestamp.fromMillis(at),
     });

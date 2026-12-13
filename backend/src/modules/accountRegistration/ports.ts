@@ -8,11 +8,12 @@ export type NewAccount = {
   document: string;
   documentKind: DocumentKind;
   researcherCode: string | null;
+  adminInviteCode: string | null;
   at: number;
 };
 
 export interface AccountRegistrationStore {
-  /** Persists the profile and consumes an optional researcher code atomically. */
+  /** Persists the profile and consumes an optional access code atomically. */
   register(account: NewAccount): Promise<void>;
 }
 

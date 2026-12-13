@@ -6,7 +6,7 @@ import { alertCutoff, anonymizeAlert, LAST_LOCATION_TTL_MS } from "./retention.j
 export const RETENTION_PAGE = 100;
 export const RETENTION_MAX_PER_RUN = 1_000;
 
-export type RetentionStep = "alerts" | "lastLocations" | "notifications" | "invites" | "researcherCodes";
+export type RetentionStep = "alerts" | "lastLocations" | "notifications" | "invites" | "researcherCodes" | "adminInvites";
 
 export type RetentionReport = {
   alertsAnonymized: number;
@@ -15,6 +15,7 @@ export type RetentionReport = {
   notificationsDeleted: number;
   invitesDeleted: number;
   researcherCodesDeleted: number;
+  adminInvitesDeleted: number;
   /** false quando bateu o teto: o restante sai na próxima execução diária. */
   complete: boolean;
   failed: RetentionStep[];
@@ -36,13 +37,14 @@ export class ApplyRetention {
 
   async execute(): Promise<RetentionReport> {
     const now = this.clock.now();
-    const report: RetentionReport = { alertsAnonymized: 0, trackPointsDeleted: 0, lastLocationsDeleted: 0, notificationsDeleted: 0, invitesDeleted: 0, researcherCodesDeleted: 0, complete: true, failed: [] };
+    const report: RetentionReport = { alertsAnonymized: 0, trackPointsDeleted: 0, lastLocationsDeleted: 0, notificationsDeleted: 0, invitesDeleted: 0, researcherCodesDeleted: 0, adminInvitesDeleted: 0, complete: true, failed: [] };
     const steps: [RetentionStep, () => Promise<boolean>][] = [
       ["alerts", () => this.anonymizeAlerts(alertCutoff(now), report)],
       ["lastLocations", () => this.deleteLastLocations(now - LAST_LOCATION_TTL_MS, report)],
       ["notifications", () => this.deleteNotifications(alertCutoff(now), report)],
       ["invites", () => this.deleteInvites(now, report)],
       ["researcherCodes", () => this.deleteResearcherCodes(now, report)],
+      ["adminInvites", () => this.deleteAdminInvites(now, report)],
     ];
     for (const [step, run] of steps) {
       try {
@@ -104,6 +106,16 @@ export class ApplyRetention {
       async (ids) => {
         await this.store.deleteResearcherCodes(ids);
         report.researcherCodesDeleted += ids.length;
+      },
+    );
+  }
+
+  private async deleteAdminInvites(now: number, report: RetentionReport): Promise<boolean> {
+    return this.drain(
+      () => this.store.adminInvitesExpiredBefore(now, RETENTION_PAGE),
+      async (ids) => {
+        await this.store.deleteAdminInvites(ids);
+        report.adminInvitesDeleted += ids.length;
       },
     );
   }

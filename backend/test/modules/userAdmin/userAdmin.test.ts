@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
+import { adminInviteMatches, ADMIN_INVITE_TTL_MS, type StoredAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
 import { ManageUsers, UserAdminRejectedError, type AuditEntry, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
 import type { StoredResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
 
@@ -18,6 +19,7 @@ function setup() {
   const revoked: string[] = [];
   const audit: AuditEntry[] = [];
   let code: StoredResearcherCode | null = null;
+  let adminInvite: StoredAdminInvite | null = null;
   const store: UserAdminStore = {
     profiles: async () => [...profiles].map(([uid, p]) => ({ uid, ...p })),
     profile: async (uid) => profiles.get(uid) ?? null,
@@ -41,6 +43,7 @@ function setup() {
     researchers: async () => new Set(researchers),
     recoveryEmails: async () => new Set(emails.keys()),
     createResearcherCode: async (c) => void (code = c),
+    createAdminInvite: async (invite) => void (adminInvite = invite),
     resolveResearcherRequest: async (_uid, decision) => decision === "grant" ? "granted" : "denied",
     audit: async (e) => void audit.push(e),
   };
@@ -54,7 +57,7 @@ function setup() {
     removeRecoveryEmail: async (uid: string) => void emails.delete(uid),
   };
   const users = new ManageUsers({ isAdmin: async (u) => admins.has(u) }, store, logins, recovery, { now: () => 10_000 });
-  return { users, profiles, points, admins, researchers, emails, disabled, revoked, audit, code: () => code };
+  return { users, profiles, points, admins, researchers, emails, disabled, revoked, audit, code: () => code, adminInvite: () => adminInvite };
 }
 
 const rejects = (p: Promise<unknown>, reason: string) => assert.rejects(p, (e) => e instanceof UserAdminRejectedError && e.reason === reason);
@@ -114,6 +117,23 @@ describe("administração de contas", () => {
     assert.equal(researcherCodeMatches(c, issued.code, 10_000), true);
     assert.equal(c.state, "issued");
     assert.equal(t.audit.at(-1)!.action, "researcher-code-issued");
+  });
+
+  it("emite convite admin individual ligado a CPF válido, só para admins e por 24 horas", async () => {
+    const t = setup();
+    await rejects(t.users.issueAdminInvite("ana", "52998224725"), "not_admin");
+    await rejects(t.users.issueAdminInvite("adm", "11111111111"), "invalid");
+    await rejects(t.users.issueAdminInvite("adm", "11.222.333/0001-81"), "invalid");
+    await rejects(t.users.issueAdminInvite("adm", "529abc98224725"), "invalid");
+    const issued = await t.users.issueAdminInvite("adm", "529.982.247-25");
+    const invite = t.adminInvite()!;
+    assert.match(issued.code, /^AD-[A-F0-9]{16}$/);
+    assert.equal(issued.expiresAt, 10_000 + ADMIN_INVITE_TTL_MS);
+    assert.equal(adminInviteMatches(invite, issued.code, "52998224725", 10_000), true);
+    assert.equal(adminInviteMatches(invite, issued.code, "11144477735", 10_000), false);
+    assert.equal(adminInviteMatches(invite, issued.code, "52998224725", issued.expiresAt), false);
+    assert.equal(t.audit.at(-1)!.action, "admin-invite-issued");
+    assert.equal(JSON.stringify(t.audit).includes("52998224725"), false);
   });
 
   it("não concede pesquisadora a contas de empresa", async () => {

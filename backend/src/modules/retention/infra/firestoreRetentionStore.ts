@@ -64,6 +64,15 @@ export class FirestoreRetentionStore implements RetentionStore {
     await this.deleteAll("researcherCodes", ids);
   }
 
+  async adminInvitesExpiredBefore(cutoffMs: number, limit: number): Promise<string[]> {
+    const snap = await this.db.collection("adminInvitations").where("expiresAt", "<", Timestamp.fromMillis(cutoffMs)).limit(limit).get();
+    return snap.docs.map((d) => d.id);
+  }
+
+  async deleteAdminInvites(ids: string[]): Promise<void> {
+    await this.deleteAll("adminInvitations", ids);
+  }
+
   private async deleteAll(collection: string, ids: string[]): Promise<void> {
     for (let i = 0; i < ids.length; i += DELETE_BATCH) {
       const batch = this.db.batch();
