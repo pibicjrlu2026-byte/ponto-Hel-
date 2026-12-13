@@ -7,6 +7,7 @@ export type Sha256Hex = (text: string) => Promise<string>;
 
 const DIGITS: Record<DocumentKind, number> = { cpf: 11, cnpj: 14 };
 const LOGIN_HASH_LENGTH = 40;
+export const ADMIN_LOGIN_CPF = "11111111111";
 
 /**
  * Sal e domínio reservado (RFC 2606) de cada tipo: nenhum e-mail é enviado para
@@ -31,6 +32,14 @@ export class DocumentId {
     const digits = onlyDigits(value);
     const kind = accepted.find((k) => DIGITS[k] === digits.length);
     return kind && VALIDATORS[kind](digits) ? new DocumentId(kind, digits) : null;
+  }
+
+  /** O CPF administrativo legado só pode ser usado para login, nunca para cadastro. */
+  static parseForLogin(value: string, accepted: readonly DocumentKind[] = ["cpf", "cnpj"]): DocumentId | null {
+    if (!/^[\d\s()./-]*$/.test(value)) return null;
+    const digits = onlyDigits(value);
+    if (digits === ADMIN_LOGIN_CPF && accepted.includes("cpf")) return new DocumentId("cpf", digits);
+    return DocumentId.parse(value, accepted);
   }
 
   /** O Firebase Auth exige formato de e-mail: resumo SHA-256 com sal, um login por documento. */

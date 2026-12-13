@@ -29,6 +29,7 @@ describe("menu de Minha conta (issue #184)", () => {
   it("quem pediu o papel de pesquisadora vê o item direto", () => {
     expect(ids(menu({ research: "requested" }), "other")).toEqual(["coleta"]);
     expect(labels(menu({ research: "none" })).join(" ")).toMatch(/Acessar como pesquisadora/);
+    expect(menu({ research: "none" }).find((g) => g.id === "other")!.items[0]).toMatchObject({ href: "/coleta" });
     expect(ids(menu({ research: "requested" }), "app")).not.toContain("painel");
     expect(menu({ research: "loading" }).some((g) => g.id === "other")).toBe(false);
   });

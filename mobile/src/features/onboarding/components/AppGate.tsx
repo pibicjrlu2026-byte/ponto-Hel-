@@ -5,15 +5,13 @@ import { Calculator } from "@/features/disguise/components/Calculator";
 import { DisguiseSetup } from "@/features/disguise/components/DisguiseSetup";
 import { QuickExitButton } from "@/features/disguise/components/QuickExitButton";
 import { RestartWithAccount } from "@/features/disguise/components/RestartWithAccount";
-import { profileCheck } from "@/features/auth/domain/profileAccess";
 import { isDisguised, modeFromAccount } from "../domain/appMode";
 import { AppModeContext } from "../hooks/AppModeContext";
 import { useAppGate } from "../hooks/useAppGate";
 import { useIdleLock } from "../hooks/useIdleLock";
 import { useSignedInRole } from "../hooks/useSignedInRole";
 import { deviceTour } from "../data/tourStore";
-import { deviceModeForTour, tourVersion } from "../domain/tour";
-import { signInIntent } from "@/features/auth/domain/signInIntent";
+import { tourVersion } from "../domain/tour";
 import { FirstAccessTour } from "./FirstAccessTour";
 
 type Props = { children: ReactNode; setupFooter?: ReactNode };
@@ -34,7 +32,7 @@ export function AppGate({ children, setupFooter }: Props) {
   const role = useSignedInRole(gate !== "loading" && mode !== "company");
   const follow = modeFromAccount(gate, role, mode);
   useEffect(() => {
-    if (follow && !profileCheck.pending) void chooseMode(follow);
+    if (follow) void chooseMode(follow);
   }, [follow, chooseMode]);
 
   return (
@@ -45,9 +43,7 @@ export function AppGate({ children, setupFooter }: Props) {
           onFinish={(choice) => {
             // A conta que entrar depois neste aparelho não vê o mesmo tour duas vezes.
             void deviceTour.set(choice, tourVersion(choice));
-            // Pesquisadora: sem código do disfarce; Entrar e Criar conta já abrem em "Equipe".
-            signInIntent.set(choice === "team" ? "team" : null);
-            void chooseMode(deviceModeForTour(choice));
+            void chooseMode(choice);
           }}
         />
       )}

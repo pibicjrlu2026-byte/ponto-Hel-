@@ -56,7 +56,7 @@ export type MenuInput = {
   mode: AppMode | null;
   /** Papel de pesquisadora: "loading" ainda não sabe. */
   research: "loading" | "none" | "requested" | "researcher";
-  /** Conta da equipe do projeto (pesquisadora ou admin): terceiro tipo de usuário. */
+  /** Acesso de pesquisa/admin de uma conta pessoal, carregado depois do login. */
   team?: boolean;
 };
 
@@ -85,7 +85,7 @@ const ITEMS = {
 
 const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items : []);
 
-/** Atalhos da equipe do projeto, juntos no topo da Conta dela. */
+/** Atalhos de pesquisa/admin, juntos no topo da Conta. */
 function teamItems({ verified, admin, research }: MenuInput): MenuItem[] {
   if (!verified) return [];
   return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.admin, ITEMS.usuarios, ITEMS.indicadores)];
@@ -109,7 +109,7 @@ function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
 export function accountMenu(input: MenuInput): MenuGroup[] {
   const { signedIn, verified, role, mode, research, team } = input;
   if (signedIn && team) {
-    // Equipe do projeto: só as funções da equipe, nada da usuária comum.
+    // Conta pessoal com acesso de equipe: só as funções da equipe, nada da usuária comum.
     const groups: MenuGroup[] = [
       { id: "team", title: "Equipe do projeto", items: teamItems(input) },
       { id: "security", title: "Privacidade", items: [ITEMS.sobre] },

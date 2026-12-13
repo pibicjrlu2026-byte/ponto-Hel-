@@ -1,9 +1,9 @@
 import type { AppMode } from "./appMode";
 
-export type TourIcon = "map" | "alert" | "calculator" | "vibrate" | "award" | "user" | "store" | "chart";
+export type TourIcon = "map" | "alert" | "calculator" | "vibrate" | "award" | "user" | "store";
 
-/** Perfis com tour: os dois modos do aparelho e a equipe do projeto. */
-export type TourProfile = AppMode | "team";
+/** Perfis com tour: os dois modos do aparelho. */
+export type TourProfile = AppMode;
 
 export type TourSlide = { icon: TourIcon; title: string; text: string };
 
@@ -17,14 +17,9 @@ export const WELCOME: TourSlide = {
 export const MODE_OPTIONS: { mode: TourProfile; icon: TourIcon; title: string; text: string }[] = [
   { mode: "user", icon: "user", title: "Eu, para minha segurança", text: "Mapa, pedido de ajuda e app disfarçado." },
   { mode: "company", icon: "store", title: "Meu estabelecimento", text: "Alertas, formação e selo do ponto." },
-  // Equipe do projeto: sem disfarce; entra (ou cria conta) com o código da equipe.
-  { mode: "team", icon: "chart", title: "Sou pesquisadora do projeto", text: "Painel da equipe, com o código da coordenação. Sem disfarce." },
 ];
 
-/** Modo do aparelho para quem escolheu no tour: a equipe abre direto, como o estabelecimento. */
-export const deviceModeForTour = (choice: TourProfile): AppMode => (choice === "team" ? "company" : choice);
-
-export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
+export const MODE_SLIDES: Record<AppMode, TourSlide[]> = {
   user: [
     { icon: "alert", title: "Ajuda em um toque", text: "O alerta vai para o ponto mais perto e para seus contatos." },
     { icon: "calculator", title: "Disfarce de calculadora", text: "O app abre como calculadora. Só o seu código mostra o mapa." },
@@ -33,14 +28,9 @@ export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
     { icon: "vibrate", title: "Alerta discreto", text: "Só vibração, sem o nome dela e com código de segurança." },
     { icon: "award", title: "Formação e selo", text: "Faça a formação. Depois que a equipe aprovar, o ponto aparece no mapa com o selo." },
   ],
-  team: [
-    { icon: "chart", title: "Painel da equipe", text: "Empresas, protocolos, relatórios e a base ficam nas abas de baixo." },
-    { icon: "store", title: "Validar estabelecimentos", text: "Confira o cadastro e ative ou desative o selo com o checklist." },
-    { icon: "user", title: "Só funções da equipe", text: "Coleta em campo e aprovações ficam na aba Conta. Para pedir ajuda, use uma conta pessoal." },
-  ],
 };
 
-export const FINISH_LABEL: Record<TourProfile, string> = { user: "Criar meu código", company: "Começar", team: "Entrar ou criar conta" };
+export const FINISH_LABEL: Record<TourProfile, string> = { user: "Criar meu código", company: "Começar" };
 
 /** Passos do tour: boas-vindas, escolha e as telas do modo escolhido. */
 export type TourStep = { kind: "welcome" } | { kind: "choice" } | { kind: "slide"; mode: TourProfile; index: number };

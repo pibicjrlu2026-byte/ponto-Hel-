@@ -1,4 +1,3 @@
-import { adminLoginEmail, looksLikeLogin, parseAdminLogin } from "@/features/auth/domain/adminLogin";
 import { accessLabel, countUsers, diffUser, filterUsers, teamCodeProblem, type AdminUser } from "../domain/users";
 
 const u = (over: Partial<AdminUser>): AdminUser => ({ uid: "x", name: "Ana", role: "user", admin: false, researcher: false, disabled: false, hasRecoveryEmail: false, point: null, createdAt: null, lastLogin: null, ...over });
@@ -31,19 +30,5 @@ describe("contas e acessos", () => {
     expect(teamCodeProblem("PH-12")).toMatch(/8 a 32/);
     expect(teamCodeProblem("SOMENTELETRAS")).toMatch(/letras e números/);
     expect(teamCodeProblem("ph-2027-abcd")).toBeNull();
-  });
-});
-
-describe("login da administração (sem CPF)", () => {
-  it("letras indicam login; números, CPF", () => {
-    expect(looksLikeLogin("admin")).toBe(true);
-    expect(looksLikeLogin("123.456.789-09")).toBe(false);
-  });
-  it("aceita só login simples e monta o e-mail interno", () => {
-    expect(parseAdminLogin(" Admin ")).toBe("admin");
-    expect(parseAdminLogin("ad")).toBeNull();
-    expect(parseAdminLogin("a b c")).toBeNull();
-    expect(parseAdminLogin("1admin")).toBeNull();
-    expect(adminLoginEmail("admin")).toBe("admin@admin.pontohelo.invalid");
   });
 });
