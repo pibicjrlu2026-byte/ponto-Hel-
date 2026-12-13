@@ -1,7 +1,7 @@
 import { documentKind, loginIdFromDocument, normalizedDocument, type DocumentKind } from "../authentication/documentId.js";
 import type { Role } from "../account/ports.js";
 import type { Clock } from "../../shared/clock.js";
-import type { AccountRegistrationStore } from "./ports.js";
+import type { AccountAccessCode, AccountRegistrationStore } from "./ports.js";
 import { RegistrationRejectedError } from "./registrationError.js";
 
 export { RegistrationRejectedError } from "./registrationError.js";
@@ -13,14 +13,51 @@ export type RegistrationRequest = {
   role?: unknown;
   document?: unknown;
   consent?: unknown;
+  accessCode?: unknown;
   researcherCode?: unknown;
   adminInviteCode?: unknown;
   [key: string]: unknown;
 };
 
-const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "researcherCode", "adminInviteCode"]);
+const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "accessCode", "researcherCode", "adminInviteCode"]);
 const DOCUMENT_POLICY: Record<Role, readonly DocumentKind[]> = { user: ["cpf"], company: ["cpf", "cnpj"] };
 const validName = (value: string) => value.length > 0 && value.length <= 80 && !/[\u0000-\u001f\u007f]/.test(value);
+const hasCode = (value: unknown) => value !== undefined && value !== null && value !== "";
+
+function resolveAccessCode(input: RegistrationRequest, role: Role): AccountAccessCode | null {
+  const unified = hasCode(input.accessCode);
+  const legacyResearcher = hasCode(input.researcherCode);
+  const legacyAdmin = hasCode(input.adminInviteCode);
+  if (unified && (legacyResearcher || legacyAdmin)) throw new RegistrationRejectedError("invalid_payload");
+  if (legacyResearcher && legacyAdmin) throw new RegistrationRejectedError("invalid_admin_invite");
+
+  if (unified) {
+    if (role !== "user" || typeof input.accessCode !== "string" || input.accessCode.length > 40) {
+      throw new RegistrationRejectedError("invalid_access_code");
+    }
+    const code = input.accessCode.trim();
+    const prefix = code.slice(0, 3).toUpperCase();
+    if (prefix === "PH-") return { kind: "researcher", code };
+    if (prefix === "AD-") return { kind: "admin", code };
+    throw new RegistrationRejectedError("invalid_access_code");
+  }
+
+  if (legacyResearcher) {
+    if (role !== "user" || typeof input.researcherCode !== "string" || input.researcherCode.length > 40) {
+      throw new RegistrationRejectedError("invalid_researcher_code");
+    }
+    return { kind: "researcher", code: input.researcherCode };
+  }
+
+  if (legacyAdmin) {
+    if (role !== "user" || typeof input.adminInviteCode !== "string" || input.adminInviteCode.length > 40) {
+      throw new RegistrationRejectedError("invalid_admin_invite");
+    }
+    return { kind: "admin", code: input.adminInviteCode };
+  }
+
+  return null;
+}
 
 function documentForRole(role: Role, raw: unknown): { digits: string; kind: DocumentKind } {
   if (typeof raw !== "string") throw new RegistrationRejectedError("invalid_document");
@@ -50,30 +87,13 @@ export class RegisterAccount {
       throw new RegistrationRejectedError("identity_mismatch");
     }
 
-    let researcherCode: string | null = null;
-    if (input.researcherCode !== undefined && input.researcherCode !== null && input.researcherCode !== "") {
-      if (role !== "user" || typeof input.researcherCode !== "string" || input.researcherCode.length > 40) {
-        throw new RegistrationRejectedError("invalid_researcher_code");
-      }
-      researcherCode = input.researcherCode;
-    }
-
-    let adminInviteCode: string | null = null;
-    if (input.adminInviteCode !== undefined && input.adminInviteCode !== null && input.adminInviteCode !== "") {
-      if (role !== "user" || typeof input.adminInviteCode !== "string" || input.adminInviteCode.length > 40 || researcherCode) {
-        throw new RegistrationRejectedError("invalid_admin_invite");
-      }
-      adminInviteCode = input.adminInviteCode;
-    }
-
     await this.store.register({
       uid,
       name,
       role,
       document: document.digits,
       documentKind: document.kind,
-      researcherCode,
-      adminInviteCode,
+      accessCode: resolveAccessCode(input, role),
       at: this.clock.now(),
     });
     return { registered: true };

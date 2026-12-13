@@ -114,6 +114,7 @@ const REGISTRATION_PROBLEMS: Record<RegistrationError, ProblemSpec> = {
   role_document_mismatch: { status: 422, title: "Esta conta deve ser cadastrada com CPF" },
   identity_mismatch: { status: 403, title: "O documento não corresponde à conta autenticada" },
   consent_required: { status: 422, title: "É necessário aceitar os termos para criar a conta" },
+  invalid_access_code: { status: 422, title: "Código de acesso inválido, usado ou vencido" },
   invalid_researcher_code: { status: 422, title: "Código de pesquisadora inválido, usado ou vencido" },
   invalid_admin_invite: { status: 422, title: "Convite de administração inválido, usado ou vencido" },
   account_conflict: { status: 409, title: "Esta conta já possui outro perfil" },

@@ -7,10 +7,11 @@ export type NewAccount = {
   role: Role;
   document: string;
   documentKind: DocumentKind;
-  researcherCode: string | null;
-  adminInviteCode: string | null;
+  accessCode: AccountAccessCode | null;
   at: number;
 };
+
+export type AccountAccessCode = { kind: "researcher"; code: string } | { kind: "admin"; code: string };
 
 export interface AccountRegistrationStore {
   /** Persists the profile and consumes an optional access code atomically. */

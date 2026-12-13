@@ -45,8 +45,7 @@ export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier) {
         password: form.password,
         document: DocumentId.parse(form.document, type.documents)!,
         consent: form.consent,
-        ...(form.role === "user" && form.researcherCode.trim() ? { researcherCode: form.researcherCode.trim() } : {}),
-        ...(form.role === "user" && form.adminInviteCode.trim() ? { adminInviteCode: form.adminInviteCode.trim() } : {}),
+        ...(form.role === "user" && form.accessCode.trim() ? { accessCode: form.accessCode.trim() } : {}),
       });
     } catch (e) {
       setError(authErrorMessage(e));

@@ -5,20 +5,20 @@ import { FirestoreAccountRegistrationStore } from "../../../src/modules/accountR
 import { RegistrationRejectedError } from "../../../src/modules/accountRegistration/registrationError.js";
 import { adminInviteId, newAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
 import { hashResearcherCode, researcherCodeId } from "../../../src/modules/fieldwork/researcherCode.js";
+import type { NewAccount } from "../../../src/modules/accountRegistration/ports.js";
 import { FakeFirestore } from "../../support/fakeFirestore.js";
 
 const CODE = "PH-7K2M-9QXA";
 const NOW = 1_800_000_000_000;
 const CPF = "52998224725";
 const OTHER_CPF = "11144477735";
-const account = (uid: string, researcherCode: string | null, adminInviteCode: string | null = null, document = CPF) => ({
+const account = (uid: string, accessCode: NewAccount["accessCode"] = null, document = CPF) => ({
   uid,
   name: "Ana",
   role: "user" as const,
   document,
   documentKind: "cpf" as const,
-  researcherCode,
-  adminInviteCode,
+  accessCode,
   at: NOW,
 });
 
@@ -33,7 +33,7 @@ describe("cadastro no Firestore", () => {
       expiresAt: Timestamp.fromMillis(NOW + 1_000),
     });
 
-    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", CODE));
+    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", { kind: "researcher", code: CODE }));
 
     assert.equal(db.store.get("users/ana")?.role, "user");
     assert.equal(db.store.get("researchers/ana")?.grantedBy, "code");
@@ -52,7 +52,7 @@ describe("cadastro no Firestore", () => {
     });
 
     await assert.rejects(
-      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", CODE)),
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("ana", { kind: "researcher", code: CODE })),
       (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_researcher_code",
     );
     assert.equal(db.store.has("users/ana"), false);
@@ -68,14 +68,14 @@ describe("cadastro no Firestore", () => {
       issuedBy: "admin-1",
     });
 
-    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("new-admin", null, issued.code));
+    await new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("new-admin", { kind: "admin", code: issued.code }));
 
     assert.equal(db.store.get("users/new-admin")?.role, "user");
     assert.equal(db.store.get("admins/new-admin")?.grantedBy, "admin-1");
     assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.state, "redeemed");
     assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.redeemedBy, "new-admin");
     await assert.rejects(
-      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("second-admin", null, issued.code)),
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("second-admin", { kind: "admin", code: issued.code })),
       (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",
     );
     assert.equal(db.store.has("users/second-admin"), false);
@@ -88,7 +88,7 @@ describe("cadastro no Firestore", () => {
     db.store.set(invitePath, { ...issued.stored, expiresAt: Timestamp.fromMillis(issued.stored.expiresAt), issuedBy: "admin-1" });
 
     await assert.rejects(
-      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("wrong-person", null, issued.code, OTHER_CPF)),
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("wrong-person", { kind: "admin", code: issued.code }, OTHER_CPF)),
       (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",
     );
     assert.equal(db.store.has("users/wrong-person"), false);
@@ -96,7 +96,7 @@ describe("cadastro no Firestore", () => {
 
     db.store.set("users/existing", { name: "Ana", role: "user" });
     await assert.rejects(
-      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("existing", null, issued.code)),
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("existing", { kind: "admin", code: issued.code })),
       (error) => error instanceof RegistrationRejectedError && error.reason === "account_conflict",
     );
     assert.equal(db.store.has("admins/existing"), false);

@@ -34,8 +34,7 @@ describe("registro de conta no servidor", () => {
       role: "user",
       document: CPF,
       documentKind: "cpf",
-      researcherCode: null,
-      adminInviteCode: null,
+      accessCode: null,
       at: 1234,
     });
   });
@@ -56,26 +55,27 @@ describe("registro de conta no servidor", () => {
     await rejects(t.use.execute("uid-1", loginIdFromDocument(CPF), input({ consent: false })), "consent_required");
   });
 
-  it("só conta pessoal pode usar o campo opcional de código", async () => {
+  it("classifica automaticamente o campo unificado e mantém compatibilidade com clientes antigos", async () => {
     const t = setup();
-    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234" }));
-    assert.equal(t.saved[0]!.researcherCode, "PH-TEST-1234");
+    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH-TEST-1234" }));
+    assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH-TEST-1234" });
+    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD-1234567890ABCDEF" }));
+    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD-1234567890ABCDEF" });
+    await t.use.execute("uid-3", loginIdFromDocument(CPF), input({ researcherCode: "PH-OLD-CODE" }));
+    assert.deepEqual(t.saved[2]!.accessCode, { kind: "researcher", code: "PH-OLD-CODE" });
+    await t.use.execute("uid-4", loginIdFromDocument(CPF), input({ adminInviteCode: "AD-OLD-CODE" }));
+    assert.deepEqual(t.saved[3]!.accessCode, { kind: "admin", code: "AD-OLD-CODE" });
+    await rejects(t.use.execute("uid-5", loginIdFromDocument(CPF), input({ accessCode: "XX-INVALID" })), "invalid_access_code");
     await rejects(
-      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, researcherCode: "PH-TEST-1234" })),
-      "invalid_researcher_code",
-    );
-  });
-
-  it("encaminha convite admin apenas para cadastro pessoal e não combina códigos", async () => {
-    const t = setup();
-    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ adminInviteCode: "AD-1234567890ABCDEF" }));
-    assert.equal(t.saved[0]!.adminInviteCode, "AD-1234567890ABCDEF");
-    await rejects(
-      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, adminInviteCode: "AD-1234567890ABCDEF" })),
-      "invalid_admin_invite",
+      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, accessCode: "PH-TEST-1234" })),
+      "invalid_access_code",
     );
     await rejects(
-      t.use.execute("uid-2", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-1234567890ABCDEF" })),
+      t.use.execute("uid-6", loginIdFromDocument(CPF), input({ accessCode: "PH-TEST-1234", researcherCode: "PH-OLD-CODE" })),
+      "invalid_payload",
+    );
+    await rejects(
+      t.use.execute("uid-7", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-1234567890ABCDEF" })),
       "invalid_admin_invite",
     );
   });

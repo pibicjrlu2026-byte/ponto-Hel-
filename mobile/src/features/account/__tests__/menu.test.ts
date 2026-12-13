@@ -12,7 +12,7 @@ describe("menu de Minha conta (issue #184)", () => {
     expect(ids(m, "app")).toEqual(["alertas", "contatos"]);
     expect(ids(m, "security")).toEqual(["codigoDisfarce", "limparHistorico", "sobre"]);
     expect(ids(m, "account")).toEqual(["emailRecuperacao", "sair", "excluir"]);
-    expect(ids(m, "other")).toEqual(["coleta"]);
+    expect(ids(m, "other")).toEqual(["ativarPesquisadora"]);
     expect(labels(m.filter((g) => g.id !== "other")).join(" ")).not.toMatch(/pesquisadora|equipe/i);
   });
 
@@ -27,9 +27,11 @@ describe("menu de Minha conta (issue #184)", () => {
   });
 
   it("quem pediu o papel de pesquisadora vê o item direto", () => {
-    expect(ids(menu({ research: "requested" }), "other")).toEqual(["coleta"]);
+    expect(ids(menu({ research: "requested" }), "other")).toEqual(["ativarPesquisadora"]);
     expect(labels(menu({ research: "none" })).join(" ")).toMatch(/Acessar como pesquisadora/);
-    expect(menu({ research: "none" }).find((g) => g.id === "other")!.items[0]).toMatchObject({ href: "/coleta" });
+    const activate = menu({ research: "none" }).find((g) => g.id === "other")!.items[0]!;
+    expect(activate.id).toBe("ativarPesquisadora");
+    expect(activate).not.toHaveProperty("href");
     expect(ids(menu({ research: "requested" }), "app")).not.toContain("painel");
     expect(menu({ research: "loading" }).some((g) => g.id === "other")).toBe(false);
   });
@@ -48,6 +50,7 @@ describe("menu de Minha conta (issue #184)", () => {
     expect(ids(m, "app")).toEqual(["estabelecimento"]);
     expect(ids(m, "security")).toEqual(["sobre"]);
     expect(m.some((g) => g.id === "other")).toBe(false);
+    expect(ids(m)).not.toContain("ativarPesquisadora");
   });
 
   it("estabelecimento nunca vê disfarce, código de coação nem contatos, mesmo com o aparelho ainda no modo da usuária", () => {

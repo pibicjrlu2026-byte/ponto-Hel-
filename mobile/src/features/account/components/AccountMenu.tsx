@@ -5,6 +5,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
 import { useTeam } from "@/features/team/hooks/useTeam";
 import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
+import { ResearcherCodeForm } from "@/features/fieldwork/components/ResearcherCodeForm";
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
 import { spacing, usePalette } from "@/shared/ui/theme";
@@ -39,9 +40,10 @@ function OtherAccess({ group, children }: { group: MenuGroup; children: ReactNod
 }
 
 type Actions = ReturnType<typeof useAccountActions>;
+type ResearcherAccess = ReturnType<typeof useResearcher>;
 
 /** Uma linha do menu: abre outra tela ou faz a ação no lugar. */
-function Item({ item, actions, onNotice }: { item: MenuItem; actions: Actions; onNotice: (text: string) => void }) {
+function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions: Actions; researcher: ResearcherAccess; onNotice: (text: string) => void }) {
   const router = useRouter();
   const { resetMode } = useAppMode();
   const row = { icon: item.icon, label: item.label, testID: item.testID, danger: item.danger };
@@ -52,6 +54,12 @@ function Item({ item, actions, onNotice }: { item: MenuItem; actions: Actions; o
       return (
         <MenuDisclosure {...row}>
           <RecoveryEmailSection />
+        </MenuDisclosure>
+      );
+    case "ativarPesquisadora":
+      return (
+        <MenuDisclosure {...row}>
+          <ResearcherCodeForm redeem={researcher.redeem} error={researcher.error} />
         </MenuDisclosure>
       );
     case "limparHistorico":
@@ -72,7 +80,8 @@ function Item({ item, actions, onNotice }: { item: MenuItem; actions: Actions; o
 /** Minha conta (issue #184): grupos com ícones, só o que vale para o tipo de conta. */
 export function AccountMenu() {
   const { user, profile, verified, admin } = useAuth();
-  const { status: research } = useResearcher();
+  const researcher = useResearcher();
+  const { status: research } = researcher;
   const { team } = useTeam();
   const { mode } = useAppMode();
   const actions = useAccountActions();
@@ -87,7 +96,7 @@ export function AccountMenu() {
       {actions.notice ? <Body muted>{actions.notice}</Body> : null}
       <ErrorText>{actions.error}</ErrorText>
       {groups.map((g) => {
-        const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} onNotice={setNotice} />);
+        const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} />);
         return g.id === "other" ? <OtherAccess key={g.id} group={g}>{items}</OtherAccess> : (
           <MenuSection key={g.id} title={g.title}>
             {items}
