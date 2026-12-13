@@ -59,8 +59,8 @@ describe("registro de conta no servidor", () => {
     const t = setup();
     await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH-TEST-1234" }));
     assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH-TEST-1234" });
-    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD-1234567890ABCDEF" }));
-    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD-1234567890ABCDEF" });
+    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD-TEST-CODE" }));
+    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD-TEST-CODE" });
     await t.use.execute("uid-3", loginIdFromDocument(CPF), input({ researcherCode: "PH-OLD-CODE" }));
     assert.deepEqual(t.saved[2]!.accessCode, { kind: "researcher", code: "PH-OLD-CODE" });
     await t.use.execute("uid-4", loginIdFromDocument(CPF), input({ adminInviteCode: "AD-OLD-CODE" }));
@@ -75,7 +75,7 @@ describe("registro de conta no servidor", () => {
       "invalid_payload",
     );
     await rejects(
-      t.use.execute("uid-7", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-1234567890ABCDEF" })),
+      t.use.execute("uid-7", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-TEST-CODE" })),
       "invalid_admin_invite",
     );
   });
