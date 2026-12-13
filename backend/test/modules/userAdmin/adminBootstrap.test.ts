@@ -16,7 +16,7 @@ describe("bootstrap do primeiro convite administrativo", () => {
 
     const issued = await bootstrapFirstAdminInvite(CPF, OPERATOR, store, NOW);
 
-    assert.match(issued.code, /^AD-[A-F0-9]{16}$/);
+    assert.match(issued.code, /^AD-[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/);
     assert.equal(issued.expiresAt, NOW + 24 * 60 * 60 * 1000);
     assert.equal(db.store.size, 3);
     const invite = [...db.store.entries()].find(([path]) => path.startsWith("adminInvitations/"))![1];
