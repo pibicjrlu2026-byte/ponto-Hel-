@@ -1,5 +1,5 @@
 import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, homeFor, initialGate, isDisguised, locksOn, modeFromAccount, resolveMode } from "../domain/appMode";
-import { MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
+import { MODE_OPTIONS, MODE_SLIDES, nextStep, previousStep, stepPosition } from "../domain/tour";
 
 describe("primeiro acesso e modo do aparelho", () => {
   it("sem modo e sem código: tour; instalação antiga com código vira usuária (nunca abre sem o código)", () => {
@@ -8,7 +8,6 @@ describe("primeiro acesso e modo do aparelho", () => {
     expect(resolveMode("company", true)).toBe("company");
     expect(initialGate(null, false)).toBe("tour");
   });
-
   it("só a usuária tem disfarce: estabelecimento abre direto e não volta para a calculadora", () => {
     expect(initialGate("company", false)).toBe("open");
     expect(initialGate("user", false)).toBe("setup");
@@ -41,6 +40,7 @@ describe("primeiro acesso e modo do aparelho", () => {
   });
 
   it("tour: boas-vindas, escolha obrigatória, telas do modo e fim; voltar desfaz", () => {
+    expect(MODE_OPTIONS.map((o) => o.mode)).toEqual(["user", "company"]);
     let step = nextStep({ kind: "welcome" }, null);
     expect(step).toEqual({ kind: "choice" });
     expect(nextStep({ kind: "choice" }, null)).toEqual({ kind: "choice" });
@@ -53,7 +53,6 @@ describe("primeiro acesso e modo do aparelho", () => {
     expect(previousStep({ kind: "slide", mode: "user", index: 0 })).toEqual({ kind: "choice" });
     expect(previousStep({ kind: "choice" })).toEqual({ kind: "welcome" });
   });
-
   it("código novo não abre o app: volta à calculadora (issue #180)", () => {
     expect(gateAfterNewCode("user")).toBe("locked");
     expect(gateAfterNewCode("company")).toBe("open");
@@ -87,24 +86,5 @@ describe("homeFor: o estabelecimento entra antes de ver qualquer tela", () => {
     expect(modeFromAccount("tour", "user", null)).toBeNull();
     expect(modeFromAccount("tour", null, null)).toBeNull();
     expect(modeFromAccount("open", "company", "company")).toBeNull();
-  });
-});
-
-describe("primeiro acesso: pesquisadora", () => {
-  it("escolher a equipe abre o celular sem disfarce e mostra as telas da equipe", () => {
-    const { deviceModeForTour, MODE_OPTIONS, FINISH_LABEL } = jest.requireActual<typeof import("../domain/tour")>("../domain/tour");
-    expect(MODE_OPTIONS.map((o) => o.mode)).toEqual(["user", "company", "team"]);
-    expect(deviceModeForTour("team")).toBe("company");
-    expect(deviceModeForTour("user")).toBe("user");
-    expect(FINISH_LABEL.team).toBe("Entrar ou criar conta");
-    const last = { kind: "slide" as const, mode: "team" as const, index: MODE_SLIDES.team.length - 1 };
-    expect(stepPosition(last)).toEqual({ index: 1 + MODE_SLIDES.team.length, total: 2 + MODE_SLIDES.team.length });
-    expect(nextStep(last, "team")).toBe("finish");
-  });
-  it("cadastro: pesquisadora em qualquer celular; usuária só onde há disfarce", () => {
-    const { signUpProfiles } = jest.requireActual<typeof import("@/features/auth/domain/accountTypes")>("@/features/auth/domain/accountTypes");
-    expect(signUpProfiles("user")).toEqual(["user", "team"]);
-    expect(signUpProfiles("company")).toEqual(["company", "team"]);
-    expect(signUpProfiles(null)).toEqual(["user", "company", "team"]);
   });
 });

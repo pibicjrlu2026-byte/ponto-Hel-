@@ -73,12 +73,6 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const changed = await requireServerServices().manageUsers.update(uid, idParam(request), await libraryBody(request));
     return json({ changed });
   },
-  /** POST ...?action=user-reset-link&id=uid: link de uso único (1 h) para a pessoa criar a própria senha. */
-  async "user-reset-link"(request) {
-    const uid = await authorize(request, "userAdmin");
-    const link = await requireServerServices().manageUsers.resetLink(uid, idParam(request));
-    return json({ url: link.url, expiresAt: iso(link.expiresAtMs) }, { cache: "no-store" });
-  },
   /** POST ...?action=team-code { code }: troca o código da equipe do projeto (o antigo deixa de valer). */
   async "team-code"(request) {
     const uid = await authorize(request, "userAdmin");

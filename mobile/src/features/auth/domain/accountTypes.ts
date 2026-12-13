@@ -50,22 +50,22 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
 
 export const ACCOUNT_TYPE_LIST: readonly AccountType[] = Object.values(ACCOUNT_TYPES);
 
-/** Quem cria a conta: usuária, estabelecimento ou pesquisadora (conta pessoal da equipe, sem disfarce). */
-export type SignUpProfile = Role | "team";
-export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Estabelecimento", team: "Sou pesquisadora" };
+/** Perfis que podem criar uma conta; pesquisadora e admin são acessos da conta pessoal. */
+export type SignUpProfile = Role;
+export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Estabelecimento" };
 
 /**
  * Opções do cadastro conforme o aparelho: o celular da usuária (com disfarce)
  * não cria estabelecimento, e o do estabelecimento não cria usuária (ela
- * precisa do disfarce primeiro). A pesquisadora pode em qualquer um.
+ * precisa do disfarce primeiro).
  */
 export function signUpProfiles(mode: "user" | "company" | null): SignUpProfile[] {
-  if (mode === "user") return ["user", "team"];
-  if (mode === "company") return ["company", "team"];
-  return ["user", "company", "team"];
+  if (mode === "user") return ["user"];
+  if (mode === "company") return ["company"];
+  return ["user", "company"];
 }
 
-/** Documentos aceitos no login: qualquer um que algum tipo de conta use. */
+/** Documentos aceitos no login: CPF de conta pessoal/admin ou CNPJ/CPF de estabelecimento. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 
 export type SignUpForm = { role: Role; name: string; document: string; email: string; password: string; consent: boolean };
@@ -97,13 +97,7 @@ export function signUpProblem(form: SignUpForm): string | null {
   return form.consent ? null : "Para criar a conta, confirme que leu e concorda com o uso dos dados.";
 }
 
-/**
- * Documentos aceitos no Entrar para o perfil escolhido: a usuária entra só com
- * CPF; CNPJ aparece só para estabelecimento. Antes de escolher, só CPF.
- */
-export const loginDocuments = (role: Role | null): readonly DocumentKind[] => (role ? ACCOUNT_TYPES[role].documents : ACCOUNT_TYPES.user.documents);
-
-/** Login: só confere o documento aceito para o perfil (CPF; ou CNPJ, se estabelecimento). */
+/** Login unificado: o nível de acesso é carregado depois da autenticação. */
 export function signInProblem(document: string, accepted: readonly DocumentKind[] = LOGIN_DOCUMENTS): string | null {
-  return DocumentId.parse(document, accepted) ? null : `${documentLabel(accepted)} inválido. Confira os números.`;
+  return DocumentId.parseForLogin(document, accepted) ? null : `${documentLabel(accepted)} inválido. Confira os números.`;
 }

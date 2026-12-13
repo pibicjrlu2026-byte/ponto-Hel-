@@ -1,4 +1,3 @@
-import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Chips } from "@/features/research/components/Chips";
@@ -64,7 +63,7 @@ function TeamCodeCard() {
   );
 }
 
-type Confirm = "reset" | "disable" | "save" | null;
+type Confirm = "disable" | "save" | null;
 
 function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => void; onClose: () => void }) {
   const [name, setName] = useState(u.name);
@@ -74,21 +73,18 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
   const [point, setPoint] = useState<PointFields | null>(u.point ? { name: u.point.name, activity: u.point.activity, address: u.point.address, phone: u.point.phone, hours: u.point.hours } : null);
   const [email, setEmail] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const patch = diffUser(u, { name, role, admin, researcher, point, recoveryEmail: email });
   const dirty = Object.keys(patch).length > 0;
 
-  const run = useGuardedAction(async (what: "save" | "reset" | "disable" | "removeEmail") => {
+  const run = useGuardedAction(async (what: "save" | "disable" | "removeEmail") => {
     try {
       if (what === "save") await userAdminRepository.update(u.uid, patch);
       if (what === "removeEmail") await userAdminRepository.update(u.uid, { recoveryEmail: null });
       if (what === "disable") await userAdminRepository.update(u.uid, { disabled: !u.disabled });
-      if (what === "reset") setLink(await userAdminRepository.resetLink(u.uid));
       setError(null);
       setConfirm(null);
-      if (what !== "reset") onChanged();
+      onChanged();
     } catch (e) {
       setConfirm(null);
       setError(errorText(e, "Não foi possível salvar."));
@@ -127,23 +123,6 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
       <ErrorText>{error}</ErrorText>
       <ActionButton testID={`salvar-${u.uid}`} label="Salvar alterações" variant="primary" disabled={!dirty} busy={run.isRunning && confirm === "save"} onPress={() => setConfirm("save")} />
 
-      <SectionTitle>Senha</SectionTitle>
-      <Body muted>A administração não vê nem escolhe senha. Gere um link de uso único (vale 1 hora) e entregue à pessoa: ela mesma cria a senha nova, e as sessões abertas caem.</Body>
-      {link ? (
-        <Card highlighted>
-          <Text selectable style={styles.link}>{link.url}</Text>
-          <Body muted>{`Vale até ${new Date(link.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Só funciona uma vez.`}</Body>
-          <ActionButton
-            label={copied ? "Copiado ✓" : "Copiar link"}
-            onPress={() => {
-              void Clipboard.setStringAsync(link.url).then(() => setCopied(true));
-            }}
-          />
-        </Card>
-      ) : (
-        <ActionButton testID={`link-senha-${u.uid}`} label="Gerar link de nova senha" onPress={() => setConfirm("reset")} />
-      )}
-
       <SectionTitle>Conta</SectionTitle>
       <ActionButton testID={`desativar-${u.uid}`} label={u.disabled ? "Reativar a conta" : "Desativar a conta"} variant={u.disabled ? "secondary" : "danger"} onPress={() => setConfirm("disable")} />
       <TextLink label="Fechar" onPress={onClose} />
@@ -156,16 +135,6 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
         busy={run.isRunning}
         busyLabel="Salvando…"
         onConfirm={() => void run.trigger("save")}
-        onCancel={() => setConfirm(null)}
-      />
-      <ConfirmModal
-        visible={confirm === "reset"}
-        title="Gerar link de nova senha?"
-        message={`O link vale 1 hora e uma vez só. Entregue só para ${u.name}, de preferência pessoalmente. A geração fica registrada.`}
-        confirmLabel="Gerar link"
-        busy={run.isRunning}
-        busyLabel="Gerando…"
-        onConfirm={() => void run.trigger("reset")}
         onCancel={() => setConfirm(null)}
       />
       <ConfirmModal
@@ -183,7 +152,7 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
   );
 }
 
-/** Contas e acessos (só administração): ver, corrigir, nível de acesso, link de senha e código da equipe. */
+/** Contas e acessos (só administração): ver, corrigir, nível de acesso e código da equipe. */
 export function UsersAdmin() {
   const p = usePalette();
   const [list, setList] = useState<AdminUser[] | null>(null);
@@ -247,5 +216,4 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: "800", flexShrink: 1 },
   tag: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
   tagText: { fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
-  link: { fontSize: 14, fontFamily: "monospace" },
 });

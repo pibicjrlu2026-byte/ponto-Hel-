@@ -40,15 +40,15 @@ Vídeo 360 (7 min, sem áudio): [todas as funcionalidades do app](mobile/docs/te
 
 ### Tipos de usuário e o que cada um faz
 
-Cada conta tem um só perfil. No Entrar o app sempre pergunta **Usuária** ou **Estabelecimento** e só aceita a conta do perfil escolhido. A equipe do projeto (pesquisadoras e coordenação) usa uma conta pessoal com acesso extra.
+Cada conta tem um só perfil. O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha, e o app carrega os acessos depois da autenticação. Usuárias, pesquisadoras e admins usam CPF; estabelecimentos usam CPF ou CNPJ. Pesquisadoras e admins são acessos da conta pessoal, não perfis de login separados.
 
 | Perfil | Como entra | O que pode fazer no app |
 |---|---|---|
 | **Visitante** | Sem conta | Ver o mapa público dos pontos aprovados (no app e na [web](https://ponto-helo-api.vercel.app/)), ver detalhes e traçar a rota a pé. |
-| **Usuária** | CPF e senha, perfil "Usuária" | Tudo do visitante, mais: app disfarçado de calculadora com código próprio, código de coação, pedido de ajuda ao ponto mais próximo e aos contatos de confiança (com trajeto compartilhado por 30 min), botão do 190, acompanhar o alerta até chegar, dizer "Estou em segurança", avaliar o atendimento, histórico dos próprios alertas e apagar histórico ou conta. |
-| **Estabelecimento (ponto de apoio)** | CPF ou CNPJ e senha, perfil "Estabelecimento" | Cadastrar o ponto, fazer a formação (5 fases, nota no servidor), receber alertas só com vibração, conferir o código de segurança, conduzir o acolhimento em etapas (confirmar recebimento, registrar chegada, concluir), ver solicitações por situação, avaliações e o selo no mapa. Sem disfarce. |
-| **Pesquisadora (equipe)** | Conta pessoal + **código da equipe** (Minha conta → Outros acessos) | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de falhas do sistema. |
-| **Admin (coordenação)** | Conta pessoal marcada como admin pelo console | Tudo da pesquisadora, mais liberar e retirar pesquisadoras. |
+| **Usuária** | CPF e senha | Tudo do visitante, mais: app disfarçado de calculadora com código próprio, código de coação, pedido de ajuda ao ponto mais próximo e aos contatos de confiança (com trajeto compartilhado por 30 min), botão do 190, acompanhar o alerta até chegar, dizer "Estou em segurança", avaliar o atendimento, histórico dos próprios alertas e apagar histórico ou conta. |
+| **Estabelecimento (ponto de apoio)** | CPF ou CNPJ e senha | Cadastrar o ponto, fazer a formação (5 fases, nota no servidor), receber alertas só com vibração, conferir o código de segurança, conduzir o acolhimento em etapas (confirmar recebimento, registrar chegada, concluir), ver solicitações por situação, avaliações e o selo no mapa. Sem disfarce. |
+| **Pesquisadora (equipe)** | Conta pessoal com CPF + código da coordenação em Minha conta → Outros acessos | Abre o **Painel da equipe**: cadastrar comércios na coleta em campo, ativar/desativar e validar estabelecimentos, editar as perguntas da formação e publicar nova versão, auditoria por estabelecimento, métricas da base, exportação e o registro de falhas do sistema. |
+| **Admin (coordenação)** | Conta pessoal com CPF, marcada como admin pelo console | Tudo da pesquisadora, mais liberar e retirar pesquisadoras. |
 
 ### Histórias de usuário em telas
 

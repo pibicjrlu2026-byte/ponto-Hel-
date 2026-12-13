@@ -1,4 +1,3 @@
-import { adminLoginEmail } from "../domain/adminLogin";
 import {
   createUserWithEmailAndPassword,
   deleteUser,
@@ -80,10 +79,6 @@ export const firebaseAccountRepository: AccountRepository = {
 
   async signIn(document, password) {
     await signInWithEmailAndPassword(getFirebase().auth, await loginId(document), password);
-  },
-
-  async signInWithLogin(login, password) {
-    await signInWithEmailAndPassword(getFirebase().auth, adminLoginEmail(login), password);
   },
 
   async signOut() {
