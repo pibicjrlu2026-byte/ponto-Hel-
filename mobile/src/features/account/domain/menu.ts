@@ -35,6 +35,7 @@ export type MenuItemId =
   | "codigoDisfarce"
   | "limparHistorico"
   | "emailRecuperacao"
+  | "ativarPesquisadora"
   | "sobre"
   | "entrar"
   | "trocarModo"
@@ -72,7 +73,7 @@ const ITEMS = {
   indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
   painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
-  pesquisadora: item("coleta", "Acessar como pesquisadora", "fieldwork", { href: "/coleta" }),
+  pesquisadora: item("ativarPesquisadora", "Acessar como pesquisadora", "fieldwork"),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
   limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
   emailRecuperacao: item("emailRecuperacao", "E-mail de recuperação", "email"),

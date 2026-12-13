@@ -6,19 +6,16 @@ import { useFieldVisits } from "../hooks/useFieldVisits";
 import { useResearcher } from "../hooks/useResearcher";
 import { canValidate } from "../domain/visit";
 import { MappedShopCard } from "./MappedShopCard";
+import { ResearcherCodeForm } from "./ResearcherCodeForm";
 
 const TITLE = "Coleta em campo";
 
 function RequestAccess({ r }: { r: ReturnType<typeof useResearcher> }) {
   const [school, setSchool] = useState("");
-  const [code, setCode] = useState("");
   if (!r.canRequest) return <Body muted>A coleta em campo é feita por estudantes da equipe do projeto.</Body>;
   return (
     <>
-      <Body>Acessar como pesquisadora: digite o código que a coordenação passou. Sua conta vira da equipe do projeto: o início passa a ser o painel da equipe e o disfarce de calculadora é desligado neste celular.</Body>
-      <Field label="Código da equipe" value={code} onChangeText={setCode} maxLength={40} autoCapitalize="characters" autoCorrect={false} testID="codigo-pesquisadora" />
-      <ErrorText>{r.error}</ErrorText>
-      <ActionButton testID="entrar-equipe" label="Virar pesquisadora" variant="primary" disabled={code.trim().length < 8} busy={r.redeem.isRunning} busyLabel="Conferindo…" onPress={() => void r.redeem.trigger(code)} />
+      <ResearcherCodeForm redeem={r.redeem} error={r.error} />
       <SectionTitle>Sem código?</SectionTitle>
       <Body muted>Peça acesso; um admin do projeto libera.</Body>
       <Field label="Escola (opcional)" value={school} onChangeText={setSchool} maxLength={80} />

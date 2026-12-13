@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { Lock } from "lucide-react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
@@ -20,6 +20,7 @@ function useKeyboardReveal() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const reveal = useCallback(() => {
+    if (Platform.OS === "web") return;
     const top = keyboardTop.current;
     const field = TextInput.State.currentlyFocusedInput();
     if (top === null || !field) return;

@@ -39,6 +39,16 @@ describe("cadastro que parou no meio (rede caiu entre o login e o perfil)", () =
       body: expect.objectContaining({ name: "Ana", role: "user", document: "52998224725", consent: true }),
     }));
   });
+  it("envia o código unificado sem classificar o tipo no cliente", async () => {
+    mockCreate.mockResolvedValue({ user: { uid: "u3" } });
+    await firebaseAccountRepository.signUp({ ...input, accessCode: "PH-7K2M-9QXA" });
+    expect(mockApiRequest).toHaveBeenCalledWith("/api/me?action=register-account", expect.objectContaining({
+      body: expect.objectContaining({ accessCode: "PH-7K2M-9QXA" }),
+    }));
+    const body = mockApiRequest.mock.calls[0]![1] as { body: Record<string, unknown> };
+    expect(body.body).not.toHaveProperty("researcherCode");
+    expect(body.body).not.toHaveProperty("adminInviteCode");
+  });
   it("conta já completa: só entra, sem refazer o cadastro", async () => {
     mockCreate.mockRejectedValue(inUse);
     mockSignIn.mockResolvedValue({ user: { uid: "u1" } });

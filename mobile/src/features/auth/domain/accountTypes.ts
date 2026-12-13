@@ -5,7 +5,7 @@ import { passwordProblem } from "./password";
 import type { Role } from "./types";
 
 /** Campos que um tipo de conta pode pedir no cadastro, na ordem em que aparecem. */
-export type SignUpField = "name" | "document" | "email" | "researcherCode" | "adminInviteCode" | "password";
+export type SignUpField = "name" | "document" | "email" | "accessCode" | "password";
 
 /**
  * Tipo de conta (issue #187, aberto para extensão): cada tipo diz seus campos,
@@ -30,7 +30,7 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     nameLabel: "Nome",
     documents: ["cpf"],
     requiresVerifiedEmail: false,
-    fields: ["name", "document", "researcherCode", "adminInviteCode", "password"],
+    fields: ["name", "document", "accessCode", "password"],
     consentText:
       "Guardamos só seu nome e um resumo do CPF. Sua localização vai apenas para quem recebe seu alerta. " +
       "Você pode excluir a conta quando quiser, em Minha conta.",
@@ -68,9 +68,9 @@ export function signUpProfiles(mode: "user" | "company" | null): SignUpProfile[]
 /** Documentos aceitos no login: CPF de conta pessoal/admin ou CNPJ/CPF de estabelecimento. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 
-export type SignUpForm = { role: Role; name: string; document: string; email: string; researcherCode: string; adminInviteCode: string; password: string; consent: boolean };
+export type SignUpForm = { role: Role; name: string; document: string; email: string; accessCode: string; password: string; consent: boolean };
 
-export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", researcherCode: "", adminInviteCode: "", password: "", consent: false });
+export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", accessCode: "", password: "", consent: false });
 
 export const documentFieldLabel = (type: AccountType) => documentLabel(type.documents);
 
@@ -82,10 +82,8 @@ function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): 
       return DocumentId.parse(form.document, type.documents) ? null : `${documentFieldLabel(type)} inválido. Confira os números.`;
     case "email":
       return emailProblem(form.email);
-    case "researcherCode":
-      return form.researcherCode.trim().length <= 40 ? null : "O código de pesquisadora deve ter até 40 caracteres.";
-    case "adminInviteCode":
-      return form.adminInviteCode.trim().length <= 40 ? null : "O código de convite deve ter até 40 caracteres.";
+    case "accessCode":
+      return form.accessCode.trim().length <= 40 ? null : "O código de acesso deve ter até 40 caracteres.";
     case "password":
       return passwordProblem(form.password);
   }
@@ -94,7 +92,6 @@ function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): 
 /** Primeiro problema do cadastro, ou null se dá para enviar. */
 export function signUpProblem(form: SignUpForm): string | null {
   const type = ACCOUNT_TYPES[form.role];
-  if (form.researcherCode.trim() && form.adminInviteCode.trim()) return "Informe apenas um código: pesquisadora ou administração.";
   for (const field of type.fields) {
     const problem = fieldProblem(type, field, form);
     if (problem) return problem;

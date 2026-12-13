@@ -8,7 +8,7 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
   constructor(private readonly db: Firestore) {}
 
   async register(account: NewAccount): Promise<void> {
-    if (account.adminInviteCode && (account.role !== "user" || account.documentKind !== "cpf" || account.researcherCode)) {
+    if (account.accessCode?.kind === "admin" && (account.role !== "user" || account.documentKind !== "cpf")) {
       throw new RegistrationRejectedError("invalid_admin_invite");
     }
     const userRef = this.db.doc(`users/${account.uid}`);
@@ -17,23 +17,23 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
       const current = await transaction.get(userRef);
       if (current.exists && current.get("role") !== account.role) throw new RegistrationRejectedError("account_conflict");
 
-      if (account.adminInviteCode) {
+      if (account.accessCode?.kind === "admin") {
         if (current.exists) throw new RegistrationRejectedError("account_conflict");
         const redemption = await redeemAdminInviteInTransaction(this.db, transaction, {
           uid: account.uid,
           name: account.name,
-          code: account.adminInviteCode,
+          code: account.accessCode.code,
           cpf: account.document,
           at: account.at,
         });
         if (redemption === "invalid") throw new RegistrationRejectedError("invalid_admin_invite");
       }
 
-      if (account.researcherCode) {
+      if (account.accessCode?.kind === "researcher") {
         const redemption = await redeemCodeInTransaction(this.db, transaction, {
           uid: account.uid,
           name: account.name,
-          code: account.researcherCode,
+          code: account.accessCode.code,
           at: account.at,
           profileRole: current.exists ? current.get("role") : account.role,
         });
