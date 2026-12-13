@@ -39,6 +39,8 @@ describe("rotas com login", () => {
     ["export-link (/api/admin/export/link)", adminAction, "http://x/api/admin/training/publish?action=export-link"],
     ["metrics (/api/admin/metrics)", adminQuery, "http://x/api/admin/training/publish?action=metrics"],
     ["export com Authorization (/api/admin/export)", adminQuery, "http://x/api/admin/training/publish?action=export&dataset=pontos&format=csv"],
+    ["access-codes", adminQuery, "http://x/api/admin/training/publish?action=access-codes"],
+    ["access-code-revoke", adminAction, "http://x/api/admin/training/publish?action=access-code-revoke"],
   ] as const;
   for (const [name, handler, url] of rewritten) {
     it(`${name} sem token responde 401`, async () => {

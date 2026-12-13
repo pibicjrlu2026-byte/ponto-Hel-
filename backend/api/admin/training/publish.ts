@@ -92,6 +92,16 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const issued = await requireServerServices().manageUsers.issueResearcherCode(uid);
     return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
   },
+  /** POST ...?action=access-code-revoke { type, id }: cancela um código ainda válido e não utilizado. */
+  async "access-code-revoke"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const body = await libraryBody(request);
+    if (Object.keys(body).length !== 2 || !("type" in body) || !("id" in body)) {
+      throw new HttpError(422, "Dados fora do formato esperado");
+    }
+    await requireServerServices().manageUsers.revokeAccessCode(uid, body.type, body.id);
+    return json({ revoked: true });
+  },
   /** POST ...?action=admin-invite-issue { cpf }: emite convite de administração, válido por 24 horas e de uso único. */
   async "admin-invite-issue"(request) {
     const uid = await authorize(request, "adminInviteIssue");
@@ -164,6 +174,19 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const uid = await authorize(request, "userAdmin");
     const users = await requireServerServices().manageUsers.list(uid);
     return json({ users: users.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
+  },
+  /** GET ...?action=access-codes: metadados dos códigos emitidos, sem hashes, códigos ou documentos. */
+  async "access-codes"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const codes = await requireServerServices().manageUsers.listAccessCodes(uid);
+    return json({
+      codes: codes.map((code) => ({
+        ...code,
+        createdAt: iso(code.createdAt),
+        expiresAt: iso(code.expiresAt),
+        redeemedAt: code.redeemedAt === null ? null : iso(code.redeemedAt),
+      })),
+    }, { cache: "no-store" });
   },
   /** GET /api/admin/protocols: lista da biblioteca (o protocolo publicado entra como padrão). */
   async protocols(request) {

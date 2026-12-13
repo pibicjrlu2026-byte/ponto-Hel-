@@ -1,18 +1,28 @@
-import { useEffect, useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { DocumentId, formatDocument } from "@/features/auth/domain/documentId";
 import { Chips } from "@/features/research/components/Chips";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { userAdminRepository } from "../data/userAdminRepository";
+import { userAdminRepository, type AccessCodeRecord, type AccessCodeType } from "../data/userAdminRepository";
 import { accessLabel, countUsers, diffUser, filterUsers, USER_FILTERS, type AdminUser, type PointFields, type UserFilter } from "../domain/users";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : fallback);
 const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const DATE_TIME = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const CODE_TYPE_LABEL: Record<AccessCodeType, string> = { researcher: "Pesquisadora", admin: "Administração" };
+const CODE_STATE_LABEL: Record<AccessCodeRecord["state"], string> = {
+  issued: "Disponível para resgate",
+  redeemed: "Resgatado",
+  revoked: "Cancelado",
+  expired: "Expirado",
+};
 
 function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "info" | "danger" }) {
   const p = usePalette();
@@ -23,101 +33,191 @@ function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "in
   );
 }
 
-/** Troca o código que a equipe digita para virar pesquisadora. */
-function TeamCodeCard() {
-  const [confirm, setConfirm] = useState(false);
-  const [issued, setIssued] = useState<{ code: string; expiresAt: string } | null>(null);
+type CurrentCode = AccessCodeRecord & { code: string; targetSuffix?: string };
+
+/** Emissão, cópia, cancelamento e histórico seguro de códigos de acesso. */
+function AccessCodesManager() {
+  const p = usePalette();
+  const [type, setType] = useState<AccessCodeType>("researcher");
+  const [cpf, setCpf] = useState("");
+  const [confirmIssue, setConfirmIssue] = useState(false);
+  const [canceling, setCanceling] = useState<AccessCodeRecord | null>(null);
+  const [current, setCurrent] = useState<CurrentCode | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [codes, setCodes] = useState<AccessCodeRecord[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const save = useGuardedAction(async () => {
+
+  const refresh = useCallback(async () => {
     try {
-      setIssued(await userAdminRepository.issueResearcherCode());
+      setCodes(await userAdminRepository.accessCodes());
       setError(null);
     } catch (e) {
-      setError(errorText(e, "Não foi possível emitir o código."));
+      setError(errorText(e, "Não foi possível carregar os códigos."));
+    } finally {
+      setLoading(false);
     }
-    setConfirm(false);
-  });
-  const expires = issued ? new Date(issued.expiresAt).toLocaleString("pt-BR") : null;
-  return (
-    <Card raised>
-      <SectionTitle>Códigos de acesso à pesquisa</SectionTitle>
-      <Body muted>Emita um código individual para uma pessoa. Cada código pode ser usado uma vez e vence em sete dias. Envie-o diretamente; o código só será exibido aqui nesta sessão.</Body>
-      <ErrorText>{error}</ErrorText>
-      {issued ? <Body>Código: {issued.code} · válido até {expires}</Body> : null}
-      <ActionButton testID="emitir-codigo-pesquisadora" label="Emitir código de pesquisadora" variant="primary" onPress={() => setConfirm(true)} />
-      <ConfirmModal
-        visible={confirm}
-        title="Emitir código de uso único?"
-        message="Será criado um código individual, válido por sete dias e utilizável por apenas uma conta."
-        confirmLabel="Emitir código"
-        busy={save.isRunning}
-        busyLabel="Emitindo…"
-        onConfirm={() => void save.trigger()}
-        onCancel={() => setConfirm(false)}
-      />
-    </Card>
-  );
-}
+  }, []);
 
-function AdminInviteCard() {
-  const [cpf, setCpf] = useState("");
-  const [confirm, setConfirm] = useState(false);
-  const [issued, setIssued] = useState<{ code: string; expiresAt: string; targetSuffix: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
   const issue = useGuardedAction(async () => {
-    const document = DocumentId.parse(cpf, ["cpf"]);
-    if (!document) {
-      setError("Informe um CPF válido.");
-      setConfirm(false);
+    const document = type === "admin" ? DocumentId.parse(cpf, ["cpf"]) : null;
+    if (type === "admin" && !document) {
+      setError("Informe um CPF válido para o convite de administração.");
+      setConfirmIssue(false);
       return;
     }
     try {
-      const result = await userAdminRepository.issueAdminInvite(document.digits);
-      setIssued({ ...result, targetSuffix: document.digits.slice(-4) });
+      const result = type === "researcher"
+        ? await userAdminRepository.issueResearcherCode()
+        : await userAdminRepository.issueAdminInvite(document!.digits);
+      setCurrent({
+        ...result,
+        type,
+        state: "issued",
+        createdAt: new Date().toISOString(),
+        redeemedAt: null,
+        ...(document ? { targetSuffix: document.digits.slice(-4) } : {}),
+      });
+      setCopied(false);
       setCpf("");
       setError(null);
+      await refresh();
     } catch (e) {
-      setError(errorText(e, "Não foi possível emitir o convite."));
+      setError(errorText(e, "Não foi possível emitir o código."));
     }
-    setConfirm(false);
+    setConfirmIssue(false);
   });
+
+  const copy = useGuardedAction(async () => {
+    if (!current) return;
+    try {
+      await Clipboard.setStringAsync(current.code, { android: { isSensitive: true } });
+      setCopied(true);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e, "Não foi possível copiar o código."));
+    }
+  });
+
+  const revoke = useGuardedAction(async () => {
+    if (!canceling) return;
+    try {
+      await userAdminRepository.revokeAccessCode(canceling.type, canceling.id);
+      if (current?.id === canceling.id) setCurrent(null);
+      setCanceling(null);
+      setError(null);
+      await refresh();
+    } catch (e) {
+      setCanceling(null);
+      setError(errorText(e, "Não foi possível cancelar o código."));
+    }
+  });
+
   return (
-    <Card raised>
-      <SectionTitle>Convidar nova pessoa administradora</SectionTitle>
-      <Body muted>O convite fica vinculado ao CPF, pode ser usado uma vez e vence em 24 horas. A pessoa informa CPF e código no cadastro e define a própria senha. O código não será exibido novamente.</Body>
-      <Field
-        testID="cpf-convite-admin"
-        label="CPF da pessoa"
-        value={cpf}
-        onChangeText={(value) => setCpf(formatDocument(value, ["cpf"]))}
-        keyboardType="number-pad"
-        maxLength={14}
-      />
-      <ErrorText>{error}</ErrorText>
-      {issued ? (
-        <Body>
-          {`Convite para CPF final ${issued.targetSuffix}: ${issued.code}. Válido até ${new Date(issued.expiresAt).toLocaleString("pt-BR")}. Compartilhe diretamente com a pessoa.`}
-        </Body>
+    <>
+      <Card raised>
+        <SectionTitle>Gerar código de acesso</SectionTitle>
+        <Body muted>O código é mostrado nesta emissão e pode ser copiado. O histórico guarda apenas tipo, situação e validade; não é possível recuperar códigos antigos.</Body>
+        <OptionGroup
+          testID="tipo-codigo-acesso"
+          options={[
+            { value: "researcher" as const, label: "Pesquisadora" },
+            { value: "admin" as const, label: "Administração" },
+          ]}
+          value={type}
+          onChange={(value) => {
+            setType(value);
+            setError(null);
+          }}
+        />
+        {type === "admin" ? (
+          <Field
+            testID="cpf-convite-admin"
+            label="CPF da pessoa"
+            value={cpf}
+            onChangeText={(value) => setCpf(formatDocument(value, ["cpf"]))}
+            keyboardType="number-pad"
+            maxLength={14}
+          />
+        ) : null}
+        <ErrorText onDismiss={() => setError(null)}>{error}</ErrorText>
+        <ActionButton
+          testID="emitir-codigo-acesso"
+          label={type === "researcher" ? "Gerar código de pesquisadora" : "Gerar convite de administração"}
+          variant="primary"
+          disabled={type === "admin" && !cpf.trim()}
+          busy={issue.isRunning}
+          onPress={() => setConfirmIssue(true)}
+        />
+        <ConfirmModal
+          testID="confirm-issue-access-code"
+          visible={confirmIssue}
+          title={type === "researcher" ? "Gerar código de pesquisadora?" : "Gerar convite de administração?"}
+          message={type === "researcher"
+            ? "O código individual pode ser usado uma vez e vence em sete dias."
+            : "O convite fica vinculado ao CPF, pode ser usado uma vez e vence em 24 horas. A pessoa define a própria senha no cadastro."}
+          confirmLabel="Gerar código"
+          busy={issue.isRunning}
+          busyLabel="Gerando…"
+          onConfirm={() => void issue.trigger()}
+          onCancel={() => setConfirmIssue(false)}
+        />
+      </Card>
+      {current ? (
+        <Card raised>
+          <SectionTitle>{`Código de ${CODE_TYPE_LABEL[current.type]}`}</SectionTitle>
+          {current.targetSuffix ? <Body muted>{`Vinculado ao CPF final ${current.targetSuffix}.`}</Body> : null}
+          <Text selectable accessibilityLabel={`Código ${current.code.split("").join(" ")}`} style={[styles.codeValue, { color: p.text }]}>
+            {current.code}
+          </Text>
+          <Body muted>{`Válido até ${DATE_TIME.format(new Date(current.expiresAt))}. Copie e compartilhe diretamente com a pessoa.`}</Body>
+          <ActionButton testID="copiar-codigo-acesso" label={copied ? "Copiar novamente" : "Copiar código"} variant="primary" busy={copy.isRunning} onPress={() => void copy.trigger()} />
+          {copied ? <Body>Copiado para a área de transferência.</Body> : null}
+          <ActionButton label="Cancelar este código" variant="danger" onPress={() => setCanceling(current)} />
+        </Card>
       ) : null}
-      <ActionButton
-        testID="emitir-convite-admin"
-        label="Emitir convite de administração"
-        variant="primary"
-        disabled={!cpf.trim()}
-        busy={issue.isRunning}
-        onPress={() => setConfirm(true)}
-      />
+      <SectionTitle>Códigos gerados</SectionTitle>
+      {loading && codes === null ? <Body muted>Carregando códigos…</Body> : null}
+      {codes === null && !loading ? (
+        <>
+          <Body muted>Não foi possível carregar o histórico.</Body>
+          <ActionButton label="Tentar novamente" onPress={() => { setLoading(true); void refresh(); }} />
+        </>
+      ) : null}
+      {codes?.length === 0 ? <Body muted>Nenhum código gerado.</Body> : null}
+      {codes?.map((code) => (
+        <Card key={`${code.type}-${code.id}`} raised>
+          <Body>{`${CODE_TYPE_LABEL[code.type]} · ${CODE_STATE_LABEL[code.state]}`}</Body>
+          <Body muted>{`Gerado ${DATE_TIME.format(new Date(code.createdAt))} · vence ${DATE_TIME.format(new Date(code.expiresAt))}`}</Body>
+          {code.redeemedAt ? <Body muted>{`Resgatado ${DATE_TIME.format(new Date(code.redeemedAt))}`}</Body> : null}
+          {code.state === "issued" ? (
+            <ActionButton
+              testID={`cancelar-codigo-${code.id}`}
+              label="Cancelar código"
+              variant="danger"
+              disabled={revoke.isRunning}
+              onPress={() => setCanceling(code)}
+            />
+          ) : null}
+        </Card>
+      ))}
       <ConfirmModal
-        visible={confirm}
-        title="Emitir convite de administração?"
-        message="Quem tiver o código precisará usar o CPF vinculado para criar a conta e escolher a própria senha. O convite expira em 24 horas."
-        confirmLabel="Emitir convite"
-        busy={issue.isRunning}
-        busyLabel="Emitindo…"
-        onConfirm={() => void issue.trigger()}
-        onCancel={() => setConfirm(false)}
+        testID="confirm-revoke-access-code"
+        visible={canceling !== null}
+        tone="danger"
+        title="Cancelar este código?"
+        message="Ele deixará de funcionar imediatamente, se ainda não tiver sido resgatado."
+        confirmLabel="Cancelar código"
+        busy={revoke.isRunning}
+        busyLabel="Cancelando…"
+        onConfirm={() => void revoke.trigger()}
+        onCancel={() => setCanceling(null)}
       />
-    </Card>
+    </>
   );
 }
 
@@ -210,10 +310,11 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
   );
 }
 
-/** Contas e acessos (só administração): ver, corrigir, nível de acesso e emitir códigos de pesquisadora. */
+/** Contas e acessos (só administração): ver, corrigir níveis e gerir códigos. */
 export function UsersAdmin() {
   const p = usePalette();
   const [list, setList] = useState<AdminUser[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<UserFilter>("todas");
   const [search, setSearch] = useState("");
@@ -221,9 +322,11 @@ export function UsersAdmin() {
   const load = async () => {
     try {
       setList(await userAdminRepository.list());
+      setLoadFailed(false);
       setError(null);
     } catch (e) {
-      setList([]);
+      setList(null);
+      setLoadFailed(true);
       setError(errorText(e, "Não foi possível carregar as contas."));
     }
   };
@@ -235,13 +338,18 @@ export function UsersAdmin() {
   const shown = filterUsers(all, filter, search);
   return (
     <>
-      <TeamCodeCard />
-      <AdminInviteCard />
+      <AccessCodesManager />
       <SectionTitle>{`Contas (${all.length})`}</SectionTitle>
       <Field testID="busca-contas" label="Buscar por nome ou ponto" value={search} onChangeText={setSearch} autoCorrect={false} />
       <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => setFilter(f as UserFilter)} />
-      <ErrorText>{error}</ErrorText>
-      {list === null ? <Body muted>Carregando…</Body> : null}
+      <ErrorText onDismiss={() => setError(null)}>{error}</ErrorText>
+      {list === null && !loadFailed ? <Body muted>Carregando…</Body> : null}
+      {loadFailed ? (
+        <>
+          <Body muted>Não foi possível carregar as contas.</Body>
+          <ActionButton label="Tentar novamente" onPress={() => void load()} />
+        </>
+      ) : null}
       {list && shown.length === 0 ? <Body muted>Nenhuma conta encontrada.</Body> : null}
       {shown.map((u) => (
         <Card key={u.uid} raised highlighted={open === u.uid}>
@@ -273,6 +381,7 @@ export function UsersAdmin() {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   name: { fontSize: 17, fontWeight: "800", flexShrink: 1 },
+  codeValue: { fontSize: 22, fontWeight: "800", letterSpacing: 1.5, textAlign: "center", paddingVertical: spacing.sm },
   tag: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
   tagText: { fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
 });

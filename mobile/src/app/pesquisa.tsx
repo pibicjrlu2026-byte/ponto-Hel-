@@ -7,7 +7,7 @@ import { Body, Screen } from "@/shared/ui/Screen";
 export default function PesquisaScreen() {
   const { admin } = useAuth();
   const { status } = useResearcher();
-  if (admin || status === "researcher") return <ResearchPanel />;
+  if (admin || status === "researcher") return <ResearchPanel admin={admin} />;
   return (
     <Screen title="Pesquisa / Auditoria">
       <Body muted>{status === "loading" ? "Carregando…" : "Acesso só para a equipe do projeto. Entre com o código em Minha conta → Outros acessos."}</Body>

@@ -14,8 +14,9 @@ export function useCompanies() {
       setError("Não foi possível carregar os estabelecimentos.");
     }
   }, []);
+  const dismissError = useCallback(() => setError(null), []);
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { companies, error, reload };
+  return { companies, error, reload, dismissError };
 }

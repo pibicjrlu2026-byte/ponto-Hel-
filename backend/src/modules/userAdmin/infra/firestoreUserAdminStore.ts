@@ -1,10 +1,12 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { StoredResearcherCode } from "../../fieldwork/researcherCode.js";
 import type { StoredAdminInvite } from "../adminInvite.js";
-import type { AccessPatch, AccessUpdateResult, AuditEntry, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
+import type { AccessCodeRevocation, AccessCodeType, AccessPatch, AccessUpdateResult, AuditEntry, ManagedAccessCode, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
 
 const ids = async (db: Firestore, col: string) => new Set((await db.collection(col).select().get()).docs.map((d) => d.id));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const millis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
+const ACCESS_CODE_STATES = ["issued", "redeemed", "revoked"] as const;
 
 export class FirestoreUserAdminStore implements UserAdminStore {
   constructor(private readonly db: Firestore) {}
@@ -126,6 +128,51 @@ export class FirestoreUserAdminStore implements UserAdminStore {
       expiresAt: Timestamp.fromMillis(invite.expiresAt),
       issuedBy: by,
       createdAt: Timestamp.fromMillis(at),
+    });
+  }
+
+  async accessCodes(): Promise<ManagedAccessCode[]> {
+    const [researcherCodes, adminInvites] = await Promise.all([
+      this.db.collection("researcherCodes").get(),
+      this.db.collection("adminInvitations").get(),
+    ]);
+    const parse = (docs: typeof researcherCodes.docs, type: AccessCodeType): ManagedAccessCode[] =>
+      docs.flatMap((doc) => {
+        const data = doc.data();
+        const createdAt = millis(data.createdAt);
+        const expiresAt = millis(data.expiresAt);
+        if (
+          !ACCESS_CODE_STATES.includes(data.state as (typeof ACCESS_CODE_STATES)[number]) ||
+          createdAt === null ||
+          expiresAt === null
+        ) {
+          return [];
+        }
+        return [{
+          id: doc.id,
+          type,
+          state: data.state as ManagedAccessCode["state"],
+          createdAt,
+          expiresAt,
+          redeemedAt: millis(data.usedAt) ?? millis(data.redeemedAt),
+        }];
+      });
+    return [...parse(researcherCodes.docs, "researcher"), ...parse(adminInvites.docs, "admin")];
+  }
+
+  async revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation> {
+    const collection = type === "researcher" ? "researcherCodes" : "adminInvitations";
+    const ref = this.db.doc(`${collection}/${id}`);
+    return this.db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists) return "not_found";
+      if (snapshot.get("state") !== "issued" || (millis(snapshot.get("expiresAt")) ?? 0) <= at) return "inactive";
+      transaction.update(ref, {
+        state: "revoked",
+        revokedBy: by,
+        revokedAt: Timestamp.fromMillis(at),
+      });
+      return "revoked";
     });
   }
 

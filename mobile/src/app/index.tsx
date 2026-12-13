@@ -225,12 +225,12 @@ function AccountError() {
 }
 
 export default function HomeScreen() {
-  const { user, profile, profileChecked } = useAuth();
+  const { user, profile, profileChecked, admin } = useAuth();
   const { mode, resetMode } = useAppMode();
   const { team, known: accessChecked } = useTeam();
   switch (homeFor(mode, Boolean(user), profile?.role ?? null, profileChecked, team, accessChecked)) {
     case "team":
-      return <ResearchPanel home />;
+      return <ResearchPanel home admin={admin} />;
     case "partner":
       return (
         <EmailVerificationGate deferrable>

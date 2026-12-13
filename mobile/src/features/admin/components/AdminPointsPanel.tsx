@@ -14,11 +14,11 @@ const EMPTY: Record<PointStatus, string> = {
 
 /** Aprovação de estabelecimentos com critérios e registro de cada decisão (issue #112). */
 export function AdminPointsPanel() {
-  const { status, setStatus, points, error, reload } = useAdminPoints();
+  const { status, setStatus, points, error, reload, dismissError } = useAdminPoints();
   return (
     <>
       <OptionGroup options={TABS} value={status} onChange={setStatus} />
-      <ErrorText>{error}</ErrorText>
+      <ErrorText onDismiss={dismissError}>{error}</ErrorText>
       {points === null ? <Body muted>Carregando…</Body> : null}
       {points?.length === 0 && !error ? <Body muted>{EMPTY[status]}</Body> : null}
       {points?.map((p) => (
