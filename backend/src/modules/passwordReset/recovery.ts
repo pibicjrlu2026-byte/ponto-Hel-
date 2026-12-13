@@ -1,4 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { documentKind, isValidCpf, isValidCnpj, loginIdFromDocument, loginIdFromCpf, type DocumentKind } from "../authentication/documentId.js";
+export { documentKind, isValidCpf, isValidCnpj, loginIdFromDocument, loginIdFromCpf } from "../authentication/documentId.js";
 
 /** O link de redefinição vale 30 minutos e só uma vez (issue #154). */
 export const RESET_TOKEN_TTL_MS = 30 * 60_000;
@@ -9,72 +11,7 @@ const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 128;
 export const PASSWORD_MIN = 8;
 
-// --- CPF/CNPJ e login (mesma regra do app: mobile/src/features/auth/domain/documentId.ts) ---
-
-const LOGIN_HASH_LENGTH = 40;
-const CPF_DIGITS = 11;
-const CNPJ_DIGITS = 14;
-const CNPJ_FIRST_WEIGHTS = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-const CNPJ_SECOND_WEIGHTS = [6, ...CNPJ_FIRST_WEIGHTS];
-
-/** Documento aceito no login: CPF (usuária ou estabelecimento) ou CNPJ (estabelecimento, issue #181). */
-export type DocumentKind = "cpf" | "cnpj";
-
-/** Sal e domínio reservado (RFC 2606) de cada tipo: o mesmo número nunca vira o mesmo login nos dois tipos. */
-const LOGIN_SCHEMES: Record<DocumentKind, { salt: string; domain: string }> = {
-  cpf: { salt: "ponto-helo:cpf:v1", domain: "cpf.pontohelo.invalid" },
-  cnpj: { salt: "ponto-helo:cnpj:v1", domain: "cnpj.pontohelo.invalid" },
-};
-
-const onlyDigits = (value: string) => value.replace(/\D/g, "");
-
-/** Valida CPF pelos dígitos verificadores (recusa sequências como 111.111.111-11). */
-export function isValidCpf(value: string): boolean {
-  const cpf = onlyDigits(value);
-  if (cpf.length !== CPF_DIGITS || /^(\d)\1{10}$/.test(cpf)) return false;
-  const checkDigit = (len: number) => {
-    let sum = 0;
-    for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i);
-    const rest = (sum * 10) % 11;
-    return rest === 10 ? 0 : rest;
-  };
-  return checkDigit(9) === Number(cpf[9]) && checkDigit(10) === Number(cpf[10]);
-}
-
-/** Valida CNPJ pelos dígitos verificadores (recusa sequências como 11.111.111/1111-11). */
-export function isValidCnpj(value: string): boolean {
-  const cnpj = onlyDigits(value);
-  if (cnpj.length !== CNPJ_DIGITS || /^(\d)\1{13}$/.test(cnpj)) return false;
-  const checkDigit = (weights: number[]) => {
-    const rest = weights.reduce((acc, w, i) => acc + w * Number(cnpj[i]), 0) % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-  return checkDigit(CNPJ_FIRST_WEIGHTS) === Number(cnpj[12]) && checkDigit(CNPJ_SECOND_WEIGHTS) === Number(cnpj[13]);
-}
-
-/** Tipo do documento pela quantidade de dígitos (11 ou 14), se for válido; senão null. */
-export function documentKind(value: unknown): DocumentKind | null {
-  if (typeof value !== "string" || value.length > 32) return null;
-  const digits = onlyDigits(value);
-  if (digits.length === CPF_DIGITS) return isValidCpf(digits) ? "cpf" : null;
-  if (digits.length === CNPJ_DIGITS) return isValidCnpj(digits) ? "cnpj" : null;
-  return null;
-}
-
-/** Login interno do Firebase Auth derivado do CPF ou CNPJ (resumo SHA-256 com sal). O número nunca é guardado. */
-export function loginIdFromDocument(document: string): string {
-  const kind = documentKind(document);
-  if (!kind) throw new Error("Documento inválido");
-  const { salt, domain } = LOGIN_SCHEMES[kind];
-  const hash = createHash("sha256").update(`${salt}:${onlyDigits(document)}`).digest("hex");
-  return `${hash.slice(0, LOGIN_HASH_LENGTH)}@${domain}`;
-}
-
-/** Login interno derivado do CPF. */
-export function loginIdFromCpf(cpf: string): string {
-  if (!isValidCpf(cpf)) throw new Error("CPF inválido");
-  return loginIdFromDocument(cpf);
-}
+// --- CPF/CNPJ e login ficam no módulo de autenticação (princípio SRP). ---
 
 // --- Senha (mesma regra do app: mobile/src/features/auth/domain/password.ts) ---
 

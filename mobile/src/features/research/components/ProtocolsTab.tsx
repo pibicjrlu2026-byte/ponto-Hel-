@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react-native";
+import { Check, ClipboardCheck, Layers3, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
@@ -151,8 +151,17 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
             {!e.complete ? <Tag label="INCOMPLETO" tone="warning" /> : null}
           </View>
           {e.description ? <Body muted>{e.description}</Body> : null}
-          <Body muted>{`${e.modules} ${e.modules === 1 ? "módulo" : "módulos"} · ${e.questions} ${e.questions === 1 ? "pergunta" : "perguntas"}`}</Body>
-          <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" onPress={() => onOpen(e.id)} />
+          <View style={styles.protocolStats}>
+            <View style={[styles.protocolStat, { backgroundColor: p.surface }]}>
+              <Layers3 color={p.info} size={16} />
+              <Text style={[styles.protocolStatText, { color: p.text }]}>{`${e.modules} ${e.modules === 1 ? "módulo" : "módulos"}`}</Text>
+            </View>
+            <View style={[styles.protocolStat, { backgroundColor: p.surface }]}>
+              <ClipboardCheck color={p.info} size={16} />
+              <Text style={[styles.protocolStatText, { color: p.text }]}>{`${e.questions} ${e.questions === 1 ? "pergunta" : "perguntas"}`}</Text>
+            </View>
+          </View>
+          <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" variant={e.isDefault ? "primary" : "secondary"} onPress={() => onOpen(e.id)} />
         </Card>
       ))}
       {creating ? (
@@ -381,6 +390,9 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: "800", flexShrink: 1 },
   tagPill: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: "flex-start" },
   tagText: { fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
+  protocolStats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  protocolStat: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, borderRadius: radius.pill, paddingHorizontal: spacing.sm },
+  protocolStatText: { fontSize: 13, fontWeight: "700" },
   editRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
 });

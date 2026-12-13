@@ -5,7 +5,7 @@ import { passwordProblem } from "./password";
 import type { Role } from "./types";
 
 /** Campos que um tipo de conta pode pedir no cadastro, na ordem em que aparecem. */
-export type SignUpField = "name" | "document" | "email" | "password";
+export type SignUpField = "name" | "document" | "email" | "researcherCode" | "password";
 
 /**
  * Tipo de conta (issue #187, aberto para extensão): cada tipo diz seus campos,
@@ -30,7 +30,7 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     nameLabel: "Nome",
     documents: ["cpf"],
     requiresVerifiedEmail: false,
-    fields: ["name", "document", "password"],
+    fields: ["name", "document", "researcherCode", "password"],
     consentText:
       "Guardamos só seu nome e um resumo do CPF. Sua localização vai apenas para quem recebe seu alerta. " +
       "Você pode excluir a conta quando quiser, em Minha conta.",
@@ -68,9 +68,9 @@ export function signUpProfiles(mode: "user" | "company" | null): SignUpProfile[]
 /** Documentos aceitos no login: CPF de conta pessoal/admin ou CNPJ/CPF de estabelecimento. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 
-export type SignUpForm = { role: Role; name: string; document: string; email: string; password: string; consent: boolean };
+export type SignUpForm = { role: Role; name: string; document: string; email: string; researcherCode: string; password: string; consent: boolean };
 
-export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", password: "", consent: false });
+export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", researcherCode: "", password: "", consent: false });
 
 export const documentFieldLabel = (type: AccountType) => documentLabel(type.documents);
 
@@ -82,6 +82,8 @@ function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): 
       return DocumentId.parse(form.document, type.documents) ? null : `${documentFieldLabel(type)} inválido. Confira os números.`;
     case "email":
       return emailProblem(form.email);
+    case "researcherCode":
+      return form.researcherCode.trim().length <= 40 ? null : "O código de pesquisadora deve ter até 40 caracteres.";
     case "password":
       return passwordProblem(form.password);
   }

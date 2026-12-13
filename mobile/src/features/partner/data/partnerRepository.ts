@@ -1,5 +1,6 @@
 import { collection, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch, type WithFieldValue } from "firebase/firestore";
 import { withTimeout } from "@/shared/async/withTimeout";
+import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
 import { currentTerritory } from "@/shared/config/territory";
 import type { PointDoc } from "@/features/points/domain/types";
@@ -57,6 +58,11 @@ export const firestorePartnerRepository: PartnerRepository = {
       lng: input.lng,
     };
     const batch = writeBatch(db);
+    await apiRequest("/api/me?action=company-document", {
+      method: "POST",
+      auth: true,
+      body: { cnpj: input.cnpj || null },
+    });
     if (mode === "create") {
       const created: WithFieldValue<PointDoc & { schedule?: unknown }> = {
         ...data,
@@ -68,11 +74,6 @@ export const firestorePartnerRepository: PartnerRepository = {
       batch.set(ref, created);
     } else if (mode === "update") {
       batch.update(ref, { ...data, schedule: input.schedule ?? deleteField() });
-    }
-    // Sem CNPJ (cadastro com CPF): não grava companies/{uid}.
-    if (input.cnpj) {
-      const company: CompanyDoc = { cnpj: input.cnpj };
-      batch.set(doc(db, "companies", uid), company);
     }
     await withTimeout(batch.commit(), WRITE_TIMEOUT_MS);
     return mode;

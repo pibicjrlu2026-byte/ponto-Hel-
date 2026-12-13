@@ -8,7 +8,7 @@ import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { userAdminRepository } from "../data/userAdminRepository";
-import { accessLabel, countUsers, diffUser, filterUsers, teamCodeProblem, USER_FILTERS, type AdminUser, type PointFields, type UserFilter } from "../domain/users";
+import { accessLabel, countUsers, diffUser, filterUsers, USER_FILTERS, type AdminUser, type PointFields, type UserFilter } from "../domain/users";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : fallback);
 const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -24,38 +24,33 @@ function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "in
 
 /** Troca o código que a equipe digita para virar pesquisadora. */
 function TeamCodeCard() {
-  const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ code: string; expiresAt: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const problem = code ? teamCodeProblem(code) : null;
   const save = useGuardedAction(async () => {
     try {
-      await userAdminRepository.changeTeamCode(code);
-      setDone(`Código trocado. Passe o novo código à equipe pessoalmente: ${code.toUpperCase()}`);
-      setCode("");
+      setIssued(await userAdminRepository.issueResearcherCode());
       setError(null);
     } catch (e) {
-      setError(errorText(e, "Não foi possível trocar o código."));
+      setError(errorText(e, "Não foi possível emitir o código."));
     }
     setConfirm(false);
   });
+  const expires = issued ? new Date(issued.expiresAt).toLocaleString("pt-BR") : null;
   return (
     <Card raised>
-      <SectionTitle>Código da equipe do projeto</SectionTitle>
-      <Body muted>Quem digita este código no app vira pesquisadora. Ao trocar, o antigo para de valer na hora; quem já é da equipe continua.</Body>
-      <Field testID="novo-codigo" label="Novo código (ex.: PH-2027-ABCD)" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={40} />
-      {problem ? <Body muted>{problem}</Body> : null}
+      <SectionTitle>Códigos de acesso à pesquisa</SectionTitle>
+      <Body muted>Emita um código individual para uma pessoa. Cada código pode ser usado uma vez e vence em sete dias. Envie-o diretamente; o código só será exibido aqui nesta sessão.</Body>
       <ErrorText>{error}</ErrorText>
-      {done ? <Body>{done}</Body> : null}
-      <ActionButton testID="trocar-codigo" label="Trocar código" variant="primary" disabled={!code || problem !== null} onPress={() => setConfirm(true)} />
+      {issued ? <Body>Código: {issued.code} · válido até {expires}</Body> : null}
+      <ActionButton testID="emitir-codigo-pesquisadora" label="Emitir código de pesquisadora" variant="primary" onPress={() => setConfirm(true)} />
       <ConfirmModal
         visible={confirm}
-        title="Trocar o código da equipe?"
-        message={`O código atual para de valer agora. O novo será ${code.toUpperCase()}.`}
-        confirmLabel="Trocar código"
+        title="Emitir código de uso único?"
+        message="Será criado um código individual, válido por sete dias e utilizável por apenas uma conta."
+        confirmLabel="Emitir código"
         busy={save.isRunning}
-        busyLabel="Trocando…"
+        busyLabel="Emitindo…"
         onConfirm={() => void save.trigger()}
         onCancel={() => setConfirm(false)}
       />
@@ -152,7 +147,7 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
   );
 }
 
-/** Contas e acessos (só administração): ver, corrigir, nível de acesso e código da equipe. */
+/** Contas e acessos (só administração): ver, corrigir, nível de acesso e emitir códigos de pesquisadora. */
 export function UsersAdmin() {
   const p = usePalette();
   const [list, setList] = useState<AdminUser[] | null>(null);

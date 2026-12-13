@@ -1,4 +1,4 @@
-import { accessLabel, countUsers, diffUser, filterUsers, teamCodeProblem, type AdminUser } from "../domain/users";
+import { accessLabel, countUsers, diffUser, filterUsers, type AdminUser } from "../domain/users";
 
 const u = (over: Partial<AdminUser>): AdminUser => ({ uid: "x", name: "Ana", role: "user", admin: false, researcher: false, disabled: false, hasRecoveryEmail: false, point: null, createdAt: null, lastLogin: null, ...over });
 const shop = u({ uid: "loja", name: "Dona Maria", role: "company", point: { name: "Mercadinho São José", activity: "", address: "Rua A", phone: "", hours: "", status: "liberado" } });
@@ -24,11 +24,5 @@ describe("contas e acessos", () => {
     const same = { name: "Dona Maria", role: "company" as const, admin: false, researcher: false, point: { name: "Mercadinho São José", activity: "", address: "Rua A", phone: "", hours: "" }, recoveryEmail: "" };
     expect(diffUser(shop, same)).toEqual({});
     expect(diffUser(shop, { ...same, name: " Maria ", researcher: true, point: { ...same.point, address: "Rua B " }, recoveryEmail: "m@x.com" })).toEqual({ name: "Maria", researcher: true, point: { address: "Rua B" }, recoveryEmail: "m@x.com" });
-  });
-
-  it("código da equipe forte o bastante", () => {
-    expect(teamCodeProblem("PH-12")).toMatch(/8 a 32/);
-    expect(teamCodeProblem("SOMENTELETRAS")).toMatch(/letras e números/);
-    expect(teamCodeProblem("ph-2027-abcd")).toBeNull();
   });
 });

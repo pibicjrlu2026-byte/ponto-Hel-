@@ -59,11 +59,3 @@ export function diffUser(before: AdminUser, after: { name: string; role: AdminUs
   }
   return patch;
 }
-
-/** Código da equipe: 8 a 32 letras/números (traços e espaços não contam), com letra e número. */
-export function teamCodeProblem(code: string): string | null {
-  const n = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (n.length < 8 || n.length > 32) return "Use de 8 a 32 letras e números.";
-  if (!/[A-Z]/.test(n) || !/[0-9]/.test(n)) return "Misture letras e números.";
-  return null;
-}

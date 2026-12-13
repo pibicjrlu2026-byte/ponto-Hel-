@@ -1,4 +1,5 @@
 // Testes das regras do Firestore. Rodam no emulador: npm run test:rules
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -50,10 +51,10 @@ const perfil = (over = {}) => ({ name: "Zoe", role: "user", consentVersion: "202
 const alerta = (over = {}) => ({ fromUid: "ana", fromName: "Ana", toType: "company", toUid: "loja", status: "open", createdAt: serverTimestamp(), lat: -9.56, lng: -35.78, ...over });
 
 describe("perfis", () => {
-  it("cria o próprio perfil com papel válido", async () => {
-    await assertSucceeds(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil()));
+  it("só a API cria perfis depois de validar o documento e o papel", async () => {
+    await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), perfil()));
   });
-  it("não cria perfil sem registrar o consentimento", async () => {
+  it("não cria perfil diretamente mesmo sem consentimento", async () => {
     await assertFails(setDoc(doc(db({ uid: "zoe" }), "users/zoe"), { name: "Zoe", role: "user", createdAt: serverTimestamp() }));
   });
   it("atualiza a versão do consentimento", async () => {
@@ -76,8 +77,8 @@ describe("perfis", () => {
     await assertFails(setDoc(doc(db(loja), "users/loja/private/emailVerification"), { email: "x@y.com" }));
     await assertFails(getDoc(doc(db(loja), "users/loja/private/emailVerification")));
   });
-  it("estabelecimento grava o CNPJ do cadastro em companies (issue #181)", async () => {
-    await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
+  it("somente a API grava o CNPJ validado do estabelecimento", async () => {
+    await assertFails(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
     await assertFails(setDoc(doc(db(ana), "companies/ana"), { cnpj: "11222333000181" }));
   });
   it("não lê perfil de outra pessoa", async () => {
@@ -98,7 +99,7 @@ describe("pontos de acolhimento", () => {
     await assertFails(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "liberado" }));
     await assertSucceeds(setDoc(doc(db(nova), "points/nova-loja"), { ...base, status: "pending" }));
   });
-  it("horário estruturado: grava schedule válido junto do CNPJ, num lote (issues #178 e #179)", async () => {
+  it("horário estruturado: grava schedule válido num lote; CNPJ é gravado pela API (issues #178 e #179)", async () => {
     await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now(), emailVerifiedAt: Timestamp.now() }));
     const nova = { uid: "nova-loja", token: {} };
     const novaDb = db(nova);
@@ -114,15 +115,15 @@ describe("pontos de acolhimento", () => {
     await assertFails(setDoc(ref, { ...base, schedule: Array.from({ length: 8 }, () => ({ days: [1], open: "08:00", close: "18:00" })) }));
     const batch = writeBatch(novaDb);
     batch.set(ref, { ...base, schedule });
-    batch.set(doc(novaDb, "companies/nova-loja"), { cnpj: "11222333000181" });
     await assertSucceeds(batch.commit());
+    await assertFails(setDoc(doc(novaDb, "companies/nova-loja"), { cnpj: "11222333000181" }));
     await assertSucceeds(updateDoc(ref, { schedule: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "00:00", close: "24:00" }], hours: "Todos os dias 24 horas" }));
     await assertFails(updateDoc(ref, { schedule: [{ days: [1], open: "08:00", close: "25:00" }] }));
     await assertSucceeds(updateDoc(ref, { schedule: deleteField() }));
   });
-  it("ponto aprovado: a dona não muda os dados públicos, mas atualiza o CNPJ", async () => {
+  it("ponto aprovado: a dona não muda os dados públicos nem grava CNPJ diretamente", async () => {
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
-    await assertSucceeds(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
+    await assertFails(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
   });
   it("a conta grava só a versão do tour que viu", async () => {
     await assertSucceeds(updateDoc(doc(db(ana), "users/ana"), { tourSeen: "u1abc" }));
@@ -452,7 +453,7 @@ describe("coleta em campo", () => {
     await assertFails(getDocs(collection(db(cris), "researcherRequests")));
     await assertSucceeds(getDocs(collection(db(chefe), "researcherRequests")));
   });
-  it("só admin libera e retira o papel", async () => {
+  it("só a API libera e retira o papel; admin do app não escreve diretamente", async () => {
     const papel = (by) => ({ name: "Cris", grantedBy: by, createdAt: serverTimestamp() });
     await assertFails(setDoc(doc(db(cris), "researchers/cris"), papel("cris")));
     await assertFails(setDoc(doc(db(ana), "researchers/cris"), papel("ana")));
@@ -461,10 +462,12 @@ describe("coleta em campo", () => {
     const batch = writeBatch(adminDb);
     batch.set(doc(adminDb, "researchers/cris"), papel("chefe"));
     batch.delete(doc(adminDb, "researcherRequests/cris"));
-    await assertSucceeds(batch.commit());
-    await assertSucceeds(getDoc(doc(db(cris), "researchers/cris")));
+    await assertFails(batch.commit());
+    const granted = await getDoc(doc(db(cris), "researchers/cris"));
+    assert.equal(granted.exists(), false);
     await assertFails(deleteDoc(doc(db(ana), "researchers/bia")));
-    await assertSucceeds(deleteDoc(doc(db(chefe), "researchers/cris")));
+    await assertFails(deleteDoc(doc(db(chefe), "researchers/bia")));
+    await assertFails(deleteDoc(doc(db(chefe), "researcherRequests/cris")));
   });
   it("pesquisadora vê o painel de auditoria (pontos pendentes, CNPJ, formação); usuária comum não", async () => {
     await assertSucceeds(getDoc(doc(db(ana), "points/pendente")));

@@ -13,7 +13,10 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 | Dado | Onde fica | Para quê | Por quanto tempo |
 |---|---|---|---|
 | Login (resumo SHA-256 do CPF com sal, em formato de e-mail `…@cpf.pontohelo.invalid`) e senha | Firebase Authentication (Google) | Entrar na conta; uma conta por CPF. O CPF nunca é gravado em texto. | Até a exclusão da conta |
-| Perfil `users/{uid}`: nome, papel (usuária ou estabelecimento), versão e data do termo aceito, data de criação | Firestore, São Paulo | Identificar quem pede ajuda para o ponto e os contatos; provar o consentimento | Até a exclusão da conta |
+| Perfil `users/{uid}`: nome, papel-base (usuária ou estabelecimento), versão e data do termo aceito, data de criação | Firestore, São Paulo | Identificar quem pede ajuda para o ponto e os contatos; provar o consentimento | Até a exclusão da conta |
+| Acesso administrativo/pesquisadora (`admins/{uid}`, `researchers/{uid}`): UID, concessor e data; nome no acesso de pesquisadora | Firestore (só servidor/equipe) | Autorizar funções administrativas e de campo | Enquanto o acesso existir; removido ao revogar |
+| Código de pesquisadora (`researcherCodes/{id}`): hash e salt, validade, estado, UID emissor e, após resgate, UID e horário de uso | Firestore (só servidor) | Conceder acesso individual, de uso único, a pesquisadora | Até expirar; a rotina diária remove códigos vencidos |
+| Registro de operações `opsEvents/{id}`: request ID, rota, método, status, duração, horário, mensagem sanitizada; estado de revisão, UID da revisora e horário | Firestore (só servidor; equipe autorizada consulta) | Diagnóstico, rastreabilidade e triagem de incidentes | **30 dias**; a rotina diária apaga eventos vencidos |
 | Contatos de confiança `users/{uid}/contacts/{uid}`: nome do contato, código do convite, data | Firestore | Avisar os contatos num pedido de ajuda | Até a pessoa ou o contato removerem |
 | Convites `invites/{código}`: uid e nome de quem convidou, validade | Firestore | Aceitar um contato de confiança | 2 dias de validade; a rotina diária apaga os vencidos |
 | Aparelhos `users/{uid}/devices`: plataforma, token de push | Firestore | Enviar a notificação de alerta (FCM) | Até sair da conta, o token ficar inválido ou a conta ser excluída |

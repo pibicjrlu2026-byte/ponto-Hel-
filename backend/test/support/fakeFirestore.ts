@@ -94,8 +94,10 @@ export class FakeFirestore {
     const ops: (() => Promise<void>)[] = [];
     const tx = {
       get: (ref: ReturnType<FakeFirestore["doc"]>) => ref.get(),
+      create: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => void ops.push(() => ref.create(data)),
       delete: (ref: ReturnType<FakeFirestore["doc"]>) => void ops.push(() => ref.delete()),
       set: (ref: ReturnType<FakeFirestore["doc"]>, data: Data, options?: { merge?: boolean }) => void ops.push(() => ref.set(data, options)),
+      update: (ref: ReturnType<FakeFirestore["doc"]>, data: Data) => void ops.push(() => ref.update(data)),
     };
     const result = await fn(tx);
     for (const op of ops) await op();

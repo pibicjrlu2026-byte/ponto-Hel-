@@ -6,7 +6,7 @@ const FIREBASE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/ser
 const BEARER_PREFIX = "Bearer ";
 
 /** authTimeMs: quando ela digitou a senha pela última vez (auth_time do token). */
-export type AuthenticatedUser = { uid: string; token: string; authTimeMs: number };
+export type AuthenticatedUser = { uid: string; token: string; email: string | null; authTimeMs: number };
 
 /** Valida o ID token do Firebase Authentication e devolve o uid. */
 export async function verifyIdToken(request: Request): Promise<AuthenticatedUser | null> {
@@ -22,7 +22,7 @@ export async function verifyIdToken(request: Request): Promise<AuthenticatedUser
     });
     if (typeof payload.sub !== "string" || !payload.sub) return null;
     const authTime = typeof payload.auth_time === "number" ? payload.auth_time * 1000 : 0;
-    return { uid: payload.sub, token, authTimeMs: authTime };
+    return { uid: payload.sub, token, email: typeof payload.email === "string" ? payload.email : null, authTimeMs: authTime };
   } catch {
     return null;
   }

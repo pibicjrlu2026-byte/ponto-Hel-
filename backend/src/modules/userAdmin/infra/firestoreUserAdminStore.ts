@@ -1,6 +1,6 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { StoredResearcherCode } from "../../fieldwork/researcherCode.js";
-import type { AuditEntry, PointFields, PointStatus, Role, UserAdminStore } from "../userAdmin.js";
+import type { AccessPatch, AccessUpdateResult, AuditEntry, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
 
 const ids = async (db: Firestore, col: string) => new Set((await db.collection(col).select().get()).docs.map((d) => d.id));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -18,8 +18,43 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     return d.exists ? { name: str(d.get("name")), role: (d.get("role") === "company" ? "company" : "user") as Role } : null;
   }
 
-  async updateProfile(uid: string, patch: Partial<{ name: string; role: Role }>) {
-    await this.db.doc(`users/${uid}`).update(patch);
+  async updateAccess(uid: string, patch: AccessPatch, by: string, at: number): Promise<AccessUpdateResult> {
+    const profileRef = this.db.doc(`users/${uid}`);
+    const adminRef = this.db.doc(`admins/${uid}`);
+    const researcherRef = this.db.doc(`researchers/${uid}`);
+    return this.db.runTransaction(async (transaction) => {
+      const [profile, admin, researcher] = await Promise.all([
+        transaction.get(profileRef),
+        transaction.get(adminRef),
+        transaction.get(researcherRef),
+      ]);
+      if (!profile.exists) return "not_found";
+      const role = profile.get("role");
+      if (role !== "user" && role !== "company") return "invalid";
+      const nextRole = patch.role ?? role;
+      const nextAdmin = patch.admin ?? admin.exists;
+      const nextResearcher = patch.researcher ?? researcher.exists;
+      if (nextRole === "company" && (nextAdmin || nextResearcher)) return "invalid";
+
+      const profilePatch: Partial<{ name: string; role: Role }> = {};
+      if (patch.name !== undefined) profilePatch.name = patch.name;
+      if (patch.role !== undefined) profilePatch.role = patch.role;
+      if (Object.keys(profilePatch).length) transaction.update(profileRef, profilePatch);
+      if (patch.admin !== undefined && patch.admin !== admin.exists) {
+        if (patch.admin) transaction.set(adminRef, { grantedBy: by, createdAt: Timestamp.fromMillis(at) });
+        else transaction.delete(adminRef);
+      }
+      if (patch.researcher !== undefined && patch.researcher !== researcher.exists) {
+        if (patch.researcher) {
+          transaction.set(researcherRef, {
+            name: patch.name ?? str(profile.get("name")).slice(0, 80),
+            grantedBy: by,
+            createdAt: Timestamp.fromMillis(at),
+          });
+        } else transaction.delete(researcherRef);
+      }
+      return "updated";
+    });
   }
 
   async points() {
@@ -44,20 +79,40 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     return new Set(snap.docs.filter((d) => d.id === "recovery" && typeof d.get("email") === "string").map((d) => d.ref.parent.parent!.id));
   }
 
-  async setAdmin(uid: string, on: boolean, by: string, at: number) {
-    const ref = this.db.doc(`admins/${uid}`);
-    if (on) await ref.set({ grantedBy: by, createdAt: Timestamp.fromMillis(at) });
-    else await ref.delete();
+  async resolveResearcherRequest(uid: string, decision: ResearcherRequestDecision, by: string, at: number): Promise<ResearcherRequestResolution> {
+    const profileRef = this.db.doc(`users/${uid}`);
+    const requestRef = this.db.doc(`researcherRequests/${uid}`);
+    const researcherRef = this.db.doc(`researchers/${uid}`);
+    return this.db.runTransaction(async (transaction) => {
+      const [profile, request, researcher] = await Promise.all([
+        transaction.get(profileRef),
+        transaction.get(requestRef),
+        transaction.get(researcherRef),
+      ]);
+      if (!profile.exists) return "not_found";
+      if (profile.get("role") !== "user") return "not_personal_account";
+      if (!request.exists) return "not_found";
+      if (decision === "grant" && !researcher.exists) {
+        transaction.create(researcherRef, {
+          name: str(profile.get("name")).slice(0, 80),
+          grantedBy: by,
+          createdAt: Timestamp.fromMillis(at),
+        });
+      }
+      transaction.delete(requestRef);
+      return decision === "grant" ? "granted" : "denied";
+    });
   }
 
-  async setResearcher(uid: string, on: boolean, name: string, by: string, at: number) {
-    const ref = this.db.doc(`researchers/${uid}`);
-    if (on) await ref.set({ name: name.slice(0, 80), grantedBy: by, createdAt: Timestamp.fromMillis(at) });
-    else await ref.delete();
-  }
-
-  async saveResearcherCode(code: StoredResearcherCode, by: string, at: number) {
-    await this.db.doc("config/researcherCode").set({ ...code, updatedBy: by, updatedAt: Timestamp.fromMillis(at) });
+  async createResearcherCode(code: StoredResearcherCode, by: string, at: number) {
+    await this.db.doc(`researcherCodes/${code.id}`).create({
+      salt: code.salt,
+      hash: code.hash,
+      state: code.state,
+      expiresAt: Timestamp.fromMillis(code.expiresAt),
+      issuedBy: by,
+      createdAt: Timestamp.fromMillis(at),
+    });
   }
 
   async audit(entry: AuditEntry) {

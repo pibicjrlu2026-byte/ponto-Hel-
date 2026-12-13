@@ -2,8 +2,8 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { parsePointTraining } from "../../training/status.js";
 import type { AccountState, FieldworkStore, MappedShopRecord } from "../ports.js";
 import type { VisitStatus } from "../stage.js";
-import type { ResearcherCodeStore } from "../redeemResearcherCode.js";
-import type { StoredResearcherCode } from "../researcherCode.js";
+import type { ResearcherCodeStore } from "../researcherCodePorts.js";
+import { redeemCodeInTransaction } from "./redeemCodeTransaction.js";
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
 const millis = (v: unknown): number | null => {
@@ -87,20 +87,17 @@ export class FirestoreFieldworkStore implements FieldworkStore {
 export class FirestoreResearcherCodeStore implements ResearcherCodeStore {
   constructor(private readonly db: Firestore) {}
 
-  async current(): Promise<StoredResearcherCode | null> {
-    const d = (await this.db.doc("config/researcherCode").get()).data();
-    if (!d || typeof d.salt !== "string" || typeof d.hash !== "string") return null;
-    return { salt: d.salt, hash: d.hash, active: d.active !== false };
-  }
-
-  async isResearcher(uid: string): Promise<boolean> {
-    return (await this.db.doc(`researchers/${uid}`).get()).exists;
-  }
-
-  async grant(uid: string, name: string, at: number): Promise<void> {
-    const batch = this.db.batch();
-    batch.set(this.db.doc(`researchers/${uid}`), { name: name.slice(0, 80), grantedBy: "codigo", createdAt: Timestamp.fromMillis(at) });
-    batch.delete(this.db.doc(`researcherRequests/${uid}`));
-    await batch.commit();
+  async redeem(uid: string, name: string, code: unknown, at: number) {
+    return this.db.runTransaction(async (transaction) => {
+      const profile = await transaction.get(this.db.doc(`users/${uid}`));
+      if (!profile.exists) return "not_personal_account" as const;
+      return redeemCodeInTransaction(this.db, transaction, {
+        uid,
+        name,
+        code,
+        at,
+        profileRole: profile.get("role"),
+      });
+    });
   }
 }

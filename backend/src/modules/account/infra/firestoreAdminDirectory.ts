@@ -11,7 +11,7 @@ export class FirestoreAdminDirectory implements AdminDirectory {
 
 /**
  * Equipe do projeto para o painel de auditoria: admins e pesquisadoras
- * (decisão da coordenação: quem tem o código da equipe também libera e
+ * (decisão da coordenação: quem tem acesso de pesquisadora também libera e
  * bloqueia pontos, publica protocolos e vê indicadores).
  */
 export class FirestoreStaffDirectory implements AdminDirectory {

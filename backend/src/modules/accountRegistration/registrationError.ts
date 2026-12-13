@@ -1,0 +1,15 @@
+export type RegistrationError =
+  | "invalid_payload"
+  | "invalid_name"
+  | "invalid_document"
+  | "role_document_mismatch"
+  | "identity_mismatch"
+  | "consent_required"
+  | "invalid_researcher_code"
+  | "account_conflict";
+
+export class RegistrationRejectedError extends Error {
+  constructor(readonly reason: RegistrationError) {
+    super(reason);
+  }
+}

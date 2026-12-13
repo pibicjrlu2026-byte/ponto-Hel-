@@ -3,7 +3,7 @@ import { waitUntil } from "@vercel/functions";
 import { getFirestore } from "firebase-admin/firestore";
 import { adminApp } from "../firebase/adminApp.js";
 import { FirestoreOpsSink } from "./firestoreOpsSink.js";
-import { classify, routeLabel, sanitizeMessage, writeLine, type OpsEvent, type OpsSink, type OpsSource } from "./opsLog.js";
+import { classify, routeLabel, sanitizeMessage, writeLine, type OpsEvent, type OpsReviewStore, type OpsSink, type OpsSource } from "./opsLog.js";
 
 let sink: OpsSink | null | undefined;
 
@@ -13,6 +13,11 @@ export function opsSink(): OpsSink | null {
   const app = adminApp();
   sink = app ? new FirestoreOpsSink(getFirestore(app)) : null;
   return sink;
+}
+
+export function opsReviewStore(): OpsReviewStore | null {
+  const app = adminApp();
+  return app ? new FirestoreOpsSink(getFirestore(app)) : null;
 }
 
 /** Testes trocam o destino (null = só o log). */

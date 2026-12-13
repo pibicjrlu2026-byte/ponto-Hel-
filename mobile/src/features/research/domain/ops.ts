@@ -1,5 +1,6 @@
 /** Registro de operações (GET /api/admin/ops): falhas e ações concluídas, sem dados pessoais. */
 export type OpsEvent = {
+  id?: string;
   at: string;
   level: "info" | "warn" | "error";
   source: "api" | "app";
@@ -9,8 +10,42 @@ export type OpsEvent = {
   durationMs: number;
   requestId: string;
   message: string | null;
+  reviewStatus?: OpsReviewStatus;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
 };
 export type OpsReport = { errors24h: number; completed24h: number; events: OpsEvent[] };
+export type OpsReviewStatus = "open" | "under_analysis" | "reviewed" | "ignored";
+export type OpsCategory = "operational" | "security" | "network";
+
+export const OPS_REVIEW_OPTIONS: { id: Exclude<OpsReviewStatus, "open">; label: string }[] = [
+  { id: "under_analysis", label: "Em análise" },
+  { id: "reviewed", label: "Revisado" },
+  { id: "ignored", label: "Ignorar" },
+];
+
+export const OPS_REVIEW_LABELS: Record<OpsReviewStatus, string> = {
+  open: "Pendente de revisão",
+  under_analysis: "Em análise",
+  reviewed: "Revisado",
+  ignored: "Ignorado",
+};
+
+/** Categorizes only from safe event metadata; no request payload is needed. */
+export function opsCategory(event: Pick<OpsEvent, "status" | "message" | "source" | "method">): OpsCategory {
+  if (
+    (event.status === 0 && (event.source === "api" || event.method === "APP-API")) ||
+    /network|fetch failed|timeout|timed out|connection|offline/i.test(event.message ?? "")
+  ) return "network";
+  if ([401, 403, 429].includes(event.status) || /permission denied|unauthorized|forbidden/i.test(event.message ?? "")) return "security";
+  return "operational";
+}
+
+export const OPS_CATEGORY_LABELS: Record<OpsCategory, string> = {
+  operational: "Erro operacional",
+  security: "Segurança e autorização",
+  network: "Conectividade",
+};
 
 /** Nome legível do que aconteceu, pela rota. */
 const ACTIONS: [RegExp, string][] = [
@@ -22,7 +57,7 @@ const ACTIONS: [RegExp, string][] = [
   [/export-link/, "Exportação gerada"],
   [/\/api\/training\?action=submit|\/api\/training\/submit/, "Formação concluída"],
   [/\/api\/training/, "Progresso na formação"],
-  [/researcher-code/, "Código da equipe usado"],
+  [/researcher-code/, "Código de pesquisadora usado"],
   [/password-reset/, "Recuperação de senha"],
   [/email-verification/, "Confirmação de e-mail"],
   [/fieldwork|preparing/, "Coleta em campo"],

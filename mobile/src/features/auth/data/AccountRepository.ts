@@ -1,7 +1,7 @@
 import type { DocumentId } from "../domain/documentId";
 import type { AuthUser, Profile, Role } from "../domain/types";
 
-export type SignUpInput = { name: string; document: DocumentId; password: string; role: Role };
+export type SignUpInput = { name: string; document: DocumentId; password: string; role: Role; consent: boolean; researcherCode?: string };
 
 /** O que as telas precisam da conta, sem saber que por trás está o Firebase. */
 export interface AccountRepository {

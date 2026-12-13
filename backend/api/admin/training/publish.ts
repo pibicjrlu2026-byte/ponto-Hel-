@@ -11,7 +11,9 @@ import { publishResultJson } from "../../../src/modules/training/trainingJson.js
 import type { LibraryEntry, LibrarySummary } from "../../../src/modules/training/library.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
 import { summarize } from "../../../src/shared/observability/opsLog.js";
-import { opsSink } from "../../../src/shared/observability/tracer.js";
+import { ReviewOpsEvent } from "../../../src/shared/observability/reviewOpsEvent.js";
+import { opsReviewStore, opsSink } from "../../../src/shared/observability/tracer.js";
+import { systemClock } from "../../../src/shared/clock.js";
 import { enforceRateLimit } from "../../../src/shared/http/rateLimit.js";
 import { readJsonBody } from "../../../src/shared/http/request.js";
 import { json, preflight } from "../../../src/shared/http/response.js";
@@ -31,6 +33,17 @@ const libraryBody = async (request: Request) => ((await readJsonBody(request, MA
  * (export-link), /api/admin/export (export) e /api/admin/metrics (metrics).
  */
 const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** POST ...?action=ops-review { eventId, status }: registra a triagem de um evento. */
+  async "ops-review"(request) {
+    const uid = await authorize(request, "opsLog");
+    const services = requireServerServices();
+    if (!(await services.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const store = opsReviewStore();
+    if (!store) throw new HttpError(503, "Serviço não configurado", { configured: false });
+    const body = await libraryBody(request);
+    await new ReviewOpsEvent(store, systemClock).execute(uid, body.eventId, body.status);
+    return json({ updated: true });
+  },
   /** POST /api/admin/training/publish { graceDays?, reviewNote?, modules: [...] } */
   async publish(request) {
     const uid = await authorize(request, "trainingPublish");
@@ -73,11 +86,18 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const changed = await requireServerServices().manageUsers.update(uid, idParam(request), await libraryBody(request));
     return json({ changed });
   },
-  /** POST ...?action=team-code { code }: troca o código da equipe do projeto (o antigo deixa de valer). */
-  async "team-code"(request) {
+  /** POST ...?action=researcher-code-issue: emite um código individual, de uso único, válido por sete dias. */
+  async "researcher-code-issue"(request) {
     const uid = await authorize(request, "userAdmin");
-    await requireServerServices().manageUsers.changeTeamCode(uid, (await libraryBody(request)).code);
-    return json({ ok: true });
+    const issued = await requireServerServices().manageUsers.issueResearcherCode(uid);
+    return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
+  },
+  /** POST ...?action=researcher-request&id=uid { decision: "grant" | "deny" }: processa o pedido no servidor. */
+  async "researcher-request"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const body = await libraryBody(request);
+    await requireServerServices().manageUsers.resolveResearcherRequest(uid, idParam(request), body.decision);
+    return json({ updated: true });
   },
   async "decide-point"(request) {
     const uid = await authorize(request, "pointDecision");
@@ -114,7 +134,14 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const sink = opsSink();
     if (!sink) throw new HttpError(503, "Serviço não configurado", { configured: false });
     const report = summarize(await sink.recent(150), Date.now());
-    return json({ ...report, events: report.events.map((e) => ({ ...e, at: new Date(e.at).toISOString() })) });
+    return json({
+      ...report,
+      events: report.events.map((e) => ({
+        ...e,
+        at: new Date(e.at).toISOString(),
+        reviewedAt: e.reviewedAt ? new Date(e.reviewedAt).toISOString() : null,
+      })),
+    });
   },
   /** GET /api/admin/training?action=protocol: protocolo atual com o gabarito (só a equipe). */
   async protocol(request) {

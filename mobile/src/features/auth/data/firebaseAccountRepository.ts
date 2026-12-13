@@ -1,19 +1,18 @@
 import {
   createUserWithEmailAndPassword,
-  deleteUser,
   EmailAuthProvider,
   onAuthStateChanged,
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc, type WithFieldValue } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { apiRequest } from "@/shared/api/client";
 import { sha256Hex } from "@/shared/crypto";
 import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
 import { onlyDigits } from "@/shared/validation/text";
 import type { DocumentId } from "../domain/documentId";
-import { CONSENT_VERSION, type Profile, type UserDoc } from "../domain/types";
+import type { Profile, UserDoc } from "../domain/types";
 import type { AccountRepository } from "./AccountRepository";
 
 /** Apagar tudo pode levar mais que uma chamada comum. */
@@ -34,14 +33,14 @@ const errorCode = (e: unknown) => (typeof e === "object" && e && "code" in e ? S
 async function createOrResume(id: string, password: string) {
   const { auth } = getFirebase();
   try {
-    return (await createUserWithEmailAndPassword(auth, id, password)).user;
+    return { user: (await createUserWithEmailAndPassword(auth, id, password)).user, created: true };
   } catch (e) {
     if (errorCode(e) !== "auth/email-already-in-use") throw e;
     const cred = await signInWithEmailAndPassword(auth, id, password).catch(() => {
       throw e;
     });
     const existing = await getDoc(userRef(cred.user.uid));
-    return existing.exists() ? null : cred.user;
+    return existing.exists() ? null : { user: cred.user, created: false };
   }
 }
 
@@ -52,29 +51,22 @@ async function createOrResume(id: string, password: string) {
 export const firebaseAccountRepository: AccountRepository = {
   available: firebaseConfigured,
 
-  async signUp({ name, document, password, role }) {
-    const { auth, db } = getFirebase();
+  async signUp({ name, document, password, role, consent, researcherCode }) {
+    const { auth } = getFirebase();
     const id = await loginId(document);
-    const user = await createOrResume(id, password);
-    if (!user) return; // Conta já completa com essa senha: só entrou.
-    const profile: WithFieldValue<UserDoc> = {
-      name: name.trim(),
-      role,
-      consentVersion: CONSENT_VERSION,
-      consentAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-    };
-    try {
-      await setDoc(userRef(user.uid), profile);
-    } catch (e) {
-      // Não deixa conta sem perfil: sem ele a pessoa não consegue usar o app.
-      await deleteUser(user).catch(() => undefined);
-      throw e;
-    }
-    // Cadastro com CNPJ: o formulário do ponto já vem com ele (companies/{uid}, só a dona e admins leem).
-    if (role === "company" && document.kind === "cnpj") {
-      await setDoc(doc(db, "companies", user.uid), { cnpj: document.digits }).catch(() => undefined);
-    }
+    const account = await createOrResume(id, password);
+    if (!account) return; // Conta já completa com essa senha: só entrou.
+    await apiRequest("/api/me?action=register-account", {
+      method: "POST",
+      auth: true,
+      body: {
+        name: name.trim(),
+        role,
+        document: document.digits,
+        consent,
+        ...(researcherCode ? { researcherCode } : {}),
+      },
+    });
   },
 
   async signIn(document, password) {
@@ -142,7 +134,7 @@ export const firebaseAccountRepository: AccountRepository = {
     return (role === "company" ? { name, role, emailVerified: Boolean(emailVerifiedAt) } : { name, role }) satisfies Profile;
   },
 
-  /** admins/{uid} é gerenciado só pelo console; sem permissão de leitura, não é admin. */
+  /** admins/{uid} é gerenciado só pelo backend; sem permissão de leitura, não é admin. */
   async isAdmin(uid) {
     try {
       return (await getDoc(doc(getFirebase().db, "admins", uid))).exists();

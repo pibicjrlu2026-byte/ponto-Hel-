@@ -41,6 +41,16 @@ export const GET = endpoint(async (request) => {
  * (email-verification) para cá.
  */
 const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) => Promise<Response>> = {
+  /** POST /api/me?action=register-account: valida identidade, dados e código opcional no servidor. */
+  async "register-account"(request, body) {
+    const user = await authorizeUser(request, "accountRegistration");
+    return json(await requireServerServices().registerAccount.execute(user.uid, user.email, body));
+  },
+  /** POST /api/me?action=company-document { cnpj: string | null }: grava documento validado no servidor. */
+  async "company-document"(request, body) {
+    const uid = await authorize(request, "companyDocument");
+    return json(await requireServerServices().updateCompanyDocument.execute(uid, body.cnpj));
+  },
   /**
    * POST /api/me?action=client-error { message, screen, kind: "crash" | "api", status? }:
    * o app relata uma falha (sem login também, limitado por IP). Sem dados pessoais:

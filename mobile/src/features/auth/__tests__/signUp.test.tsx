@@ -117,13 +117,14 @@ describe("Criar conta (issues #181 e #183)", () => {
     const send = jest.spyOn(apiEmailVerifier, "send");
     const tree = await render(<SignUpForm />);
     expect(options(tree)).toEqual(["user"]);
-    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-password"]);
+    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-researcherCode", "cadastro-password"]);
     await type(tree, "cadastro-name", "Ana");
     await type(tree, "cadastro-document", "52998224725");
+    await type(tree, "cadastro-researcherCode", "PH-7K2M-9QXA");
     await type(tree, "cadastro-password", "senhaboa123");
     await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
-    expect((mockSignUp.mock.calls[0]![0] as { role: string }).role).toBe("user");
+    expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({ role: "user", researcherCode: "PH-7K2M-9QXA" }));
     expect(send).not.toHaveBeenCalled();
   });
   it("só pergunta o tipo se o celular ainda não tem modo", async () => {

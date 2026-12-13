@@ -15,4 +15,7 @@ export interface RetentionStore {
   /** Convites de contato (invites, com o nome de quem convidou) já vencidos. */
   invitesExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
   deleteInvites(codes: string[]): Promise<void>;
+  /** Códigos individuais de pesquisadora já vencidos, tenham sido usados ou não. */
+  researcherCodesExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
+  deleteResearcherCodes(ids: string[]): Promise<void>;
 }

@@ -40,8 +40,14 @@ function Hero({ point }: { point: MyPoint | null }) {
         <ShieldCheck color={p.onPrimary} size={16} />
         <Text style={[styles.badgeText, { color: p.onPrimary }]}>{point ? BADGE[point.status] : "Cadastro não enviado"}</Text>
       </View>
+      <Text style={[styles.heroEyebrow, { color: p.onPrimary }]}>MEU ESTABELECIMENTO</Text>
       <Text accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: p.onPrimary }]}>{name}</Text>
-      {point?.cnpj ? <Text style={[styles.heroSub, { color: p.onPrimary }]}>CNPJ {formatCnpj(point.cnpj)}</Text> : null}
+      {point?.cnpj ? (
+        <View style={[styles.documentPill, { backgroundColor: "rgba(255,255,255,0.14)" }]}>
+          <Text style={[styles.documentLabel, { color: p.onPrimary }]}>CNPJ</Text>
+          <Text style={[styles.heroSub, { color: p.onPrimary }]}>{formatCnpj(point.cnpj)}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -184,11 +190,14 @@ function Inicio({ go }: { go: Go }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
-  hero: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.xs },
+  hero: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   badge: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   badgeText: { fontSize: 13, fontWeight: "700" },
+  heroEyebrow: { fontSize: 11, fontWeight: "800", letterSpacing: 1.1, opacity: 0.8 },
   heroTitle: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3 },
-  heroSub: { fontSize: fontSize.small, opacity: 0.9 },
+  documentPill: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs, alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 6 },
+  documentLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.7 },
+  heroSub: { fontSize: fontSize.small, fontWeight: "600", opacity: 0.95 },
   metrics: { flexDirection: "row", gap: spacing.sm },
   metric: { flex: 1, alignItems: "center", gap: 4, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: 4 },
   metricIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },

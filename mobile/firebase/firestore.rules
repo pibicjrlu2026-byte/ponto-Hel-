@@ -36,20 +36,13 @@ service cloud.firestore {
         && (point.training.dueAt == null || request.time < point.training.dueAt);
     }
 
-    // Perfil. O papel é escolhido no cadastro e nunca mais muda (issue #45).
-    // emailVerifiedAt (issue #181) não está nas listas abaixo: só a API grava.
+    // Perfil. A API valida o documento e o vínculo com o login antes de criar.
+    // emailVerifiedAt (issue #181) e os dados de perfil só são gravados pelo servidor.
     match /users/{uid} {
       allow read: if isUid(uid);
       // A equipe do projeto vê o nome de quem cadastrou o ponto (issue #112).
       allow get: if isStaff();
-      // Consentimento (LGPD, issue #77): versão do termo aceito e quando.
-      allow create: if isUid(uid)
-        && request.resource.data.keys().hasOnly(['name', 'role', 'consentVersion', 'consentAt', 'createdAt'])
-        && shortText(request.resource.data.name, 80)
-        && request.resource.data.role in ['user', 'company']
-        && shortText(request.resource.data.consentVersion, 20)
-        && request.resource.data.consentAt == request.time
-        && request.resource.data.createdAt == request.time;
+      allow create: if false;
       allow update: if isUid(uid)
         && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
             && shortText(request.resource.data.name, 80))
@@ -186,14 +179,11 @@ service cloud.firestore {
     // Dados privados do estabelecimento (CNPJ). Só a dona e admins.
     match /companies/{uid} {
       allow read: if isUid(uid) || isStaff();
-      allow create, update: if isUid(uid) && isCompany()
-        && request.resource.data.keys().hasOnly(['cnpj'])
-        && request.resource.data.cnpj is string
-        && request.resource.data.cnpj.matches('^[0-9]{14}$');
+      allow create, update, delete: if false;
       allow delete: if isUid(uid);
     }
 
-    // Quem aprova estabelecimentos. Gerenciado só pelo console.
+    // Quem aprova estabelecimentos. Gerenciado só pela API e pelo seed local.
     match /admins/{uid} {
       allow get: if isUid(uid);
       allow list, write: if false;
@@ -359,20 +349,14 @@ service cloud.firestore {
         && shortText(request.resource.data.name, 80)
         && optText(request.resource.data, 'school', 80)
         && request.resource.data.createdAt == request.time;
-      allow delete: if isUid(uid) || isAdmin();
+      allow delete: if isUid(uid);
     }
 
-    // Papel de pesquisadora: só admin libera e retira.
+    // Papel de pesquisadora: só o backend, após autorização de admin, libera ou retira.
     match /researchers/{uid} {
       allow get: if isUid(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['name', 'grantedBy', 'createdAt'])
-        && shortText(request.resource.data.name, 80)
-        && request.resource.data.grantedBy == request.auth.uid
-        && request.resource.data.createdAt == request.time;
-      allow update: if false;
-      allow delete: if isAdmin();
+      allow write: if false;
     }
 
     function validVisit(d) {

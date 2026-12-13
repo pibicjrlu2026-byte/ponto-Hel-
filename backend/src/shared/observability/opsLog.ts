@@ -3,14 +3,16 @@
  * JSON no log da Vercel; falhas e ações concluídas também ficam no Firestore
  * (opsEvents, 30 dias) para a equipe ver no painel e ser alertada.
  *
- * Privacidade: nunca entra corpo da requisição, localização, nome, CPF/CNPJ,
- * e-mail nem uid. Só rota, método, status, duração e o tipo do erro, com
- * qualquer coisa parecida com identificador ou documento apagada.
+ * Privacidade: eventos de requisição não incluem corpo, localização, nome,
+ * documento, e-mail ou uid. A triagem registra separadamente o UID da revisora
+ * e o horário, para manter a auditoria de quem alterou o estado.
  */
 export type OpsLevel = "info" | "warn" | "error";
 export type OpsSource = "api" | "app";
+export type OpsReviewStatus = "open" | "under_analysis" | "reviewed" | "ignored";
 
 export type OpsEvent = {
+  id?: string;
   at: number;
   level: OpsLevel;
   source: OpsSource;
@@ -20,11 +22,18 @@ export type OpsEvent = {
   durationMs: number;
   requestId: string;
   message: string | null;
+  reviewStatus?: OpsReviewStatus;
+  reviewedBy?: string | null;
+  reviewedAt?: number | null;
 };
 
 export interface OpsSink {
   record(event: OpsEvent): Promise<void>;
   recent(limit: number): Promise<OpsEvent[]>;
+}
+
+export interface OpsReviewStore {
+  updateReview(id: string, status: OpsReviewStatus, reviewerUid: string, at: number): Promise<boolean>;
 }
 
 export const OPS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
