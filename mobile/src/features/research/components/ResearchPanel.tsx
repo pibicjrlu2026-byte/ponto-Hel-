@@ -1,7 +1,7 @@
 import { BarChart3, CheckCircle2, ClipboardList, Database, KeyRound, List, Store, UserRound, UsersRound } from "lucide-react-native";
 import { AccountMenu } from "@/features/account/components/AccountMenu";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BottomTabs, type BottomTab } from "@/shared/ui/BottomTabs";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
@@ -57,11 +57,15 @@ function ContextTabs({ value, options, onChange }: { value: ContextNav; options:
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={label}
-            onPress={() => onChange(id)}
-            style={({ pressed }) => [styles.contextTab, noSelect, selected && { backgroundColor: p.primary }, pressed && !reduceMotion && styles.contextTabPressed]}
+            onPress={() => {
+              if (id === value) return;
+              if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              onChange(id);
+            }}
+            style={({ pressed }) => [styles.contextTab, selected ? styles.contextTabSelected : styles.contextTabCollapsed, noSelect, selected && { backgroundColor: p.primary }, pressed && !reduceMotion && styles.contextTabPressed]}
           >
-            <Icon color={selected ? p.onPrimary : p.muted} size={17} strokeWidth={selected ? 2.5 : 2} />
-            <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: selected ? "800" : "600" }]}>{label}</Text>
+            <Icon color={selected ? p.onPrimary : p.muted} size={selected ? 19 : 23} strokeWidth={selected ? 2.5 : 2} />
+            {selected ? <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: "800" }]}>{label}</Text> : null}
           </Pressable>
         );
       })}
@@ -232,7 +236,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   contextTabs: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: radius.md, gap: 4 },
-  contextTab: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: radius.md, paddingHorizontal: spacing.xs },
+  contextTab: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: radius.md, paddingHorizontal: spacing.xs },
+  contextTabSelected: { flexGrow: 1, flexBasis: 0 },
+  contextTabCollapsed: { width: 52 },
   contextLabel: { fontSize: 13 },
   contextTabPressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
   metricsHeader: { gap: spacing.xs },
