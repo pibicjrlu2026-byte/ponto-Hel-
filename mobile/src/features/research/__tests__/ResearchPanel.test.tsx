@@ -40,14 +40,9 @@ jest.mock("../components/BaseTab", () => ({
   BaseTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestBaseTab"),
 }));
 jest.mock("@/features/userAdmin/components/UsersAdmin", () => ({
-  UsersAdmin: ({ view, onNew }: { view: string; onNew?: () => void }) => {
+  UsersAdmin: ({ view }: { view: string }) => {
     const React = jest.requireActual<typeof import("react")>("react");
-    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
-    return React.createElement(
-      "TestUsersAdmin",
-      { view },
-      view === "list" && onNew ? React.createElement(Pressable, { testID: "new-access", onPress: onNew }) : null,
-    );
+    return React.createElement("TestUsersAdmin", { view });
   },
 }));
 
@@ -97,7 +92,6 @@ it("mantém pontos, usuárias e perfil separados, com subnavegação própria", 
   expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
 
   await press(root.container, "nav-lista");
-  await press(root.container, "new-access");
-  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
+  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
   await act(async () => root.unmount());
 });

@@ -28,6 +28,9 @@ const els = {
   lista: $("pontos"),
   tentar: $("tentar"),
   localizar: /** @type {HTMLButtonElement} */ ($("localizar")),
+  privacidade: $("privacidade-localizacao"),
+  permitirLocalizacao: /** @type {HTMLButtonElement} */ ($("permitir-localizacao")),
+  fecharPrivacidade: /** @type {HTMLButtonElement} */ ($("fechar-privacidade")),
   mapaSecao: $("mapa-secao"),
   mapa: $("mapa"),
 };
@@ -392,7 +395,16 @@ function openPopup(point) {
 
 // ---------- início ----------
 
+function closePrivacyNotice() {
+  els.privacidade.hidden = true;
+}
+
 els.localizar.addEventListener("click", locate);
+els.permitirLocalizacao.addEventListener("click", () => {
+  closePrivacyNotice();
+  locate();
+});
+els.fecharPrivacidade.addEventListener("click", closePrivacyNotice);
 els.tentar.addEventListener("click", () => void load());
 window.addEventListener("online", () => void load());
 

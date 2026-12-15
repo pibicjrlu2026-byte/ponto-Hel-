@@ -219,7 +219,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
             <BaseTab companies={companies.companies} ops={ops} />
           ) : primary === "usuarios" && admin && context === "lista" ? (
             <>
-              <UsersAdmin view="list" onNew={() => setContext("permissoes")} />
+              <UsersAdmin view="list" />
               <AdminMetrics companies={companies} />
             </>
           ) : primary === "usuarios" && admin && context === "permissoes" ? (

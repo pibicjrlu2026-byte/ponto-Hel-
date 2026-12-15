@@ -127,10 +127,8 @@ describe("lista de usuárias", () => {
     await act(async () => (press as () => void)());
     expect(JSON.stringify(root.container.toJSON())).toContain("Conta criada em");
 
-    const newUser = root.container.queryAll((node) => node.props.testID === "nova-usuaria")[0]!;
-    const onNewPress = newUser.props.onPress ?? newUser.props.onClick;
-    await act(async () => (onNewPress as () => void)());
-    expect(onNew).toHaveBeenCalledTimes(1);
+    expect(root.container.queryAll((node) => node.props.testID === "nova-usuaria")).toHaveLength(0);
+    expect(onNew).not.toHaveBeenCalled();
     await act(async () => root.unmount());
   });
 });

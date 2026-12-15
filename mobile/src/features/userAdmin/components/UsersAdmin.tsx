@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { DocumentId, formatDocument } from "@/features/auth/domain/documentId";
@@ -51,27 +51,45 @@ function AccessCodesManager() {
   const [confirmIssue, setConfirmIssue] = useState(false);
   const [canceling, setCanceling] = useState<AccessCodeRecord | null>(null);
   const [current, setCurrent] = useState<CurrentCode | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [messageCopied, setMessageCopied] = useState(false);
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
+  const [sharedCodeId, setSharedCodeId] = useState<string | null>(null);
   const [codes, setCodes] = useState<AccessCodeRecord[] | null>(null);
   const [codePage, setCodePage] = useState(1);
   const [codePages, setCodePages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const issueKey = useRef<{ scope: string; key: string } | null>(null);
+  const codeCache = useRef(new Map<number, { items: AccessCodeRecord[]; pages: number }>());
+  const codeRequests = useRef(new Map<number, Promise<{ items: AccessCodeRecord[]; pages: number }>>());
+
+  const fetchCodePage = useCallback(async (targetPage: number) => {
+    const cached = codeCache.current.get(targetPage);
+    if (cached) return cached;
+    const running = codeRequests.current.get(targetPage);
+    if (running) return running;
+    const request = userAdminRepository.accessCodes(targetPage, 5).then((result) => {
+      const page = Array.isArray(result) ? { items: result, pages: 1 } : { items: result.items, pages: result.pages };
+      codeCache.current.set(targetPage, page);
+      return page;
+    }).finally(() => codeRequests.current.delete(targetPage));
+    codeRequests.current.set(targetPage, request);
+    return request;
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await userAdminRepository.accessCodes(codePage, 5);
-      if (Array.isArray(result)) { setCodes(result); setCodePages(1); }
-      else { setCodes(result.items); setCodePages(result.pages); }
+      const result = await fetchCodePage(codePage);
+      setCodes(result.items);
+      setCodePages(result.pages);
       setError(null);
+      if (codePage > 1) void fetchCodePage(codePage - 1).catch(() => undefined);
+      if (codePage < result.pages) void fetchCodePage(codePage + 1).catch(() => undefined);
     } catch (e) {
       setError(errorText(e, "Não foi possível carregar os códigos."));
     } finally {
       setLoading(false);
     }
-  }, [codePage]);
+  }, [codePage, fetchCodePage]);
 
   useEffect(() => {
     void refresh();
@@ -100,10 +118,11 @@ function AccessCodesManager() {
         redeemedAt: null,
         ...(document ? { targetSuffix: document.digits.slice(-4) } : {}),
       });
-      setCopied(false);
-      setMessageCopied(false);
+      setCopiedCodeId(null);
+      setSharedCodeId(null);
       setCpf("");
       setError(null);
+      codeCache.current.clear();
       await refresh();
     } catch (e) {
       setError(errorText(e, "Não foi possível emitir o código."));
@@ -111,35 +130,30 @@ function AccessCodesManager() {
     setConfirmIssue(false);
   });
 
-  const copy = useGuardedAction(async () => {
-    if (!current) return;
+  const copy = useGuardedAction(async (code: string, codeId: string) => {
     try {
-      await Clipboard.setStringAsync(current.code, { android: { isSensitive: true } });
-      setCopied(true);
+      await Clipboard.setStringAsync(code, { android: { isSensitive: true } });
+      setCopiedCodeId(codeId);
       setError(null);
     } catch (e) {
       setError(errorText(e, "Não foi possível copiar o código."));
     }
   });
 
-  const copyShareMessage = useGuardedAction(async () => {
-    if (!current) return;
-    const expires = DATE_TIME.format(new Date(current.expiresAt));
-    const message = `Olá! Use este código de acesso ao Ponto Helô: ${current.code}. Ele pode ser usado uma única vez e vence em ${expires}. Abra o app e informe o código para ativar seu acesso.`;
+  const share = useGuardedAction(async (code: string, expiresAt: string, codeId: string) => {
+    const expires = DATE_TIME.format(new Date(expiresAt));
+    const message = `Código de acesso ao Ponto Helô: ${code}. Ele é de uso único, vence em ${expires} e deve ser informado no app para ativar o acesso.`;
     try {
-      await Clipboard.setStringAsync(message, { android: { isSensitive: true } });
-      setMessageCopied(true);
+      const webNavigator = typeof navigator !== "undefined" ? navigator as unknown as { share?: (data: { title: string; text: string }) => Promise<void> } : null;
+      if (webNavigator?.share) await webNavigator.share({ title: "Código de acesso ao Ponto Helô", text: message });
+      else if (Platform.OS !== "web") await NativeShare.share({ title: "Código de acesso ao Ponto Helô", message });
+      else await Clipboard.setStringAsync(message, { android: { isSensitive: true } });
+      setSharedCodeId(codeId);
       setError(null);
     } catch (e) {
       setError(errorText(e, "Não foi possível copiar a mensagem."));
     }
   });
-
-  const copyListedCode = async (code: AccessCodeRecord) => {
-    if (!code.shareCode) return;
-    try { await Clipboard.setStringAsync(code.shareCode, { android: { isSensitive: true } }); setError(null); }
-    catch (e) { setError(errorText(e, "Não foi possível copiar o código.")); }
-  };
 
   const revoke = useGuardedAction(async () => {
     if (!canceling) return;
@@ -148,6 +162,7 @@ function AccessCodesManager() {
       if (current?.id === canceling.id) setCurrent(null);
       setCanceling(null);
       setError(null);
+      codeCache.current.clear();
       await refresh();
     } catch (e) {
       setCanceling(null);
@@ -215,10 +230,10 @@ function AccessCodesManager() {
           <Text selectable accessibilityLabel={`Código ${current.code.split("").join(" ")}`} style={[styles.codeValue, { color: p.text }]}>
             {current.code}
           </Text>
-          <ActionButton testID="copiar-codigo-acesso" label={copied ? "Copiar novamente" : "Copiar código"} variant="primary" busy={copy.isRunning} onPress={() => void copy.trigger()} />
-          {copied ? <Body>Copiado para a área de transferência.</Body> : null}
-          <ActionButton testID="copiar-mensagem-codigo" label={messageCopied ? "Copiar mensagem novamente" : "Copiar mensagem para compartilhar"} busy={copyShareMessage.isRunning} onPress={() => void copyShareMessage.trigger()} />
-          {messageCopied ? <Body>Mensagem com o código copiada para a área de transferência.</Body> : null}
+          <ActionButton testID="copiar-codigo-acesso" label={copiedCodeId === current.id ? "Copiado" : "Copiar código"} variant="primary" busy={copy.isRunning} onPress={() => void copy.trigger(current.code, current.id)} />
+          {copiedCodeId === current.id ? <Body>Copiado para a área de transferência.</Body> : null}
+          <ActionButton testID="compartilhar-codigo-acesso" label={sharedCodeId === current.id ? "Compartilhado" : "Compartilhar código"} busy={share.isRunning} onPress={() => void share.trigger(current.code, current.expiresAt, current.id)} />
+          {sharedCodeId === current.id ? <Body>Código pronto para compartilhar.</Body> : null}
           <ActionButton label="Cancelar este código" variant="danger" onPress={() => setCanceling(current)} />
         </ConfirmationPanel>
       ) : null}
@@ -236,7 +251,12 @@ function AccessCodesManager() {
           <Body>{`${CODE_TYPE_LABEL[code.type]} · ${CODE_STATE_LABEL[code.state]}`}</Body>
           <Body muted>{`Gerado ${DATE_TIME.format(new Date(code.createdAt))} · vence ${DATE_TIME.format(new Date(code.expiresAt))}`}</Body>
           {code.redeemedAt ? <Body muted>{`Resgatado ${DATE_TIME.format(new Date(code.redeemedAt))}`}</Body> : null}
-          {code.state === "issued" && code.shareCode ? <ActionButton label="Copiar código" onPress={() => void copyListedCode(code)} /> : null}
+          {code.state === "issued" && code.shareCode ? (
+            <View style={styles.codeActions}>
+              <ActionButton label={copiedCodeId === code.id ? "Copiado" : "Copiar código"} busy={copy.isRunning} onPress={() => void copy.trigger(code.shareCode!, code.id)} />
+              <ActionButton label={sharedCodeId === code.id ? "Compartilhado" : "Compartilhar"} busy={share.isRunning} onPress={() => void share.trigger(code.shareCode!, code.expiresAt, code.id)} />
+            </View>
+          ) : null}
           {code.state === "issued" ? (
             <ActionButton
               testID={`cancelar-codigo-${code.id}`}
@@ -291,6 +311,9 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
       setError(null);
       setConfirm(null);
       onChanged();
+      // A lista será recarregada pelo chamador. Fechar aqui evita manter um
+      // editor com props antigas e impede um segundo envio do mesmo patch.
+      onClose();
     } catch (e) {
       setConfirm(null);
       setError(errorText(e, "Não foi possível salvar."));
@@ -302,7 +325,7 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
     <Modal visible transparent animationType={reduceMotion ? "none" : "slide"} onRequestClose={onClose}>
       <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.editorSafe}>
         <View style={styles.editorBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fechar edição" onPress={onClose} />
+          <View style={StyleSheet.absoluteFill} accessible={false} />
           <View testID={`editar-usuario-${u.uid}`} accessibilityViewIsModal style={[styles.editorSheet, { backgroundColor: p.surface3 }]}>
             <View style={[styles.editorHeader, { borderBottomColor: p.border }]}>
               <View style={[styles.editorHandle, { backgroundColor: p.muted }]} />
@@ -357,7 +380,6 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
 
       <SectionTitle>Conta</SectionTitle>
       <ActionButton testID={`desativar-${u.uid}`} label={u.disabled ? "Reativar a conta" : "Desativar a conta"} variant={u.disabled ? "secondary" : "danger"} onPress={() => setConfirm("disable")} />
-      <TextLink label="Fechar" onPress={onClose} />
 
       <ConfirmModal
         visible={confirm === "save"}
@@ -391,9 +413,9 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
 type UsersAdminView = "all" | "list" | "permissions";
 
 /** Contas e acessos (só administração): ver, corrigir níveis e gerir códigos. */
-export function UsersAdmin({ view = "all", onNew }: { view?: UsersAdminView; onNew?: () => void } = {}) {
+export function UsersAdmin({ view = "all" }: { view?: UsersAdminView; onNew?: () => void } = {}) {
   if (view === "permissions") return <AccessCodesManager />;
-  if (view === "list") return <UsersList onNew={onNew} />;
+  if (view === "list") return <UsersList />;
   return (
     <>
       <AccessCodesManager />
@@ -423,38 +445,47 @@ function OutlineAction({ label, onPress, testID, tone = "neutral" }: { label: st
   );
 }
 
-function UsersList({ onNew }: { onNew?: () => void }) {
+function UsersList() {
   const p = usePalette();
   const [list, setList] = useState<AdminUser[] | null>(null);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
-  const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<UserFilter>("todas");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [details, setDetails] = useState<string | null>(null);
+  const pageCache = useRef(new Map<number, { items: AdminUser[]; pages: number }>());
+  const pageRequests = useRef(new Map<number, Promise<{ items: AdminUser[]; pages: number }>>());
+  const fetchPage = useCallback(async (targetPage: number) => {
+    const cached = pageCache.current.get(targetPage);
+    if (cached) return cached;
+    const running = pageRequests.current.get(targetPage);
+    if (running) return running;
+    const request = userAdminRepository.list(targetPage, 5).then((result) => {
+      const page = Array.isArray(result) ? { items: result, pages: 1 } : { items: result.items, pages: result.pages };
+      pageCache.current.set(targetPage, page);
+      return page;
+    }).finally(() => pageRequests.current.delete(targetPage));
+    pageRequests.current.set(targetPage, request);
+    return request;
+  }, []);
   const load = useCallback(async (targetPage = page) => {
     try {
-      const result = await userAdminRepository.list(targetPage, 5);
-      if (Array.isArray(result)) {
-        setList(result);
-        setPages(1);
-        setTotal(result.length);
-      } else {
-        setList(result.items);
-        setPages(result.pages);
-        setTotal(result.total);
-      }
+      const result = await fetchPage(targetPage);
+      setList(result.items);
+      setPages(result.pages);
       setLoadFailed(false);
       setError(null);
+      if (targetPage > 1) void fetchPage(targetPage - 1).catch(() => undefined);
+      if (targetPage < result.pages) void fetchPage(targetPage + 1).catch(() => undefined);
     } catch (e) {
       setList(null);
       setLoadFailed(true);
       setError(errorText(e, "Não foi possível carregar as contas."));
     }
-  }, [page]);
+  }, [fetchPage, page]);
   useEffect(() => {
     void load(page);
   }, [load, page]);
@@ -467,19 +498,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
       <View style={styles.listHeader}>
         <View style={styles.listHeading}>
           <Text accessibilityRole="header" style={[styles.listTitle, { color: p.text }]}>Lista de Usuárias</Text>
-          <Text style={{ color: p.muted, fontSize: 14 }}>{total}</Text>
         </View>
-        {onNew ? (
-          <Pressable
-            testID="nova-usuaria"
-            accessibilityRole="button"
-            accessibilityLabel="Gerar novo acesso"
-            onPress={onNew}
-            style={[styles.newUser, noSelect, { backgroundColor: p.primary }]}
-          >
-            <Text style={{ color: p.onPrimary, fontSize: 15, fontWeight: "800" }}>+ Nova</Text>
-          </Pressable>
-        ) : null}
       </View>
       <Field testID="busca-contas" label="Buscar por nome" value={search} onChangeText={(value) => { setPage(1); setSearch(value); }} autoCorrect={false} />
       <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => { setPage(1); setFilter(f as UserFilter); }} />
@@ -511,6 +530,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
               u={u}
               onClose={() => setOpen(null)}
               onChanged={() => {
+                pageCache.current.clear();
                 void load(page);
               }}
             />
@@ -553,6 +573,7 @@ const styles = StyleSheet.create({
   details: { marginTop: spacing.xs },
   name: { fontSize: 20, fontWeight: "800", flexShrink: 1 },
   codeValue: { fontSize: 22, fontWeight: "800", letterSpacing: 1.5, textAlign: "center", paddingVertical: spacing.sm },
+  codeActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   tag: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
   tagText: { fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
 });

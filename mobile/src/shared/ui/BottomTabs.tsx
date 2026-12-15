@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react-native";
-import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { noSelect } from "./noSelect";
 import { useReduceMotion } from "../hooks/useReduceMotion";
@@ -24,12 +24,8 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={badge > 0 ? `${label}, ${badge}` : label}
-            onPress={() => {
-              if (on) return;
-              if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-              onChange(id);
-            }}
-            style={({ pressed }) => [styles.tab, on ? styles.tabSelected : styles.tabCollapsed, noSelect, pressed && !reduceMotion && styles.pressed]}
+            onPress={() => onChange(id)}
+            style={({ pressed }) => [styles.tab, noSelect, pressed && !reduceMotion && styles.pressed]}
           >
             <View style={[styles.pill, on && { backgroundColor: p.primarySurface }]}>
               <Icon color={color} size={22} strokeWidth={on ? 2.5 : 2} />
@@ -39,7 +35,7 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
                 </View>
               ) : null}
             </View>
-            {on ? <Text selectable={false} style={[styles.label, { color, fontWeight: "700" }]}>{label}</Text> : null}
+            <Text numberOfLines={1} selectable={false} style={[styles.label, { color, fontWeight: on ? "700" : "500" }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -49,9 +45,7 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.xs },
-  tab: { minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center", gap: 2 },
-  tabSelected: { flexGrow: 1, flexBasis: 0 },
-  tabCollapsed: { width: 64 },
+  tab: { flex: 1, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center", gap: 2 },
   pill: { paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16 },
   label: { fontSize: 12 },
   pressed: { opacity: 0.86, transform: [{ scale: 0.97 }] },
