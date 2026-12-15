@@ -15,6 +15,10 @@ import { darkMapStyle } from "@/shared/map/darkMapStyle";
 const light = {
   background: "#FBF8F7",
   surface: "#F2EDEC",
+  /** Nível 2: cartões elevados e controles selecionáveis. */
+  surface2: "#FAF7F9",
+  /** Nível 3: diálogos e folhas sobrepostas. */
+  surface3: "#FFFFFF",
   /** Cartões que flutuam sobre o mapa (painel do ponto, botão da conta). */
   elevated: "#FFFFFF",
   footer: "#F2EDEC",
@@ -26,6 +30,11 @@ const light = {
   onEmergency: "#FFFFFF",
   danger: "#9C2A22",
   border: "#DDD5D6",
+  divider: "#DDD5D6",
+  focusBorder: "#86366A",
+  placeholder: "#5F5660",
+  disabledSurface: "#ECE8E8",
+  disabledText: "#4F474F",
   location: "#1A73E8",
   primarySurface: "#F6E8F0",
   success: "#1B6B3F",
@@ -48,6 +57,8 @@ const light = {
 const dark: typeof light = {
   background: "#1D191E",
   surface: "#28232A",
+  surface2: "#332D36",
+  surface3: "#403942",
   elevated: "#38313A",
   footer: "#2D2730",
   text: "#F4EFF2",
@@ -58,6 +69,11 @@ const dark: typeof light = {
   onEmergency: "#FFFFFF",
   danger: "#F2B8B5",
   border: "#433B46",
+  divider: "#433B46",
+  focusBorder: "#EAB4D3",
+  placeholder: "#C2B8C0",
+  disabledSurface: "#38313A",
+  disabledText: "#C2B8C0",
   location: "#8AB4F8",
   primarySurface: "#45293D",
   success: "#8FD6A8",
@@ -70,7 +86,7 @@ const dark: typeof light = {
   warningSurface: "#3A2B12",
   teal: "#82D3C9",
   tealSurface: "#142F2C",
-  inputBackground: "#3A333D",
+  inputBackground: "#332D36",
   inputBorder: "#8C8090",
   lockedBackground: "#241F26",
   lockedText: "#B8AEB6",

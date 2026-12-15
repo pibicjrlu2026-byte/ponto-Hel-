@@ -5,6 +5,7 @@ import { newResearcherCode, type StoredResearcherCode } from "../fieldwork/resea
 import type { RecoveryStore } from "../passwordReset/ports.js";
 import { isValidCpf, normalizedDocument } from "../authentication/documentId.js";
 import { newAdminInvite, type StoredAdminInvite } from "./adminInvite.js";
+import type { IdentityFingerprint } from "../authentication/identityFingerprint.js";
 
 /**
  * Administração de contas (só admins, coleção admins/): ver e corrigir dados,
@@ -42,8 +43,13 @@ export type ManagedAccessCode = {
   createdAt: number;
   expiresAt: number;
   redeemedAt: number | null;
+  shareCode?: string | null;
 };
 export type AccessCodeRevocation = "revoked" | "not_found" | "inactive";
+export type InviteCodeSummaryDTO = ManagedAccessCode;
+export type PaginatedResponse<T> = { items: T[]; page: number; limit: number; total: number; pages: number };
+export type InviteIssueRequest = { keyId: string; requestFingerprint: string };
+export type IdempotentInviteIssue = { status: "created" | "replayed"; id: string; code: string; expiresAt: number } | { status: "conflict" };
 
 export interface UserAdminStore {
   profiles(): Promise<{ uid: string; name: string; role: Role }[]>;
@@ -55,9 +61,12 @@ export interface UserAdminStore {
   researchers(): Promise<Set<string>>;
   resolveResearcherRequest(uid: string, decision: ResearcherRequestDecision, by: string, at: number): Promise<ResearcherRequestResolution>;
   recoveryEmails(): Promise<Set<string>>;
-  createResearcherCode(code: StoredResearcherCode, by: string, at: number): Promise<void>;
-  createAdminInvite(invite: StoredAdminInvite, by: string, at: number): Promise<void>;
-  accessCodes(): Promise<ManagedAccessCode[]>;
+  createResearcherCode(code: StoredResearcherCode, by: string, at: number, shareCode?: string): Promise<void>;
+  createAdminInvite(invite: StoredAdminInvite, by: string, at: number, shareCode?: string): Promise<void>;
+  issueResearcherCodeIdempotently(code: StoredResearcherCode, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue>;
+  issueAdminInviteIdempotently(invite: StoredAdminInvite, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue>;
+  accessCodes(page?: number, limit?: number): Promise<ManagedAccessCode[]>;
+  accessCodeCount?(): Promise<number>;
   revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation>;
   audit(entry: AuditEntry): Promise<void>;
 }
@@ -68,7 +77,7 @@ export interface LoginAdmin {
   revokeRefreshTokens(uid: string): Promise<void>;
 }
 
-export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout" | "inactive_code";
+export type UserAdminRejection = "not_admin" | "not_found" | "invalid" | "self_lockout" | "inactive_code" | "idempotency_conflict";
 export class UserAdminRejectedError extends Error {
   constructor(readonly reason: UserAdminRejection) {
     super(reason);
@@ -102,6 +111,7 @@ export class ManageUsers {
     private readonly logins: LoginAdmin,
     private readonly recovery: Pick<RecoveryStore, "setRecoveryEmail" | "removeRecoveryEmail">,
     private readonly clock: Clock,
+    private readonly identityFingerprint: IdentityFingerprint,
   ) {}
 
   private async requireAdmin(uid: string) {
@@ -205,36 +215,47 @@ export class ManageUsers {
   }
 
   /** Emite um código individual, de uso único e com validade de sete dias. */
-  async issueResearcherCode(actor: string): Promise<{ id: string; code: string; expiresAt: number }> {
+  async issueResearcherCode(actor: string, request?: InviteIssueRequest): Promise<{ id: string; code: string; expiresAt: number; replayed?: boolean }> {
     await this.requireAdmin(actor);
     const now = this.clock.now();
     const issued = newResearcherCode(now);
-    await this.store.createResearcherCode(issued.stored, actor, now);
-    await this.store.audit({ actorUid: actor, targetUid: null, action: "researcher-code-issued", fields: [], at: now });
-    return { id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt };
+    const result = request
+      ? await this.store.issueResearcherCodeIdempotently(issued.stored, actor, now, issued.code, request)
+      : (await this.store.createResearcherCode(issued.stored, actor, now, issued.code), { status: "created" as const, id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt });
+    if (result.status === "conflict") throw new UserAdminRejectedError("idempotency_conflict");
+    if (result.status === "created") await this.store.audit({ actorUid: actor, targetUid: null, action: "researcher-code-issued", fields: [], at: now });
+    return { id: result.id, code: result.code, expiresAt: result.expiresAt, ...(result.status === "replayed" ? { replayed: true } : {}) };
   }
 
-  async issueAdminInvite(actor: string, rawCpf: unknown): Promise<{ id: string; code: string; expiresAt: number }> {
+  async issueAdminInvite(actor: string, rawCpf: unknown, request?: InviteIssueRequest): Promise<{ id: string; code: string; expiresAt: number; replayed?: boolean }> {
     await this.requireAdmin(actor);
     if (typeof rawCpf !== "string" || rawCpf.length > 32 || !/^[\d\s()./-]+$/.test(rawCpf) || !isValidCpf(rawCpf)) {
       throw new UserAdminRejectedError("invalid");
     }
     const now = this.clock.now();
-    const issued = newAdminInvite(normalizedDocument(rawCpf), now);
-    await this.store.createAdminInvite(issued.stored, actor, now);
-    await this.store.audit({ actorUid: actor, targetUid: null, action: "admin-invite-issued", fields: [], at: now });
-    return { id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt };
+    const digits = normalizedDocument(rawCpf);
+    const issued = newAdminInvite(digits, now, this.identityFingerprint.forDocument(digits));
+    const result = request
+      ? await this.store.issueAdminInviteIdempotently(issued.stored, actor, now, issued.code, request)
+      : (await this.store.createAdminInvite(issued.stored, actor, now, issued.code), { status: "created" as const, id: issued.stored.id, code: issued.code, expiresAt: issued.stored.expiresAt });
+    if (result.status === "conflict") throw new UserAdminRejectedError("idempotency_conflict");
+    if (result.status === "created") await this.store.audit({ actorUid: actor, targetUid: null, action: "admin-invite-issued", fields: [], at: now });
+    return { id: result.id, code: result.code, expiresAt: result.expiresAt, ...(result.status === "replayed" ? { replayed: true } : {}) };
   }
 
-  async listAccessCodes(actor: string): Promise<ManagedAccessCode[]> {
+  async listAccessCodes(actor: string): Promise<ManagedAccessCode[]>;
+  async listAccessCodes(actor: string, page: number, limit: number): Promise<PaginatedResponse<InviteCodeSummaryDTO>>;
+  async listAccessCodes(actor: string, page?: number, limit?: number): Promise<ManagedAccessCode[] | PaginatedResponse<InviteCodeSummaryDTO>> {
     await this.requireAdmin(actor);
     const now = this.clock.now();
-    return (await this.store.accessCodes())
+    const [items, total] = await Promise.all([this.store.accessCodes(page, limit), page === undefined ? Promise.resolve(0) : this.store.accessCodeCount?.() ?? Promise.resolve(0)]);
+    const codes = items
       .map((code) => ({
         ...code,
         state: code.state === "issued" && code.expiresAt <= now ? "expired" : code.state,
       }))
       .sort((a, b) => b.createdAt - a.createdAt);
+    return page === undefined ? codes : { items: codes, page, limit: limit!, total, pages: Math.ceil(total / limit!) };
   }
 
   async revokeAccessCode(actor: string, rawType: unknown, rawId: unknown): Promise<void> {

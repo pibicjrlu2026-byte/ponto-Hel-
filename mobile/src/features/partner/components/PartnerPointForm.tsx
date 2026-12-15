@@ -14,7 +14,7 @@ import { SchedulePicker } from "./SchedulePicker";
 const TITLE = "Dados do ponto";
 
 export function PartnerPointForm() {
-  const { load, retryLoad, point, editable, form, setField, setSchedule, coords, error, message, locate, locationFailure, save } = usePartnerPoint();
+  const { load, retryLoad, point, editable, form, setField, setSchedule, coords, manualLatitude, manualLongitude, setManualCoordinate, error, message, locate, locationFailure, save } = usePartnerPoint();
 
   if (load.status === "loading") {
     return (
@@ -91,13 +91,11 @@ export function PartnerPointForm() {
       <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} editable={!point?.cnpj} />
       <Body muted>{describeLocation(coords)}</Body>
       {editable && (!point || point.status === "draft") ? (
-        <ActionButton
-          testID="point-locate"
-          label={locationFailure ? "Tentar de novo" : "Usar minha localização atual"}
-          busy={locate.isRunning}
-          busyLabel="Localizando…"
-          onPress={() => void locate.trigger()}
-        />
+        <>
+          <Field testID="point-latitude" label="Latitude (opcional)" value={manualLatitude} onChangeText={(v) => setManualCoordinate("latitude", v)} keyboardType="decimal-pad" />
+          <Field testID="point-longitude" label="Longitude (opcional)" value={manualLongitude} onChangeText={(v) => setManualCoordinate("longitude", v)} keyboardType="decimal-pad" />
+          <ActionButton testID="point-locate" label={locationFailure ? "Tentar de novo" : "Usar localização do aparelho"} busy={locate.isRunning} busyLabel="Localizando…" onPress={() => void locate.trigger()} />
+        </>
       ) : null}
       <ErrorText>{error}</ErrorText>
       {message ? <Body muted>{message}</Body> : null}

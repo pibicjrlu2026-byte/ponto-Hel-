@@ -132,13 +132,13 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
       <TextInput
         accessibilityLabel={locked ? `${label}, não editável` : label}
         accessibilityState={{ disabled: locked }}
-        placeholderTextColor={palette.muted}
+        placeholderTextColor={palette.placeholder}
         editable={editable}
         style={[
           styles.input,
           locked
             ? [styles.lockedInput, { color: palette.lockedText, borderColor: palette.border, backgroundColor: palette.lockedBackground }]
-            : { color: palette.text, borderColor: focused ? palette.primary : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground },
+            : { color: palette.text, borderColor: focused ? palette.focusBorder : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground },
         ]}
         onFocus={(e) => {
           setFocused(true);
@@ -164,7 +164,7 @@ export function Card({ children, highlighted = false, raised = false }: { childr
         styles.card,
         { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primary : palette.border },
         // Em relevo (menus e painéis): fundo elevado, sem borda dura e com sombra vinho.
-        raised && !highlighted && [depth, styles.raised, { backgroundColor: palette.elevated, borderColor: palette.primarySurface }],
+        raised && !highlighted && [depth, styles.raised, { backgroundColor: palette.surface2, borderColor: palette.primarySurface }],
       ]}
     >
       {children}

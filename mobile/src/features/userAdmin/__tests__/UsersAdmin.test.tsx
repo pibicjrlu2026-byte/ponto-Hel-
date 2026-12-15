@@ -5,6 +5,7 @@ import { userAdminRepository, type AccessCodeRecord } from "../data/userAdminRep
 import { UsersAdmin } from "../components/UsersAdmin";
 
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => "request-idempotency-key-1234" }));
 jest.mock("../data/userAdminRepository", () => ({
   userAdminRepository: {
     list: jest.fn(),
@@ -72,7 +73,7 @@ describe("gerenciamento de códigos de acesso", () => {
     await act(async () => button(root.container, "emitir-codigo-acesso")!.props.onPress());
     await act(async () => button(root.container, "confirm-issue-access-code-confirmar")!.props.onPress());
 
-    expect(repo.issueAdminInvite).toHaveBeenCalledWith("52998224725");
+    expect(repo.issueAdminInvite).toHaveBeenCalledWith("52998224725", expect.any(String));
     expect(root.container.queryAll((node) => node.props.testID === "copiar-codigo-acesso")).toHaveLength(1);
     await act(async () => button(root.container, "copiar-codigo-acesso")!.props.onPress());
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("AD-2345-6789-ABCD", { android: { isSensitive: true } });
@@ -121,10 +122,14 @@ describe("lista de usuárias", () => {
     expect(rendered).toContain("E-mail de recuperação configurado");
     expect(rendered).not.toContain("CPF");
 
-    await act(async () => button(root.container, "detalhes-u1")!.props.onPress());
+    const details = root.container.queryAll((node) => node.props.testID === "detalhes-u1")[0]!;
+    const press = details.props.onPress ?? details.props.onClick;
+    await act(async () => (press as () => void)());
     expect(JSON.stringify(root.container.toJSON())).toContain("Conta criada em");
 
-    await act(async () => button(root.container, "nova-usuaria")!.props.onPress());
+    const newUser = root.container.queryAll((node) => node.props.testID === "nova-usuaria")[0]!;
+    const onNewPress = newUser.props.onPress ?? newUser.props.onClick;
+    await act(async () => (onNewPress as () => void)());
     expect(onNew).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
   });

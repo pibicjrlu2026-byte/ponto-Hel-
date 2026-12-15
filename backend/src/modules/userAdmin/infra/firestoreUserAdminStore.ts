@@ -1,7 +1,8 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import { AccessCodeCipher } from "./accessCodeCipher.js";
 import type { StoredResearcherCode } from "../../fieldwork/researcherCode.js";
 import type { StoredAdminInvite } from "../adminInvite.js";
-import type { AccessCodeRevocation, AccessCodeType, AccessPatch, AccessUpdateResult, AuditEntry, ManagedAccessCode, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
+import type { AccessCodeRevocation, AccessCodeType, AccessPatch, AccessUpdateResult, AuditEntry, IdempotentInviteIssue, InviteIssueRequest, ManagedAccessCode, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
 
 const ids = async (db: Firestore, col: string) => new Set((await db.collection(col).select().get()).docs.map((d) => d.id));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -9,7 +10,8 @@ const millis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 const ACCESS_CODE_STATES = ["issued", "redeemed", "revoked"] as const;
 
 export class FirestoreUserAdminStore implements UserAdminStore {
-  constructor(private readonly db: Firestore) {}
+  private readonly cipher: AccessCodeCipher;
+  constructor(private readonly db: Firestore, keyMaterial?: string) { this.cipher = new AccessCodeCipher(keyMaterial); }
 
   async profiles() {
     const snap = await this.db.collection("users").get();
@@ -113,7 +115,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     });
   }
 
-  async createResearcherCode(code: StoredResearcherCode, by: string, at: number) {
+  async createResearcherCode(code: StoredResearcherCode, by: string, at: number, shareCode?: string) {
     await this.db.doc(`researcherCodes/${code.id}`).create({
       salt: code.salt,
       hash: code.hash,
@@ -121,26 +123,81 @@ export class FirestoreUserAdminStore implements UserAdminStore {
       expiresAt: Timestamp.fromMillis(code.expiresAt),
       issuedBy: by,
       createdAt: Timestamp.fromMillis(at),
+      ...(shareCode ? { shareCode: this.cipher.encrypt(shareCode) } : {}),
     });
   }
 
-  async createAdminInvite(invite: StoredAdminInvite, by: string, at: number) {
+  async createAdminInvite(invite: StoredAdminInvite, by: string, at: number, shareCode?: string) {
     await this.db.doc(`adminInvitations/${invite.id}`).create({
       salt: invite.salt,
       hash: invite.hash,
       documentSalt: invite.documentSalt,
       documentHash: invite.documentHash,
+      ...(invite.documentFingerprint ? { documentFingerprint: invite.documentFingerprint } : {}),
       state: invite.state,
       expiresAt: Timestamp.fromMillis(invite.expiresAt),
       issuedBy: by,
       createdAt: Timestamp.fromMillis(at),
+      ...(shareCode ? { shareCode: this.cipher.encrypt(shareCode) } : {}),
     });
   }
 
-  async accessCodes(): Promise<ManagedAccessCode[]> {
+  async issueResearcherCodeIdempotently(code: StoredResearcherCode, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue> {
+    const codeRef = this.db.doc(`researcherCodes/${code.id}`);
+    const keyRef = this.db.doc(`inviteIssueKeys/${request.keyId}`);
+    return this.db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(keyRef);
+      if (existing.exists) {
+        if (existing.get("requestFingerprint") !== request.requestFingerprint || existing.get("type") !== "researcher") return { status: "conflict" };
+        const replayCode = this.cipher.decrypt(existing.get("shareCode"));
+        const expiresAt = millis(existing.get("expiresAt"));
+        if (!replayCode || expiresAt === null) return { status: "conflict" };
+        return { status: "replayed", id: str(existing.get("codeId")), code: replayCode, expiresAt };
+      }
+      transaction.create(codeRef, {
+        salt: code.salt, hash: code.hash, state: code.state, expiresAt: Timestamp.fromMillis(code.expiresAt),
+        issuedBy: by, createdAt: Timestamp.fromMillis(at), shareCode: this.cipher.encrypt(shareCode),
+      });
+      transaction.create(keyRef, {
+        type: "researcher", requestFingerprint: request.requestFingerprint, codeId: code.id,
+        shareCode: this.cipher.encrypt(shareCode), expiresAt: Timestamp.fromMillis(code.expiresAt), createdAt: Timestamp.fromMillis(at),
+      });
+      return { status: "created", id: code.id, code: shareCode, expiresAt: code.expiresAt };
+    });
+  }
+
+  async issueAdminInviteIdempotently(invite: StoredAdminInvite, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue> {
+    const codeRef = this.db.doc(`adminInvitations/${invite.id}`);
+    const keyRef = this.db.doc(`inviteIssueKeys/${request.keyId}`);
+    return this.db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(keyRef);
+      if (existing.exists) {
+        if (existing.get("requestFingerprint") !== request.requestFingerprint || existing.get("type") !== "admin") return { status: "conflict" };
+        const replayCode = this.cipher.decrypt(existing.get("shareCode"));
+        const expiresAt = millis(existing.get("expiresAt"));
+        if (!replayCode || expiresAt === null) return { status: "conflict" };
+        return { status: "replayed", id: str(existing.get("codeId")), code: replayCode, expiresAt };
+      }
+      transaction.create(codeRef, {
+        salt: invite.salt, hash: invite.hash, documentSalt: invite.documentSalt, documentHash: invite.documentHash,
+        ...(invite.documentFingerprint ? { documentFingerprint: invite.documentFingerprint } : {}),
+        state: invite.state, expiresAt: Timestamp.fromMillis(invite.expiresAt), issuedBy: by,
+        createdAt: Timestamp.fromMillis(at), shareCode: this.cipher.encrypt(shareCode),
+      });
+      transaction.create(keyRef, {
+        type: "admin", requestFingerprint: request.requestFingerprint, codeId: invite.id,
+        shareCode: this.cipher.encrypt(shareCode), expiresAt: Timestamp.fromMillis(invite.expiresAt), createdAt: Timestamp.fromMillis(at),
+      });
+      return { status: "created", id: invite.id, code: shareCode, expiresAt: invite.expiresAt };
+    });
+  }
+
+  async accessCodes(page?: number, limit?: number): Promise<ManagedAccessCode[]> {
+    const paged = page !== undefined && limit !== undefined;
+    const offset = paged ? (page! - 1) * limit! : 0;
     const [researcherCodes, adminInvites] = await Promise.all([
-      this.db.collection("researcherCodes").get(),
-      this.db.collection("adminInvitations").get(),
+      paged ? this.db.collection("researcherCodes").orderBy("createdAt", "desc").limit(offset + limit!).get() : this.db.collection("researcherCodes").get(),
+      paged ? this.db.collection("adminInvitations").orderBy("createdAt", "desc").limit(offset + limit!).get() : this.db.collection("adminInvitations").get(),
     ]);
     const parse = (docs: typeof researcherCodes.docs, type: AccessCodeType): ManagedAccessCode[] =>
       docs.flatMap((doc) => {
@@ -161,9 +218,16 @@ export class FirestoreUserAdminStore implements UserAdminStore {
           createdAt,
           expiresAt,
           redeemedAt: millis(data.usedAt) ?? millis(data.redeemedAt),
+          shareCode: data.state === "issued" && expiresAt > Date.now() ? this.cipher.decrypt(data.shareCode) : null,
         }];
       });
-    return [...parse(researcherCodes.docs, "researcher"), ...parse(adminInvites.docs, "admin")];
+    const merged = [...parse(researcherCodes.docs, "researcher"), ...parse(adminInvites.docs, "admin")].sort((a, b) => b.createdAt - a.createdAt);
+    return paged ? merged.slice(offset, offset + limit!) : merged;
+  }
+
+  async accessCodeCount(): Promise<number> {
+    const [researcher, admin] = await Promise.all([this.db.collection("researcherCodes").count().get(), this.db.collection("adminInvitations").count().get()]);
+    return researcher.data().count + admin.data().count;
   }
 
   async revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation> {

@@ -25,7 +25,8 @@ async function render(profile: Profile, admin = false, research: "none" | "reque
 
 async function showDetails(tree: ReturnType<typeof createRoot>["container"]) {
   const [disclosure] = tree.queryAll((node) => node.props.testID === "account-details");
-  await act(async () => disclosure!.props.onPress());
+  const press = disclosure!.props.onPress ?? disclosure!.props.onClick;
+  await act(async () => (press as () => void)());
 }
 
 beforeEach(() => {

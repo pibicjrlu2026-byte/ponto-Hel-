@@ -12,6 +12,7 @@ import { HttpError } from "../shared/http/httpError.js";
 import { OpsReviewRejectedError } from "../shared/observability/reviewOpsEvent.js";
 import { RegistrationRejectedError, type RegistrationError } from "../modules/accountRegistration/registrationError.js";
 import { CompanyDocumentRejectedError } from "../modules/accountRegistration/updateCompanyDocument.js";
+import { InviteRedemptionError } from "../modules/invites/redeemInvite.js";
 import { problem } from "../shared/http/response.js";
 
 export type ErrorLogger = (message: string, error: unknown) => void;
@@ -101,6 +102,7 @@ const USER_ADMIN_PROBLEMS: Record<UserAdminRejection, ProblemSpec> = {
   invalid: { status: 422, title: "Dados fora do formato esperado" },
   self_lockout: { status: 409, title: "Você não pode tirar o próprio acesso de administração nem desativar a própria conta" },
   inactive_code: { status: 409, title: "Só códigos ainda não usados e válidos podem ser cancelados" },
+  idempotency_conflict: { status: 409, title: "Esta chave já foi usada com outros dados" },
 };
 
 const OPS_REVIEW_PROBLEMS: Record<"invalid" | "not_found", ProblemSpec> = {
@@ -142,6 +144,9 @@ function knownProblem(error: unknown): ProblemSpec | null {
   if (error instanceof OpsReviewRejectedError) return OPS_REVIEW_PROBLEMS[error.reason];
   if (error instanceof RegistrationRejectedError) return REGISTRATION_PROBLEMS[error.reason];
   if (error instanceof CompanyDocumentRejectedError) return COMPANY_DOCUMENT_PROBLEMS[error.reason];
+  if (error instanceof InviteRedemptionError) return error.reason === "not_personal_account"
+    ? { status: 403, title: "Convites são para contas pessoais" }
+    : { status: 422, title: "Código inválido, usado, vencido ou vinculado a outra conta" };
   if (error instanceof SafetyCodeRejectedError) return SAFETY_CODE_PROBLEMS[error.reason];
   return null;
 }

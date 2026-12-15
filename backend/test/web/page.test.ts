@@ -42,6 +42,14 @@ describe("página pública (public/)", () => {
     assert.match(html, /href="#lista"/);
   });
 
+  it("destaca o download do APK logo depois do cabeçalho e antes do mapa", () => {
+    const header = html.indexOf("<header class=\"topo\">");
+    const download = html.indexOf("class=\"download-destaque\"");
+    const main = html.indexOf("<main>");
+    assert.ok(header >= 0 && download > header && main > download);
+    assert.match(html.slice(download, main), /Baixar APK para Android/);
+  });
+
   it("dados da API entram como texto, nunca como HTML", () => {
     assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTML\(/);
   });

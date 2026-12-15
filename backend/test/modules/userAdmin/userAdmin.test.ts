@@ -4,6 +4,7 @@ import { researcherCodeMatches } from "../../../src/modules/fieldwork/researcher
 import { adminInviteMatches, ADMIN_INVITE_TTL_MS, type StoredAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
 import { ManageUsers, UserAdminRejectedError, type AccessCodeType, type AuditEntry, type ManagedAccessCode, type PointFields, type PointStatus, type Role, type UserAdminStore } from "../../../src/modules/userAdmin/userAdmin.js";
 import type { StoredResearcherCode } from "../../../src/modules/fieldwork/researcherCode.js";
+import { HmacIdentityFingerprint } from "../../../src/modules/authentication/identityFingerprint.js";
 
 function setup() {
   const profiles = new Map<string, { name: string; role: Role }>([
@@ -19,6 +20,7 @@ function setup() {
   const revoked: string[] = [];
   const audit: AuditEntry[] = [];
   const accessCodes: ManagedAccessCode[] = [];
+  const issueKeys = new Map<string, { requestFingerprint: string; id: string; code: string; expiresAt: number; type: "researcher" | "admin" }>();
   let code: StoredResearcherCode | null = null;
   let adminInvite: StoredAdminInvite | null = null;
   const store: UserAdminStore = {
@@ -51,6 +53,22 @@ function setup() {
       adminInvite = invite;
       accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null });
     },
+    issueResearcherCodeIdempotently: async (c, _by, at, shareCode, request) => {
+      const prior = issueKeys.get(request.keyId);
+      if (prior) return prior.type === "researcher" && prior.requestFingerprint === request.requestFingerprint ? { status: "replayed", ...prior } : { status: "conflict" };
+      await store.createResearcherCode(c, _by, at, shareCode);
+      const value = { type: "researcher" as const, requestFingerprint: request.requestFingerprint, id: c.id, code: shareCode, expiresAt: c.expiresAt };
+      issueKeys.set(request.keyId, value);
+      return { status: "created" as const, ...value };
+    },
+    issueAdminInviteIdempotently: async (invite, _by, at, shareCode, request) => {
+      const prior = issueKeys.get(request.keyId);
+      if (prior) return prior.type === "admin" && prior.requestFingerprint === request.requestFingerprint ? { status: "replayed", ...prior } : { status: "conflict" };
+      await store.createAdminInvite(invite, _by, at, shareCode);
+      const value = { type: "admin" as const, requestFingerprint: request.requestFingerprint, id: invite.id, code: shareCode, expiresAt: invite.expiresAt };
+      issueKeys.set(request.keyId, value);
+      return { status: "created" as const, ...value };
+    },
     accessCodes: async () => accessCodes.map((item) => ({ ...item })),
     revokeAccessCode: async (type: AccessCodeType, id: string, _by, at) => {
       const found = accessCodes.find((item) => item.type === type && item.id === id);
@@ -71,7 +89,7 @@ function setup() {
     setRecoveryEmail: async (uid: string, e: string) => void emails.set(uid, e),
     removeRecoveryEmail: async (uid: string) => void emails.delete(uid),
   };
-  const users = new ManageUsers({ isAdmin: async (u) => admins.has(u) }, store, logins, recovery, { now: () => 10_000 });
+  const users = new ManageUsers({ isAdmin: async (u) => admins.has(u) }, store, logins, recovery, { now: () => 10_000 }, new HmacIdentityFingerprint("test-key"));
   return { users, profiles, points, admins, researchers, emails, disabled, revoked, audit, code: () => code, adminInvite: () => adminInvite };
 }
 
@@ -127,7 +145,7 @@ describe("administração de contas", () => {
     await rejects(t.users.issueResearcherCode("ana"), "not_admin");
     const issued = await t.users.issueResearcherCode("adm");
     const c = t.code()!;
-    assert.match(issued.code, /^PH-[2-9A-HJ-NP-Z]{4}(?:-[2-9A-HJ-NP-Z]{4}){2}$/);
+    assert.match(issued.code, /^PH[A-HJ-NP-Z2-9]{6}$/);
     assert.equal(issued.expiresAt, 10_000 + 7 * 24 * 60 * 60 * 1000);
     assert.equal(researcherCodeMatches(c, issued.code, 10_000), true);
     assert.equal(c.state, "issued");
@@ -142,7 +160,8 @@ describe("administração de contas", () => {
     await rejects(t.users.issueAdminInvite("adm", "529abc98224725"), "invalid");
     const issued = await t.users.issueAdminInvite("adm", "529.982.247-25");
     const invite = t.adminInvite()!;
-    assert.match(issued.code, /^AD-[2-9A-HJ-NP-Z]{4}(?:-[2-9A-HJ-NP-Z]{4}){2}$/);
+    assert.match(issued.code, /^AD[A-HJ-NP-Z2-9]{6}$/);
+    assert.equal(issued.code.length, 8);
     assert.equal(issued.expiresAt, 10_000 + ADMIN_INVITE_TTL_MS);
     assert.equal(adminInviteMatches(invite, issued.code, "52998224725", 10_000), true);
     assert.equal(adminInviteMatches(invite, issued.code, "11144477735", 10_000), false);

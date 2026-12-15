@@ -1,5 +1,5 @@
 import { collection, doc, getDocs, Timestamp } from "firebase/firestore";
-import { firestoreAdminRepository, loadDecisions } from "@/features/admin/data/adminRepository";
+import { loadDecisions } from "@/features/admin/data/adminRepository";
 import type { DecisionRecord } from "@/features/admin/domain/decision";
 import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
 import { apiRequest } from "@/shared/api/client";
@@ -22,12 +22,6 @@ export const researchRepository = {
   async reviewOpsEvent(eventId: string, status: Exclude<OpsReviewStatus, "open">): Promise<void> {
     await apiRequest("/api/admin/training/publish?action=ops-review", { method: "POST", auth: true, body: { eventId, status } });
   },
-  async companies(): Promise<Company[]> {
-    const lists = await Promise.all((["pending", "liberado", "bloqueado"] as const).map((s) => firestoreAdminRepository.list(s)));
-    const points = lists.flat();
-    return points.map((point) => ({ ...point })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  },
-
   async report(pointId: string): Promise<CompanyReport> {
     const { db } = getFirebase();
     const [trainees, reviews, decisions] = await Promise.all([

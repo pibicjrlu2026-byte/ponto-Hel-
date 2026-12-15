@@ -50,7 +50,8 @@ import { FirestoreFieldworkStore, FirestoreResearcherCodeStore } from "../module
 import { GetProtocolForStaff } from "../modules/training/getProtocolForStaff.js";
 import { ManageProtocolLibrary } from "../modules/training/library.js";
 import { FirestoreProtocolLibrary } from "../modules/training/infra/firestoreProtocolLibrary.js";
-import { RedeemResearcherCode } from "../modules/fieldwork/redeemResearcherCode.js";
+import { RedeemInvite } from "../modules/invites/redeemInvite.js";
+import { FirestoreInviteRepository } from "../modules/invites/infra/firestoreInviteRepository.js";
 import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
 import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
 import { ConfirmVerificationCode } from "../modules/emailVerification/confirmVerificationCode.js";
@@ -72,6 +73,11 @@ import { adminApp } from "../shared/firebase/adminApp.js";
 import { RestAdminAuth, type AdminAuth } from "../shared/firebase/restAdminAuth.js";
 import { HttpError } from "../shared/http/httpError.js";
 import { territories } from "../shared/territory/config.js";
+import { PrefixInviteRoleResolver } from "../modules/invites/inviteRoleResolver.js";
+import { HmacIdentityFingerprint } from "../modules/authentication/identityFingerprint.js";
+import { FirestoreCompanyRepository } from "../modules/companyAdmin/infra/firestoreCompanyRepository.js";
+import { CreateRemoteCompany, ListCompanies } from "../modules/companyAdmin/companyUseCases.js";
+import { CoordinateInputStrategy, ManualAddressGeocodingStrategy } from "../modules/companyAdmin/locationStrategies.js";
 
 /** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
 export function publicServices() {
@@ -108,6 +114,7 @@ export function createServerServices(
   const trainingEvents = new FirestoreTrainingEventLog(db);
   // Painel de auditoria: admins e pesquisadoras decidem pontos, protocolos e indicadores.
   const admins = new FirestoreStaffDirectory(db);
+  const accountAdmins = new FirestoreAdminDirectory(db);
   const publishProtocol = new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock);
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
@@ -116,9 +123,11 @@ export function createServerServices(
   const insights = new FirestoreInsightsSource(db);
   const emailVerification = new FirestoreEmailVerificationStore(db);
   const fieldwork = new FirestoreFieldworkStore(db);
+  const identityFingerprint = new HmacIdentityFingerprint(serviceAccount()?.private_key ?? process.env.FIREBASE_SERVICE_ACCOUNT ?? "local-development-only");
+  const companies = new FirestoreCompanyRepository(db, () => clock.now());
   return {
     getProfile: new GetProfile(profiles),
-    registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock),
+    registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts),
@@ -153,9 +162,12 @@ export function createServerServices(
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
     /** Admin ou pesquisadora (registro de operações do painel). */
     isStaff: (uid: string) => admins.isAdmin(uid),
+    isAdmin: (uid: string) => accountAdmins.isAdmin(uid),
     // Administração (só admins/): contas, níveis de acesso e códigos de pesquisadora.
-    manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock),
-    redeemResearcherCode: new RedeemResearcherCode(new FirestoreResearcherCodeStore(db), profiles, clock),
+    manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, identityFingerprint),
+    listCompanies: new ListCompanies(companies),
+    createRemoteCompany: new CreateRemoteCompany(companies, [new CoordinateInputStrategy(), new ManualAddressGeocodingStrategy()]),
+    redeemInvite: new RedeemInvite(new PrefixInviteRoleResolver(), new FirestoreInviteRepository(db), clock),
   };
 }
 

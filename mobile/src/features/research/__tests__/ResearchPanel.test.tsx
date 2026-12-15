@@ -58,7 +58,7 @@ const companies = {
   reload: jest.fn(async () => undefined),
 };
 const ops = {
-  report: { errors24h: 1 },
+  report: { errors24h: 1, completed24h: 0, events: [] },
   error: false,
   reload: jest.fn(async () => undefined),
   review: jest.fn(async () => undefined),
@@ -68,6 +68,13 @@ async function render() {
   const root = createRoot({ textComponentTypes: ["Text"] });
   await act(async () => root.render(<ResearchPanel admin />));
   return root;
+}
+
+async function press(tree: ReturnType<typeof createRoot>["container"], testID: string) {
+  const node = tree.queryAll((item) => item.props.testID === testID)[0];
+  const handler = node?.props.onPress ?? node?.props.onClick;
+  if (typeof handler !== "function") throw new Error(`Ação não encontrada: ${testID}`);
+  await act(async () => handler());
 }
 
 beforeEach(() => {
@@ -80,14 +87,14 @@ it("separa os fluxos de estabelecimentos e usuárias e abre as permissões por m
   const root = await render();
   expect(root.container.queryAll((node) => node.type === "TestCompaniesTab")).toHaveLength(1);
 
-  await act(async () => root.container.queryAll((node) => node.props.testID === "fluxo-usuarios")[0]!.props.onPress());
+  await press(root.container, "fluxo-usuarios");
   expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
 
-  await act(async () => root.container.queryAll((node) => node.props.testID === "nav-permissoes")[0]!.props.onPress());
+  await press(root.container, "nav-permissoes");
   expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
 
-  await act(async () => root.container.queryAll((node) => node.props.testID === "nav-lista")[0]!.props.onPress());
-  await act(async () => root.container.queryAll((node) => node.props.testID === "new-access")[0]!.props.onPress());
+  await press(root.container, "nav-lista");
+  await press(root.container, "new-access");
   expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
   await act(async () => root.unmount());
 });

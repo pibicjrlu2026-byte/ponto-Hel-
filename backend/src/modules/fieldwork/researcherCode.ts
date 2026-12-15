@@ -31,7 +31,7 @@ export function newResearcherCode(now: number): { code: string; stored: StoredRe
 
 export function researcherCodeMatches(stored: StoredResearcherCode, raw: unknown, now: number): boolean {
   const code = normalizeResearcherCode(raw);
-  if (stored.state !== "issued" || stored.expiresAt <= now || code.length < 8 || code.length > 32) return false;
+  if (stored.state !== "issued" || stored.expiresAt <= now || (code.length !== 8 && code.length !== 14)) return false;
   const a = Buffer.from(hashResearcherCode(stored.salt, code), "hex");
   const b = Buffer.from(stored.hash, "hex");
   return a.length === b.length && timingSafeEqual(a, b);

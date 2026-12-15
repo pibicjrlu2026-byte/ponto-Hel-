@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { authorize } from "../../../src/app/authorize.js";
 import { requireServerServices } from "../../../src/app/container.js";
 import { endpoint } from "../../../src/app/endpoint.js";
@@ -10,6 +11,7 @@ import { parseProtocolDraft } from "../../../src/modules/training/protocol.js";
 import { publishResultJson } from "../../../src/modules/training/trainingJson.js";
 import type { LibraryEntry, LibrarySummary } from "../../../src/modules/training/library.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
+import { CompanyAdminError } from "../../../src/modules/companyAdmin/companyUseCases.js";
 import { summarize } from "../../../src/shared/observability/opsLog.js";
 import { ReviewOpsEvent } from "../../../src/shared/observability/reviewOpsEvent.js";
 import { opsReviewStore, opsSink } from "../../../src/shared/observability/tracer.js";
@@ -25,6 +27,16 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const entryJson = (e: LibraryEntry | LibrarySummary) => ({ ...e, createdAt: iso(e.createdAt), updatedAt: iso(e.updatedAt) });
 const idParam = (request: Request) => new URL(request.url).searchParams.get("id") ?? "";
 const libraryBody = async (request: Request) => ((await readJsonBody(request, MAX_BODY_BYTES)) ?? {}) as Record<string, unknown>;
+const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+function inviteIssueRequest(request: Request, actor: string, action: string, payload: string) {
+  const key = request.headers.get("Idempotency-Key");
+  if (key === null) return undefined;
+  if (key.length < 8 || key.length > 128 || !/^[\x21-\x7e]+$/.test(key)) throw new HttpError(422, "Chave de idempotência inválida");
+  return {
+    keyId: digest(`${actor}:${action}:${key}`),
+    requestFingerprint: digest(`${action}:${payload}`),
+  };
+}
 
 /**
  * Funções da equipe (admins/{uid}) numa função só, pelo limite de 12 do plano
@@ -86,11 +98,30 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const changed = await requireServerServices().manageUsers.update(uid, idParam(request), await libraryBody(request));
     return json({ changed });
   },
+  /** POST ...?action=company-create: cadastro remoto associado a uma conta de estabelecimento existente. */
+  async "company-create"(request) {
+    const uid = await authorize(request, "userAdmin");
+    if (!(await requireServerServices().isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
+    const body = await libraryBody(request);
+    try { await requireServerServices().createRemoteCompany.execute(body); }
+    catch (error) {
+      if (error instanceof CompanyAdminError) {
+        if (error.reason === "cnpj_locked") throw new HttpError(409, "O CNPJ já cadastrado não pode ser alterado");
+        if (error.reason === "owner_missing") throw new HttpError(422, "A conta informada não é de uma empresa");
+        if (error.reason === "location_required") throw new HttpError(422, "Informe as coordenadas ou configure a geocodificação do endereço");
+        throw new HttpError(422, "Cadastro fora do formato esperado");
+      }
+      throw error;
+    }
+    return json({ created: true }, { status: 201 });
+  },
   /** POST ...?action=researcher-code-issue: emite um código individual, de uso único, válido por sete dias. */
   async "researcher-code-issue"(request) {
     const uid = await authorize(request, "userAdmin");
-    const issued = await requireServerServices().manageUsers.issueResearcherCode(uid);
-    return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
+    const idempotency = inviteIssueRequest(request, uid, "researcher", "");
+    const issued = await requireServerServices().manageUsers.issueResearcherCode(uid, idempotency);
+    const { replayed, ...body } = issued;
+    return json({ ...body, expiresAt: iso(issued.expiresAt) }, { status: replayed ? 200 : 201 });
   },
   /** POST ...?action=access-code-revoke { type, id }: cancela um código ainda válido e não utilizado. */
   async "access-code-revoke"(request) {
@@ -109,8 +140,11 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     if (typeof body.cpf !== "string" || Object.keys(body).some((key) => key !== "cpf")) {
       throw new HttpError(422, "Dados fora do formato esperado");
     }
-    const issued = await requireServerServices().manageUsers.issueAdminInvite(uid, body.cpf);
-    return json({ ...issued, expiresAt: iso(issued.expiresAt) }, { status: 201 });
+    const cpf = body.cpf.replace(/\D/g, "");
+    const idempotency = inviteIssueRequest(request, uid, "admin", cpf);
+    const issued = await requireServerServices().manageUsers.issueAdminInvite(uid, body.cpf, idempotency);
+    const { replayed, ...responseBody } = issued;
+    return json({ ...responseBody, expiresAt: iso(issued.expiresAt) }, { status: replayed ? 200 : 201 });
   },
   /** POST ...?action=researcher-request&id=uid { decision: "grant" | "deny" }: processa o pedido no servidor. */
   async "researcher-request"(request) {
@@ -178,15 +212,29 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /** GET ...?action=access-codes: metadados dos códigos emitidos, sem hashes, códigos ou documentos. */
   async "access-codes"(request) {
     const uid = await authorize(request, "userAdmin");
-    const codes = await requireServerServices().manageUsers.listAccessCodes(uid);
+    const params = new URL(request.url).searchParams;
+    const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
+    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 20));
+    const result = await requireServerServices().manageUsers.listAccessCodes(uid, page, limit);
     return json({
-      codes: codes.map((code) => ({
+      ...result,
+      items: result.items.map((code) => ({
         ...code,
         createdAt: iso(code.createdAt),
         expiresAt: iso(code.expiresAt),
         redeemedAt: code.redeemedAt === null ? null : iso(code.redeemedAt),
       })),
     }, { cache: "no-store" });
+  },
+  /** GET ...?action=companies&page=1&limit=20: lista real paginada para o painel da equipe. */
+  async companies(request) {
+    const uid = await authorize(request, "insights");
+    if (!(await requireServerServices().isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const params = new URL(request.url).searchParams;
+    const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
+    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 20));
+    const status = params.get("status") ?? undefined;
+    return json(await requireServerServices().listCompanies.execute({ page, limit, status }));
   },
   /** GET /api/admin/protocols: lista da biblioteca (o protocolo publicado entra como padrão). */
   async protocols(request) {

@@ -29,7 +29,6 @@ function colorsFor(variant: ButtonVariant, selected: boolean, choice: boolean, p
   return { background: p.surface, text: variant === "danger" ? p.danger : p.text, border: "transparent" };
 }
 
-const DISABLED_OPACITY = 0.6;
 const PRESSED_OPACITY = 0.9;
 /** Retorno imediato ao tocar: encolhe um pouco, sem esperar animação. */
 const PRESSED_SCALE = 0.97;
@@ -43,7 +42,9 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
   const text = busy && busyLabel ? busyLabel : label;
   const inactive = Boolean(disabled) || busy;
   const choice = rest.accessibilityRole === "radio" || rest.accessibilityRole === "checkbox";
-  const colors = colorsFor(variant, selected, choice, palette);
+  const colors = inactive
+    ? { background: palette.disabledSurface, text: palette.disabledText, border: palette.border }
+    : colorsFor(variant, selected, choice, palette);
   return (
     <Pressable
       accessibilityRole="button"
@@ -63,7 +64,7 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
           borderColor: choice ? colors.border : "transparent",
           borderWidth: choice ? (selected ? 2 : 1) : 0,
           borderRadius: choice ? radius.pill : undefined,
-          opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1,
+          opacity: pressed && !inactive ? PRESSED_OPACITY : 1,
           transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }],
         },
       ]}

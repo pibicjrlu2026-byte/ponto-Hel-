@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { BriefcaseBusiness, Clock3, KeyRound, Shield, UserRound } from "lucide-react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
 import { useTeam } from "@/features/team/hooks/useTeam";
@@ -79,7 +80,18 @@ function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions
 }
 
 /** Minha conta (issue #184): grupos com ícones, só o que vale para o tipo de conta. */
-export function AccountMenu() {
+export type AccountSection = "perfil" | "empresas" | "convites" | "historico" | "seguranca";
+const SECTION_LINKS = [
+  { id: "perfil" as const, label: "Perfil", icon: UserRound },
+  { id: "empresas" as const, label: "Empresas", icon: BriefcaseBusiness },
+  { id: "convites" as const, label: "Convites", icon: KeyRound },
+  { id: "historico" as const, label: "Histórico", icon: Clock3 },
+  { id: "seguranca" as const, label: "Privacidade", icon: Shield },
+];
+
+export function AccountMenu({ section }: { section?: AccountSection } = {}) {
+  const router = useRouter();
+  const palette = usePalette();
   const { user, profile, verified, admin, account } = useAuth();
   const researcher = useResearcher();
   const { status: research } = researcher;
@@ -88,16 +100,29 @@ export function AccountMenu() {
   const actions = useAccountActions();
   const [notice, setNotice] = useState<string | null>(null);
   const groups = accountMenu({ signedIn: Boolean(user), verified, role: profile?.role ?? null, admin, mode, research, team });
+  const sectionLinks = SECTION_LINKS.filter((item) => item.id === "perfil" || item.id === "seguranca"
+    || (item.id === "empresas" && (profile?.role === "company" || admin || research === "researcher"))
+    || (item.id === "convites" && (admin || (profile?.role === "user" && (research === "none" || research === "requested"))))
+    || (item.id === "historico" && profile?.role === "user" && !team));
+  const visibleGroups = !section ? [] : groups.map((g) => ({ ...g, items: g.items.filter((item) => {
+    if (section === "perfil") return ["emailRecuperacao", "sair", "excluir", "entrar", "trocarModo"].includes(item.id);
+    if (section === "empresas") return ["estabelecimento", "admin", "painel", "coleta", "indicadores", "usuarios"].includes(item.id);
+    if (section === "convites") return ["ativarPesquisadora", "usuarios"].includes(item.id);
+    if (section === "historico") return ["alertas", "limparHistorico"].includes(item.id);
+    return ["codigoDisfarce", "sobre"].includes(item.id);
+  }) })).filter((g) => g.items.length > 0);
 
   return (
-    <Screen title={ACCOUNT_TITLE}>
+    <Screen title={section ? SECTION_LINKS.find((item) => item.id === section)?.label ?? ACCOUNT_TITLE : ACCOUNT_TITLE}>
+      {user && verified ? <View style={styles.subnav} accessibilityRole="tablist">{sectionLinks.map(({ id, label, icon: Icon }) => <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: section === id }} onPress={() => router.push(`/conta/${id}`)} style={[styles.navItem, { backgroundColor: section === id ? palette.primary : palette.surface }]}><Icon size={19} color={section === id ? palette.onPrimary : palette.muted} /><Text style={{ color: section === id ? palette.onPrimary : palette.muted, fontSize: 12 }}>{label}</Text></Pressable>)}</View> : null}
       {showBrand(mode) ? <Brand /> : null}
+      {!section && user && verified ? <View style={styles.tiles}>{sectionLinks.map(({ id, label, icon: Icon }) => <Pressable key={id} accessibilityRole="button" onPress={() => router.push(`/conta/${id}`)} style={[styles.tile, { backgroundColor: palette.surface, borderColor: palette.border }]}><Icon size={24} color={palette.primary} /><Text style={{ color: palette.text, fontWeight: "700" }}>{label}</Text></Pressable>)}</View> : null}
       {user && !verified ? <Body muted>Seu perfil não foi encontrado. Saia e entre de novo.</Body> : null}
       {notice ? <Body muted>{notice}</Body> : null}
       {actions.notice ? <Body muted>{actions.notice}</Body> : null}
       <ErrorText>{actions.error}</ErrorText>
-      {verified && profile ? <AccountDetails profile={profile} admin={admin} research={research} account={account} /> : null}
-      {groups.map((g) => {
+      {section === "perfil" && verified && profile ? <AccountDetails profile={profile} admin={admin} research={research} account={account} /> : null}
+      {(section ? visibleGroups : !user || !verified ? groups : []).map((g) => {
         const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} />);
         return g.id === "other" ? <OtherAccess key={g.id} group={g}>{items}</OtherAccess> : (
           <MenuSection key={g.id} title={g.title}>
@@ -113,4 +138,8 @@ const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   logo: { width: LOGO_SIZE, height: LOGO_SIZE, borderRadius: 12 },
   brandName: { fontSize: 20, fontWeight: "800" },
+  subnav: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 4 },
+  navItem: { flexGrow: 1, alignItems: "center", gap: 3, paddingVertical: 8, paddingHorizontal: 9, borderRadius: 12 },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  tile: { minWidth: "47%", flexGrow: 1, minHeight: 92, borderWidth: 1, borderRadius: 18, padding: spacing.md, justifyContent: "space-between" },
 });

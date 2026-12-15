@@ -52,6 +52,7 @@ function storedInvite(id: string, data: Record<string, unknown> | undefined): St
         hash: data.hash,
         documentSalt: data.documentSalt,
         documentHash: data.documentHash,
+        ...(typeof data.documentFingerprint === "string" ? { documentFingerprint: data.documentFingerprint } : {}),
         state: data.state,
         expiresAt,
       };

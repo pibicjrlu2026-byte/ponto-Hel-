@@ -37,6 +37,7 @@ const inGroup = (id: string) => (key: string) => key.split("/").at(-2) === id;
 export class FakeFirestore {
   readonly store = new Map<string, Data>();
   private nextId = 0;
+  private transactionTail: Promise<void> = Promise.resolve();
   constructor(private readonly nowMs: () => number) {}
 
   asFirestore(): Firestore {
@@ -91,6 +92,11 @@ export class FakeFirestore {
 
   /** Transação sequencial: lê na hora e aplica as escritas no fim (o suficiente para um processo só). */
   async runTransaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+    const previous = this.transactionTail;
+    let release!: () => void;
+    this.transactionTail = new Promise<void>((resolve) => { release = resolve; });
+    await previous;
+    try {
     const ops: (() => Promise<void>)[] = [];
     const tx = {
       get: (ref: ReturnType<FakeFirestore["doc"]>) => ref.get(),
@@ -102,6 +108,9 @@ export class FakeFirestore {
     const result = await fn(tx);
     for (const op of ops) await op();
     return result;
+    } finally {
+      release();
+    }
   }
 
   private query(path: string, filters: Filter[], max: number, inScope: (key: string) => boolean = directChild(path)) {

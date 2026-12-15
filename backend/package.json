@@ -13,9 +13,9 @@
     "admin:bootstrap:first-invite": "tsx scripts/bootstrap-first-admin-invite.ts"
   },
   "dependencies": {
-    "@vercel/functions": "^3.12.2",
+    "@vercel/functions": "^4.0.0",
     "firebase-admin": "^14.6.0",
-    "jose": "^6.3.0",
+    "jose": "^6.3.1",
     "nodemailer": "^10.6.6"
   },
   "devDependencies": {

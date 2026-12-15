@@ -1,10 +1,12 @@
 import * as Clipboard from "expo-clipboard";
-import { useCallback, useEffect, useState } from "react";
+import * as Crypto from "expo-crypto";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { DocumentId, formatDocument } from "@/features/auth/domain/documentId";
 import { Chips } from "@/features/research/components/Chips";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
@@ -47,19 +49,24 @@ function AccessCodesManager() {
   const [copied, setCopied] = useState(false);
   const [messageCopied, setMessageCopied] = useState(false);
   const [codes, setCodes] = useState<AccessCodeRecord[] | null>(null);
+  const [codePage, setCodePage] = useState(1);
+  const [codePages, setCodePages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const issueKey = useRef<{ scope: string; key: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setCodes(await userAdminRepository.accessCodes());
+      const result = await userAdminRepository.accessCodes(codePage, 20);
+      if (Array.isArray(result)) { setCodes(result); setCodePages(1); }
+      else { setCodes(result.items); setCodePages(result.pages); }
       setError(null);
     } catch (e) {
       setError(errorText(e, "Não foi possível carregar os códigos."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [codePage]);
 
   useEffect(() => {
     void refresh();
@@ -73,13 +80,17 @@ function AccessCodesManager() {
       return;
     }
     try {
+      const scope = `${type}:${document?.digits ?? ""}`;
+      if (issueKey.current?.scope !== scope) issueKey.current = { scope, key: Crypto.randomUUID() };
       const result = type === "researcher"
-        ? await userAdminRepository.issueResearcherCode()
-        : await userAdminRepository.issueAdminInvite(document!.digits);
+        ? await userAdminRepository.issueResearcherCode(issueKey.current.key)
+        : await userAdminRepository.issueAdminInvite(document!.digits, issueKey.current.key);
+      issueKey.current = null;
       setCurrent({
         ...result,
         type,
         state: "issued",
+        shareCode: result.code,
         createdAt: new Date().toISOString(),
         redeemedAt: null,
         ...(document ? { targetSuffix: document.digits.slice(-4) } : {}),
@@ -119,6 +130,12 @@ function AccessCodesManager() {
     }
   });
 
+  const copyListedCode = async (code: AccessCodeRecord) => {
+    if (!code.shareCode) return;
+    try { await Clipboard.setStringAsync(code.shareCode, { android: { isSensitive: true } }); setError(null); }
+    catch (e) { setError(errorText(e, "Não foi possível copiar o código.")); }
+  };
+
   const revoke = useGuardedAction(async () => {
     if (!canceling) return;
     try {
@@ -137,7 +154,7 @@ function AccessCodesManager() {
     <>
       <Card raised>
         <SectionTitle>Gerar código de acesso</SectionTitle>
-        <Body muted>O código é mostrado nesta emissão e pode ser copiado. O histórico guarda apenas tipo, situação e validade; não é possível recuperar códigos antigos.</Body>
+        <Body muted>Códigos não utilizados continuam disponíveis para cópia.</Body>
         <OptionGroup
           testID="tipo-codigo-acesso"
           options={[
@@ -212,6 +229,7 @@ function AccessCodesManager() {
           <Body>{`${CODE_TYPE_LABEL[code.type]} · ${CODE_STATE_LABEL[code.state]}`}</Body>
           <Body muted>{`Gerado ${DATE_TIME.format(new Date(code.createdAt))} · vence ${DATE_TIME.format(new Date(code.expiresAt))}`}</Body>
           {code.redeemedAt ? <Body muted>{`Resgatado ${DATE_TIME.format(new Date(code.redeemedAt))}`}</Body> : null}
+          {code.state === "issued" && code.shareCode ? <ActionButton label="Copiar código" onPress={() => void copyListedCode(code)} /> : null}
           {code.state === "issued" ? (
             <ActionButton
               testID={`cancelar-codigo-${code.id}`}
@@ -223,6 +241,7 @@ function AccessCodesManager() {
           ) : null}
         </Card>
       ))}
+      <PaginationControl page={codePage} pages={codePages} onChange={setCodePage} />
       <ConfirmModal
         testID="confirm-revoke-access-code"
         visible={canceling !== null}

@@ -16,7 +16,7 @@ export const NETWORK_ERROR_STATUS = 0;
 export const DEFAULT_TIMEOUT_MS = 10_000;
 const NO_CONTENT = 204;
 
-type RequestOptions = { method?: "GET" | "POST" | "DELETE"; body?: unknown; auth?: boolean; timeoutMs?: number };
+type RequestOptions = { method?: "GET" | "POST" | "DELETE"; body?: unknown; auth?: boolean; timeoutMs?: number; idempotencyKey?: string };
 
 async function authHeader(): Promise<Record<string, string>> {
   const user = getFirebase().auth.currentUser;
@@ -25,8 +25,8 @@ async function authHeader(): Promise<Record<string, string>> {
 }
 
 /** Chamada JSON à API do Ponto Helô (backend/ na Vercel), com token do Firebase quando `auth`. */
-export async function apiRequest<T>(path: string, { method = "GET", body, auth = false, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions = {}): Promise<T> {
-  const headers = { "Content-Type": "application/json", ...(auth ? await authHeader() : {}) };
+export async function apiRequest<T>(path: string, { method = "GET", body, auth = false, timeoutMs = DEFAULT_TIMEOUT_MS, idempotencyKey }: RequestOptions = {}): Promise<T> {
+  const headers = { "Content-Type": "application/json", ...(auth ? await authHeader() : {}), ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

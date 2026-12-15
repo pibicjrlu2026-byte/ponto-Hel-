@@ -49,6 +49,7 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
           consentVersion: "2026-12",
           consentAt: Timestamp.fromMillis(account.at),
           createdAt: Timestamp.fromMillis(account.at),
+          ...(account.identityFingerprint ? { identityFingerprint: account.identityFingerprint } : {}),
         });
       }
       if (account.role === "company" && account.documentKind === "cnpj") {

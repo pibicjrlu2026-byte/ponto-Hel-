@@ -31,7 +31,7 @@ export function ConfirmModal({ visible, title, message, children, confirmLabel, 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fechar" onPress={onCancel} />
-        <View testID={testID} accessibilityViewIsModal style={[styles.card, depth, { backgroundColor: p.elevated, borderColor: tone === "danger" ? p.danger : p.border }]}>
+        <View testID={testID} accessibilityViewIsModal style={[styles.card, depth, { backgroundColor: p.surface3, borderColor: tone === "danger" ? p.danger : p.border }]}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text accessibilityRole="header" style={[styles.title, { color: tone === "danger" ? p.danger : p.text }]}>
               {title}

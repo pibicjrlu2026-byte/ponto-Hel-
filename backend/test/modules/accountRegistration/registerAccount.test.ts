@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 import { loginIdFromDocument } from "../../../src/modules/authentication/documentId.js";
 import { RegisterAccount, RegistrationRejectedError, type RegistrationRequest } from "../../../src/modules/accountRegistration/registerAccount.js";
 import type { AccountRegistrationStore, NewAccount } from "../../../src/modules/accountRegistration/ports.js";
+import { PrefixInviteRoleResolver } from "../../../src/modules/invites/inviteRoleResolver.js";
+import { HmacIdentityFingerprint } from "../../../src/modules/authentication/identityFingerprint.js";
+const fingerprints = new HmacIdentityFingerprint("test-key");
 
 const CPF = "52998224725";
 const CNPJ = "11222333000181";
@@ -10,7 +13,7 @@ const CNPJ = "11222333000181";
 function setup() {
   const saved: NewAccount[] = [];
   const store: AccountRegistrationStore = { register: async (account) => void saved.push(account) };
-  return { saved, use: new RegisterAccount(store, { now: () => 1234 }) };
+  return { saved, use: new RegisterAccount(store, { now: () => 1234 }, new PrefixInviteRoleResolver(), new HmacIdentityFingerprint("test-key")) };
 }
 
 const input = (over: Partial<RegistrationRequest> = {}): RegistrationRequest => ({
@@ -34,6 +37,7 @@ describe("registro de conta no servidor", () => {
       role: "user",
       document: CPF,
       documentKind: "cpf",
+      identityFingerprint: fingerprints.forDocument(CPF),
       accessCode: null,
       at: 1234,
     });
@@ -55,28 +59,27 @@ describe("registro de conta no servidor", () => {
     await rejects(t.use.execute("uid-1", loginIdFromDocument(CPF), input({ consent: false })), "consent_required");
   });
 
-  it("classifica automaticamente o campo unificado e mantém compatibilidade com clientes antigos", async () => {
+  it("classifica automaticamente códigos curtos pelo prefixo e rejeita campos duplicados", async () => {
     const t = setup();
-    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH-TEST-1234" }));
-    assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH-TEST-1234" });
-    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD-TEST-CODE" }));
-    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD-TEST-CODE" });
-    await t.use.execute("uid-3", loginIdFromDocument(CPF), input({ researcherCode: "PH-OLD-CODE" }));
-    assert.deepEqual(t.saved[2]!.accessCode, { kind: "researcher", code: "PH-OLD-CODE" });
-    await t.use.execute("uid-4", loginIdFromDocument(CPF), input({ adminInviteCode: "AD-OLD-CODE" }));
-    assert.deepEqual(t.saved[3]!.accessCode, { kind: "admin", code: "AD-OLD-CODE" });
-    await rejects(t.use.execute("uid-5", loginIdFromDocument(CPF), input({ accessCode: "XX-INVALID" })), "invalid_access_code");
+    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH234567" }));
+    assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH234567" });
+    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD234567" }));
+    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD234567" });
+    await t.use.execute("uid-3", loginIdFromDocument(CPF), input({ accessCode: "PH-7K2M-9QXA-BCDE" }));
+    assert.deepEqual(t.saved[2]!.accessCode, { kind: "researcher", code: "PH-7K2M-9QXA-BCDE" });
+    await rejects(t.use.execute("uid-4", loginIdFromDocument(CPF), input({ accessCode: "XX234567" })), "invalid_access_code");
+    await rejects(t.use.execute("uid-5", loginIdFromDocument(CPF), input({ researcherCode: "PH-OLD-CODE" })), "invalid_payload");
     await rejects(
-      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, accessCode: "PH-TEST-1234" })),
+      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, accessCode: "PH234567" })),
       "invalid_access_code",
     );
     await rejects(
-      t.use.execute("uid-6", loginIdFromDocument(CPF), input({ accessCode: "PH-TEST-1234", researcherCode: "PH-OLD-CODE" })),
+      t.use.execute("uid-6", loginIdFromDocument(CPF), input({ accessCode: "PH234567", adminInviteCode: "AD234567" })),
       "invalid_payload",
     );
     await rejects(
-      t.use.execute("uid-7", loginIdFromDocument(CPF), input({ researcherCode: "PH-TEST-1234", adminInviteCode: "AD-TEST-CODE" })),
-      "invalid_admin_invite",
+      t.use.execute("uid-7", loginIdFromDocument(CPF), input({ accessCode: "XX000000" })),
+      "invalid_access_code",
     );
   });
 });

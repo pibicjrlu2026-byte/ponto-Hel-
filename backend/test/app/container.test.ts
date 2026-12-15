@@ -11,9 +11,9 @@ describe("composição", () => {
     assert.deepEqual(Object.keys(publicServices()).sort(), ["getPoint", "listPoints", "planRoute"]);
     const db = getFirestore(initializeApp({ projectId: "demo-ponto-helo" }, "teste-composicao"));
     const services = createServerServices(db, { sendEachForMulticast: async () => ({ responses: [], successCount: 0, failureCount: 0 }) });
-    assert.equal(Object.keys(services).length, 37);
+    assert.equal(Object.keys(services).length, 40);
     assert.ok("registerAccount" in services);
-    assert.ok("redeemResearcherCode" in services);
+    assert.ok("redeemInvite" in services);
   });
   it("sem conta de serviço, as rotas privadas respondem 503 configured:false", () => {
     assert.equal(serverServices(), null);
