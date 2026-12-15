@@ -1,4 +1,5 @@
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { LoadingScreen } from "@/shared/ui/LoadingState";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import type { EmailVerifier } from "../domain/emailVerification";
 import { useEmailVerification } from "../hooks/useEmailVerification";
@@ -26,11 +27,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = 
   const later = onLater ? <ActionButton testID="email-depois" label="Fazer isso depois" variant="link" onPress={onLater} /> : null;
 
   if (v.loading) {
-    return (
-      <Screen title="Confirme seu e-mail" edges={edges}>
-        <Body muted>Carregando…</Body>
-      </Screen>
-    );
+    return <LoadingScreen message="Preparando a confirmação…" detail="Só mais um instante para carregar seus dados." edges={edges} />;
   }
 
   if (v.askingEmail) {

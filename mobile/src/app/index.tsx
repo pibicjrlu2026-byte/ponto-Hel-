@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
 import { FinishedHelpCard } from "@/features/alerts/components/FinishedHelpCard";
@@ -38,6 +38,7 @@ import { distanceInMeters } from "@/shared/geo/geo";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { TextLink } from "@/shared/ui/TextLink";
 import { Body, Screen } from "@/shared/ui/Screen";
+import { LoadingScreen } from "@/shared/ui/LoadingState";
 import { usePalette } from "@/shared/ui/theme";
 
 const MAP_EDGE = { top: 96, side: 48, aboveSheet: 24 };
@@ -193,11 +194,18 @@ function MapScreen() {
 }
 
 function Loading() {
-  const palette = usePalette();
+  const { reload } = useAuth();
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setTimedOut(true), 12_000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <View style={[styles.center, { backgroundColor: palette.background }]}>
-      <ActivityIndicator color={palette.primary} accessibilityLabel="Carregando" />
-    </View>
+    <LoadingScreen
+      message={timedOut ? "A sessão está demorando mais que o esperado." : "Preparando o Ponto Helô…"}
+      detail={timedOut ? "Verifique sua conexão e tente novamente." : "Estamos recuperando sua sessão com segurança."}
+      action={timedOut ? <ActionButton label="Tentar novamente" variant="primary" pill onPress={() => { setTimedOut(false); void reload(); }} /> : null}
+    />
   );
 }
 
@@ -257,5 +265,4 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   top: { position: "absolute", top: 0, right: 0 },
   topLeft: { position: "absolute", top: 0, left: 0 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

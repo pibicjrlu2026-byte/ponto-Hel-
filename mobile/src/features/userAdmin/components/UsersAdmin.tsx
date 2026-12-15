@@ -8,8 +8,10 @@ import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { ConfirmationPanel } from "@/shared/ui/ConfirmationPanel";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
 import { noSelect } from "@/shared/ui/noSelect";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
@@ -201,22 +203,24 @@ function AccessCodesManager() {
         />
       </Card>
       {current ? (
-        <Card raised>
-          <SectionTitle>{`Código de ${CODE_TYPE_LABEL[current.type]}`}</SectionTitle>
+        <ConfirmationPanel
+          testID="access-code-confirmation"
+          title={`Código de ${CODE_TYPE_LABEL[current.type]} pronto`}
+          message={`Válido até ${DATE_TIME.format(new Date(current.expiresAt))}. Copie e compartilhe diretamente com a pessoa.`}
+        >
           {current.targetSuffix ? <Body muted>{`Vinculado ao CPF final ${current.targetSuffix}.`}</Body> : null}
           <Text selectable accessibilityLabel={`Código ${current.code.split("").join(" ")}`} style={[styles.codeValue, { color: p.text }]}>
             {current.code}
           </Text>
-          <Body muted>{`Válido até ${DATE_TIME.format(new Date(current.expiresAt))}. Copie e compartilhe diretamente com a pessoa.`}</Body>
           <ActionButton testID="copiar-codigo-acesso" label={copied ? "Copiar novamente" : "Copiar código"} variant="primary" busy={copy.isRunning} onPress={() => void copy.trigger()} />
           {copied ? <Body>Copiado para a área de transferência.</Body> : null}
           <ActionButton testID="copiar-mensagem-codigo" label={messageCopied ? "Copiar mensagem novamente" : "Copiar mensagem para compartilhar"} busy={copyShareMessage.isRunning} onPress={() => void copyShareMessage.trigger()} />
           {messageCopied ? <Body>Mensagem com o código copiada para a área de transferência.</Body> : null}
           <ActionButton label="Cancelar este código" variant="danger" onPress={() => setCanceling(current)} />
-        </Card>
+        </ConfirmationPanel>
       ) : null}
       <SectionTitle>Códigos gerados</SectionTitle>
-      {loading && codes === null ? <Body muted>Carregando códigos…</Body> : null}
+      {loading && codes === null ? <SkeletonList rows={3} testID="access-codes-skeleton" /> : null}
       {codes === null && !loading ? (
         <>
           <Body muted>Não foi possível carregar o histórico.</Body>
@@ -442,7 +446,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
       <Field testID="busca-contas" label="Buscar por nome" value={search} onChangeText={setSearch} autoCorrect={false} />
       <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => setFilter(f as UserFilter)} />
       <ErrorText onDismiss={() => setError(null)}>{error}</ErrorText>
-      {list === null && !loadFailed ? <Body muted>Carregando…</Body> : null}
+      {list === null && !loadFailed ? <SkeletonList rows={3} testID="users-skeleton" /> : null}
       {loadFailed ? (
         <>
           <Body muted>Não foi possível carregar as contas.</Body>

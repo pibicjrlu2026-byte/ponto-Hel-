@@ -7,6 +7,7 @@ import { BottomTabs, type BottomTab } from "@/shared/ui/BottomTabs";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { noSelect } from "@/shared/ui/noSelect";
+import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { researchRepository } from "../data/researchRepository";
 import type { LibrarySummary } from "../domain/protocolDraft";
@@ -44,6 +45,7 @@ const RESEARCHER_PRIMARY_TABS: BottomTab<PrimaryNav>[] = [
 
 function ContextTabs({ value, options, onChange }: { value: ContextNav; options: BottomTab<ContextNav>[]; onChange: (value: ContextNav) => void }) {
   const p = usePalette();
+  const reduceMotion = useReduceMotion();
   return (
     <View accessibilityRole="tablist" style={[styles.contextTabs, { backgroundColor: p.surface, borderColor: p.border }]}>
       {options.map(({ id, label, icon: Icon }) => {
@@ -56,7 +58,7 @@ function ContextTabs({ value, options, onChange }: { value: ContextNav; options:
             accessibilityState={{ selected }}
             accessibilityLabel={label}
             onPress={() => onChange(id)}
-            style={[styles.contextTab, noSelect, selected && { backgroundColor: p.primary }]}
+            style={({ pressed }) => [styles.contextTab, noSelect, selected && { backgroundColor: p.primary }, pressed && !reduceMotion && styles.contextTabPressed]}
           >
             <Icon color={selected ? p.onPrimary : p.muted} size={17} strokeWidth={selected ? 2.5 : 2} />
             <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: selected ? "800" : "600" }]}>{label}</Text>
@@ -232,6 +234,7 @@ const styles = StyleSheet.create({
   contextTabs: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: radius.md, gap: 4 },
   contextTab: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: radius.md, paddingHorizontal: spacing.xs },
   contextLabel: { fontSize: 13 },
+  contextTabPressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
   metricsHeader: { gap: spacing.xs },
   metricsTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   metricsTitleIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },

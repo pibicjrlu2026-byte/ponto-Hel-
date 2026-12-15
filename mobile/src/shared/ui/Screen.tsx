@@ -156,10 +156,11 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
 }
 
 /** Cartão neutro para agrupar um item de lista. */
-export function Card({ children, highlighted = false, raised = false }: { children: ReactNode; highlighted?: boolean; raised?: boolean }) {
+export function Card({ children, highlighted = false, raised = false, testID }: { children: ReactNode; highlighted?: boolean; raised?: boolean; testID?: string }) {
   const palette = usePalette();
   return (
     <View
+      testID={testID}
       style={[
         styles.card,
         { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primary : palette.border },
