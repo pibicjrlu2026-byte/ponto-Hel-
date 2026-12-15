@@ -83,11 +83,14 @@ beforeEach(() => {
   jest.mocked(researchRepository.protocols).mockResolvedValue([]);
 });
 
-it("separa os fluxos de estabelecimentos e usuárias e abre as permissões por menu ou ação Nova", async () => {
+it("mantém pontos, usuárias e perfil separados, com subnavegação própria", async () => {
   const root = await render();
   expect(root.container.queryAll((node) => node.type === "TestCompaniesTab")).toHaveLength(1);
 
-  await press(root.container, "fluxo-usuarios");
+  expect(root.container.queryAll((node) => node.props.testID === "nav-pesquisa")).toHaveLength(1);
+  expect(root.container.queryAll((node) => node.props.testID === "nav-perfil")).toHaveLength(1);
+
+  await press(root.container, "nav-usuarios");
   expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
 
   await press(root.container, "nav-permissoes");

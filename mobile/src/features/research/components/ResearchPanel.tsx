@@ -19,45 +19,47 @@ import { ProtocolsTab } from "./ProtocolsTab";
 import { ReportTab } from "./ReportTab";
 import { UsersAdmin } from "@/features/userAdmin/components/UsersAdmin";
 
-type MainFlow = "empresas" | "usuarios";
-type PanelNav = "pesquisa" | "protocolos" | "relatorios" | "base" | "lista" | "permissoes" | "perfil" | "conta";
-const COMPANY_TABS: BottomTab<PanelNav>[] = [
-  { id: "pesquisa", label: "Auditoria de pesquisa", icon: Store },
+type PrimaryNav = "pontos" | "usuarios" | "perfil";
+type ContextNav = "pesquisa" | "protocolos" | "relatorios" | "base" | "lista" | "permissoes";
+
+const POINT_CONTEXT_TABS: BottomTab<ContextNav>[] = [
+  { id: "pesquisa", label: "Auditoria", icon: Store },
   { id: "protocolos", label: "Protocolos", icon: ClipboardList },
   { id: "relatorios", label: "Relatórios", icon: BarChart3 },
   { id: "base", label: "Base", icon: Database },
 ];
-const USER_TABS: BottomTab<PanelNav>[] = [
+const USER_CONTEXT_TABS: BottomTab<ContextNav>[] = [
   { id: "lista", label: "Lista", icon: List },
   { id: "permissoes", label: "Permissões", icon: KeyRound },
+];
+const ADMIN_PRIMARY_TABS: BottomTab<PrimaryNav>[] = [
+  { id: "pontos", label: "Pontos", icon: Store },
+  { id: "usuarios", label: "Usuárias", icon: UsersRound },
   { id: "perfil", label: "Perfil", icon: UserRound },
 ];
-const PERSONAL_TABS: BottomTab<PanelNav>[] = [
-  { id: "pesquisa", label: "Pontos de acolhimento", icon: Store },
-  { id: "conta", label: "Conta", icon: UserRound },
+const RESEARCHER_PRIMARY_TABS: BottomTab<PrimaryNav>[] = [
+  { id: "pontos", label: "Pontos", icon: Store },
+  { id: "perfil", label: "Perfil", icon: UserRound },
 ];
 
-function MainFlowTabs({ value, onChange }: { value: MainFlow; onChange: (value: MainFlow) => void }) {
+function ContextTabs({ value, options, onChange }: { value: ContextNav; options: BottomTab<ContextNav>[]; onChange: (value: ContextNav) => void }) {
   const p = usePalette();
-  const options = [
-    { id: "empresas" as const, label: "Pontos de acolhimento", icon: Store },
-    { id: "usuarios" as const, label: "Usuárias", icon: UsersRound },
-  ];
   return (
-    <View accessibilityRole="tablist" style={[styles.flowTabs, { backgroundColor: p.surface, borderColor: p.border }]}>
+    <View accessibilityRole="tablist" style={[styles.contextTabs, { backgroundColor: p.surface, borderColor: p.border }]}>
       {options.map(({ id, label, icon: Icon }) => {
         const selected = id === value;
         return (
           <Pressable
             key={id}
-            testID={`fluxo-${id}`}
+            testID={`nav-${id}`}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
+            accessibilityLabel={label}
             onPress={() => onChange(id)}
-            style={[styles.flowTab, noSelect, selected && { backgroundColor: p.primary }]}
+            style={[styles.contextTab, noSelect, selected && { backgroundColor: p.primary }]}
           >
-            <Icon color={selected ? p.onPrimary : p.muted} size={20} strokeWidth={selected ? 2.5 : 2} />
-            <Text selectable={false} style={[styles.flowLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: selected ? "800" : "600" }]}>{label}</Text>
+            <Icon color={selected ? p.onPrimary : p.muted} size={17} strokeWidth={selected ? 2.5 : 2} />
+            <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: selected ? "800" : "600" }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -149,8 +151,8 @@ function MetricTile({ icon: Icon, value, label, detail, tone }: MetricTileProps)
  */
 export function ResearchPanel({ home = false, admin = false }: { home?: boolean; admin?: boolean } = {}) {
   const p = usePalette();
-  const [flow, setFlow] = useState<MainFlow>("empresas");
-  const [nav, setNav] = useState<PanelNav>("pesquisa");
+  const [primary, setPrimary] = useState<PrimaryNav>("pontos");
+  const [context, setContext] = useState<ContextNav>("pesquisa");
   const [selected, setSelected] = useState<string | null>(null);
   const companies = useCompanies();
   const ops = useOps();
@@ -163,37 +165,34 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const markOpsViewed = () => {
     if (errorKey) setViewedOpsKey(errorKey);
   };
-  const tabs: BottomTab<PanelNav>[] = admin ? (flow === "empresas"
-    ? COMPANY_TABS.map((tab) => tab.id === "base" ? { ...tab, badge: opsAlertVisible ? errors : undefined } : tab)
-    : USER_TABS) : home ? PERSONAL_TABS : [];
+  const tabs: BottomTab<PrimaryNav>[] = admin ? ADMIN_PRIMARY_TABS : RESEARCHER_PRIMARY_TABS;
+  const contextOptions = primary === "usuarios" ? USER_CONTEXT_TABS : admin ? POINT_CONTEXT_TABS : POINT_CONTEXT_TABS.slice(0, 1);
   useEffect(() => {
-    if (admin && flow === "empresas" && !COMPANY_TABS.some((tab) => tab.id === nav)) setNav("pesquisa");
-    if (admin && flow === "usuarios" && !USER_TABS.some((tab) => tab.id === nav)) setNav("lista");
-    if (!admin && !home && nav !== "pesquisa") setNav("pesquisa");
-    if (!admin && home && nav !== "pesquisa" && nav !== "conta") setNav("pesquisa");
-  }, [admin, flow, home, nav]);
-  const changeFlow = (next: MainFlow) => {
-    setFlow(next);
-    setNav(next === "empresas" ? "pesquisa" : "lista");
+    if (primary === "pontos" && !POINT_CONTEXT_TABS.some((tab) => tab.id === context)) setContext("pesquisa");
+    if (primary === "usuarios" && !USER_CONTEXT_TABS.some((tab) => tab.id === context)) setContext("lista");
+    if (!admin && context !== "pesquisa") setContext("pesquisa");
+  }, [admin, context, primary]);
+  const changePrimary = (next: PrimaryNav) => {
+    setPrimary(next);
+    setContext(next === "usuarios" ? "lista" : "pesquisa");
     setSelected(null);
   };
-  const changeNav = (next: PanelNav) => {
-    setNav(next);
+  const changeContext = (next: ContextNav) => {
+    setContext(next);
     if (next === "base") markOpsViewed();
-    if (next === "perfil") setFlow("usuarios");
-    if (next === "pesquisa" || next === "protocolos" || next === "relatorios" || next === "base") setSelected(null);
+    setSelected(null);
   };
-  const isProfile = admin ? flow === "usuarios" && nav === "perfil" : home && nav === "conta";
+  const isProfile = primary === "perfil";
   if (isProfile) {
     return (
       <View testID="painel-pesquisa" style={[styles.flex, { backgroundColor: p.background }]}>
-        <View style={styles.flex}>
+        <SafeAreaView edges={["top", "left", "right"]} style={styles.flex}>
           <AccountMenu section="perfil" />
-        </View>
+        </SafeAreaView>
         <BottomTabs
           tabs={tabs}
-          value={nav}
-          onChange={changeNav}
+          value={primary}
+          onChange={changePrimary}
         />
       </View>
     );
@@ -202,27 +201,27 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
     <View testID="painel-pesquisa" style={[styles.flex, { backgroundColor: p.background }]}>
       <SafeAreaView edges={home ? ["top", "left", "right"] : ["left", "right"]} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {admin ? <OpsAlert report={opsAlertVisible ? ops.report : null} onOpen={() => { markOpsViewed(); changeFlow("empresas"); setNav("base"); }} /> : null}
-          {admin ? <MainFlowTabs value={flow} onChange={changeFlow} /> : null}
-          {flow === "empresas" && nav === "pesquisa" ? (
-            <CompaniesTab data={companies} isAdmin={admin} onDetails={(id) => { setSelected(id); setNav("relatorios"); }} />
-          ) : flow === "empresas" && admin && nav === "protocolos" ? (
+          {primary === "pontos" && admin ? <OpsAlert report={opsAlertVisible ? ops.report : null} onOpen={() => { markOpsViewed(); changePrimary("pontos"); setContext("base"); }} /> : null}
+          {contextOptions.length > 1 ? <ContextTabs value={context} options={contextOptions} onChange={changeContext} /> : null}
+          {primary === "pontos" && context === "pesquisa" ? (
+            <CompaniesTab data={companies} isAdmin={admin} onDetails={(id) => { setSelected(id); setContext("relatorios"); }} />
+          ) : primary === "pontos" && admin && context === "protocolos" ? (
             <ProtocolsTab />
-          ) : flow === "empresas" && admin && nav === "relatorios" ? (
+          ) : primary === "pontos" && admin && context === "relatorios" ? (
             <ReportTab companies={companies.companies} selected={selected} onSelect={setSelected} onDecided={() => void companies.reload()} />
-          ) : flow === "empresas" && admin && nav === "base" ? (
+          ) : primary === "pontos" && admin && context === "base" ? (
             <BaseTab companies={companies.companies} ops={ops} />
-          ) : flow === "usuarios" && admin && nav === "lista" ? (
+          ) : primary === "usuarios" && admin && context === "lista" ? (
             <>
-              <UsersAdmin view="list" onNew={() => setNav("permissoes")} />
+              <UsersAdmin view="list" onNew={() => setContext("permissoes")} />
               <AdminMetrics companies={companies} />
             </>
-          ) : flow === "usuarios" && admin && nav === "permissoes" ? (
+          ) : primary === "usuarios" && admin && context === "permissoes" ? (
             <UsersAdmin view="permissions" />
           ) : null}
         </ScrollView>
       </SafeAreaView>
-      {tabs.length ? <BottomTabs tabs={tabs} value={nav} onChange={changeNav} /> : null}
+      <BottomTabs tabs={tabs} value={primary} onChange={changePrimary} />
     </View>
   );
 }
@@ -230,10 +229,9 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
-  flowTabs: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: radius.md, gap: 4 },
-  flowTab: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: radius.md, paddingHorizontal: spacing.xs },
-  flowLabel: { fontSize: 15 },
-  profileFlow: { padding: spacing.md, paddingBottom: 0 },
+  contextTabs: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: radius.md, gap: 4 },
+  contextTab: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: radius.md, paddingHorizontal: spacing.xs },
+  contextLabel: { fontSize: 13 },
   metricsHeader: { gap: spacing.xs },
   metricsTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   metricsTitleIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },

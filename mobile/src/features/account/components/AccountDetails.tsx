@@ -49,7 +49,7 @@ export function AccountDetails({ profile, admin, research, account }: Props) {
   const access = accessSummary(profile, admin, research);
   return (
     <MenuSection title="Dados da conta">
-      <MenuDisclosure icon="users" label="Exibir dados disponíveis" testID="account-details">
+      <MenuDisclosure icon="users" label="Ver dados da conta" testID="account-details">
         <Body>Nome: {profile.name}</Body>
         <Body>Tipo de conta: {profile.role === "company" ? "Estabelecimento" : "Usuária"}</Body>
         {profile.role === "company" ? <Body>E-mail do estabelecimento: {profile.emailVerified ? "confirmado" : "pendente"}</Body> : null}

@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { BriefcaseBusiness, Clock3, KeyRound, Shield, UserRound } from "lucide-react-native";
+import { BriefcaseBusiness, CheckCircle2, Clock3, KeyRound, Shield, UserRound } from "lucide-react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ChangeDisguiseCodeButton } from "@/features/disguise/components/ChangeDisguiseCodeButton";
 import { useTeam } from "@/features/team/hooks/useTeam";
@@ -47,14 +47,18 @@ type ResearcherAccess = ReturnType<typeof useResearcher>;
 function ProfileIdentity({ name, admin, role, research }: { name: string; admin: boolean; role: string; research: ResearcherAccess["status"] }) {
   const p = usePalette();
   const label = admin ? "Administrador" : research === "researcher" ? "Pesquisadora" : role === "company" ? "Estabelecimento" : "Conta pessoal";
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "PH";
   return (
-    <View style={[styles.identity, { backgroundColor: p.surface, borderColor: p.border }]}>
-      <View style={[styles.identityIcon, { backgroundColor: p.primarySurface }]}><UserRound size={25} color={p.primary} /></View>
+    <Card highlighted raised>
+      <View style={styles.identity}>
+      <View style={[styles.identityIcon, { backgroundColor: p.primary }]}><Text style={[styles.identityInitials, { color: p.onPrimary }]}>{initials}</Text></View>
       <View style={styles.identityCopy}>
+        <Text style={[styles.identityEyebrow, { color: p.muted }]}>Conta ativa</Text>
         <Text style={[styles.identityName, { color: p.text }]}>{name}</Text>
-        <Text style={[styles.identityRole, { color: p.muted }]}>{label}</Text>
+        <View style={[styles.identityRole, { backgroundColor: p.surface2 }]}><CheckCircle2 size={14} color={p.success} /><Text style={[styles.identityRoleText, { color: p.text }]}>{label}</Text></View>
       </View>
-    </View>
+      </View>
+    </Card>
   );
 }
 
@@ -97,7 +101,7 @@ function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions
 export type AccountSection = "perfil" | "empresas" | "convites" | "historico" | "seguranca";
 const SECTION_LINKS = [
   { id: "perfil" as const, label: "Perfil", icon: UserRound },
-  { id: "empresas" as const, label: "Empresas", icon: BriefcaseBusiness },
+  { id: "empresas" as const, label: "Pontos de acolhimento", icon: BriefcaseBusiness },
   { id: "convites" as const, label: "Convites", icon: KeyRound },
   { id: "historico" as const, label: "Histórico", icon: Clock3 },
   { id: "seguranca" as const, label: "Privacidade", icon: Shield },
@@ -143,6 +147,8 @@ export function AccountMenu({ section }: { section?: AccountSection } = {}) {
           <MenuSection title="Conta">
             <Item item={ITEMS.emailRecuperacao} actions={actions} researcher={researcher} onNotice={setNotice} />
             <Item item={ITEMS.sair} actions={actions} researcher={researcher} onNotice={setNotice} />
+          </MenuSection>
+          <MenuSection title="Zona de risco">
             <Item item={ITEMS.excluir} actions={actions} researcher={researcher} onNotice={setNotice} />
           </MenuSection>
         </>
@@ -167,9 +173,12 @@ const styles = StyleSheet.create({
   navItem: { flexGrow: 1, alignItems: "center", gap: 3, paddingVertical: 8, paddingHorizontal: 9, borderRadius: 12 },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   tile: { minWidth: "47%", flexGrow: 1, minHeight: 92, borderWidth: 1, borderRadius: 18, padding: spacing.md, justifyContent: "space-between" },
-  identity: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderWidth: 1, borderRadius: 22, padding: spacing.md },
+  identity: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   identityIcon: { width: 52, height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  identityInitials: { fontSize: 20, fontWeight: "900", letterSpacing: 0.5 },
   identityCopy: { flex: 1, gap: 3 },
+  identityEyebrow: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
   identityName: { fontSize: 22, fontWeight: "800" },
-  identityRole: { fontSize: 14, fontWeight: "700" },
+  identityRole: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
+  identityRoleText: { fontSize: 13, fontWeight: "700" },
 });
