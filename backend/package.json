@@ -16,7 +16,7 @@
     "@vercel/functions": "^3.12.2",
     "firebase-admin": "^14.6.0",
     "jose": "^6.3.0",
-    "nodemailer": "^10.6.5"
+    "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
