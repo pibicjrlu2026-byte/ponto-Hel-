@@ -218,10 +218,24 @@ export class FirestoreUserAdminStore implements UserAdminStore {
           createdAt,
           expiresAt,
           redeemedAt: millis(data.usedAt) ?? millis(data.redeemedAt),
+          redeemedBy: str(data.usedBy) || str(data.redeemedBy) || null,
+          redeemedByName: str(data.usedByName) || str(data.redeemedByName) || null,
           shareCode: data.state === "issued" && expiresAt > Date.now() ? this.cipher.decrypt(data.shareCode) : null,
         }];
       });
     const merged = [...parse(researcherCodes.docs, "researcher"), ...parse(adminInvites.docs, "admin")].sort((a, b) => b.createdAt - a.createdAt);
+    const missingNames = [...new Set(merged.filter((code) => code.redeemedBy && !code.redeemedByName).map((code) => code.redeemedBy!))];
+    if (missingNames.length) {
+      const profiles = await Promise.all(missingNames.map((uid) => this.db.doc(`users/${uid}`).get()));
+      const names = new Map<string, string>();
+      for (const profile of profiles) {
+        const name = str(profile.get("name"));
+        if (name) names.set(profile.id, name);
+      }
+      for (const code of merged) {
+        if (code.redeemedBy && !code.redeemedByName) code.redeemedByName = names.get(code.redeemedBy) ?? null;
+      }
+    }
     return paged ? merged.slice(offset, offset + limit!) : merged;
   }
 

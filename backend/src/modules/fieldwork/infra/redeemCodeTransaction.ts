@@ -26,7 +26,7 @@ export async function redeemCodeInTransaction(
   const stored = storedCode(codeRef.id, data);
   if (!stored || !researcherCodeMatches(stored, normalized, input.at)) return "invalid";
 
-  transaction.update(codeRef, { state: "redeemed", usedBy: input.uid, usedAt: Timestamp.fromMillis(input.at) });
+  transaction.update(codeRef, { state: "redeemed", usedBy: input.uid, usedByName: input.name.slice(0, 80), usedAt: Timestamp.fromMillis(input.at) });
   transaction.set(researcherRef, { name: input.name.slice(0, 80), grantedBy: "code", createdAt: Timestamp.fromMillis(input.at) });
   transaction.delete(requestRef);
   return "granted";

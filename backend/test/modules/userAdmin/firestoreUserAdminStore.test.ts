@@ -90,6 +90,24 @@ describe("decisão de pedido de pesquisadora no Firestore", () => {
       assert.equal(await store.revokeAccessCode("researcher", researcher.stored.id, "admin-1", NOW), "inactive");
       assert.equal(await store.revokeAccessCode("admin", "f".repeat(64), "admin-1", NOW), "not_found");
     });
+
+  it("expõe quem resgatou o código para a administração", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const researcher = newResearcherCode(NOW);
+    await new FirestoreUserAdminStore(db.asFirestore()).createResearcherCode(researcher.stored, "admin-1", NOW);
+    db.store.set("users/redeemed", { name: "Bia", role: "user" });
+    const path = `researcherCodes/${researcher.stored.id}`;
+    db.store.set(path, {
+      ...db.store.get(path),
+      state: "redeemed",
+      usedBy: "redeemed",
+      usedAt: Timestamp.fromMillis(NOW + 1),
+    });
+
+    const code = (await new FirestoreUserAdminStore(db.asFirestore()).accessCodes()).at(0)!;
+    assert.equal(code.redeemedBy, "redeemed");
+    assert.equal(code.redeemedByName, "Bia");
+  });
   });
 
   it("concede acesso e apaga o pedido atomicamente após confirmar que o perfil é pessoal", async () => {

@@ -40,6 +40,7 @@ describe("cadastro no Firestore", () => {
     assert.equal(db.store.get("researchers/ana")?.grantedBy, "code");
     assert.equal(db.store.get(`researcherCodes/${id}`)?.state, "redeemed");
     assert.equal(db.store.get(`researcherCodes/${id}`)?.usedBy, "ana");
+    assert.equal(db.store.get(`researcherCodes/${id}`)?.usedByName, "Ana");
   });
 
   it("armazena CNPJ no registro único do estabelecimento", async () => {
@@ -99,6 +100,7 @@ describe("cadastro no Firestore", () => {
     assert.equal(db.store.get("admins/new-admin")?.grantedBy, "admin-1");
     assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.state, "redeemed");
     assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.redeemedBy, "new-admin");
+    assert.equal(db.store.get(`adminInvitations/${adminInviteId(issued.code)}`)?.redeemedByName, "Ana");
     await assert.rejects(
       new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("second-admin", { kind: "admin", code: issued.code })),
       (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",

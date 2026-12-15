@@ -30,6 +30,8 @@ const activeCode: AccessCodeRecord = {
   createdAt: "2026-12-13T10:00:00.000Z",
   expiresAt: "2026-12-20T10:00:00.000Z",
   redeemedAt: null,
+  redeemedBy: null,
+  redeemedByName: null,
 };
 
 const repo = jest.mocked(userAdminRepository);

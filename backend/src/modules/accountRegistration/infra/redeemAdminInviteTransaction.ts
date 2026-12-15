@@ -23,7 +23,7 @@ export async function redeemAdminInviteInTransaction(
 
   const issuedBy = data?.issuedBy;
   if (typeof issuedBy !== "string" || !issuedBy) return "invalid";
-  transaction.update(inviteRef, { state: "redeemed", redeemedBy: input.uid, redeemedAt: Timestamp.fromMillis(input.at) });
+  transaction.update(inviteRef, { state: "redeemed", redeemedBy: input.uid, redeemedByName: input.name.slice(0, 80), redeemedAt: Timestamp.fromMillis(input.at) });
   transaction.create(adminRef, {
     name: input.name.slice(0, 80),
     grantedBy: issuedBy,

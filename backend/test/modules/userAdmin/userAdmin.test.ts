@@ -47,11 +47,11 @@ function setup() {
     recoveryEmails: async () => new Set(emails.keys()),
     createResearcherCode: async (c, _by, at) => {
       code = c;
-      accessCodes.push({ id: c.id, type: "researcher", state: c.state, createdAt: at, expiresAt: c.expiresAt, redeemedAt: null });
+    accessCodes.push({ id: c.id, type: "researcher", state: c.state, createdAt: at, expiresAt: c.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null });
     },
     createAdminInvite: async (invite, _by, at) => {
       adminInvite = invite;
-      accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null });
+    accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null });
     },
     issueResearcherCodeIdempotently: async (c, _by, at, shareCode, request) => {
       const prior = issueKeys.get(request.keyId);

@@ -13,6 +13,8 @@ export type AccessCodeRecord = {
   createdAt: string;
   expiresAt: string;
   redeemedAt: string | null;
+  redeemedBy: string | null;
+  redeemedByName: string | null;
   shareCode?: string | null;
 };
 export type PaginatedCodes = { items: AccessCodeRecord[]; page: number; limit: number; total: number; pages: number };

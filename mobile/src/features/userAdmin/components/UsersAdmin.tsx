@@ -17,6 +17,7 @@ import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
 import { noSelect } from "@/shared/ui/noSelect";
 import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
+import { API_URL } from "@/shared/config/env";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { userAdminRepository, type AccessCodeRecord, type AccessCodeType } from "../data/userAdminRepository";
 import { accessLabel, countUsers, diffUser, filterUsers, USER_FILTERS, type AdminUser, type PointFields, type UserFilter } from "../domain/users";
@@ -25,6 +26,8 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.mes
 const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const DATE_TIME = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const CODE_TYPE_LABEL: Record<AccessCodeType, string> = { researcher: "Pesquisadora", admin: "Administração" };
+const CODE_MODE_LABEL: Record<AccessCodeType, string> = { researcher: "pesquisador", admin: "admin" };
+const APP_HOME_URL = `${API_URL}/app/`;
 const CODE_STATE_LABEL: Record<AccessCodeRecord["state"], string> = {
   issued: "Disponível para resgate",
   redeemed: "Resgatado",
@@ -116,6 +119,8 @@ function AccessCodesManager() {
         shareCode: result.code,
         createdAt: new Date().toISOString(),
         redeemedAt: null,
+        redeemedBy: null,
+        redeemedByName: null,
         ...(document ? { targetSuffix: document.digits.slice(-4) } : {}),
       });
       setCopiedCodeId(null);
@@ -142,7 +147,7 @@ function AccessCodesManager() {
 
   const share = useGuardedAction(async (code: string, expiresAt: string, codeId: string) => {
     const expires = DATE_TIME.format(new Date(expiresAt));
-    const message = `Código de acesso ao Ponto Helô: ${code}. Ele é de uso único, vence em ${expires} e deve ser informado no app para ativar o acesso.`;
+    const message = `Código de acesso ao Ponto Helô (${APP_HOME_URL}):\n\n${code}\n\nEle é de uso único, vence em ${expires} e deve ser informado no app para ativar o acesso no modo ${CODE_MODE_LABEL[type]}.`;
     try {
       const webNavigator = typeof navigator !== "undefined" ? navigator as unknown as { share?: (data: { title: string; text: string }) => Promise<void> } : null;
       if (webNavigator?.share) await webNavigator.share({ title: "Código de acesso ao Ponto Helô", text: message });
@@ -251,6 +256,7 @@ function AccessCodesManager() {
           <Body>{`${CODE_TYPE_LABEL[code.type]} · ${CODE_STATE_LABEL[code.state]}`}</Body>
           <Body muted>{`Gerado ${DATE_TIME.format(new Date(code.createdAt))} · vence ${DATE_TIME.format(new Date(code.expiresAt))}`}</Body>
           {code.redeemedAt ? <Body muted>{`Resgatado ${DATE_TIME.format(new Date(code.redeemedAt))}`}</Body> : null}
+          {code.redeemedBy ? <Body muted>{`Usado por ${code.redeemedByName || "usuário identificado"} · ID ${code.redeemedBy}`}</Body> : null}
           {code.state === "issued" && code.shareCode ? (
             <View style={styles.codeActions}>
               <ActionButton label={copiedCodeId === code.id ? "Copiado" : "Copiar código"} busy={copy.isRunning} onPress={() => void copy.trigger(code.shareCode!, code.id)} />

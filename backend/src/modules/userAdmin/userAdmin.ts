@@ -43,6 +43,8 @@ export type ManagedAccessCode = {
   createdAt: number;
   expiresAt: number;
   redeemedAt: number | null;
+  redeemedBy: string | null;
+  redeemedByName: string | null;
   shareCode?: string | null;
 };
 export type AccessCodeRevocation = "revoked" | "not_found" | "inactive";
