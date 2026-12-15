@@ -7,6 +7,23 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/backend/public/app"
+
+# Do not publish an app that cannot initialize Firebase Auth. Expo replaces
+# these values at build time, so a missing value otherwise becomes an invisible
+# runtime login failure in the web bundle.
+for variable in \
+  EXPO_PUBLIC_FIREBASE_API_KEY \
+  EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN \
+  EXPO_PUBLIC_FIREBASE_PROJECT_ID \
+  EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET \
+  EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
+  EXPO_PUBLIC_FIREBASE_APP_ID; do
+  if [[ -z "${!variable:-}" ]]; then
+    echo "Missing required web Firebase variable: $variable" >&2
+    exit 1
+  fi
+done
+
 cd "$ROOT/mobile"
 [ -d node_modules ] || npm ci
 rm -rf "$OUT"
