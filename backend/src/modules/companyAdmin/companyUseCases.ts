@@ -1,4 +1,4 @@
-import type { CreateRemoteCompanyDTO, ICompanyRepository, ILocationResolverStrategy, PaginatedResponse, CompanySummaryDTO } from "./contracts.js";
+import type { CompanyAddress, CreateRemoteCompanyDTO, ICompanyRepository, ILocationResolverStrategy, LocationInput, PaginatedResponse, CompanySummaryDTO } from "./contracts.js";
 import { isValidCnpj } from "../authentication/documentId.js";
 
 export class CompanyAdminError extends Error { constructor(readonly reason: "invalid" | "location_required" | "owner_missing" | "cnpj_locked") { super(reason); } }
@@ -12,6 +12,39 @@ export class ListCompanies {
     const limit = pageValue(input.limit, 20, 100);
     const status = input.status === "pending" || input.status === "liberado" || input.status === "bloqueado" ? input.status : undefined;
     return this.repository.list({ page, limit, status });
+  }
+}
+
+/** Resolve um endereço informado manualmente, compartilhado pelo cadastro remoto e pela coleta. */
+export class ResolveLocation {
+  constructor(private readonly resolvers: readonly ILocationResolverStrategy[]) {}
+
+  async execute(raw: unknown): Promise<{ lat: number; lng: number } | null> {
+    if (!raw || typeof raw !== "object") return null;
+    const value = raw as Record<string, unknown>;
+    const rawAddress = value.address && typeof value.address === "object" ? value.address as Record<string, unknown> : value;
+    const address: CompanyAddress = {
+      postalCode: text(rawAddress.postalCode, 9) ?? "",
+      street: text(rawAddress.street, 120) ?? "",
+      number: text(rawAddress.number, 20) ?? "",
+      district: text(rawAddress.district, 80) ?? "",
+      city: text(rawAddress.city, 80) ?? "",
+      state: text(rawAddress.state, 2)?.toUpperCase() ?? "",
+    };
+    const coords = value.coordinates && typeof value.coordinates === "object" ? value.coordinates as Record<string, unknown> : null;
+    const input: LocationInput = {
+      address,
+      ...(coords ? { coordinates: { lat: Number(coords.lat), lng: Number(coords.lng) } } : {}),
+    };
+    for (const resolver of this.resolvers) {
+      try {
+        const resolved = await resolver.resolve(input);
+        if (resolved) return resolved;
+      } catch {
+        // A geocoder is optional; another strategy or the address-only flow may continue.
+      }
+    }
+    return null;
   }
 }
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { currentTerritory } from "@/shared/config/territory";
 import { randomId } from "@/shared/crypto";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { firestoreFieldworkRepository, type FieldworkRepository } from "../data/fieldworkRepository";
@@ -15,6 +16,7 @@ export function useVisitForm(
   repo: FieldworkRepository = firestoreFieldworkRepository,
   queueFor: (uid: string) => VisitQueue = createVisitQueue,
   sendInvite: InviteSender = fieldworkApi.sendInvite,
+  geocodeAddress: (address: { postalCode: string; street: string; number: string; district?: string; city?: string; state?: string }) => Promise<{ coordinates: { lat: number; lng: number } | null }> = fieldworkApi.geocode,
 ) {
   const { user, profile } = useAuth();
   const queue = useMemo(() => (user ? queueFor(user.uid) : null), [user, queueFor]);
@@ -34,12 +36,14 @@ export function useVisitForm(
 
   const save = useGuardedAction(async () => {
     if (!user || !profile || !queue) return;
-    const problem = visitFormProblem(form, position);
+    const hasAddress = Boolean(form.postalCode.trim() || form.street.trim() || form.number.trim());
+    const resolved = position ?? (hasAddress ? await geocodeAddress({ postalCode: form.postalCode, street: form.street, number: form.number, city: currentTerritory().name, state: "AL" }).then((result) => result.coordinates ? { latitude: result.coordinates.lat, longitude: result.coordinates.lng, accuracy: null } : null).catch(() => null) : null);
+    const problem = visitFormProblem(form, resolved);
     setError(problem);
     setMessage(null);
     if (problem || !position) return;
     try {
-      await queue.add({ id: randomId(), data: toVisitData(form, position, { uid: user.uid, name: profile.name }, Date.now()) });
+      await queue.add({ id: randomId(), data: toVisitData(form, resolved, { uid: user.uid, name: profile.name }, Date.now()) });
     } catch {
       return setError("Não foi possível salvar no aparelho.");
     }

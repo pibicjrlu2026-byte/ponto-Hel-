@@ -3,7 +3,8 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
-import { EXPORT_OPTIONS, formatBreakdown, formatValue, PERIOD_OPTIONS, type Indicator } from "../domain/insights";
+import { formatBreakdown, formatPeriodLabel, formatValue, PERIOD_OPTIONS, type Indicator } from "../domain/insights";
+import { currentTerritory } from "@/shared/config/territory";
 import { useInsights } from "../hooks/useInsights";
 
 const ALL = "__todos__";
@@ -26,7 +27,8 @@ function IndicatorCard({ indicator }: { indicator: Indicator }) {
 export function InsightsPanel() {
   const s = useInsights();
   const territories = s.report?.territories ?? [];
-  const periodText = s.period.de ? `De ${s.period.de} a ${s.period.ate}` : "Todo o histórico";
+  const periodText = formatPeriodLabel(s.period);
+  const territoryName = territories.find((territory) => territory.id === s.territory)?.name ?? currentTerritory().name;
   return (
     <>
       <SectionTitle>Período</SectionTitle>
@@ -42,25 +44,9 @@ export function InsightsPanel() {
           />
         </>
       ) : null}
-      <Body muted>{s.report ? `${periodText} · ${s.report.period.timeZone}` : periodText}</Body>
+      <Body muted>{s.report ? `${periodText} · ${territoryName}` : periodText}</Body>
       <ErrorText>{s.error}</ErrorText>
       {s.error ? <ActionButton label="Tentar de novo" onPress={() => void s.reload()} /> : null}
-
-      <SectionTitle>Exportar a base territorial</SectionTitle>
-      <Body muted>Sem nomes, CPF, telefones ou endereços. Os pedidos de ajuda saem só como contagens por área de ~1 km e mês. O link abre no navegador e vale por 10 minutos.</Body>
-      {EXPORT_OPTIONS.map((o) => (
-        <View key={o.dataset} style={styles.exportRow}>
-          <Body>{o.label}</Body>
-          <View style={styles.buttons}>
-            <View style={styles.flex}>
-              <ActionButton label="CSV" disabled={s.download.isRunning} onPress={() => void s.download.trigger(o.dataset, "csv")} />
-            </View>
-            <View style={styles.flex}>
-              <ActionButton label="GeoJSON" disabled={s.download.isRunning} onPress={() => void s.download.trigger(o.dataset, "geojson")} />
-            </View>
-          </View>
-        </View>
-      ))}
 
       <SectionTitle>Indicadores</SectionTitle>
       {s.report === null && !s.error ? <Body muted>Carregando…</Body> : null}
@@ -72,7 +58,4 @@ export function InsightsPanel() {
 const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: "700" },
   value: { fontSize: fontSize.title, fontWeight: "800" },
-  exportRow: { gap: spacing.xs },
-  buttons: { flexDirection: "row", gap: spacing.sm },
-  flex: { flexGrow: 1, flexBasis: 0 },
 });

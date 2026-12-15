@@ -66,6 +66,9 @@ export type VisitForm = {
   shopName: string;
   shopType: ShopType | null;
   address: string;
+  postalCode: string;
+  street: string;
+  number: string;
   neighborhood: string;
   /** E-mail do comércio para o convite (opcional). */
   shopEmail: string;
@@ -82,8 +85,8 @@ export type Position = Coordinates & { accuracy: number | null };
 export type VisitData = {
   createdBy: string;
   createdByName: string;
-  lat: number;
-  lng: number;
+  lat?: number;
+  lng?: number;
   accuracy?: number;
   shopName?: string;
   shopType: ShopType;
@@ -117,6 +120,9 @@ export const emptyVisitForm = (): VisitForm => ({
   shopName: "",
   shopType: null,
   address: "",
+  postalCode: "",
+  street: "",
+  number: "",
   neighborhood: "",
   shopEmail: "",
   hours: null,
@@ -145,7 +151,7 @@ export function hasPersonalData(text: string): boolean {
 }
 
 export function visitFormProblem(form: VisitForm, position: Position | null): string | null {
-  if (!position || !isValidCoordinates(position)) return "Marque a posição pelo GPS na frente do comércio.";
+  if (position && !isValidCoordinates(position)) return "Confira a localização informada.";
   if (!form.shopType) return "Escolha o tipo de comércio.";
   if (!form.hours) return "Informe o horário de funcionamento.";
   if (!form.staff) return "Informe quantas pessoas trabalham lá.";
@@ -158,11 +164,12 @@ export function visitFormProblem(form: VisitForm, position: Position | null): st
 }
 
 /** Monta os dados da visita só com os campos preenchidos. Chame depois de visitFormProblem. */
-export function toVisitData(form: VisitForm, position: Position, author: { uid: string; name: string }, now: number): VisitData {
+export function toVisitData(form: VisitForm, position: Position | null, author: { uid: string; name: string }, now: number): VisitData {
   if (!form.shopType || !form.hours || !form.staff || !form.womenOnStaff || !form.adhesion) throw new Error("Formulário incompleto");
+  const addressText = [form.street.trim(), form.number.trim(), form.address.trim(), form.postalCode.trim()].filter(Boolean).join(", ");
   const optional = {
     shopName: trimmedOrNull(form.shopName, NAME_MAX),
-    address: trimmedOrNull(form.address, ADDRESS_MAX),
+    address: trimmedOrNull(addressText, ADDRESS_MAX),
     neighborhood: trimmedOrNull(form.neighborhood, NAME_MAX),
     shopEmail: shopEmailOf(form.shopEmail) ?? null,
     notes: trimmedOrNull(form.notes, NOTES_MAX_LENGTH),
@@ -170,9 +177,8 @@ export function toVisitData(form: VisitForm, position: Position, author: { uid: 
   return {
     createdBy: author.uid,
     createdByName: author.name.trim().slice(0, NAME_MAX),
-    lat: position.latitude,
-    lng: position.longitude,
-    ...(position.accuracy !== null && position.accuracy >= 0 ? { accuracy: Math.round(position.accuracy) } : {}),
+    ...(position ? { lat: position.latitude, lng: position.longitude } : {}),
+    ...(position && position.accuracy !== null && position.accuracy >= 0 ? { accuracy: Math.round(position.accuracy) } : {}),
     ...Object.fromEntries(Object.entries(optional).filter(([, v]) => v !== null)),
     shopType: form.shopType,
     hours: form.hours,

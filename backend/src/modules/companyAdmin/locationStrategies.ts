@@ -1,7 +1,7 @@
-import type { Coordinates, CreateRemoteCompanyDTO, ILocationResolverStrategy } from "./contracts.js";
+import type { Coordinates, ILocationResolverStrategy, LocationInput } from "./contracts.js";
 
 export class CoordinateInputStrategy implements ILocationResolverStrategy {
-  async resolve(input: CreateRemoteCompanyDTO): Promise<Coordinates | null> {
+  async resolve(input: LocationInput): Promise<Coordinates | null> {
     const c = input.coordinates;
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng) || Math.abs(c.lat) > 90 || Math.abs(c.lng) > 180) return null;
     return c;
@@ -11,7 +11,7 @@ export class CoordinateInputStrategy implements ILocationResolverStrategy {
 /** Usa um geocodificador configurado pelo projeto; não depende de GPS nem de API de navegador. */
 export class ManualAddressGeocodingStrategy implements ILocationResolverStrategy {
   constructor(private readonly endpoint = process.env.GEOCODING_ENDPOINT, private readonly fetcher: typeof fetch = fetch) {}
-  async resolve(input: CreateRemoteCompanyDTO): Promise<Coordinates | null> {
+  async resolve(input: LocationInput): Promise<Coordinates | null> {
     if (!this.endpoint) return null;
     const address = [input.address.street, input.address.number, input.address.district, input.address.city, input.address.state, input.address.postalCode, "Brasil"].filter(Boolean).join(", ");
     const url = new URL(this.endpoint);

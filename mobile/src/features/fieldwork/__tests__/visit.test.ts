@@ -13,8 +13,8 @@ const filled = (over: Partial<VisitForm> = {}): VisitForm => ({
 const ana = { uid: "ana", name: " Ana " };
 
 describe("formulário de visita", () => {
-  it("exige GPS e as escolhas do perfil", () => {
-    expect(visitFormProblem(filled(), null)).toMatch(/GPS/);
+  it("aceita endereço sem GPS e valida as escolhas do perfil", () => {
+    expect(visitFormProblem(filled(), null)).toBeNull();
     expect(visitFormProblem(filled({ shopType: null }), here)).toMatch(/tipo/);
     expect(visitFormProblem(filled({ adhesion: null }), here)).toMatch(/adesão/);
     expect(visitFormProblem(filled(), here)).toBeNull();
@@ -61,6 +61,7 @@ describe("formulário de visita", () => {
       visitedAtMs: 1000,
     });
     expect(toVisitData(filled(), { ...here, accuracy: null }, ana, 1)).not.toHaveProperty("accuracy");
+    expect(toVisitData(filled({ street: "Rua A", number: "10", postalCode: "57000-000" }), null, ana, 1)).toMatchObject({ address: "Rua A, 10, 57000-000" });
   });
 });
 

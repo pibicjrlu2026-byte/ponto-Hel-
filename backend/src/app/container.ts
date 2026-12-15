@@ -76,7 +76,7 @@ import { territories } from "../shared/territory/config.js";
 import { PrefixInviteRoleResolver } from "../modules/invites/inviteRoleResolver.js";
 import { HmacIdentityFingerprint } from "../modules/authentication/identityFingerprint.js";
 import { FirestoreCompanyRepository } from "../modules/companyAdmin/infra/firestoreCompanyRepository.js";
-import { CreateRemoteCompany, ListCompanies } from "../modules/companyAdmin/companyUseCases.js";
+import { CreateRemoteCompany, ListCompanies, ResolveLocation } from "../modules/companyAdmin/companyUseCases.js";
 import { CoordinateInputStrategy, ManualAddressGeocodingStrategy } from "../modules/companyAdmin/locationStrategies.js";
 
 /** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
@@ -125,6 +125,7 @@ export function createServerServices(
   const fieldwork = new FirestoreFieldworkStore(db);
   const identityFingerprint = new HmacIdentityFingerprint(serviceAccount()?.private_key ?? process.env.FIREBASE_SERVICE_ACCOUNT ?? "local-development-only");
   const companies = new FirestoreCompanyRepository(db, () => clock.now());
+  const locationResolvers = [new CoordinateInputStrategy(), new ManualAddressGeocodingStrategy()] as const;
   return {
     getProfile: new GetProfile(profiles),
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
@@ -166,7 +167,8 @@ export function createServerServices(
     // Administração (só admins/): contas, níveis de acesso e códigos de pesquisadora.
     manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, identityFingerprint),
     listCompanies: new ListCompanies(companies),
-    createRemoteCompany: new CreateRemoteCompany(companies, [new CoordinateInputStrategy(), new ManualAddressGeocodingStrategy()]),
+    createRemoteCompany: new CreateRemoteCompany(companies, locationResolvers),
+    resolveLocation: new ResolveLocation(locationResolvers),
     redeemInvite: new RedeemInvite(new PrefixInviteRoleResolver(), new FirestoreInviteRepository(db), clock),
   };
 }

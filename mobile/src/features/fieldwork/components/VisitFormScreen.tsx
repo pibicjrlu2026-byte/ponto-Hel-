@@ -9,7 +9,7 @@ const TITLE = "Nova visita";
 const COORD_DECIMALS = 5;
 
 function describePosition(p: Position | null): string {
-  if (!p) return "Posição ainda não marcada.";
+  if (!p) return "Sem GPS — você pode informar o endereço abaixo.";
   const where = `${p.latitude.toFixed(COORD_DECIMALS)}, ${p.longitude.toFixed(COORD_DECIMALS)}`;
   return p.accuracy !== null ? `Posição marcada (${where}), precisão de ${Math.round(p.accuracy)} m.` : `Posição marcada (${where}).`;
 }
@@ -22,13 +22,16 @@ function VisitForm() {
 
       <SectionTitle>Localização</SectionTitle>
       <Body muted>{describePosition(f.position)}</Body>
-      <ActionButton label="Marcar posição pelo GPS" busy={f.locate.isRunning} busyLabel="Localizando…" onPress={() => void f.locate.trigger()} />
+      <ActionButton label="Marcar posição pelo GPS (opcional)" busy={f.locate.isRunning} busyLabel="Localizando…" onPress={() => void f.locate.trigger()} />
 
       <SectionTitle>Comércio</SectionTitle>
       <Field label="Nome do comércio (opcional)" value={f.form.shopName} onChangeText={f.setField("shopName")} maxLength={80} />
       <Body>Tipo de comércio</Body>
       <OptionGroup options={SHOP_TYPES} value={f.form.shopType} onChange={f.setField("shopType")} direction="column" />
       <Field label="Endereço ou referência (opcional)" value={f.form.address} onChangeText={f.setField("address")} maxLength={160} />
+      <Field label="CEP (opcional)" value={f.form.postalCode} onChangeText={f.setField("postalCode")} keyboardType="number-pad" maxLength={9} />
+      <Field label="Rua (opcional)" value={f.form.street} onChangeText={f.setField("street")} maxLength={120} />
+      <Field label="Número (opcional)" value={f.form.number} onChangeText={f.setField("number")} maxLength={20} />
       <Field label="Bairro (opcional)" value={f.form.neighborhood} onChangeText={f.setField("neighborhood")} maxLength={80} />
       <Field
         label="E-mail do comércio (opcional)"

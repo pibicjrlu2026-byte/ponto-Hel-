@@ -379,8 +379,9 @@ service cloud.firestore {
         && optTerritory(d)
         && d.createdBy == request.auth.uid
         && shortText(d.createdByName, 80)
-        && validLat(d.lat) && validLng(d.lng)
-        && (!('accuracy' in d) || (d.accuracy is number && d.accuracy >= 0))
+        // GPS é opcional: quando houver, as duas coordenadas precisam ser válidas.
+        && ((!('lat' in d) && !('lng' in d)) || (validLat(d.lat) && validLng(d.lng)))
+        && (!('accuracy' in d) || (('lat' in d) && ('lng' in d) && d.accuracy is number && d.accuracy >= 0))
         && optText(d, 'shopName', 80)
         && optText(d, 'address', 160)
         && optText(d, 'neighborhood', 80)

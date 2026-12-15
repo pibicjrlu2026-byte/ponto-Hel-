@@ -63,14 +63,14 @@ export type MenuInput = {
 
 const item = (id: MenuItemId, label: string, icon: MenuIcon, extra: Partial<MenuItem> = {}): MenuItem => ({ id, label, icon, testID: `menu-${id}`, ...extra });
 
-const ITEMS = {
+export const ITEMS = {
   alertas: item("alertas", "Histórico de alertas", "history", { href: "/alertas" }),
   contatos: item("contatos", "Contatos de confiança", "contacts", { href: "/contatos" }),
   estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
   formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
   admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
   usuarios: item("usuarios", "Contas, acessos e códigos de pesquisadora", "users", { href: "/usuarios" }),
-  indicadores: item("indicadores", "Indicadores e exportação", "metrics", { href: "/indicadores" }),
+  indicadores: item("indicadores", "Exportar base territorial", "metrics", { href: "/exportar" }),
   painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
   coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
   pesquisadora: item("ativarPesquisadora", "Acessar como pesquisadora", "fieldwork"),

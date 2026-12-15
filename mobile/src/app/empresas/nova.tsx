@@ -30,10 +30,10 @@ export default function NewCompanyScreen() {
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível cadastrar a empresa."); }
     finally { setBusy(false); }
   };
-  return <Screen title="Cadastrar empresa">
-    <Body muted>Cadastro remoto · GPS não necessário</Body>
-    <Field label="Conta da empresa" value={owner ? owner.name : search} onChangeText={(v) => { setOwner(null); setSearch(v); }} placeholder="Buscar nome ou ID" />
-    {!owner ? candidates.map((u) => <Pressable key={u.uid} onPress={() => { setOwner(u); setSearch(""); }} style={{ padding: spacing.sm }}><Text style={{ color: palette.text, fontWeight: "700" }}>{u.point?.name || u.name}</Text><Text style={{ color: palette.muted }}>{u.name} · {u.uid}</Text></Pressable>) : null}
+  return <Screen title="Ponto de acolhimento">
+    <Card highlighted><Body>Um estabelecimento tem um único ponto de acolhimento.</Body><Body muted>Este formulário cria ou atualiza o cadastro do estabelecimento. O GPS não é necessário.</Body></Card>
+    <Field label="Estabelecimento" value={owner ? owner.name : search} onChangeText={(v) => { setOwner(null); setSearch(v); }} placeholder="Buscar nome ou ID" />
+    {!owner ? candidates.map((u) => <Pressable key={u.uid} onPress={() => { setOwner(u); setSearch(""); }} style={[styles.ownerCandidate, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={[styles.ownerIcon, { backgroundColor: palette.primarySurface }]}><Text style={{ color: palette.primary, fontWeight: "800" }}>{(u.point?.name || u.name).slice(0, 1).toUpperCase()}</Text></View><View style={styles.ownerCopy}><Text style={{ color: palette.text, fontWeight: "800" }}>{u.point?.name || u.name}</Text><Text style={{ color: palette.muted }}>{u.point ? "Ponto já cadastrado · atualizar dados" : "Ainda sem ponto cadastrado"}</Text></View></Pressable>) : null}
     <Field label="Nome" value={form.name} onChangeText={set("name")} />
     <Field label="CNPJ (bloqueado após cadastro)" value={form.cnpj} onChangeText={set("cnpj")} keyboardType="number-pad" />
     <Field label="Atividade" value={form.activity} onChangeText={set("activity")} />
@@ -49,6 +49,8 @@ export default function NewCompanyScreen() {
     <Card><Body>Coordenadas manuais</Body><Body muted>Se não informar, o servidor tenta resolver pelo endereço quando houver geocodificador configurado.</Body>
       <View style={{ flexDirection: "row", gap: spacing.sm }}><View style={{ flex: 1 }}><Field label="Latitude" value={form.lat} onChangeText={set("lat")} keyboardType="decimal-pad" /></View><View style={{ flex: 1 }}><Field label="Longitude" value={form.lng} onChangeText={set("lng")} keyboardType="decimal-pad" /></View></View>
     </Card>
-    <ErrorText>{error}</ErrorText><ActionButton label="Cadastrar empresa" busy={busy} onPress={() => void submit()} />
+    <ErrorText>{error}</ErrorText><ActionButton label={owner?.point ? "Atualizar ponto" : "Cadastrar ponto"} busy={busy} onPress={() => void submit()} />
   </Screen>;
 }
+
+const styles = { ownerCandidate: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm, borderWidth: 1, borderRadius: 18, padding: spacing.sm }, ownerIcon: { width: 40, height: 40, borderRadius: 14, alignItems: "center" as const, justifyContent: "center" as const }, ownerCopy: { flex: 1, gap: 2 } };

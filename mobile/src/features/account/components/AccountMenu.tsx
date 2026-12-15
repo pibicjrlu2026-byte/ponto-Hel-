@@ -10,7 +10,7 @@ import { ResearcherCodeForm } from "@/features/fieldwork/components/ResearcherCo
 import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
 import { spacing, usePalette } from "@/shared/ui/theme";
-import { ACCOUNT_TITLE, accountMenu, OTHER_ACCESS, showBrand, type MenuGroup, type MenuItem } from "../domain/menu";
+import { ACCOUNT_TITLE, accountMenu, ITEMS, OTHER_ACCESS, showBrand, type MenuGroup, type MenuItem } from "../domain/menu";
 import { useAccountActions } from "../hooks/useAccountActions";
 import { AccountDetails } from "./AccountDetails";
 import { MenuDisclosure, MenuRow, MenuSection } from "./MenuRow";
@@ -43,6 +43,20 @@ function OtherAccess({ group, children }: { group: MenuGroup; children: ReactNod
 
 type Actions = ReturnType<typeof useAccountActions>;
 type ResearcherAccess = ReturnType<typeof useResearcher>;
+
+function ProfileIdentity({ name, admin, role, research }: { name: string; admin: boolean; role: string; research: ResearcherAccess["status"] }) {
+  const p = usePalette();
+  const label = admin ? "Administrador" : research === "researcher" ? "Pesquisadora" : role === "company" ? "Estabelecimento" : "Conta pessoal";
+  return (
+    <View style={[styles.identity, { backgroundColor: p.surface, borderColor: p.border }]}>
+      <View style={[styles.identityIcon, { backgroundColor: p.primarySurface }]}><UserRound size={25} color={p.primary} /></View>
+      <View style={styles.identityCopy}>
+        <Text style={[styles.identityName, { color: p.text }]}>{name}</Text>
+        <Text style={[styles.identityRole, { color: p.muted }]}>{label}</Text>
+      </View>
+    </View>
+  );
+}
 
 /** Uma linha do menu: abre outra tela ou faz a ação no lugar. */
 function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions: Actions; researcher: ResearcherAccess; onNotice: (text: string) => void }) {
@@ -111,18 +125,29 @@ export function AccountMenu({ section }: { section?: AccountSection } = {}) {
     if (section === "historico") return ["alertas", "limparHistorico"].includes(item.id);
     return ["codigoDisfarce", "sobre"].includes(item.id);
   }) })).filter((g) => g.items.length > 0);
+  const profileOnly = section === "perfil" && Boolean(user && verified && profile);
 
   return (
     <Screen title={section ? SECTION_LINKS.find((item) => item.id === section)?.label ?? ACCOUNT_TITLE : ACCOUNT_TITLE}>
-      {user && verified ? <View style={styles.subnav} accessibilityRole="tablist">{sectionLinks.map(({ id, label, icon: Icon }) => <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: section === id }} onPress={() => router.push(`/conta/${id}`)} style={[styles.navItem, { backgroundColor: section === id ? palette.primary : palette.surface }]}><Icon size={19} color={section === id ? palette.onPrimary : palette.muted} /><Text style={{ color: section === id ? palette.onPrimary : palette.muted, fontSize: 12 }}>{label}</Text></Pressable>)}</View> : null}
-      {showBrand(mode) ? <Brand /> : null}
+      {user && verified && !profileOnly ? <View style={styles.subnav} accessibilityRole="tablist">{sectionLinks.map(({ id, label, icon: Icon }) => <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: section === id }} onPress={() => router.push(`/conta/${id}`)} style={[styles.navItem, { backgroundColor: section === id ? palette.primary : palette.surface }]}><Icon size={19} color={section === id ? palette.onPrimary : palette.muted} /><Text style={{ color: section === id ? palette.onPrimary : palette.muted, fontSize: 12 }}>{label}</Text></Pressable>)}</View> : null}
+      {showBrand(mode) && !profileOnly ? <Brand /> : null}
       {!section && user && verified ? <View style={styles.tiles}>{sectionLinks.map(({ id, label, icon: Icon }) => <Pressable key={id} accessibilityRole="button" onPress={() => router.push(`/conta/${id}`)} style={[styles.tile, { backgroundColor: palette.surface, borderColor: palette.border }]}><Icon size={24} color={palette.primary} /><Text style={{ color: palette.text, fontWeight: "700" }}>{label}</Text></Pressable>)}</View> : null}
       {user && !verified ? <Body muted>Seu perfil não foi encontrado. Saia e entre de novo.</Body> : null}
       {notice ? <Body muted>{notice}</Body> : null}
       {actions.notice ? <Body muted>{actions.notice}</Body> : null}
       <ErrorText>{actions.error}</ErrorText>
-      {section === "perfil" && verified && profile ? <AccountDetails profile={profile} admin={admin} research={research} account={account} /> : null}
-      {(section ? visibleGroups : !user || !verified ? groups : []).map((g) => {
+      {profileOnly && profile ? (
+        <>
+          <ProfileIdentity name={profile.name} admin={admin} role={profile.role} research={research} />
+          <AccountDetails profile={profile} admin={admin} research={research} account={account} />
+          <MenuSection title="Conta">
+            <Item item={ITEMS.emailRecuperacao} actions={actions} researcher={researcher} onNotice={setNotice} />
+            <Item item={ITEMS.sair} actions={actions} researcher={researcher} onNotice={setNotice} />
+            <Item item={ITEMS.excluir} actions={actions} researcher={researcher} onNotice={setNotice} />
+          </MenuSection>
+        </>
+      ) : null}
+      {(section && !profileOnly ? visibleGroups : !section && (!user || !verified) ? groups : []).map((g) => {
         const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} />);
         return g.id === "other" ? <OtherAccess key={g.id} group={g}>{items}</OtherAccess> : (
           <MenuSection key={g.id} title={g.title}>
@@ -142,4 +167,9 @@ const styles = StyleSheet.create({
   navItem: { flexGrow: 1, alignItems: "center", gap: 3, paddingVertical: 8, paddingHorizontal: 9, borderRadius: 12 },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   tile: { minWidth: "47%", flexGrow: 1, minHeight: 92, borderWidth: 1, borderRadius: 18, padding: spacing.md, justifyContent: "space-between" },
+  identity: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderWidth: 1, borderRadius: 22, padding: spacing.md },
+  identityIcon: { width: 52, height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  identityCopy: { flex: 1, gap: 3 },
+  identityName: { fontSize: 22, fontWeight: "800" },
+  identityRole: { fontSize: 14, fontWeight: "700" },
 });

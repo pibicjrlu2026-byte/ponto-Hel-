@@ -37,6 +37,24 @@ export function dayKey(ms: number, timeZone: string): string {
 
 export type Period = { de: string | null; ate: string | null };
 
+const SHORT_MONTHS = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."] as const;
+
+/** Mostra o período para pessoas, sem expor o formato interno da API ou o fuso técnico. */
+export function formatPeriodLabel(period: Period): string {
+  if (!period.de || !period.ate) return "Todo o histórico";
+  const read = (value: string) => {
+    const parts = value.split("-").map(Number);
+    const year = parts[0] ?? 0;
+    const month = parts[1] ?? 0;
+    const day = parts[2] ?? 0;
+    return { year, month: SHORT_MONTHS[month - 1] ?? "", day };
+  };
+  const start = read(period.de);
+  const end = read(period.ate);
+  if (start.year === end.year) return `${start.day} ${start.month} a ${end.day} ${end.month} de ${end.year}`;
+  return `${start.day} ${start.month} de ${start.year} a ${end.day} ${end.month} de ${end.year}`;
+}
+
 /** Últimos N dias contando hoje, no fuso do território. */
 export function periodFor(preset: PeriodPreset, now: number, timeZone: string): Period {
   if (preset === "tudo") return { de: null, ate: null };

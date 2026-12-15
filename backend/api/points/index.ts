@@ -39,6 +39,11 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
 };
 
 const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** POST /api/fieldwork/geocode: tenta localizar o endereço manual da visita. */
+  async "fieldwork-geocode"(request) {
+    await authorize(request, "fieldwork");
+    return json({ coordinates: await requireServerServices().resolveLocation.execute(await readJsonBody(request)) });
+  },
   /** POST /api/fieldwork/invite { shopId }: manda o convite ao e-mail do comércio. */
   async "fieldwork-invite"(request) {
     const uid = await authorize(request, "fieldworkInvite");

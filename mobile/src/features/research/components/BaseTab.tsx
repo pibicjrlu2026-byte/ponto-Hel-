@@ -1,6 +1,8 @@
 import { Building2, CircleCheck, Clock, Ban, type LucideIcon } from "lucide-react-native";
+import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
+import { ActionButton } from "@/shared/ui/ActionButton";
 import { fontSize, depth, radius, spacing, usePalette } from "@/shared/ui/theme";
 import { countCompanies, type Company } from "../domain/companies";
 import type { OpsReport, OpsReviewStatus } from "../domain/ops";
@@ -20,6 +22,7 @@ function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: num
 /** 04. Análise coletiva: totais da base e os indicadores do projeto (com exportação). */
 export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: { report: OpsReport | null; error: boolean; reload: () => Promise<void>; review: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void> } }) {
   const p = usePalette();
+  const router = useRouter();
   const c = countCompanies(companies ?? []);
   return (
     <>
@@ -32,6 +35,7 @@ export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: 
       </View>
       <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} onReview={ops.review} />
       <InsightsPanel />
+      <ActionButton label="Exportar base territorial" onPress={() => router.push("/exportar")} />
     </>
   );
 }

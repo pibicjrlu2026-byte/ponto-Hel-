@@ -1,5 +1,6 @@
 export type Coordinates = { lat: number; lng: number };
 export type CompanyAddress = { postalCode: string; street: string; number: string; district: string; city: string; state: string };
+export type LocationInput = { address: CompanyAddress; coordinates?: Coordinates };
 export type CreateRemoteCompanyDTO = {
   ownerUid: string;
   name: string;
@@ -17,4 +18,4 @@ export interface ICompanyRepository {
   list(input: { page: number; limit: number; status?: string }): Promise<PaginatedResponse<CompanySummaryDTO>>;
   create(input: CreateRemoteCompanyDTO & { resolvedAddress: string; coordinates: Coordinates }): Promise<"owner_missing" | "cnpj_locked" | void>;
 }
-export interface ILocationResolverStrategy { resolve(input: CreateRemoteCompanyDTO): Promise<Coordinates | null> }
+export interface ILocationResolverStrategy { resolve(input: LocationInput): Promise<Coordinates | null> }
