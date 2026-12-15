@@ -6,7 +6,7 @@ import { Body, Screen } from "@/shared/ui/Screen";
 export default function AdminScreen() {
   const { admin } = useAuth();
   return (
-    <Screen title="Aprovar estabelecimentos">
+    <Screen title="Pontos de acolhimento">
       {admin ? (
         <>
           <AdminPointsPanel />

@@ -11,10 +11,15 @@ export async function redeemAdminInviteInTransaction(
   const inviteId = adminInviteId(input.code);
   const inviteRef = db.doc(`adminInvitations/${inviteId}`);
   const adminRef = db.doc(`admins/${input.uid}`);
-  const [inviteSnapshot, adminSnapshot] = await Promise.all([transaction.get(inviteRef), transaction.get(adminRef)]);
+  const researcherRef = db.doc(`researchers/${input.uid}`);
+  const [inviteSnapshot, adminSnapshot, researcherSnapshot] = await Promise.all([
+    transaction.get(inviteRef),
+    transaction.get(adminRef),
+    transaction.get(researcherRef),
+  ]);
   const data = inviteSnapshot.data();
   const invite = storedInvite(inviteId, data);
-  if (!invite || !adminInviteMatches(invite, input.code, input.cpf, input.at) || adminSnapshot.exists) return "invalid";
+  if (!invite || !adminInviteMatches(invite, input.code, input.cpf, input.at) || adminSnapshot.exists || researcherSnapshot.exists) return "invalid";
 
   const issuedBy = data?.issuedBy;
   if (typeof issuedBy !== "string" || !issuedBy) return "invalid";

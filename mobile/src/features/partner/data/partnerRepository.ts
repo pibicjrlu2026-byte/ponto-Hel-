@@ -7,9 +7,6 @@ import type { PointDoc } from "@/features/points/domain/types";
 import type { PartnerRepository } from "../domain/partnerRepository";
 import { saveModeFor, type LastDecision, type MyPoint } from "../domain/pointForm";
 
-/** companies/{uid}: privado, só o próprio estabelecimento e admins leem. */
-type CompanyDoc = { cnpj: string };
-
 /**
  * Sem internet o Firestore web segura a gravação sem responder (issue #178);
  * o tempo-limite devolve o controle à tela. A gravação em lote fica na fila e,
@@ -29,15 +26,17 @@ async function loadLastDecision(uid: string): Promise<LastDecision | null> {
 export const firestorePartnerRepository: PartnerRepository = {
   async load(uid) {
     const { db } = getFirebase();
-    // Falha ao ler o ponto ou o CNPJ rejeita: a tela mostra o erro, nunca um formulário novo.
-    const [point, company, lastDecision] = await withTimeout(
-      Promise.all([getDoc(doc(db, "points", uid)), getDoc(doc(db, "companies", uid)), loadLastDecision(uid).catch(() => null)]),
+    const [point, lastDecision] = await withTimeout(
+      Promise.all([getDoc(doc(db, "points", uid)), loadLastDecision(uid).catch(() => null)]),
       READ_TIMEOUT_MS,
     );
     if (!point.exists()) return null;
+    const data = point.data();
+    if (Object.keys(data).length === 0) return null;
     return {
-      ...(point.data() as MyPoint),
-      cnpj: company.exists() ? (company.data() as CompanyDoc).cnpj : null,
+      ...(data as Omit<MyPoint, "status" | "cnpj" | "lastDecision">),
+      status: data.status === "pending" || data.status === "liberado" || data.status === "bloqueado" ? data.status : "draft",
+      cnpj: typeof data.cnpj === "string" ? data.cnpj : null,
       lastDecision,
     };
   },
@@ -53,9 +52,8 @@ export const firestorePartnerRepository: PartnerRepository = {
       activity: input.activity,
       address: input.address,
       phone: input.phone,
+      ...(input.employeeCountRange ? { employeeCountRange: input.employeeCountRange } : {}),
       hours: input.hours,
-      lat: input.lat,
-      lng: input.lng,
     };
     const batch = writeBatch(db);
     await apiRequest("/api/me?action=company-document", {
@@ -67,11 +65,13 @@ export const firestorePartnerRepository: PartnerRepository = {
       const created: WithFieldValue<PointDoc & { schedule?: unknown }> = {
         ...data,
         ...(input.schedule ? { schedule: input.schedule } : {}),
+        lat: input.lat,
+        lng: input.lng,
         territory: currentTerritory().id,
         status: "pending",
         createdAt: serverTimestamp(),
       };
-      batch.set(ref, created);
+      batch.set(ref, created, { merge: true });
     } else if (mode === "update") {
       batch.update(ref, { ...data, schedule: input.schedule ?? deleteField() });
     }

@@ -3,7 +3,7 @@ import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { createRoot, type TestInstance } from "test-renderer";
 import { ActionButton } from "../ActionButton";
 import { Field } from "../Screen";
-import { MIN_TOUCH } from "../theme";
+import { MIN_TOUCH, radius } from "../theme";
 
 /** Texto visível de um elemento, juntando os filhos. */
 function textOf(node: TestInstance): string {
@@ -47,6 +47,28 @@ describe("botões e campos (issue #72)", () => {
     const busy = await render(<ActionButton label="Enviar" busy onPress={() => undefined} />);
     const [b] = busy.queryAll((n) => n.props.accessibilityRole === "button");
     expect(b!.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  });
+
+  it("opções de seleção têm estilo contornado, diferente da confirmação sólida", async () => {
+    const tree = await render(
+      <>
+        <ActionButton label="Usuária" accessibilityRole="radio" selected onPress={() => undefined} />
+        <ActionButton label="Estabelecimento" accessibilityRole="radio" onPress={() => undefined} />
+        <ActionButton label="Salvar" variant="primary" onPress={() => undefined} />
+      </>,
+    );
+    const [selected, unselected] = tree.queryAll((n) => n.props.accessibilityRole === "radio");
+    const [confirm] = tree.queryAll((n) => n.props.accessibilityLabel === "Salvar");
+    const selectedStyle = StyleSheet.flatten(selected!.props.style) as ViewStyle;
+    const unselectedStyle = StyleSheet.flatten(unselected!.props.style) as ViewStyle;
+    const confirmStyle = StyleSheet.flatten(confirm!.props.style) as ViewStyle;
+
+    expect(selectedStyle.borderRadius).toBe(radius.pill);
+    expect(selectedStyle.borderWidth).toBe(2);
+    expect(selectedStyle.backgroundColor).not.toBe(confirmStyle.backgroundColor);
+    expect(unselectedStyle.borderWidth).toBe(1);
+    expect(confirmStyle.borderWidth).toBe(0);
+    expect(confirmStyle.borderRadius).not.toBe(radius.pill);
   });
 
   it("campo de texto usa fonte de pelo menos 16 e o rótulo visível como nome", async () => {

@@ -12,9 +12,15 @@ export async function redeemCodeInTransaction(
   if (normalized.length < 8 || normalized.length > 32) return "invalid";
 
   const researcherRef = db.doc(`researchers/${input.uid}`);
+  const adminRef = db.doc(`admins/${input.uid}`);
   const codeRef = db.doc(`researcherCodes/${researcherCodeId(normalized)}`);
   const requestRef = db.doc(`researcherRequests/${input.uid}`);
-  const [researcher, codeSnapshot] = await Promise.all([transaction.get(researcherRef), transaction.get(codeRef)]);
+  const [researcher, admin, codeSnapshot] = await Promise.all([
+    transaction.get(researcherRef),
+    transaction.get(adminRef),
+    transaction.get(codeRef),
+  ]);
+  if (admin.exists) return "not_personal_account";
   if (researcher.exists) return "already";
   const data = codeSnapshot.data();
   const stored = storedCode(codeRef.id, data);

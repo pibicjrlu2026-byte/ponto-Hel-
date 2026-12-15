@@ -11,6 +11,7 @@ import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { ACCOUNT_TITLE, accountMenu, OTHER_ACCESS, showBrand, type MenuGroup, type MenuItem } from "../domain/menu";
 import { useAccountActions } from "../hooks/useAccountActions";
+import { AccountDetails } from "./AccountDetails";
 import { MenuDisclosure, MenuRow, MenuSection } from "./MenuRow";
 import { RecoveryEmailSection } from "./RecoveryEmailSection";
 
@@ -79,7 +80,7 @@ function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions
 
 /** Minha conta (issue #184): grupos com ícones, só o que vale para o tipo de conta. */
 export function AccountMenu() {
-  const { user, profile, verified, admin } = useAuth();
+  const { user, profile, verified, admin, account } = useAuth();
   const researcher = useResearcher();
   const { status: research } = researcher;
   const { team } = useTeam();
@@ -95,6 +96,7 @@ export function AccountMenu() {
       {notice ? <Body muted>{notice}</Body> : null}
       {actions.notice ? <Body muted>{actions.notice}</Body> : null}
       <ErrorText>{actions.error}</ErrorText>
+      {verified && profile ? <AccountDetails profile={profile} admin={admin} research={research} account={account} /> : null}
       {groups.map((g) => {
         const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} />);
         return g.id === "other" ? <OtherAccess key={g.id} group={g}>{items}</OtherAccess> : (

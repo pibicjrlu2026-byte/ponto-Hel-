@@ -33,7 +33,7 @@ function Audit({ company, onDecided, onBack }: { company: Company; onDecided: ()
   const rating = report?.reviews?.average != null ? report.reviews.average.toFixed(1).replace(".", ",") : "—";
   return (
     <>
-      <TextLink label="‹ Todas as empresas" onPress={onBack} />
+      <TextLink label="‹ Todos os pontos de acolhimento" onPress={onBack} />
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>{company.name}</Text>
       {company.cnpj ? <Body muted>CNPJ {formatCnpj(company.cnpj)}</Body> : null}
       <Card raised>
@@ -72,7 +72,7 @@ function Audit({ company, onDecided, onBack }: { company: Company; onDecided: ()
   );
 }
 
-/** 03. Auditoria individual: escolher a empresa e ver status, formação, avaliação e histórico. */
+/** 03. Auditoria individual: escolher o ponto e ver status, formação, avaliação e histórico. */
 export function ReportTab({ companies, selected, onSelect, onDecided }: { companies: Company[] | null; selected: string | null; onSelect: (id: string | null) => void; onDecided: () => void }) {
   const p = usePalette();
   const company = companies?.find((c) => c.id === selected);
@@ -80,7 +80,7 @@ export function ReportTab({ companies, selected, onSelect, onDecided }: { compan
   return (
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Auditoria individual</Text>
-      <Body muted>Escolha um estabelecimento.</Body>
+      <Body muted>Escolha um ponto de acolhimento.</Body>
       {companies === null ? <Body muted>Carregando…</Body> : null}
       {companies?.map((c) => (
         <Pressable key={c.id} onPress={() => onSelect(c.id)} accessibilityRole="button" style={[styles.item, depth, noSelect, { backgroundColor: p.elevated }]}>

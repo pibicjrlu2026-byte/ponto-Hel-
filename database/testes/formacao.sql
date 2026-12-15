@@ -17,19 +17,18 @@ VALUES ('00000000-0000-7000-8000-0000000000a1', 'admin@teste.invalid', 'Admin',
         '\x00', '00000000-0000-7000-8000-000000000001');
 INSERT INTO sec.accounts (id, account_type, cpf_bidx)
 VALUES ('00000000-0000-7000-8000-0000000000b1', 'parceira', decode(repeat('ab', 32), 'hex'));
-INSERT INTO app.partner_companies (id, cnpj, legal_name, owner_account_id)
-VALUES ('00000000-0000-7000-8000-0000000000c1', '11222333000181', 'Mercado Teste',
-        '00000000-0000-7000-8000-0000000000b1');
-
 -- Versão 1 publicada há 60 dias.
 INSERT INTO app.training_protocol_versions (version, title, content, answer_key, content_sha256, grace_days, published_at, published_by)
 VALUES (1, 'Formação básica', '{"modules": []}', '{"q1": 0, "q2": 2, "q3": 1, "q4": 3, "q5": 0}',
         sha256('v1'), 30, now() - interval '60 days', '00000000-0000-7000-8000-0000000000a1');
 
 SET LOCAL app.account_id = '00000000-0000-7000-8000-0000000000b1';
-INSERT INTO app.support_points (id, company_id, name, address_street, address_district, location, status, approved_at)
-VALUES ('00000000-0000-7000-8000-0000000000d1', '00000000-0000-7000-8000-0000000000c1', 'Mercado Teste',
-        'Rua Teste', 'Centro', 'SRID=4326;POINT(-35.7 -9.6)', 'liberado', now() - interval '50 days');
+INSERT INTO app.support_points (id, owner_account_id, cnpj, legal_name, name, address_street, address_district,
+                               location, status, submitted_at, approved_at)
+VALUES ('00000000-0000-7000-8000-0000000000d1', '00000000-0000-7000-8000-0000000000b1', '11222333000181',
+        'Mercado Teste', 'Mercado Teste',
+        'Rua Teste', 'Centro', 'SRID=4326;POINT(-35.7 -9.6)', 'liberado',
+        now() - interval '50 days', now() - interval '50 days');
 INSERT INTO app.support_point_staff (point_id, account_id, staff_role)
 VALUES ('00000000-0000-7000-8000-0000000000d1', '00000000-0000-7000-8000-0000000000b1', 'responsavel');
 

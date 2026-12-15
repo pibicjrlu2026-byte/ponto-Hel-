@@ -25,7 +25,7 @@ export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: 
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da base</Text>
       <View style={styles.grid}>
-        <Tile icon={Building2} value={c.todos} label="Empresas cadastradas" tone="info" />
+        <Tile icon={Building2} value={c.todos} label="Pontos cadastrados" tone="info" />
         <Tile icon={CircleCheck} value={c.ativos} label="Ativas (selo)" tone="success" />
         <Tile icon={Clock} value={c.pendentes} label="Pendentes" tone="warning" />
         <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" tone="danger" />

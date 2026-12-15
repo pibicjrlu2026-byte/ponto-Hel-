@@ -71,7 +71,7 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     await press(tree, "point-locate");
     await press(tree, "point-save");
     expect(mockSave).toHaveBeenCalledWith("loja", expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888", cnpj: "11222333000181" }));
-    expect(texts(tree).join(" ")).toMatch(/Dados salvos/);
+    expect(texts(tree).join(" ")).toMatch(/Cadastro enviado/);
   });
 
   it("erro ao salvar vira mensagem específica", async () => {
@@ -90,16 +90,17 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     expect(button(tree, "point-locate")!.props.label).toBe("Tentar de novo");
   });
 
-  it("ponto aprovado: dados públicos só leitura e o botão salva só o CNPJ", async () => {
+  it("ponto aprovado: permite atualizar dados e mantém o CNPJ já cadastrado bloqueado", async () => {
     mockLoad.mockResolvedValue({ ...pending, status: "liberado", hours: "seg a sex 8h às 18h" });
-    mockSave.mockResolvedValueOnce("cnpjOnly");
+    mockSave.mockResolvedValueOnce("update");
     const tree = await render();
-    expect(input(tree, "point-name").props.editable).toBe(false);
+    expect(input(tree, "point-name").props.editable).toBe(true);
     expect(button(tree, "point-locate")).toBeUndefined();
-    expect(button(tree, "schedule-add")).toBeUndefined();
-    expect(labels(tree)).toContain("Salvar CNPJ");
+    expect(button(tree, "schedule-add")).toBeDefined();
+    expect(input(tree, "point-cnpj").props.editable).toBe(false);
+    expect(labels(tree)).toContain("Salvar dados");
     expect(texts(tree).join(" ")).toMatch(/fale com a equipe do projeto/);
     await press(tree, "point-save");
-    expect(texts(tree)).toContain("CNPJ salvo.");
+    expect(texts(tree).join(" ")).toMatch(/Dados atualizados com sucesso/);
   });
 });

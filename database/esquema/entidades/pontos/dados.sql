@@ -1,4 +1,4 @@
--- Empresas parceiras e pontos de apoio: dados de referência
+-- Pontos de acolhimento: dados de referência
 
 INSERT INTO app.support_types (code, label, description) VALUES
   ('acolhimento_imediato', 'Acolhimento imediato', 'Recebe a mulher na hora, em local reservado.'),

@@ -1,4 +1,4 @@
--- Empresas parceiras e pontos de apoio: gatilhos
+-- Pontos de acolhimento: gatilhos
 
 -- Avaliação só para ponto liberado (regra que já existia no Firestore).
 CREATE FUNCTION app.tg_review_guard() RETURNS trigger

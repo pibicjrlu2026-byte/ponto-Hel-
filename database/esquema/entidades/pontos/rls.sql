@@ -1,20 +1,22 @@
--- Empresas parceiras e pontos de apoio: row level security
+-- Pontos de acolhimento: row level security
 
-ALTER TABLE app.partner_companies      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.support_points ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE app.support_points         ENABLE ROW LEVEL SECURITY;
+-- A tabela integral nunca é pública: o mapa recebe somente app.v_points_on_map.
+CREATE POLICY establishment_owner_read ON app.support_points FOR SELECT TO ph_api
+  USING (owner_account_id = app.current_account_id() OR app.is_staff_of_point(id));
 
--- Empresa: só a dona (backoffice tem política própria).
-CREATE POLICY company_owner ON app.partner_companies TO ph_api
-  USING (owner_account_id = app.current_account_id())
-  WITH CHECK (owner_account_id = app.current_account_id() AND verification_status = 'pendente');
+CREATE POLICY establishment_etl_read ON app.support_points FOR SELECT TO ph_etl
+  USING (cnpj IS NOT NULL);
 
-CREATE POLICY company_backoffice ON app.partner_companies TO ph_backoffice USING (true) WITH CHECK (true);
+CREATE POLICY establishment_owner_insert ON app.support_points FOR INSERT TO ph_api
+  WITH CHECK (owner_account_id = app.current_account_id()
+              AND owner_account_type = 'parceira'
+              AND status = 'pendente');
 
--- Ponto: público quando liberado e com formação válida; a equipe vê o seu; backoffice vê todos.
-CREATE POLICY points_public_read ON app.support_points FOR SELECT TO ph_api
-  USING ((status = 'liberado' AND (SELECT visible_on_map FROM app.point_training_status(id)))
-         OR app.is_staff_of_point(id));
+CREATE POLICY establishment_owner_update ON app.support_points FOR UPDATE TO ph_api
+  USING (owner_account_id = app.current_account_id() AND status IN ('pendente', 'liberado', 'bloqueado'))
+  WITH CHECK (owner_account_id = app.current_account_id() AND status IN ('pendente', 'liberado', 'bloqueado'));
 
 CREATE POLICY points_staff_update ON app.support_points FOR UPDATE TO ph_api
   USING (app.is_staff_of_point(id) AND status = 'pendente')

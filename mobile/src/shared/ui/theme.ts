@@ -17,6 +17,7 @@ const light = {
   surface: "#F2EDEC",
   /** Cartões que flutuam sobre o mapa (painel do ponto, botão da conta). */
   elevated: "#FFFFFF",
+  footer: "#F2EDEC",
   text: "#231E22",
   muted: "#5F5660",
   primary: "#86366A",
@@ -47,7 +48,8 @@ const light = {
 const dark: typeof light = {
   background: "#1D191E",
   surface: "#28232A",
-  elevated: "#332D36",
+  elevated: "#38313A",
+  footer: "#2D2730",
   text: "#F4EFF2",
   muted: "#C2B8C0",
   primary: "#EAB4D3",

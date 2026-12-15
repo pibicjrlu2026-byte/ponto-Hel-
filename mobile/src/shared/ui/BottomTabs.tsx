@@ -11,7 +11,7 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
   const p = usePalette();
   const { bottom } = useSafeAreaInsets();
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, depth, { backgroundColor: p.elevated, borderTopColor: p.primarySurface, paddingBottom: Math.max(bottom, spacing.xs) }]}>
+    <View accessibilityRole="tablist" style={[styles.bar, depth, { backgroundColor: p.footer, borderTopColor: p.primarySurface, paddingBottom: Math.max(bottom, spacing.xs) }]}>
       {tabs.map(({ id, label, icon: Icon, badge = 0 }) => {
         const on = id === value;
         const color = on ? p.primary : p.muted;

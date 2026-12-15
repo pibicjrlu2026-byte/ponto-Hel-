@@ -5,12 +5,12 @@ const shop = u({ uid: "loja", name: "Dona Maria", role: "company", point: { name
 const list = [u({ uid: "a" }), u({ uid: "adm", name: "Coordenação", admin: true }), u({ uid: "p", name: "Bia", researcher: true, disabled: true }), shop];
 
 describe("contas e acessos", () => {
-  it("filtra por tipo, equipe, desativadas e busca sem acento pelo nome ou ponto", () => {
-    expect(filterUsers(list, "usuarias", "").map((x) => x.uid)).toEqual(["a"]);
+  it("filtra somente contas pessoais por situação/equipe e busca sem acento", () => {
+    expect(filterUsers(list, "ativas", "").map((x) => x.uid)).toEqual(["a", "adm"]);
     expect(filterUsers(list, "equipe", "").map((x) => x.uid)).toEqual(["adm", "p"]);
     expect(filterUsers(list, "desativadas", "").map((x) => x.uid)).toEqual(["p"]);
-    expect(filterUsers(list, "todas", "sao jose").map((x) => x.uid)).toEqual(["loja"]);
-    expect(countUsers(list)).toEqual({ todas: 4, usuarias: 1, estabelecimentos: 1, equipe: 2, desativadas: 1 });
+    expect(filterUsers(list, "todas", "sao jose")).toEqual([]);
+    expect(countUsers(list)).toEqual({ todas: 3, ativas: 2, desativadas: 1, equipe: 2 });
   });
 
   it("nível de acesso em palavras", () => {

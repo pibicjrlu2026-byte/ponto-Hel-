@@ -5,7 +5,8 @@ import { normalizeSchedule, scheduleToHours } from "@/shared/schedule/weeklySche
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MaskedField } from "@/shared/ui/MaskedField";
 import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
-import { decisionNote, describeLocation, FIELD_LIMITS, LOCKED_NOTE, STATUS_TEXT } from "../domain/pointForm";
+import { OptionGroup } from "@/shared/ui/OptionGroup";
+import { decisionNote, describeLocation, DRAFT_STATUS_TEXT, FIELD_LIMITS, LOCKED_NOTE, STATUS_TEXT } from "../domain/pointForm";
 import { usePartnerPoint } from "../hooks/usePartnerPoint";
 import { SchedulePicker } from "./SchedulePicker";
 
@@ -37,11 +38,11 @@ export function PartnerPointForm() {
 
   return (
     <Screen title={TITLE}>
-      {point ? <Body>{STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
+      {point ? <Body>{point.status === "draft" ? DRAFT_STATUS_TEXT : STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
       {note ? <Body>{note}</Body> : null}
-      {!editable ? <Body muted>{LOCKED_NOTE}</Body> : null}
+      {point ? <Body muted>{LOCKED_NOTE}</Body> : null}
       {/* Comércio mapeado pela equipe de campo (issue #113): o código preenche nome e atividade. */}
-      {!point ? (
+      {!point || point.status === "draft" ? (
         <ShopInviteCard
           onClaimed={(i) => {
             if (i.shopName) setField("name")(i.shopName);
@@ -63,6 +64,18 @@ export function PartnerPointForm() {
         keyboardType="phone-pad"
         editable={editable}
       />
+      <SectionTitle>Quadro de funcionários</SectionTitle>
+      <OptionGroup
+        testID="point-employee-count"
+        options={[
+          { value: "1" as const, label: "1 pessoa" },
+          { value: "2a5" as const, label: "2 a 5 pessoas" },
+          { value: "6mais" as const, label: "6 ou mais pessoas" },
+        ]}
+        value={form.employeeCountRange || null}
+        onChange={setField("employeeCountRange")}
+        disabled={!editable}
+      />
 
       <SectionTitle>Horário de funcionamento</SectionTitle>
       {editable ? (
@@ -75,9 +88,9 @@ export function PartnerPointForm() {
       )}
 
       <SectionTitle>CNPJ e localização</SectionTitle>
-      <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} />
+      <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} editable={!point?.cnpj} />
       <Body muted>{describeLocation(coords)}</Body>
-      {editable ? (
+      {editable && (!point || point.status === "draft") ? (
         <ActionButton
           testID="point-locate"
           label={locationFailure ? "Tentar de novo" : "Usar minha localização atual"}
@@ -90,7 +103,7 @@ export function PartnerPointForm() {
       {message ? <Body muted>{message}</Body> : null}
       <ActionButton
         testID="point-save"
-        label={editable ? "Salvar" : "Salvar CNPJ"}
+        label="Salvar dados"
         busy={save.isRunning}
         busyLabel="Salvando…"
         variant="primary"

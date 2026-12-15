@@ -1,0 +1,93 @@
+import { act } from "react";
+import { createRoot } from "test-renderer";
+import { researchRepository } from "../data/researchRepository";
+import { useCompanies } from "../hooks/useCompanies";
+import { useOps } from "../hooks/useOps";
+import { ResearchPanel } from "../components/ResearchPanel";
+
+jest.mock("@/features/account/components/AccountMenu", () => ({ AccountMenu: () => null }));
+jest.mock("@/shared/ui/BottomTabs", () => ({
+  BottomTabs: ({ tabs, onChange }: { tabs: { id: string }[]; onChange: (id: string) => void }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(
+      "TestBottomTabs",
+      null,
+      ...tabs.map(({ id }) => React.createElement(Pressable, { key: id, testID: `nav-${id}`, onPress: () => onChange(id) })),
+    );
+  },
+}));
+jest.mock("../hooks/useCompanies", () => ({ useCompanies: jest.fn() }));
+jest.mock("../hooks/useOps", () => ({ useOps: jest.fn() }));
+jest.mock("../data/researchRepository", () => ({ researchRepository: { protocols: jest.fn() } }));
+jest.mock("../components/OpsCard", () => ({
+  OpsAlert: ({ onOpen }: { onOpen: () => void }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(Pressable, { testID: "ops-open", onPress: onOpen });
+  },
+}));
+jest.mock("../components/CompaniesTab", () => ({
+  CompaniesTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestCompaniesTab"),
+}));
+jest.mock("../components/ProtocolsTab", () => ({
+  ProtocolsTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestProtocolsTab"),
+}));
+jest.mock("../components/ReportTab", () => ({
+  ReportTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestReportTab"),
+}));
+jest.mock("../components/BaseTab", () => ({
+  BaseTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestBaseTab"),
+}));
+jest.mock("@/features/userAdmin/components/UsersAdmin", () => ({
+  UsersAdmin: ({ view, onNew }: { view: string; onNew?: () => void }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(
+      "TestUsersAdmin",
+      { view },
+      view === "list" && onNew ? React.createElement(Pressable, { testID: "new-access", onPress: onNew }) : null,
+    );
+  },
+}));
+
+const companies = {
+  companies: [],
+  error: null,
+  dismissError: jest.fn(),
+  reload: jest.fn(async () => undefined),
+};
+const ops = {
+  report: { errors24h: 1 },
+  error: false,
+  reload: jest.fn(async () => undefined),
+  review: jest.fn(async () => undefined),
+};
+
+async function render() {
+  const root = createRoot({ textComponentTypes: ["Text"] });
+  await act(async () => root.render(<ResearchPanel admin />));
+  return root;
+}
+
+beforeEach(() => {
+  jest.mocked(useCompanies).mockReturnValue(companies as ReturnType<typeof useCompanies>);
+  jest.mocked(useOps).mockReturnValue(ops as ReturnType<typeof useOps>);
+  jest.mocked(researchRepository.protocols).mockResolvedValue([]);
+});
+
+it("separa os fluxos de estabelecimentos e usuárias e abre as permissões por menu ou ação Nova", async () => {
+  const root = await render();
+  expect(root.container.queryAll((node) => node.type === "TestCompaniesTab")).toHaveLength(1);
+
+  await act(async () => root.container.queryAll((node) => node.props.testID === "fluxo-usuarios")[0]!.props.onPress());
+  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
+
+  await act(async () => root.container.queryAll((node) => node.props.testID === "nav-permissoes")[0]!.props.onPress());
+  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
+
+  await act(async () => root.container.queryAll((node) => node.props.testID === "nav-lista")[0]!.props.onPress());
+  await act(async () => root.container.queryAll((node) => node.props.testID === "new-access")[0]!.props.onPress());
+  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
+  await act(async () => root.unmount());
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Timestamp } from "firebase-admin/firestore";
-import { FirestoreAccountRegistrationStore } from "../../../src/modules/accountRegistration/infra/firestoreAccountRegistrationStore.js";
+import { FirestoreAccountRegistrationStore, FirestoreCompanyDocumentStore } from "../../../src/modules/accountRegistration/infra/firestoreAccountRegistrationStore.js";
 import { RegistrationRejectedError } from "../../../src/modules/accountRegistration/registrationError.js";
 import { adminInviteId, newAdminInvite } from "../../../src/modules/userAdmin/adminInvite.js";
 import { hashResearcherCode, researcherCodeId } from "../../../src/modules/fieldwork/researcherCode.js";
@@ -39,6 +39,30 @@ describe("cadastro no Firestore", () => {
     assert.equal(db.store.get("researchers/ana")?.grantedBy, "code");
     assert.equal(db.store.get(`researcherCodes/${id}`)?.state, "redeemed");
     assert.equal(db.store.get(`researcherCodes/${id}`)?.usedBy, "ana");
+  });
+
+  it("armazena CNPJ no registro único do estabelecimento", async () => {
+    const db = new FakeFirestore(() => NOW);
+    await new FirestoreAccountRegistrationStore(db.asFirestore()).register({
+      ...account("shop"),
+      role: "company",
+      document: "11222333000181",
+      documentKind: "cnpj",
+    });
+
+    assert.equal(db.store.get("points/shop")?.cnpj, "11222333000181");
+    assert.equal(db.store.has("companies/shop"), false);
+  });
+
+  it("mantém o CNPJ cadastrado e os outros dados sem permitir troca ou remoção", async () => {
+    const db = new FakeFirestore(() => NOW);
+    db.store.set("points/shop", { name: "Padaria", status: "pending", cnpj: "11222333000181" });
+    const documents = new FirestoreCompanyDocumentStore(db.asFirestore());
+
+    await documents.set("shop", "11222333000181");
+    assert.equal(await documents.set("shop", "11444777000161"), "locked");
+    assert.equal(await documents.set("shop", null), "locked");
+    assert.deepEqual(db.store.get("points/shop"), { name: "Padaria", status: "pending", cnpj: "11222333000181" });
   });
 
   it("não grava perfil nem consome o código quando ele é inválido", async () => {
@@ -100,6 +124,21 @@ describe("cadastro no Firestore", () => {
       (error) => error instanceof RegistrationRejectedError && error.reason === "account_conflict",
     );
     assert.equal(db.store.has("admins/existing"), false);
+    assert.equal(db.store.get(invitePath)?.state, "issued");
+  });
+
+  it("não concede admin a um perfil que já tem acesso de pesquisadora", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const issued = newAdminInvite(CPF, NOW);
+    const invitePath = `adminInvitations/${issued.stored.id}`;
+    db.store.set(invitePath, { ...issued.stored, expiresAt: Timestamp.fromMillis(issued.stored.expiresAt), issuedBy: "admin-1" });
+    db.store.set("researchers/new-admin", { name: "Ana" });
+
+    await assert.rejects(
+      new FirestoreAccountRegistrationStore(db.asFirestore()).register(account("new-admin", { kind: "admin", code: issued.code })),
+      (error) => error instanceof RegistrationRejectedError && error.reason === "invalid_admin_invite",
+    );
+    assert.equal(db.store.has("admins/new-admin"), false);
     assert.equal(db.store.get(invitePath)?.state, "issued");
   });
 });

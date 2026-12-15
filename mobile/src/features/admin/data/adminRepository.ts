@@ -8,6 +8,7 @@ import type { Decision, DecisionRecord } from "../domain/decision";
 /** Dados do cadastro do ponto, como a equipe confere. */
 export type AdminPoint = {
   id: string;
+  cnpj: string | null;
   name: string;
   activity: string;
   address: string;
@@ -59,6 +60,7 @@ export const firestoreAdminRepository: AdminRepository = {
       const p = d.data() as PointDoc;
       return {
         id: d.id,
+        cnpj: typeof p.cnpj === "string" ? p.cnpj : null,
         name: p.name,
         activity: p.activity ?? "",
         address: p.address ?? "",
@@ -74,13 +76,13 @@ export const firestoreAdminRepository: AdminRepository = {
 
   async details(pointId) {
     const { db } = getFirebase();
-    const [company, owner, decisions] = await Promise.all([
-      getDoc(doc(db, "companies", pointId)).catch(() => null),
+    const [point, owner, decisions] = await Promise.all([
+      getDoc(doc(db, "points", pointId)).catch(() => null),
       getDoc(doc(db, "users", pointId)).catch(() => null),
       loadDecisions(pointId).catch(() => []),
     ]);
     return {
-      cnpj: company?.exists() ? String(company.data().cnpj) : null,
+      cnpj: point?.exists() && typeof point.data().cnpj === "string" ? point.data().cnpj : null,
       ownerName: owner?.exists() ? String(owner.data().name) : null,
       decisions,
     };

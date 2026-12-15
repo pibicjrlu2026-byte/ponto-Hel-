@@ -15,7 +15,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { decisionNote, STATUS_TEXT, type MyPoint } from "../domain/pointForm";
+import { decisionNote, DRAFT_STATUS_TEXT, STATUS_TEXT, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
 import { TextLink } from "@/shared/ui/TextLink";
@@ -27,7 +27,7 @@ import { PartnerTabBar } from "./PartnerTabBar";
 
 type Go = (tab: PartnerTab) => void;
 
-const BADGE: Record<MyPoint["status"], string> = { liberado: "Ponto de Acolhimento ativo", pending: "Cadastro em análise", bloqueado: "Ponto bloqueado" };
+const BADGE: Record<MyPoint["status"], string> = { draft: "Cadastro não enviado", liberado: "Ponto de Acolhimento ativo", pending: "Cadastro em análise", bloqueado: "Ponto bloqueado" };
 const formatCnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
 /** Cartão vinho do alto: situação do ponto, nome e CNPJ. */
@@ -112,7 +112,7 @@ function PointHome({ uid, point, go }: { uid: string; point: MyPoint; go: Go }) 
 
   return (
     <>
-      {point.status !== "liberado" ? <Body muted>{STATUS_TEXT[point.status]}</Body> : null}
+      {point.status !== "liberado" ? <Body muted>{point.status === "draft" ? DRAFT_STATUS_TEXT : STATUS_TEXT[point.status]}</Body> : null}
       {note ? <Body muted>{note}</Body> : null}
 
       <View testID="home-metricas" style={styles.metrics}>
@@ -177,7 +177,7 @@ function Inicio({ go }: { go: Go }) {
             <ErrorText>{state.message}</ErrorText>
             <ActionButton testID="home-retry" label="Tentar de novo" onPress={retry} />
           </>
-        ) : point ? (
+        ) : point && point.status !== "draft" ? (
           <PointHome uid={uid} point={point} go={go} />
         ) : (
           <NoPoint go={go} />

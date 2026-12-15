@@ -24,6 +24,19 @@ describe("decisão de pedido de pesquisadora no Firestore", () => {
     assert.equal(db.store.has("researchers/ana"), false);
   });
 
+  it("não permite acessos simultâneos de admin e pesquisadora, mas permite trocar de um para o outro", async () => {
+    const db = new FakeFirestore(() => NOW);
+    db.store.set("users/ana", { name: "Ana", role: "user" });
+    db.store.set("admins/ana", { grantedBy: "root" });
+    const store = new FirestoreUserAdminStore(db.asFirestore());
+
+    assert.equal(await store.updateAccess("ana", { researcher: true }, "admin", NOW), "invalid");
+    assert.equal(db.store.has("researchers/ana"), false);
+    assert.equal(await store.updateAccess("ana", { admin: false, researcher: true }, "admin", NOW), "updated");
+    assert.equal(db.store.has("admins/ana"), false);
+    assert.equal(db.store.has("researchers/ana"), true);
+  });
+
   describe("convite de administração no Firestore", () => {
     it("armazena apenas hashes, emissor e validade; nunca código nem CPF em texto", async () => {
       const db = new FakeFirestore(() => NOW);
@@ -87,5 +100,18 @@ describe("decisão de pedido de pesquisadora no Firestore", () => {
     assert.equal(result, "not_personal_account");
     assert.equal(db.store.has("researchers/loja"), false);
     assert.equal(db.store.has("researcherRequests/loja"), true);
+  });
+
+  it("não aprova pedido de pesquisadora para quem já é admin", async () => {
+    const db = new FakeFirestore(() => NOW);
+    db.store.set("users/ana", { name: "Ana", role: "user" });
+    db.store.set("admins/ana", { grantedBy: "root" });
+    db.store.set("researcherRequests/ana", { name: "Ana" });
+
+    const result = await new FirestoreUserAdminStore(db.asFirestore()).resolveResearcherRequest("ana", "grant", "admin", NOW);
+
+    assert.equal(result, "not_personal_account");
+    assert.equal(db.store.has("researchers/ana"), false);
+    assert.equal(db.store.has("researcherRequests/ana"), true);
   });
 });

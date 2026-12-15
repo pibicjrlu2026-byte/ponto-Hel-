@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { Timestamp } from "firebase-admin/firestore";
 import { RedeemResearcherCode } from "../../../src/modules/fieldwork/redeemResearcherCode.js";
 import type { ResearcherCodeStore } from "../../../src/modules/fieldwork/researcherCodePorts.js";
-import { hashResearcherCode, researcherCodeId, researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
+import { hashResearcherCode, newResearcherCode, researcherCodeId, researcherCodeMatches } from "../../../src/modules/fieldwork/researcherCode.js";
+import { redeemCodeInTransaction } from "../../../src/modules/fieldwork/infra/redeemCodeTransaction.js";
 import type { Profile, ProfileRepository } from "../../../src/modules/account/ports.js";
+import { FakeFirestore } from "../../support/fakeFirestore.js";
 
 const SALT = "sal";
 const CODE = "PH-7K2M-9QXA";
@@ -49,5 +52,30 @@ describe("código de pesquisadora", () => {
     assert.equal(researcherCodeMatches(stored, 123, 0), false);
     assert.equal(researcherCodeMatches(stored, "PH7", 0), false);
     assert.equal(researcherCodeMatches(stored, CODE, 0), false);
+  });
+
+  it("transação impede que uma conta admin resgate código de pesquisadora", async () => {
+    const now = 1_800_000_000_000;
+    const db = new FakeFirestore(() => now);
+    const issued = newResearcherCode(now);
+    db.store.set(`researcherCodes/${issued.stored.id}`, {
+      ...issued.stored,
+      expiresAt: Timestamp.fromMillis(issued.stored.expiresAt),
+    });
+    db.store.set("admins/admin-user", { grantedBy: "root" });
+
+    const result = await db.asFirestore().runTransaction((transaction) =>
+      redeemCodeInTransaction(db.asFirestore(), transaction, {
+        uid: "admin-user",
+        name: "Admin",
+        code: issued.code,
+        at: now,
+        profileRole: "user",
+      }),
+    );
+
+    assert.equal(result, "not_personal_account");
+    assert.equal(db.store.has("researchers/admin-user"), false);
+    assert.equal(db.store.get(`researcherCodes/${issued.stored.id}`)?.state, "issued");
   });
 });

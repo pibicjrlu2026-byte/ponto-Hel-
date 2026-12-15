@@ -15,11 +15,18 @@ type Props = Omit<PressableProps, "children" | "style" | "accessibilityLabel"> &
   pill?: boolean;
 };
 
-function colorsFor(variant: ButtonVariant, selected: boolean, p: Palette) {
-  if (selected || variant === "primary") return { background: p.primary, text: p.onPrimary };
-  if (variant === "emergency") return { background: p.emergency, text: p.onEmergency };
-  if (variant === "link") return { background: "transparent", text: p.muted };
-  return { background: p.surface, text: variant === "danger" ? p.danger : p.text };
+function colorsFor(variant: ButtonVariant, selected: boolean, choice: boolean, p: Palette): { background: string; text: string; border: string } {
+  if (choice) {
+    return {
+      background: selected ? p.primarySurface : p.surface,
+      text: selected ? p.primary : p.text,
+      border: selected ? p.primary : p.border,
+    };
+  }
+  if (selected || variant === "primary") return { background: p.primary, text: p.onPrimary, border: "transparent" };
+  if (variant === "emergency") return { background: p.emergency, text: p.onEmergency, border: "transparent" };
+  if (variant === "link") return { background: "transparent", text: p.muted, border: "transparent" };
+  return { background: p.surface, text: variant === "danger" ? p.danger : p.text, border: "transparent" };
 }
 
 const DISABLED_OPACITY = 0.6;
@@ -35,7 +42,8 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
   const palette = usePalette();
   const text = busy && busyLabel ? busyLabel : label;
   const inactive = Boolean(disabled) || busy;
-  const colors = colorsFor(variant, selected, palette);
+  const choice = rest.accessibilityRole === "radio" || rest.accessibilityRole === "checkbox";
+  const colors = colorsFor(variant, selected, choice, palette);
   return (
     <Pressable
       accessibilityRole="button"
@@ -50,7 +58,14 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
       style={({ pressed }) => [
         styles.base,
         pill && { borderRadius: radius.pill },
-        { backgroundColor: colors.background, opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1, transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }] },
+        {
+          backgroundColor: colors.background,
+          borderColor: choice ? colors.border : "transparent",
+          borderWidth: choice ? (selected ? 2 : 1) : 0,
+          borderRadius: choice ? radius.pill : undefined,
+          opacity: inactive ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1,
+          transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }],
+        },
       ]}
       {...rest}
     >

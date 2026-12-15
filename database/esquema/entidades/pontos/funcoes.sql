@@ -1,4 +1,4 @@
--- Empresas parceiras e pontos de apoio: funções
+-- Pontos de acolhimento: funções
 
 CREATE FUNCTION app.is_staff_of_point(p_point_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

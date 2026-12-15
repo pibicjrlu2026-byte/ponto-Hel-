@@ -3,13 +3,14 @@ import { hasValidName, onlyDigits } from "@/shared/validation/text";
 import { isValidCnpj, maskCnpj } from "@/shared/format/cnpj";
 import { isValidPhone, maskPhone } from "@/shared/format/phone";
 import { HOURS_MAX_LENGTH, normalizeSchedule, parseSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
-import type { PointDoc, PointStatus } from "@/features/points/domain/types";
+import type { PartnerPointStatus, PointDoc, PointStatus } from "@/features/points/domain/types";
 
 export type PointForm = {
   name: string;
   activity: string;
   address: string;
   phone: string;
+  employeeCountRange: "" | "1" | "2a5" | "6mais";
   /** Horário escolhido no seletor (issue #179). */
   schedule: WeeklySchedule;
   /** Horário em texto livre de cadastros antigos; vale enquanto o seletor estiver vazio. */
@@ -18,20 +19,30 @@ export type PointForm = {
 };
 /** Última decisão da equipe sobre o cadastro (issue #112). */
 export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null };
-export type MyPoint = PointDoc & { schedule?: WeeklySchedule | null; cnpj: string | null; lastDecision?: LastDecision | null };
+export type MyPoint = Omit<PointDoc, "status" | "name" | "lat" | "lng" | "createdAt" | "cnpj"> & {
+  status: PartnerPointStatus;
+  name?: string;
+  lat?: number;
+  lng?: number;
+  createdAt?: Date;
+  schedule?: WeeklySchedule | null;
+  cnpj: string | null;
+  lastDecision?: LastDecision | null;
+};
 export type PointInput = {
   name: string;
   activity: string;
   address: string;
   phone: string;
+  employeeCountRange: "1" | "2a5" | "6mais" | "";
   hours: string;
   schedule: WeeklySchedule | null;
   cnpj: string;
   lat: number;
   lng: number;
 };
-/** create: ponto novo; update: ponto pendente; cnpjOnly: ponto já analisado (só o CNPJ muda pelo app). */
-export type SaveMode = "create" | "update" | "cnpjOnly";
+/** create: ponto novo; update: atualizar os dados de um ponto existente. */
+export type SaveMode = "create" | "update";
 
 /** Limites iguais aos de firebase/firestore.rules (points). */
 export const FIELD_LIMITS = { name: 80, activity: 80, address: 160, phone: 20, hours: HOURS_MAX_LENGTH } as const;
@@ -42,18 +53,20 @@ export const STATUS_TEXT: Record<PointStatus, string> = {
   liberado: "Aprovado: aparece no mapa como Ponto de Acolhimento.",
   bloqueado: "Bloqueado. Fale com a equipe do projeto.",
 };
+export const DRAFT_STATUS_TEXT = "Cadastro não enviado. Complete os dados para enviar à equipe.";
 
-/** Depois da análise, nome, endereço, telefone, horário e local só mudam com a equipe (regras: update só enquanto pending). */
-export const LOCKED_NOTE = "Para mudar nome, atividade, endereço, telefone, horário ou localização, fale com a equipe do projeto. O CNPJ você mesma atualiza aqui.";
+/** Os dados do ponto podem ser corrigidos pela própria empresa; um CNPJ já cadastrado fica bloqueado. */
+export const LOCKED_NOTE = "Você pode atualizar os dados do ponto. Depois de cadastrado, o CNPJ fica bloqueado; para corrigi-lo, fale com a equipe do projeto.";
 
 export function formFromPoint(point: MyPoint | null, fallbackName: string): PointForm {
   const schedule = parseSchedule(point?.schedule) ?? [];
   const phone = point?.phone ?? "";
   return {
-    name: point?.name ?? fallbackName,
+    name: point?.status === "draft" ? fallbackName : point?.name ?? fallbackName,
     activity: point?.activity ?? "",
     address: point?.address ?? "",
     phone: isValidPhone(phone) ? maskPhone(phone) : phone,
+    employeeCountRange: point?.employeeCountRange ?? "",
     schedule,
     legacyHours: schedule.length ? "" : (point?.hours ?? ""),
     cnpj: point?.cnpj ? maskCnpj(point.cnpj) : "",
@@ -67,14 +80,14 @@ export function decisionNote(point: MyPoint | null): string | null {
   return d.reason ? `Motivo: ${d.reason}` : null;
 }
 
-/** Depois de aprovado, só a equipe muda os dados públicos do ponto. */
-export const canEditPublicData = (point: Pick<MyPoint, "status"> | null) => !point || point.status === "pending";
-
 /** Como salvar, pelo estado do ponto no servidor (não pelo que a tela carregou antes). */
-export function saveModeFor(existing: Pick<PointDoc, "status"> | null): SaveMode {
+export function saveModeFor(existing: { status?: PointStatus } | null): SaveMode {
   if (!existing) return "create";
-  return existing.status === "pending" ? "update" : "cnpjOnly";
+  if (!existing.status) return "create";
+  return "update";
 }
+
+export const canEditPublicData = (_point: Pick<MyPoint, "status"> | null) => true;
 
 const CNPJ_PROBLEM = "CNPJ inválido: confira os 14 números.";
 
@@ -88,7 +101,7 @@ function tooLong(label: string, value: string, max: number): string | null {
  */
 const cnpjProblem = (cnpj: string): string | null => (!onlyDigits(cnpj) || isValidCnpj(cnpj) ? null : CNPJ_PROBLEM);
 
-/** Primeiro problema a corrigir, dizendo qual campo. Com os dados públicos travados, só confere o CNPJ. */
+/** Primeiro problema a corrigir, dizendo qual campo. */
 export function pointFormProblem(form: PointForm, coords: Coordinates | null, editable = true): string | null {
   if (!editable) return onlyDigits(form.cnpj) ? cnpjProblem(form.cnpj) : "Informe o CNPJ para salvar.";
   if (!hasValidName(form.name)) return "Informe o nome do estabelecimento.";
@@ -114,6 +127,7 @@ export function toPointInput(form: PointForm, coords: Coordinates): PointInput {
     activity: form.activity.trim(),
     address: form.address.trim(),
     phone: form.phone.trim() ? maskPhone(form.phone) : "",
+    employeeCountRange: form.employeeCountRange,
     hours: schedule ? scheduleToHours(schedule) : form.legacyHours.trim(),
     schedule,
     cnpj: onlyDigits(form.cnpj),

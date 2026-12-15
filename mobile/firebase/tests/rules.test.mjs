@@ -33,7 +33,7 @@ beforeEach(async () => {
     await setDoc(doc(d, "users/ana"), { name: "Ana", role: "user", createdAt: Timestamp.now() });
     await setDoc(doc(d, "users/bia"), { name: "Bia", role: "user", createdAt: Timestamp.now() });
     await setDoc(doc(d, "users/loja"), { name: "Padaria", role: "company", createdAt: Timestamp.now() });
-    await setDoc(doc(d, "points/loja"), { name: "Padaria", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now(),
+    await setDoc(doc(d, "points/loja"), { name: "Padaria", cnpj: "11222333000181", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now(),
       training: { version: 1, completedAt: Timestamp.now(), score: 100, dueAt: null } });
     await setDoc(doc(d, "points/sem-formacao"), { name: "Farmácia", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now() });
     await setDoc(doc(d, "points/vencido"), { name: "Banca", lat: -9.56, lng: -35.78, status: "liberado", createdAt: Timestamp.now(),
@@ -77,9 +77,10 @@ describe("perfis", () => {
     await assertFails(setDoc(doc(db(loja), "users/loja/private/emailVerification"), { email: "x@y.com" }));
     await assertFails(getDoc(doc(db(loja), "users/loja/private/emailVerification")));
   });
-  it("somente a API grava o CNPJ validado do estabelecimento", async () => {
+  it("somente a API grava o CNPJ no registro unificado do estabelecimento", async () => {
     await assertFails(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
     await assertFails(setDoc(doc(db(ana), "companies/ana"), { cnpj: "11222333000181" }));
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { cnpj: "11444777000161" }));
   });
   it("não lê perfil de outra pessoa", async () => {
     await assertFails(getDoc(doc(db(bia), "users/ana")));
@@ -87,10 +88,10 @@ describe("perfis", () => {
 });
 
 describe("pontos de acolhimento", () => {
-  it("visitante sem login vê só pontos aprovados", async () => {
-    await assertSucceeds(getDocs(query(collection(db(null), "points"), where("status", "==", "liberado"))));
+  it("documentos integrais não são públicos; o mapa usa a projeção da API", async () => {
+    await assertFails(getDocs(query(collection(db(null), "points"), where("status", "==", "liberado"))));
     await assertFails(getDocs(collection(db(null), "points")));
-    await assertFails(getDoc(doc(db(null), "points/pendente")));
+    await assertFails(getDoc(doc(db(null), "points/loja")));
   });
   it("estabelecimento se cadastra só como pendente", async () => {
     await seed((d) => setDoc(doc(d, "users/nova-loja"), { name: "Nova", role: "company", createdAt: Timestamp.now(), emailVerifiedAt: Timestamp.now() }));
@@ -475,10 +476,11 @@ describe("coleta em campo", () => {
     await assertFails(deleteDoc(doc(db(chefe), "researchers/bia")));
     await assertFails(deleteDoc(doc(db(chefe), "researcherRequests/cris")));
   });
-  it("pesquisadora vê o painel de auditoria (pontos pendentes, CNPJ, formação); usuária comum não", async () => {
+  it("pesquisadora vê o registro unificado (incluindo CNPJ privado) e formação; usuária comum não", async () => {
     await assertSucceeds(getDoc(doc(db(ana), "points/pendente")));
     await assertSucceeds(getDocs(query(collection(db(ana), "points"), where("status", "==", "pending"))));
-    await assertSucceeds(getDoc(doc(db(ana), "companies/loja")));
+    await assertSucceeds(getDoc(doc(db(ana), "points/loja")));
+    await assertFails(getDoc(doc(db(ana), "companies/loja")));
     await assertSucceeds(getDocs(collection(db(ana), "points/loja/trainees")));
     await assertFails(getDoc(doc(db(cris), "points/pendente")));
     await assertFails(getDoc(doc(db(cris), "companies/loja")));

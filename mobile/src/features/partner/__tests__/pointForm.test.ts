@@ -13,7 +13,7 @@ import {
 } from "../domain/pointForm";
 
 const here = { latitude: -9.5, longitude: -35.7 };
-const form: PointForm = { name: "Padaria", activity: "", address: "", phone: "", schedule: [], legacyHours: "", cnpj: "11.222.333/0001-81" };
+const form: PointForm = { name: "Padaria", activity: "", address: "", phone: "", employeeCountRange: "", schedule: [], legacyHours: "", cnpj: "11.222.333/0001-81" };
 const point: MyPoint = { name: "Padaria", lat: -9.5, lng: -35.7, status: "liberado", createdAt: new Date(0), cnpj: "11222333000181" };
 
 describe("cadastro do estabelecimento", () => {
@@ -50,7 +50,7 @@ describe("cadastro do estabelecimento", () => {
     expect(toPointInput({ ...form, legacyHours: " seg a sáb, 7h às 20h " }, here)).toMatchObject({ hours: "seg a sáb, 7h às 20h", schedule: null });
   });
 
-  it("preenche o formulário com máscara e trava os dados públicos depois de aprovado", () => {
+  it("preenche o formulário com máscara e permite corrigir dados depois de aprovado", () => {
     expect(formFromPoint(null, "Nome do perfil").name).toBe("Nome do perfil");
     expect(formFromPoint({ ...point, phone: "82999998888", hours: "seg a sex" }, "x")).toMatchObject({
       name: "Padaria",
@@ -62,17 +62,17 @@ describe("cadastro do estabelecimento", () => {
     const schedule = [{ days: [1], open: "08:00", close: "18:00" }];
     expect(formFromPoint({ ...point, schedule, hours: "Seg 8h às 18h" }, "x")).toMatchObject({ schedule, legacyHours: "" });
     expect(canEditPublicData(null)).toBe(true);
-    expect(canEditPublicData(point)).toBe(false);
+    expect(canEditPublicData(point)).toBe(true);
     expect(canEditPublicData({ ...point, status: "pending" })).toBe(true);
     expect(describeLocation(null)).toMatch(/não marcada/);
     expect(describeLocation(here)).toBe("Localização marcada (-9.50000, -35.70000).");
   });
 
-  it("decide criar, editar ou só o CNPJ pelo estado do servidor, igual às regras", () => {
+  it("decide criar ou editar os dados pelo estado do servidor", () => {
     expect(saveModeFor(null)).toBe("create");
     expect(saveModeFor({ status: "pending" })).toBe("update");
-    expect(saveModeFor({ status: "liberado" })).toBe("cnpjOnly");
-    expect(saveModeFor({ status: "bloqueado" })).toBe("cnpjOnly");
+    expect(saveModeFor({ status: "liberado" })).toBe("update");
+    expect(saveModeFor({ status: "bloqueado" })).toBe("update");
   });
 });
 

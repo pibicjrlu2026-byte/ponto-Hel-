@@ -12,7 +12,7 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
       throw new RegistrationRejectedError("invalid_admin_invite");
     }
     const userRef = this.db.doc(`users/${account.uid}`);
-    const companyRef = this.db.doc(`companies/${account.uid}`);
+    const establishmentRef = this.db.doc(`points/${account.uid}`);
     await this.db.runTransaction(async (transaction) => {
       const current = await transaction.get(userRef);
       if (current.exists && current.get("role") !== account.role) throw new RegistrationRejectedError("account_conflict");
@@ -52,7 +52,7 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
         });
       }
       if (account.role === "company" && account.documentKind === "cnpj") {
-        transaction.set(companyRef, { cnpj: account.document });
+        transaction.set(establishmentRef, { cnpj: account.document }, { merge: true });
       }
     });
   }
@@ -61,9 +61,18 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
 export class FirestoreCompanyDocumentStore implements CompanyDocumentStore {
   constructor(private readonly db: Firestore) {}
 
-  async set(uid: string, cnpj: string | null): Promise<void> {
-    const ref = this.db.doc(`companies/${uid}`);
-    if (cnpj) await ref.set({ cnpj });
-    else await ref.delete();
+  async set(uid: string, cnpj: string | null): Promise<"locked" | void> {
+    const ref = this.db.doc(`points/${uid}`);
+    return this.db.runTransaction(async (transaction) => {
+      const current = await transaction.get(ref);
+      if (cnpj) {
+        const saved = current.data()?.cnpj;
+        if (typeof saved === "string") return saved === cnpj ? undefined : "locked";
+        transaction.set(ref, { cnpj }, { merge: true });
+        return undefined;
+      }
+      if (typeof current.data()?.cnpj === "string") return "locked";
+      return undefined;
+    });
   }
 }

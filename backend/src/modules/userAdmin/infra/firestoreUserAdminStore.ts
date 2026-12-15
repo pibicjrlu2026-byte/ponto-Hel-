@@ -37,7 +37,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
       const nextRole = patch.role ?? role;
       const nextAdmin = patch.admin ?? admin.exists;
       const nextResearcher = patch.researcher ?? researcher.exists;
-      if (nextRole === "company" && (nextAdmin || nextResearcher)) return "invalid";
+      if ((nextRole === "company" && (nextAdmin || nextResearcher)) || (nextAdmin && nextResearcher)) return "invalid";
 
       const profilePatch: Partial<{ name: string; role: Role }> = {};
       if (patch.name !== undefined) profilePatch.name = patch.name;
@@ -63,10 +63,14 @@ export class FirestoreUserAdminStore implements UserAdminStore {
   async points() {
     const snap = await this.db.collection("points").get();
     return new Map(
-      snap.docs.map((d) => [
-        d.id,
-        { name: str(d.get("name")), activity: str(d.get("activity")), address: str(d.get("address")), phone: str(d.get("phone")), hours: str(d.get("hours")), status: (d.get("status") ?? "pending") as PointStatus },
-      ]),
+      snap.docs.flatMap((d) => {
+        const status = d.get("status");
+        if (status !== "pending" && status !== "liberado" && status !== "bloqueado") return [];
+        return [[
+          d.id,
+          { name: str(d.get("name")), activity: str(d.get("activity")), address: str(d.get("address")), phone: str(d.get("phone")), hours: str(d.get("hours")), status: status as PointStatus },
+        ]];
+      }),
     );
   }
 
@@ -86,14 +90,16 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     const profileRef = this.db.doc(`users/${uid}`);
     const requestRef = this.db.doc(`researcherRequests/${uid}`);
     const researcherRef = this.db.doc(`researchers/${uid}`);
+    const adminRef = this.db.doc(`admins/${uid}`);
     return this.db.runTransaction(async (transaction) => {
-      const [profile, request, researcher] = await Promise.all([
+      const [profile, request, researcher, admin] = await Promise.all([
         transaction.get(profileRef),
         transaction.get(requestRef),
         transaction.get(researcherRef),
+        transaction.get(adminRef),
       ]);
       if (!profile.exists) return "not_found";
-      if (profile.get("role") !== "user") return "not_personal_account";
+      if (profile.get("role") !== "user" || admin.exists) return "not_personal_account";
       if (!request.exists) return "not_found";
       if (decision === "grant" && !researcher.exists) {
         transaction.create(researcherRef, {

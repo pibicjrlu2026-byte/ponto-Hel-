@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, Timestamp } from "firebase/firestore";
+import { collection, doc, getDocs, Timestamp } from "firebase/firestore";
 import { firestoreAdminRepository, loadDecisions } from "@/features/admin/data/adminRepository";
 import type { DecisionRecord } from "@/features/admin/domain/decision";
 import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
@@ -25,9 +25,7 @@ export const researchRepository = {
   async companies(): Promise<Company[]> {
     const lists = await Promise.all((["pending", "liberado", "bloqueado"] as const).map((s) => firestoreAdminRepository.list(s)));
     const points = lists.flat();
-    const { db } = getFirebase();
-    const cnpjs = await Promise.all(points.map((p) => getDoc(doc(db, "companies", p.id)).then((d) => (d.exists() ? String(d.data().cnpj ?? "") || null : null)).catch(() => null)));
-    return points.map((p, i) => ({ ...p, cnpj: cnpjs[i] ?? null })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    return points.map((point) => ({ ...point })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   },
 
   async report(pointId: string): Promise<CompanyReport> {

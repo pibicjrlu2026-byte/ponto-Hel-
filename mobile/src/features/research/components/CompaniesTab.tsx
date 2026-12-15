@@ -109,7 +109,7 @@ function CompanyCard({ c, onDecided, onDetails, isAdmin }: { c: Company; onDecid
   );
 }
 
-/** 01. Gestão de empresas: busca, filtros, ativar/desativar e validar. */
+/** 01. Auditoria de pontos de acolhimento: busca, filtros, ativar/desativar e validar. */
 export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: ReturnType<typeof useCompanies>; onDetails: (id: string) => void; isAdmin?: boolean }) {
   const router = useRouter();
   const p = usePalette();
@@ -121,7 +121,7 @@ export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: Retur
   return (
     <>
       <View style={styles.head}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Pesquisa / Auditoria</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Auditoria de pesquisa</Text>
         <Pressable testID="nova-visita" accessibilityRole="button" accessibilityLabel="Registrar novo comércio" onPress={() => router.push("/coleta/nova")} style={[styles.new, noSelect, { backgroundColor: p.primary }]}>
           <Plus color={p.onPrimary} size={18} />
           <Text selectable={false} style={[styles.newText, { color: p.onPrimary }]}>Nova</Text>

@@ -4,6 +4,7 @@ import type { Coordinates } from "@/shared/geo/geo";
 import { parseSchedule, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 
 export type PointStatus = "pending" | "liberado" | "bloqueado";
+export type PartnerPointStatus = PointStatus | "draft";
 
 /** Ponto de acolhimento aprovado, como aparece no mapa público. */
 export type SafePoint = Coordinates & {
@@ -19,13 +20,14 @@ export type SafePoint = Coordinates & {
   training: TrainingBadge | null;
 };
 
-/** points/{uid} (espelha firebase/firestore.rules): público quando status == "liberado". */
+/** points/{uid}: registro do estabelecimento; dados privados só para dona e equipe. */
 export type PointDoc = {
   name: string;
   activity?: string;
   address?: string;
   phone?: string;
   hours?: string;
+  employeeCountRange?: "1" | "2a5" | "6mais";
   /** [{days, open, close}], validado nas regras; lido com parseSchedule. */
   schedule?: unknown;
   lat: number;
@@ -33,6 +35,7 @@ export type PointDoc = {
   /** Território do build em que o ponto se cadastrou (issue #119). */
   territory?: string;
   status: PointStatus;
+  cnpj?: string;
   createdAt: Date;
   /** Gravado só pelo servidor ao concluir a formação básica. */
   training?: unknown;

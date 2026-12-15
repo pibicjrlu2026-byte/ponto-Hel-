@@ -13,19 +13,17 @@ export type AdminUser = {
 };
 export type UserPatch = Partial<{ name: string; role: AdminUser["role"]; point: Partial<PointFields>; admin: boolean; researcher: boolean; disabled: boolean; recoveryEmail: string | null }>;
 
-export type UserFilter = "todas" | "usuarias" | "estabelecimentos" | "equipe" | "desativadas";
+export type UserFilter = "todas" | "ativas" | "desativadas" | "equipe";
 export const USER_FILTERS: { id: UserFilter; label: string }[] = [
   { id: "todas", label: "Todas" },
-  { id: "usuarias", label: "Usuárias" },
-  { id: "estabelecimentos", label: "Estabelecimentos" },
-  { id: "equipe", label: "Equipe" },
+  { id: "ativas", label: "Ativas" },
   { id: "desativadas", label: "Desativadas" },
+  { id: "equipe", label: "Equipe" },
 ];
 
 const MATCH: Record<UserFilter, (u: AdminUser) => boolean> = {
-  todas: () => true,
-  usuarias: (u) => u.role === "user" && !u.admin && !u.researcher,
-  estabelecimentos: (u) => u.role === "company",
+  todas: (u) => u.role === "user",
+  ativas: (u) => u.role === "user" && !u.disabled,
   equipe: (u) => u.admin || u.researcher,
   desativadas: (u) => u.disabled,
 };
@@ -34,10 +32,10 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 export function filterUsers(list: AdminUser[], filter: UserFilter, search: string): AdminUser[] {
   const q = fold(search.trim());
-  return list.filter((u) => MATCH[filter](u) && (!q || fold(`${u.name} ${u.point?.name ?? ""}`).includes(q)));
+  return list.filter((u) => u.role === "user" && MATCH[filter](u) && (!q || fold(`${u.name} ${u.point?.name ?? ""}`).includes(q)));
 }
 
-export const countUsers = (list: AdminUser[]) => Object.fromEntries(USER_FILTERS.map((f) => [f.id, list.filter(MATCH[f.id]).length])) as Record<UserFilter, number>;
+export const countUsers = (list: AdminUser[]) => Object.fromEntries(USER_FILTERS.map((f) => [f.id, list.filter((u) => u.role === "user" && MATCH[f.id](u)).length])) as Record<UserFilter, number>;
 
 /** Nível de acesso em palavras, do maior para o menor. */
 export function accessLabel(u: AdminUser): string {

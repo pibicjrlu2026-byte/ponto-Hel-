@@ -3,7 +3,7 @@ import type { ProfileRepository } from "../account/ports.js";
 import type { CompanyDocumentStore } from "./ports.js";
 
 export class CompanyDocumentRejectedError extends Error {
-  constructor(readonly reason: "not_company" | "invalid_cnpj") {
+  constructor(readonly reason: "not_company" | "invalid_cnpj" | "document_locked") {
     super(reason);
   }
 }
@@ -19,9 +19,13 @@ export class UpdateCompanyDocument {
     if (!profile || profile.role !== "company") throw new CompanyDocumentRejectedError("not_company");
     if (raw !== null && raw !== "") {
       if (typeof raw !== "string" || !isValidCnpj(raw)) throw new CompanyDocumentRejectedError("invalid_cnpj");
-      await this.documents.set(uid, normalizedDocument(raw));
+      if (await this.documents.set(uid, normalizedDocument(raw)) === "locked") {
+        throw new CompanyDocumentRejectedError("document_locked");
+      }
     } else {
-      await this.documents.set(uid, null);
+      if (await this.documents.set(uid, null) === "locked") {
+        throw new CompanyDocumentRejectedError("document_locked");
+      }
     }
     return { updated: true };
   }

@@ -19,5 +19,6 @@ export interface AccountRegistrationStore {
 }
 
 export interface CompanyDocumentStore {
-  set(uid: string, cnpj: string | null): Promise<void>;
+  /** Returns `locked` when an existing CNPJ would be changed or removed. */
+  set(uid: string, cnpj: string | null): Promise<"locked" | void>;
 }

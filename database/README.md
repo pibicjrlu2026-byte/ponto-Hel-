@@ -11,7 +11,7 @@ Arquivos:
 | `esquema/entidades/<entidade>/` | Uma pasta por entidade, com um arquivo por fase: `tabelas`, `indices`, `funcoes`, `gatilhos`, `particoes`, `rls`, `permissoes`, `dados`. |
 | `consultas.sql` | Consultas de referência comentadas (pontos abertos mais próximos, sessão, leitura auditada, busca semântica, SLA, partições frias, LGPD). |
 
-Entidades: `criptografia`, `backoffice` (admins e RBAC), `contas` (conta, PII, perfil, consentimento), `contatos`, `aparelhos`, `sessoes`, `pontos` (empresas, pontos, tipos, equipe), `horarios` (turnos, exceções, feriados, "aberto agora"), `formacao` (protocolo de formação dos pontos, selo e trilha de auditoria), `servicos_publicos`, `ocorrencias` (pedidos de ajuda, destinatárias, trajeto, push, anexos, embeddings), `avaliacoes`, `auditoria`, `particoes` (política e manutenção) e `etl` (staging).
+Entidades: `criptografia`, `backoffice` (admins e RBAC), `contas` (conta, PII, perfil, consentimento), `contatos`, `aparelhos`, `sessoes`, `pontos` (registro único da empresa e do ponto de acolhimento, tipos, equipe), `horarios` (turnos, exceções, feriados, "aberto agora"), `formacao` (protocolo de formação dos pontos, selo e trilha de auditoria), `servicos_publicos`, `ocorrencias` (pedidos de ajuda, destinatárias, trajeto, push, anexos, embeddings), `avaliacoes`, `auditoria`, `particoes` (política e manutenção) e `etl` (staging).
 
 A ordem de `aplicar.sql` é por fase, não por entidade: primeiro todas as tabelas, depois índices, funções, gatilhos, partições, RLS, permissões e dados. Assim uma entidade pode referenciar outra sem depender da ordem das pastas.
 
@@ -62,9 +62,8 @@ Notação: `1 ── N` um para muitos; `1 ── 1` um para um; `N ── N` vi
   │   │   │   │ 1 ── N     app.contact_invites
   │   │   │   └ 1 ── N     app.trusted_contacts N ── 0..1 sec.accounts (contato com app)
   │   │   │                                      ou telefone cifrado (contato sem app)
-  │   │   │ 1 ── N  app.partner_companies (dona, tipo parceira)
-  │   │   │              │ 1 ── N
-  │   │   │         app.support_points ── N ── N ── app.support_types   (app.support_point_types)
+  │   │   │ 1 ── N  app.support_points (registro único: empresa e ponto de acolhimento)
+  │   │   │              ├── N ── N app.support_types (app.support_point_types)
   │   │   │              │ 1 ── N app.support_point_hours
   │   │   │              │ 1 ── N app.support_point_hour_exceptions
   │   │   │              │ 1 ── N app.support_point_staff N ── 1 sec.accounts (parceira)
@@ -83,7 +82,7 @@ Notação: `1 ── N` um para muitos; `1 ── 1` um para um; `N ── N` vi
 sec.admin_users N ── N sec.roles (sec.admin_user_roles)
 sec.roles       N ── N sec.permissions (sec.role_permissions)
 sec.admin_users 1 ── N sec.user_sessions (admin_user_id)
-sec.admin_users 1 ── N app.partner_companies.verified_by | app.support_points.approved_by | app.point_reviews.moderated_by
+sec.admin_users 1 ── N app.support_points.verified_by | app.support_points.approved_by | app.point_reviews.moderated_by
 
 audit.audit_logs (P)  sem FK de propósito (sobrevive à exclusão do ator)  + audit.chain_head (1 linha)
 app.holidays, app.official_service_units (rede pública, via ETL)
@@ -93,7 +92,7 @@ app.partition_policies (regras de retenção por tabela particionada)
 
 Cardinalidades que importam:
 
-- Empresa 1 ── N pontos. Ponto N ── N tipos de acolhimento.
+- Cada linha de `app.support_points` reúne os dados da empresa e de seu ponto de acolhimento; o CNPJ não tem uma entidade separada. Ponto N ── N tipos de acolhimento.
 - Ocorrência 1 ── N destinatários. Cada destinatário é um ponto **ou** um contato (CHECK). Um pedido não duplica destinatário (UNIQUE NULLS NOT DISTINCT).
 - Avaliação: no máximo 1 por usuária e ponto (UNIQUE).
 - Tipo da conta é amarrado por FK composta `(id, account_type)`: perfil de usuária só aponta para conta `usuaria`; equipe e dona de empresa só para `parceira`. Como a FK existe, o tipo da conta não pode mudar depois (era regra do Firestore).
@@ -266,7 +265,7 @@ Fontes: delegacias especializadas (DEAM) e CRAM (Secretaria de Segurança de AL,
 3. **Geocodificação:** Nominatim próprio (ou provedor pago) com cache; grava `geocode_precision` e `geocode_score`. Abaixo do limiar ou fora do polígono do município → `needs_review = true` (fila manual).
 4. **Deduplicação:** mesma unidade em fontes diferentes = similaridade de nome (pg_trgm ≥ 0,6) **e** distância ≤ 150 m (`ST_DWithin`) **ou** mesmo telefone. Agrupa em `dedup_cluster_id`; fonte mais confiável vence campo a campo.
 5. **Anonimização:** essas bases são institucionais; qualquer nome de pessoa (servidor, sócio) é descartado na higienização.
-6. **Carga:** `staging.official_units_clean` → `app.official_service_units` com `INSERT ... ON CONFLICT (source, source_record_id) DO UPDATE`. Unidades que sumiram da fonte viram `active = false` (não apaga). CNPJ: `staging.receita_cnpj` preenche `partner_companies.receita_situacao`; situação diferente de ATIVA bloqueia a verificação.
+6. **Carga:** `staging.official_units_clean` → `app.official_service_units` com `INSERT ... ON CONFLICT (source, source_record_id) DO UPDATE`. Unidades que sumiram da fonte viram `active = false` (não apaga). CNPJ: `staging.receita_cnpj` preenche `support_points.receita_situacao`; situação diferente de ATIVA bloqueia a verificação.
 
 ### 7.2 ELT para o DW
 
@@ -348,7 +347,7 @@ select * from agg where n >= {{ var('k_min', 10) }}   -- supressão de células 
 | `points/{uid}` | `app.support_points` (endereço estruturado, `location`, `status`) |
 | `points/{uid}.hours` (texto) | `app.support_point_hours` + exceções (parse + revisão manual) |
 | `points/{uid}/reviews/{authorUid}` | `app.point_reviews` |
-| `companies/{uid}.cnpj` | `app.partner_companies` (1 empresa N pontos; antes era 1:1) |
+| `companies/{uid}.cnpj` | `app.support_points.cnpj` (junto dos dados do ponto de acolhimento) |
 | `admins/{uid}` | `sec.admin_users` + `sec.admin_user_roles` |
 | `alerts/{key}_{dest}` | `app.occurrences` (um por `key`) + `app.occurrence_recipients` (um por destinatário) + `app.occurrence_idempotency` |
 | `alerts.status` open/acknowledged/closed | `recipients.status` pendente/reconhecida/encerrada; ocorrência derivada |

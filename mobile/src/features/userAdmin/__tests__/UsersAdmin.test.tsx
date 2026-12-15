@@ -35,9 +35,9 @@ const repo = jest.mocked(userAdminRepository);
 const button = (tree: ReturnType<typeof createRoot>["container"], id: string) =>
   tree.queryAll((node) => node.type === "TestButton" && node.props.testID === id)[0];
 
-async function render() {
+async function render(view: "all" | "list" | "permissions" = "all", onNew?: () => void) {
   const root = createRoot({ textComponentTypes: ["Text"] });
-  await act(async () => root.render(<UsersAdmin />));
+  await act(async () => root.render(<UsersAdmin view={view} onNew={onNew} />));
   return root;
 }
 
@@ -63,7 +63,7 @@ afterEach(() => jest.useRealTimers());
 
 describe("gerenciamento de códigos de acesso", () => {
   it("emite convite vinculado a CPF válido e permite copiar o código recém-gerado", async () => {
-    const root = await render();
+    const root = await render("permissions");
     const adminType = button(root.container, "tipo-codigo-acesso-admin");
     await act(async () => adminType!.props.onPress());
 
@@ -84,7 +84,7 @@ describe("gerenciamento de códigos de acesso", () => {
     repo.accessCodes
       .mockResolvedValueOnce([activeCode])
       .mockResolvedValueOnce([{ ...activeCode, state: "revoked" }]);
-    const root = await render();
+    const root = await render("permissions");
     expect(root.container.queryAll((node) => node.props.testID === `cancelar-codigo-${activeCode.id}`)).toHaveLength(1);
 
     await act(async () => button(root.container, `cancelar-codigo-${activeCode.id}`)!.props.onPress());
@@ -93,6 +93,39 @@ describe("gerenciamento de códigos de acesso", () => {
     expect(repo.revokeAccessCode).toHaveBeenCalledWith("researcher", activeCode.id);
     expect(JSON.stringify(root.container.toJSON())).toContain("Pesquisadora · Cancelado");
     await act(async () => jest.runOnlyPendingTimers());
+    await act(async () => root.unmount());
+  });
+});
+
+describe("lista de usuárias", () => {
+  it("mostra situação e acesso, permite detalhes sem expor documentos e abre novo acesso", async () => {
+    repo.list.mockResolvedValue([{
+      uid: "u1",
+      name: "Mariana Silva",
+      role: "user",
+      admin: true,
+      researcher: false,
+      disabled: false,
+      hasRecoveryEmail: true,
+      point: null,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      lastLogin: "2026-12-13T10:00:00.000Z",
+    }]);
+    const onNew = jest.fn();
+    const root = await render("list", onNew);
+    const rendered = JSON.stringify(root.container.toJSON());
+
+    expect(rendered).toContain("Lista de Usuárias");
+    expect(rendered).toContain("Mariana Silva");
+    expect(rendered).toContain("Ativa · Administração");
+    expect(rendered).toContain("E-mail de recuperação configurado");
+    expect(rendered).not.toContain("CPF");
+
+    await act(async () => button(root.container, "detalhes-u1")!.props.onPress());
+    expect(JSON.stringify(root.container.toJSON())).toContain("Conta criada em");
+
+    await act(async () => button(root.container, "nova-usuaria")!.props.onPress());
+    expect(onNew).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
   });
 });

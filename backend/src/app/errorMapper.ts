@@ -121,9 +121,10 @@ const REGISTRATION_PROBLEMS: Record<RegistrationError, ProblemSpec> = {
   account_conflict: { status: 409, title: "Esta conta já possui outro perfil" },
 };
 
-const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj", ProblemSpec> = {
+const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj" | "document_locked", ProblemSpec> = {
   not_company: { status: 403, title: "Apenas empresas podem alterar o CNPJ" },
   invalid_cnpj: { status: 422, title: "CNPJ inválido" },
+  document_locked: { status: 409, title: "O CNPJ já cadastrado não pode ser alterado" },
 };
 
 const ROUTE_TOO_FAR: ProblemSpec = { status: 422, title: "O ponto está longe demais para uma rota a pé" };

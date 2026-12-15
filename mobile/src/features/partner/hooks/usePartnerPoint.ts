@@ -36,7 +36,7 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     (p: MyPoint | null) => {
       setPoint(p);
       setForm(formFromPoint(p, profileName));
-      setCoords(p ? { latitude: p.lat, longitude: p.lng } : null);
+      setCoords(p && typeof p.lat === "number" && typeof p.lng === "number" ? { latitude: p.lat, longitude: p.lng } : null);
     },
     [profileName],
   );
@@ -90,7 +90,7 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     if (problem || !coords) return;
     try {
       const mode = await repo.save(user.uid, toPointInput(form, coords));
-      setMessage(mode === "cnpjOnly" ? "CNPJ salvo." : "Dados salvos. A equipe confere antes de mostrar no mapa.");
+      setMessage(mode === "create" ? "Cadastro enviado. A equipe confere antes de mostrar no mapa." : "Dados atualizados com sucesso.");
     } catch (e) {
       logDev("salvar", e);
       setError(pointErrorMessage(e, "save"));
