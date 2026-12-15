@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PointReview } from "@/features/admin/components/PointReviewCard";
 import { noSelect } from "@/shared/ui/noSelect";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { Body, Card, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
 import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
@@ -81,7 +82,7 @@ export function ReportTab({ companies, selected, onSelect, onDecided }: { compan
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Auditoria individual</Text>
       <Body muted>Escolha um ponto de acolhimento.</Body>
-      {companies === null ? <Body muted>Carregando…</Body> : null}
+      {companies === null ? <SkeletonList rows={3} testID="reports-skeleton" /> : null}
       {companies?.map((c) => (
         <Pressable key={c.id} onPress={() => onSelect(c.id)} accessibilityRole="button" style={[styles.item, depth, noSelect, { backgroundColor: p.elevated }]}>
           <View style={styles.grow}>

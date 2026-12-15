@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import { formatBreakdown, formatPeriodLabel, formatValue, PERIOD_OPTIONS, type Indicator } from "../domain/insights";
 import { currentTerritory } from "@/shared/config/territory";
@@ -49,7 +50,7 @@ export function InsightsPanel() {
       {s.error ? <ActionButton label="Tentar de novo" onPress={() => void s.reload()} /> : null}
 
       <SectionTitle>Indicadores</SectionTitle>
-      {s.report === null && !s.error ? <Body muted>Carregando…</Body> : null}
+      {s.report === null && !s.error ? <SkeletonList rows={2} testID="insights-skeleton" /> : null}
       {s.report?.indicators.map((i) => <IndicatorCard key={i.id} indicator={i} />)}
     </>
   );

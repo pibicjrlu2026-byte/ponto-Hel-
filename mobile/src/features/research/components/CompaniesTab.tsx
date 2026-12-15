@@ -7,6 +7,7 @@ import { ACCREDITATION_CRITERIA } from "@/features/admin/domain/criteria";
 import { REASON_MAX_LENGTH } from "@/features/admin/domain/decision";
 import { usePointReview } from "@/features/admin/hooks/usePointReview";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { noSelect } from "@/shared/ui/noSelect";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
@@ -136,7 +137,7 @@ export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: Retur
       <Field label="Buscar por CNPJ ou nome" value={search} onChangeText={setSearch} autoCorrect={false} testID="busca-empresas" />
       <Chips items={COMPANY_FILTERS} value={filter} onChange={(value) => { setPage(1); setFilter(value); }} />
       <ErrorText onDismiss={data.dismissError}>{data.error}</ErrorText>
-      {data.companies === null && !data.error ? <Body muted>Carregando…</Body> : null}
+      {data.companies === null && !data.error ? <SkeletonList rows={3} testID="companies-skeleton" /> : null}
       {data.companies && shown.length === 0 ? <Body muted>Nenhum estabelecimento encontrado.</Body> : null}
       {shown.map((c) => (
         <CompanyCard key={c.id} c={c} isAdmin={isAdmin} onDecided={() => void reloadCurrent()} onDetails={() => onDetails(c.id)} />

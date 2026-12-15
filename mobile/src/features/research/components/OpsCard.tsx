@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
 import { depth, radius, spacing, usePalette } from "@/shared/ui/theme";
 import {
@@ -162,7 +163,7 @@ export function OpsCard({
       <SectionTitle>Saúde do sistema</SectionTitle>
       <Card raised>
         {error && !errorDismissed ? <ErrorText onDismiss={() => setErrorDismissed(true)}>Não foi possível carregar o registro agora.</ErrorText> : null}
-        {!report && !error ? <Body muted>Carregando…</Body> : null}
+        {!report && !error ? <SkeletonList rows={2} testID="ops-skeleton" /> : null}
         {report ? (
           <View style={styles.stats}>
             <View style={styles.stat}>
