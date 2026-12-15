@@ -1,4 +1,5 @@
 import { apiRequest } from "@/shared/api/client";
+import * as Crypto from "expo-crypto";
 import type { AdminUser, UserPatch } from "../domain/users";
 
 const BASE = "/api/admin/training/publish";
@@ -12,7 +13,9 @@ export type AccessCodeRecord = {
   createdAt: string;
   expiresAt: string;
   redeemedAt: string | null;
+  shareCode?: string | null;
 };
+export type PaginatedCodes = { items: AccessCodeRecord[]; page: number; limit: number; total: number; pages: number };
 
 /** Administração de contas pela API (só admins). A senha nunca passa por aqui. */
 export const userAdminRepository = {
@@ -22,14 +25,14 @@ export const userAdminRepository = {
   async update(uid: string, patch: UserPatch): Promise<string[]> {
     return (await apiRequest<{ changed: string[] }>(withId("user-update", uid), { method: "POST", auth: true, body: patch })).changed;
   },
-  async issueResearcherCode(): Promise<{ id: string; code: string; expiresAt: string }> {
-    return apiRequest<{ id: string; code: string; expiresAt: string }>(`${BASE}?action=researcher-code-issue`, { method: "POST", auth: true, body: {} });
+  async issueResearcherCode(idempotencyKey = Crypto.randomUUID()): Promise<{ id: string; code: string; expiresAt: string }> {
+    return apiRequest<{ id: string; code: string; expiresAt: string }>(`${BASE}?action=researcher-code-issue`, { method: "POST", auth: true, body: {}, idempotencyKey });
   },
-  async issueAdminInvite(cpf: string): Promise<{ id: string; code: string; expiresAt: string }> {
-    return apiRequest<{ id: string; code: string; expiresAt: string }>(`${BASE}?action=admin-invite-issue`, { method: "POST", auth: true, body: { cpf } });
+  async issueAdminInvite(cpf: string, idempotencyKey = Crypto.randomUUID()): Promise<{ id: string; code: string; expiresAt: string }> {
+    return apiRequest<{ id: string; code: string; expiresAt: string }>(`${BASE}?action=admin-invite-issue`, { method: "POST", auth: true, body: { cpf }, idempotencyKey });
   },
-  async accessCodes(): Promise<AccessCodeRecord[]> {
-    return (await apiRequest<{ codes: AccessCodeRecord[] }>(`${BASE}?action=access-codes`, { auth: true })).codes;
+  async accessCodes(page = 1, limit = 20): Promise<PaginatedCodes | AccessCodeRecord[]> {
+    return apiRequest<PaginatedCodes>(`${BASE}?action=access-codes&page=${page}&limit=${limit}`, { auth: true });
   },
   async revokeAccessCode(type: AccessCodeType, id: string): Promise<void> {
     await apiRequest(`${BASE}?action=access-code-revoke`, { method: "POST", auth: true, body: { type, id } });

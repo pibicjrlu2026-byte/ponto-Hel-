@@ -116,7 +116,7 @@ export function pointFormProblem(form: PointForm, coords: Coordinates | null, ed
   if (!form.schedule.length && form.legacyHours.trim().length > FIELD_LIMITS.hours) return "Horário longo demais: escolha os dias no seletor.";
   const cnpj = cnpjProblem(form.cnpj);
   if (cnpj) return cnpj;
-  if (!coords) return "Falta marcar a localização: toque em Usar minha localização atual, estando no estabelecimento.";
+  if (!coords) return "Informe latitude e longitude manualmente ou use a localização do aparelho.";
   return null;
 }
 

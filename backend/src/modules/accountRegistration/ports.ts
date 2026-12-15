@@ -7,6 +7,7 @@ export type NewAccount = {
   role: Role;
   document: string;
   documentKind: DocumentKind;
+  identityFingerprint?: string;
   accessCode: AccountAccessCode | null;
   at: number;
 };

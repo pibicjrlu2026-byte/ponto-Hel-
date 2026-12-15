@@ -120,11 +120,11 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-accessCode", "cadastro-password"]);
     await type(tree, "cadastro-name", "Ana");
     await type(tree, "cadastro-document", "52998224725");
-    await type(tree, "cadastro-accessCode", "PH-7K2M-9QXA");
+    await type(tree, "cadastro-accessCode", "PH234567");
     await type(tree, "cadastro-password", "senhaboa123");
     await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
-    expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({ role: "user", accessCode: "PH-7K2M-9QXA" }));
+    expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({ role: "user", accessCode: "PH234567" }));
     expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("adminInviteCode");
     expect(send).not.toHaveBeenCalled();
   });
@@ -133,13 +133,13 @@ describe("Criar conta (issues #181 e #183)", () => {
     const tree = await render(<SignUpForm />);
     await type(tree, "cadastro-name", "Bia");
     await type(tree, "cadastro-document", "52998224725");
-    await type(tree, "cadastro-accessCode", "AD-TEST-CODE");
+    await type(tree, "cadastro-accessCode", "AD234567");
     await type(tree, "cadastro-password", "senhaboa123");
     await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
     expect(mockSignUp.mock.calls[0]![0]).toEqual(expect.objectContaining({
       role: "user",
-      accessCode: "AD-TEST-CODE",
+      accessCode: "AD234567",
       document: expect.objectContaining({ kind: "cpf", digits: "52998224725" }),
     }));
     expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("researcherCode");

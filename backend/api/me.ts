@@ -61,10 +61,10 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     recordClientError(body, requestIdOf(request));
     return json({ ok: true }, { status: 202 });
   },
-  /** POST /api/me?action=researcher-code { code }: conta pessoal vira pesquisadora com o código da coordenação. */
+  /** POST /api/me?action=researcher-code { code }: identifica o tipo e concede o acesso do convite. */
   async "researcher-code"(request, body) {
     const uid = await authorize(request, "researcherCode");
-    return json(await requireServerServices().redeemResearcherCode.execute(uid, body.code));
+    return json(await requireServerServices().redeemInvite.execute(uid, body.code));
   },
   /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
   async "clear-history"(request) {

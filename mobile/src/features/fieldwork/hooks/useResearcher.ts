@@ -10,7 +10,7 @@ import { SEND_TIMEOUT_MS, withTimeout } from "../useCases/syncVisits";
 
 /** Papel de pesquisadora da conta atual e o pedido de acesso. */
 export function useResearcher(repo: FieldworkRepository = firestoreFieldworkRepository) {
-  const { user, profile, verified } = useAuth();
+  const { user, profile, verified, reload: reloadProfile } = useAuth();
   const uid = user && verified ? user.uid : null;
   const read = () => (uid ? researcherStore.get(uid) : undefined);
   const stored = useSyncExternalStore(researcherStore.subscribe, read, read);
@@ -55,10 +55,14 @@ export function useResearcher(repo: FieldworkRepository = firestoreFieldworkRepo
   const redeem = useGuardedAction(async (code: string) => {
     if (!user) return;
     try {
-      await fieldworkApi.redeemCode(code);
+      const result = await fieldworkApi.redeemCode(code);
       setError(null);
-      setStatus("researcher");
-      await roleCache.write(user.uid, "researcher");
+      if (result.role === "researcher") {
+        setStatus("researcher");
+        await roleCache.write(user.uid, "researcher");
+      } else {
+        await reloadProfile();
+      }
     } catch (e) {
       setError(e instanceof ApiError && e.status === 429 ? "Muitas tentativas. Espere 15 minutos." : e instanceof ApiError && e.status === 403 ? "Código inválido." : "Sem conexão. Tente de novo.");
     }

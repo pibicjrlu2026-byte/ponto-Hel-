@@ -122,8 +122,9 @@ describe("pontos de acolhimento", () => {
     await assertFails(updateDoc(ref, { schedule: [{ days: [1], open: "08:00", close: "25:00" }] }));
     await assertSucceeds(updateDoc(ref, { schedule: deleteField() }));
   });
-  it("ponto aprovado: a dona não muda os dados públicos nem grava CNPJ diretamente", async () => {
-    await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
+  it("ponto aprovado: a dona corrige dados e não muda a situação nem grava CNPJ diretamente", async () => {
+    await assertSucceeds(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { status: "pending" }));
     await assertFails(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
   });
   it("a conta grava só a versão do tour que viu", async () => {
@@ -416,7 +417,7 @@ describe("formação dos pontos", () => {
     await assertFails(setDoc(doc(db(loja), "training/current"), { version: 2, modules: [] }));
   });
   it("estabelecimento não grava o próprio selo nem eventos", async () => {
-    await assertFails(updateDoc(doc(db(loja), "points/loja"), { "training.dueAt": null }));
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { "training.dueAt": Timestamp.fromMillis(1) }));
     await assertFails(setDoc(doc(db(loja), "points/loja/trainingEvents/e1"), { type: "concluida", version: 1 }));
   });
   it("dona e admin leem a trilha; outras pessoas não", async () => {

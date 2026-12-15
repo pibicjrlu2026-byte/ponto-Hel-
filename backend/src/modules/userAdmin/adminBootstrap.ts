@@ -4,7 +4,7 @@ import { newAdminInvite, type StoredAdminInvite } from "./adminInvite.js";
 export type AdminBootstrapResult = "issued" | "admins_exist" | "already_bootstrapped" | "pending_invite";
 
 export interface AdminBootstrapStore {
-  issueFirstAdminInvite(invite: StoredAdminInvite, at: number): Promise<AdminBootstrapResult>;
+  issueFirstAdminInvite(invite: StoredAdminInvite, at: number, shareCode?: string): Promise<AdminBootstrapResult>;
 }
 
 export class AdminBootstrapRejectedError extends Error {
@@ -29,7 +29,7 @@ export async function bootstrapFirstAdminInvite(
   }
 
   const issued = newAdminInvite(normalizedDocument(rawCpf), now);
-  const result = await store.issueFirstAdminInvite(issued.stored, now);
+  const result = await store.issueFirstAdminInvite(issued.stored, now, issued.code);
   if (result !== "issued") throw new AdminBootstrapRejectedError(result);
   return { code: issued.code, expiresAt: issued.stored.expiresAt };
 }

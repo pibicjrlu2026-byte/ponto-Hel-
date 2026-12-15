@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PointReview } from "@/features/admin/components/PointReviewCard";
 import { ACCREDITATION_CRITERIA } from "@/features/admin/domain/criteria";
@@ -11,8 +11,9 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { noSelect } from "@/shared/ui/noSelect";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { COMPANY_FILTERS, countCompanies, filterCompanies, formatCnpj, type Company, type CompanyFilter } from "../domain/companies";
+import { COMPANY_FILTERS, filterCompanies, formatCnpj, type Company, type CompanyFilter } from "../domain/companies";
 import type { useCompanies } from "../hooks/useCompanies";
 import { Chips } from "./Chips";
 import { StatusBadge } from "./StatusBadge";
@@ -114,27 +115,33 @@ export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: Retur
   const router = useRouter();
   const p = usePalette();
   const [filter, setFilter] = useState<CompanyFilter>("todos");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [, setCounts] = useState<NonNullable<ReturnType<typeof useCompanies>["counts"]>>();
   const [search, setSearch] = useState("");
   const list = data.companies ?? [];
-  const counts = countCompanies(list);
+  const status = filter === "todos" ? undefined : ({ pendentes: "pending", ativos: "liberado", bloqueados: "bloqueado" } as const)[filter];
+  useEffect(() => { void data.reload(page, status, setPages, setCounts); }, [page, status, data.reload]);
+  const reloadCurrent = () => data.reload(page, status, setPages, setCounts);
   const shown = filterCompanies(list, filter, search);
   return (
     <>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Auditoria de pesquisa</Text>
-        <Pressable testID="nova-visita" accessibilityRole="button" accessibilityLabel="Registrar novo comércio" onPress={() => router.push("/coleta/nova")} style={[styles.new, noSelect, { backgroundColor: p.primary }]}>
+        <Pressable testID="nova-visita" accessibilityRole="button" accessibilityLabel={isAdmin ? "Cadastrar empresa" : "Registrar comércio"} onPress={() => router.push(isAdmin ? "/empresas/nova" : "/coleta/nova")} style={[styles.new, noSelect, { backgroundColor: p.primary }]}>
           <Plus color={p.onPrimary} size={18} />
-          <Text selectable={false} style={[styles.newText, { color: p.onPrimary }]}>Nova</Text>
+        <Text selectable={false} style={[styles.newText, { color: p.onPrimary }]}>{isAdmin ? "Cadastrar" : "Nova"}</Text>
         </Pressable>
       </View>
       <Field label="Buscar por CNPJ ou nome" value={search} onChangeText={setSearch} autoCorrect={false} testID="busca-empresas" />
-      <Chips items={COMPANY_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={setFilter} />
+      <Chips items={COMPANY_FILTERS} value={filter} onChange={(value) => { setPage(1); setFilter(value); }} />
       <ErrorText onDismiss={data.dismissError}>{data.error}</ErrorText>
       {data.companies === null && !data.error ? <Body muted>Carregando…</Body> : null}
       {data.companies && shown.length === 0 ? <Body muted>Nenhum estabelecimento encontrado.</Body> : null}
       {shown.map((c) => (
-        <CompanyCard key={c.id} c={c} isAdmin={isAdmin} onDecided={() => void data.reload()} onDetails={() => onDetails(c.id)} />
+        <CompanyCard key={c.id} c={c} isAdmin={isAdmin} onDecided={() => void reloadCurrent()} onDetails={() => onDetails(c.id)} />
       ))}
+      <PaginationControl page={page} pages={pages} onChange={setPage} />
       <ActionButton label="Coleta em campo (comércios mapeados)" onPress={() => router.push("/coleta")} />
     </>
   );

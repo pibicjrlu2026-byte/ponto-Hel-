@@ -131,22 +131,29 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       // A dona pode corrigir os dados do ponto sem alterar CNPJ, status ou formação.
       // Decisões de credenciamento seguem exclusivas da API (issue #112).
-      allow update: if isUid(uid) && (
-          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'employeeCountRange']))
-          || (!('status' in resource.data) && resource.data.keys().hasOnly(['cnpj'])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'employeeCountRange', 'lat', 'lng', 'territory', 'status', 'createdAt'])
-            && request.resource.data.status == 'pending'
-            && request.resource.data.createdAt == request.time)
-        )
-          && optTerritory(request.resource.data)
-          && optSchedule(request.resource.data)
-          && shortText(request.resource.data.name, 80)
-          && optText(request.resource.data, 'hours', 80)
-          && optText(request.resource.data, 'activity', 80)
-          && optText(request.resource.data, 'address', 160)
-          && optText(request.resource.data, 'phone', 20)
-          && (!('employeeCountRange' in request.resource.data) || request.resource.data.employeeCountRange in ['1', '2a5', '6mais'])
-          && validLat(request.resource.data.lat) && validLng(request.resource.data.lng);
+      function validChangedPointFields(data, changed) {
+        return (!changed.hasAny(['territory']) || optTerritory(data))
+          && (!changed.hasAny(['schedule']) || optSchedule(data))
+          && (!changed.hasAny(['name']) || shortText(data.name, 80))
+          && (!changed.hasAny(['hours']) || optText(data, 'hours', 80))
+          && (!changed.hasAny(['activity']) || optText(data, 'activity', 80))
+          && (!changed.hasAny(['address']) || optText(data, 'address', 160))
+          && (!changed.hasAny(['phone']) || optText(data, 'phone', 20))
+          && (!changed.hasAny(['employeeCountRange']) || !('employeeCountRange' in data) || data.employeeCountRange in ['1', '2a5', '6mais'])
+          && (!changed.hasAny(['lat']) || validLat(data.lat))
+          && (!changed.hasAny(['lng']) || validLng(data.lng));
+      }
+      function validPointUpdate() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return (
+            changed.hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'employeeCountRange', 'territory'])
+            || (!('status' in resource.data) && resource.data.keys().hasOnly(['cnpj'])
+              && changed.hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'employeeCountRange', 'lat', 'lng', 'territory', 'status', 'createdAt'])
+              && request.resource.data.status == 'pending'
+              && request.resource.data.createdAt == request.time)
+          ) && validChangedPointFields(request.resource.data, changed);
+      }
+      allow update: if isUid(uid) && validPointUpdate();
       allow delete: if isUid(uid) || isAdmin();
 
       // Avaliações do ponto (issue #5). Uma por pessoa (o ID é o uid de quem avalia),

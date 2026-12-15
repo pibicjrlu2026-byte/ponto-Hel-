@@ -8,7 +8,7 @@ import { hashResearcherCode, researcherCodeId } from "../../../src/modules/field
 import type { NewAccount } from "../../../src/modules/accountRegistration/ports.js";
 import { FakeFirestore } from "../../support/fakeFirestore.js";
 
-const CODE = "PH-7K2M-9QXA";
+const CODE = "PH234567";
 const NOW = 1_800_000_000_000;
 const CPF = "52998224725";
 const OTHER_CPF = "11144477735";
@@ -18,6 +18,7 @@ const account = (uid: string, accessCode: NewAccount["accessCode"] = null, docum
   role: "user" as const,
   document,
   documentKind: "cpf" as const,
+  identityFingerprint: "test-document-fingerprint",
   accessCode,
   at: NOW,
 });

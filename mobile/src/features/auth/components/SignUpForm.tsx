@@ -7,6 +7,7 @@ import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
 import { SIGN_UP_LABELS, documentFieldLabel, type AccountType, type SignUpField, type SignUpForm as Form } from "../domain/accountTypes";
 import { documentMaskLength } from "../domain/documentId";
 import { useSignUpForm } from "../hooks/useSignUpForm";
+import { InviteCodeField } from "@/features/invites/components/InviteCodeField";
 
 type FieldProps = Omit<TextInputProps, "accessibilityLabel"> & { label: string };
 
@@ -20,7 +21,7 @@ function fieldProps(type: AccountType, field: SignUpField): FieldProps {
     case "email":
       return { label: "E-mail", keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" };
     case "accessCode":
-      return { label: "Código de acesso (opcional)", placeholder: "Código recebido", autoCapitalize: "characters", autoCorrect: false, maxLength: 40 };
+      return { label: "Código de convite", placeholder: "Código recebido", autoCapitalize: "characters", autoCorrect: false, maxLength: 16 };
     case "password":
       return { label: "Senha", placeholder: "8 ou mais, com letras e números", secureTextEntry: true, autoComplete: "new-password" };
   }
@@ -42,7 +43,9 @@ export function SignUpForm() {
     <Screen title="Criar conta">
       <Body muted>Você é:</Body>
       <OptionGroup testID="cadastro-perfil" options={f.profiles.map((p) => ({ value: p, label: SIGN_UP_LABELS[p] }))} value={f.profile} onChange={f.chooseProfile} />
-      {type.fields.map((field) => (
+      {type.fields.map((field) => field === "accessCode" ? (
+        <InviteCodeField key={`${type.role}-${field}`} testID={`cadastro-${field}`} value={form.accessCode} onChangeText={(v) => update("accessCode", v)} />
+      ) : (
         <Field
           key={`${type.role}-${field}`}
           testID={`cadastro-${field}`}
@@ -51,7 +54,6 @@ export function SignUpForm() {
           onChangeText={(v) => update(FIELD_KEYS[field], v)}
         />
       ))}
-      {type.role === "user" ? <Body muted>Informe aqui o código de pesquisadora ou o convite admin; o sistema identifica o tipo. Ambos são de uso único. Convites admin são vinculados ao CPF e valem 24 horas.</Body> : null}
       {type.requiresVerifiedEmail ? <Body muted>Vamos mandar um código para confirmar o e-mail.</Body> : null}
       <Body muted>{type.consentText}</Body>
       <Checkbox testID="cadastro-consent" label="Li e concordo com os termos" checked={form.consent} onChange={(v) => update("consent", v)} />

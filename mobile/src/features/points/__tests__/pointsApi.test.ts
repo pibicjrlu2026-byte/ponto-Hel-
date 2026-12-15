@@ -27,7 +27,7 @@ describe("pontos pela API", () => {
   });
   it("não consulta Firestore quando a API falha", async () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError("offline"));
-    await expect(fetchSafePoints()).rejects.toThrow("offline");
+    await expect(fetchSafePoints()).rejects.toThrow("Sem conexão com o servidor");
   });
   it("sem localização pede a lista do território, sem posição na consulta", async () => {
     const f = reply(200, { points: [] });
@@ -52,7 +52,7 @@ describe("pontos pela API", () => {
   it("a API recebe a posição arredondada para privacidade", async () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError("offline"));
     const near = { latitude: -9.56, longitude: -35.78 };
-    await expect(fetchSafePoints({ near })).rejects.toThrow("offline");
+    await expect(fetchSafePoints({ near })).rejects.toThrow("Sem conexão com o servidor");
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringMatching(/lat=-9.56/),
       expect.anything(),

@@ -1,13 +1,15 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { AdminBootstrapStore, AdminBootstrapResult } from "../adminBootstrap.js";
 import type { StoredAdminInvite } from "../adminInvite.js";
+import { AccessCodeCipher } from "./accessCodeCipher.js";
 
 const BOOTSTRAP_MARKER = "firebase-operator-bootstrap";
 
 export class FirestoreAdminBootstrapStore implements AdminBootstrapStore {
+  private readonly cipher = new AccessCodeCipher();
   constructor(private readonly db: Firestore, private readonly operatorAccount: string) {}
 
-  async issueFirstAdminInvite(invite: StoredAdminInvite, at: number): Promise<AdminBootstrapResult> {
+  async issueFirstAdminInvite(invite: StoredAdminInvite, at: number, shareCode?: string): Promise<AdminBootstrapResult> {
     const admins = this.db.collection("admins").limit(1);
     const issuedInvites = this.db.collection("adminInvitations").where("state", "==", "issued");
     const bootstrapRef = this.db.doc("system/adminBootstrap");
@@ -35,6 +37,8 @@ export class FirestoreAdminBootstrapStore implements AdminBootstrapStore {
         hash: invite.hash,
         documentSalt: invite.documentSalt,
         documentHash: invite.documentHash,
+        ...(invite.documentFingerprint ? { documentFingerprint: invite.documentFingerprint } : {}),
+        ...(shareCode ? { shareCode: this.cipher.encrypt(shareCode) } : {}),
         state: invite.state,
         expiresAt: Timestamp.fromMillis(invite.expiresAt),
         issuedBy,

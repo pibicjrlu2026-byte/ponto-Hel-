@@ -9,6 +9,24 @@ import { FakeFirestore } from "../../support/fakeFirestore.js";
 const NOW = 1_800_000_000_000;
 
 describe("decisão de pedido de pesquisadora no Firestore", () => {
+  it("emissão de convite é atômica e reproduz a resposta para a mesma chave", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const store = new FirestoreUserAdminStore(db.asFirestore(), "test-encryption-key");
+    const first = newResearcherCode(NOW);
+    const retry = newResearcherCode(NOW);
+    const request = { keyId: "key-hash", requestFingerprint: "request-hash" };
+    const results = await Promise.all([
+      store.issueResearcherCodeIdempotently(first.stored, "admin", NOW, first.code, request),
+      store.issueResearcherCodeIdempotently(retry.stored, "admin", NOW, retry.code, request),
+    ]);
+    assert.deepEqual(results.map((result) => result.status).sort(), ["created", "replayed"]);
+    const [left, right] = results as Exclude<(typeof results)[number], { status: "conflict" }>[];
+    assert.equal(left!.id, right!.id);
+    assert.equal(left!.code, right!.code);
+    assert.equal([...db.store.keys()].filter((path) => path.startsWith("researcherCodes/")).length, 1);
+    assert.equal((await store.issueResearcherCodeIdempotently(retry.stored, "admin", NOW, retry.code, { ...request, requestFingerprint: "different" })).status, "conflict");
+  });
+
   it("aplica papel e acessos privilegiados em conjunto, sem permitir perfil de empresa com privilégios", async () => {
     const db = new FakeFirestore(() => NOW);
     db.store.set("users/ana", { name: "Ana", role: "user" });

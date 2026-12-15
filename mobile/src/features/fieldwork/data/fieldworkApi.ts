@@ -5,7 +5,7 @@ export type ShopStage = { stage: string; label: string };
 /** Convite por e-mail e etapas dos comércios, pela API (o servidor lê conta e ponto). */
 export const fieldworkApi = {
   /** Código da equipe: concede acesso de pesquisadora à conta pessoal autenticada. */
-  redeemCode: (code: string) => apiRequest<{ granted: true; already: boolean }>("/api/me?action=researcher-code", { method: "POST", body: { code }, auth: true }),
+  redeemCode: (code: string) => apiRequest<{ role: "researcher" | "admin"; already: boolean }>("/api/me?action=researcher-code", { method: "POST", body: { code }, auth: true }),
   sendInvite: (shopId: string) => apiRequest<{ code: string; email: string }>("/api/fieldwork/invite", { method: "POST", body: { shopId }, auth: true }),
   async stages(): Promise<Record<string, ShopStage>> {
     const { shops } = await apiRequest<{ shops: ({ id: string } & ShopStage)[] }>("/api/fieldwork/stages", { auth: true });

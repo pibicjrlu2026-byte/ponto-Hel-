@@ -126,6 +126,63 @@ a {
   font-size: 1.0625rem;
 }
 
+.download-destaque {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  max-width: 42rem;
+  margin: 1rem auto 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  box-shadow: var(--sombra), var(--brilho);
+}
+
+.download-destaque h2 {
+  margin: 0 0 0.15rem;
+  font-size: 1.125rem;
+}
+
+.download-destaque p {
+  margin: 0;
+  color: var(--suave);
+}
+
+.baixar-apk {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--toque);
+  padding: 0.7rem 1rem;
+  background: var(--primaria);
+  color: var(--sobre-primaria);
+  font-weight: 750;
+  text-align: center;
+  text-decoration: none;
+}
+
+.download-nota {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 38rem) {
+  .download-destaque {
+    grid-template-columns: 1fr;
+    margin: 1rem 1rem 1.5rem;
+  }
+
+  .baixar-apk {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+  }
+}
+
 .nota,
 .resumo,
 .pequeno {

@@ -79,8 +79,8 @@ function AdminMetrics({ companies }: { companies: ReturnType<typeof useCompanies
   useEffect(() => {
     void load();
   }, [load]);
-  const count = companies.companies?.length;
-  const validated = companies.companies?.filter((company) => company.status === "liberado").length;
+  const count = companies.counts?.all ?? companies.companies?.length;
+  const validated = companies.counts?.liberado ?? companies.companies?.filter((company) => company.status === "liberado").length;
   return (
     <Card raised>
       <SectionTitle>Métricas da plataforma</SectionTitle>
