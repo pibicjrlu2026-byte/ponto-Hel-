@@ -107,6 +107,16 @@ describe("administração de contas", () => {
     assert.equal(list.find((u) => u.uid === "ana")!.researcher, true);
   });
 
+  it("pagina a lista de contas com limite determinístico", async () => {
+    const t = setup();
+    const page = await t.users.listPage("adm", 2, 2);
+    assert.equal(page.page, 2);
+    assert.equal(page.limit, 2);
+    assert.equal(page.total, 3);
+    assert.equal(page.pages, 2);
+    assert.deepEqual(page.items.map((u) => u.name), ["Dona Maria"]);
+  });
+
   it("corrige nome, tipo, ponto, níveis pessoais e e-mail, e registra tudo", async () => {
     const t = setup();
     const changed = await t.users.update("adm", "loja", { name: "Maria S.", point: { address: "Rua B, 10" }, recoveryEmail: "Maria@Ex.com" });

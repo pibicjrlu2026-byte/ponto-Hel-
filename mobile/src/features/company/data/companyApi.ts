@@ -6,7 +6,7 @@ type CompanyPageDTO = Omit<CompanyPage, "items"> & { items: (Omit<Company, "crea
 const BASE = "/api/admin/training/publish";
 
 export const companyApi = {
-  async list(page = 1, limit = 20, status?: Company["status"]): Promise<CompanyPage> {
+  async list(page = 1, limit = 5, status?: Company["status"]): Promise<CompanyPage> {
     const params = new URLSearchParams({ action: "companies", page: String(page), limit: String(limit) });
     if (status) params.set("status", status);
     const result = await apiRequest<CompanyPageDTO>(`${BASE}?${params}`, { auth: true });

@@ -1,9 +1,11 @@
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { ADHESION, HOURS, NOTES_MAX_LENGTH, SHOP_TYPES, STAFF, WOMEN_ON_STAFF, type Position } from "../domain/visit";
 import { useResearcher } from "../hooks/useResearcher";
 import { useVisitForm } from "../hooks/useVisitForm";
+import { useState } from "react";
 
 const TITLE = "Nova visita";
 const COORD_DECIMALS = 5;
@@ -16,6 +18,7 @@ function describePosition(p: Position | null): string {
 
 function VisitForm() {
   const f = useVisitForm();
+  const [confirm, setConfirm] = useState(false);
   return (
     <>
       <Body muted>Funciona sem internet. Não anote nome, CPF nem telefone pessoal de quem atende.</Body>
@@ -65,7 +68,18 @@ function VisitForm() {
       />
       <ErrorText>{f.error}</ErrorText>
       {f.message ? <Body>{f.message}</Body> : null}
-      <ActionButton label="Salvar visita" variant="primary" busy={f.save.isRunning} busyLabel="Salvando…" onPress={() => void f.save.trigger()} />
+      <ActionButton label="Salvar visita" variant="primary" busy={f.save.isRunning} busyLabel="Salvando…" onPress={() => setConfirm(true)} />
+      <ConfirmModal
+        testID="confirmar-visita"
+        visible={confirm}
+        title="Salvar esta visita?"
+        message={`${f.form.shopName || "Ponto sem nome"}. Os dados serão enviados para a auditoria e poderão ser revisados pela equipe.`}
+        confirmLabel="Salvar visita"
+        busy={f.save.isRunning}
+        busyLabel="Salvando…"
+        onConfirm={() => void f.save.trigger().finally(() => setConfirm(false))}
+        onCancel={() => setConfirm(false)}
+      />
     </>
   );
 }

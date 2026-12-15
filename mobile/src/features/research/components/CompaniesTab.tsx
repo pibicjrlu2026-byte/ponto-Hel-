@@ -21,7 +21,7 @@ import { StatusBadge } from "./StatusBadge";
 
 /**
  * Desativar ou reativar um ponto numa janela própria, sem dúvida do que está
- * acontecendo: desativar pede o motivo (o estabelecimento vê); reativar pede o
+ * acontecendo: desativar pede o motivo (o ponto recebe); reativar pede o
  * checklist de credenciamento.
  */
 function StatusModal({ c, visible, onClose, onDecided }: { c: Company; visible: boolean; onClose: () => void; onDecided: () => void }) {
@@ -38,7 +38,7 @@ function StatusModal({ c, visible, onClose, onDecided }: { c: Company; visible: 
       title={deactivate ? `Desativar ${c.name}?` : `Reativar ${c.name}?`}
       message={
         deactivate
-          ? "O ponto sai do mapa na hora e deixa de receber alertas. O estabelecimento é avisado com o motivo abaixo."
+          ? "O ponto sai do mapa na hora e deixa de receber alertas. A equipe responsável é avisada com o motivo abaixo."
           : "O ponto volta ao mapa e a receber alertas. Confira os critérios de credenciamento."
       }
       confirmLabel={deactivate ? "Desativar ponto" : "Reativar ponto"}
@@ -49,7 +49,7 @@ function StatusModal({ c, visible, onClose, onDecided }: { c: Company; visible: 
       onCancel={onClose}
     >
       {deactivate ? (
-        <Field testID={`motivo-${c.id}`} label="Motivo (obrigatório; o estabelecimento vê)" value={r.reason} onChangeText={r.setReason} maxLength={REASON_MAX_LENGTH} multiline />
+        <Field testID={`motivo-${c.id}`} label="Motivo (obrigatório; fica no histórico)" value={r.reason} onChangeText={r.setReason} maxLength={REASON_MAX_LENGTH} multiline />
       ) : (
         ACCREDITATION_CRITERIA.map((k) => {
           const checked = r.criteria.includes(k.id);
@@ -129,7 +129,7 @@ export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: Retur
     <>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Auditoria de pesquisa</Text>
-        <Pressable testID="nova-visita" accessibilityRole="button" accessibilityLabel={isAdmin ? "Cadastrar empresa" : "Registrar comércio"} onPress={() => router.push(isAdmin ? "/empresas/nova" : "/coleta/nova")} style={[styles.new, noSelect, { backgroundColor: p.primary }]}>
+        <Pressable testID="nova-visita" accessibilityRole="button" accessibilityLabel={isAdmin ? "Cadastrar ponto de acolhimento" : "Registrar ponto de acolhimento"} onPress={() => router.push(isAdmin ? "/empresas/nova" : "/coleta/nova")} style={[styles.new, noSelect, { backgroundColor: p.primary }]}>
           <Plus color={p.onPrimary} size={18} />
         <Text selectable={false} style={[styles.newText, { color: p.onPrimary }]}>{isAdmin ? "Cadastrar" : "Nova"}</Text>
         </Pressable>
@@ -138,12 +138,12 @@ export function CompaniesTab({ data, onDetails, isAdmin = false }: { data: Retur
       <Chips items={COMPANY_FILTERS} value={filter} onChange={(value) => { setPage(1); setFilter(value); }} />
       <ErrorText onDismiss={data.dismissError}>{data.error}</ErrorText>
       {data.companies === null && !data.error ? <SkeletonList rows={3} testID="companies-skeleton" /> : null}
-      {data.companies && shown.length === 0 ? <Body muted>Nenhum estabelecimento encontrado.</Body> : null}
+      {data.companies && shown.length === 0 ? <Body muted>Nenhum ponto de acolhimento encontrado.</Body> : null}
       {shown.map((c) => (
         <CompanyCard key={c.id} c={c} isAdmin={isAdmin} onDecided={() => void reloadCurrent()} onDetails={() => onDetails(c.id)} />
       ))}
       <PaginationControl page={page} pages={pages} onChange={setPage} />
-      <ActionButton label="Coleta em campo (comércios mapeados)" onPress={() => router.push("/coleta")} />
+      <ActionButton label="Coleta em campo (pontos)" onPress={() => router.push("/coleta")} />
     </>
   );
 }

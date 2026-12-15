@@ -118,7 +118,7 @@ export class ManageUsers {
     if (!(await this.admins.isAdmin(uid))) throw new UserAdminRejectedError("not_admin");
   }
 
-  async list(actor: string): Promise<AdminUserRow[]> {
+  private async listAll(actor: string): Promise<AdminUserRow[]> {
     await this.requireAdmin(actor);
     const [profiles, points, admins, researchers, emails] = await Promise.all([this.store.profiles(), this.store.points(), this.store.admins(), this.store.researchers(), this.store.recoveryEmails()]);
     const logins = new Map((await this.logins.lookupMany(profiles.map((p) => p.uid))).map((l) => [l.uid, l]));
@@ -137,6 +137,19 @@ export class ManageUsers {
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }
+
+  async list(actor: string): Promise<AdminUserRow[]> {
+    return this.listAll(actor);
+  }
+
+  async listPage(actor: string, page = 1, limit = 5): Promise<PaginatedResponse<AdminUserRow>> {
+    const all = await this.listAll(actor);
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 5));
+    const total = all.length;
+    const pages = Math.max(1, Math.ceil(total / safeLimit));
+    const safePage = Math.max(1, Math.min(pages, Math.trunc(page) || 1));
+    return { items: all.slice((safePage - 1) * safeLimit, safePage * safeLimit), page: safePage, limit: safeLimit, total, pages };
   }
 
   /** Corrige dados e níveis de acesso. A administração não tira o próprio admin nem desativa a si mesma. */

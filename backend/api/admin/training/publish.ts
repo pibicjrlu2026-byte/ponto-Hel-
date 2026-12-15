@@ -203,18 +203,21 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const protocol = await requireServerServices().getProtocolForStaff.execute(uid);
     return json({ protocol: protocol ? { ...protocol, publishedAt: new Date(protocol.publishedAt).toISOString() } : null });
   },
-  /** GET ...?action=users: todas as contas com nível de acesso e dados do ponto (só admins). */
+  /** GET ...?action=users&page=1&limit=5: contas paginadas com níveis e dados do ponto (só admins). */
   async users(request) {
     const uid = await authorize(request, "userAdmin");
-    const users = await requireServerServices().manageUsers.list(uid);
-    return json({ users: users.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
+    const params = new URL(request.url).searchParams;
+    const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
+    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
+    const result = await requireServerServices().manageUsers.listPage(uid, page, limit);
+    return json({ ...result, items: result.items.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
   },
-  /** GET ...?action=access-codes: metadados dos códigos emitidos, sem hashes, códigos ou documentos. */
+  /** GET ...?action=access-codes&page=1&limit=5: metadados paginados, sem hashes, códigos ou documentos. */
   async "access-codes"(request) {
     const uid = await authorize(request, "userAdmin");
     const params = new URL(request.url).searchParams;
     const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
-    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 20));
+    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
     const result = await requireServerServices().manageUsers.listAccessCodes(uid, page, limit);
     return json({
       ...result,
@@ -226,13 +229,13 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
       })),
     }, { cache: "no-store" });
   },
-  /** GET ...?action=companies&page=1&limit=20: lista real paginada para o painel da equipe. */
+  /** GET ...?action=companies&page=1&limit=5: lista real paginada para o painel da equipe. */
   async companies(request) {
     const uid = await authorize(request, "insights");
     if (!(await requireServerServices().isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
     const params = new URL(request.url).searchParams;
     const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
-    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 20));
+    const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
     const status = params.get("status") ?? undefined;
     return json(await requireServerServices().listCompanies.execute({ page, limit, status }));
   },

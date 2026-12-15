@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { noSelect } from "@/shared/ui/noSelect";
 import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 
@@ -6,7 +6,7 @@ import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 export function Chips<T extends string>({ items, value, onChange }: { items: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   const p = usePalette();
   return (
-    <View accessibilityRole="tablist" style={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={styles.row}>
       {items.map((i) => {
         const on = i.id === value;
         return (
@@ -22,12 +22,12 @@ export function Chips<T extends string>({ items, value, onChange }: { items: { i
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  row: { flexDirection: "row", gap: spacing.xs, paddingRight: spacing.sm },
   chip: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
   text: { fontSize: fontSize.small, fontWeight: "700" },
 });

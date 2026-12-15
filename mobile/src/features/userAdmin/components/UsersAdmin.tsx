@@ -1,7 +1,9 @@
 import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { X } from "lucide-react-native";
 import { DocumentId, formatDocument } from "@/features/auth/domain/documentId";
 import { Chips } from "@/features/research/components/Chips";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
@@ -14,6 +16,7 @@ import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
 import { noSelect } from "@/shared/ui/noSelect";
+import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { userAdminRepository, type AccessCodeRecord, type AccessCodeType } from "../data/userAdminRepository";
 import { accessLabel, countUsers, diffUser, filterUsers, USER_FILTERS, type AdminUser, type PointFields, type UserFilter } from "../domain/users";
@@ -59,7 +62,7 @@ function AccessCodesManager() {
 
   const refresh = useCallback(async () => {
     try {
-      const result = await userAdminRepository.accessCodes(codePage, 20);
+      const result = await userAdminRepository.accessCodes(codePage, 5);
       if (Array.isArray(result)) { setCodes(result); setCodePages(1); }
       else { setCodes(result.items); setCodePages(result.pages); }
       setError(null);
@@ -265,6 +268,7 @@ function AccessCodesManager() {
 type Confirm = "disable" | "save" | null;
 
 function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => void; onClose: () => void }) {
+  const p = usePalette();
   const [name, setName] = useState(u.name);
   const [access, setAccess] = useState<"none" | "researcher" | "admin" | "conflict">(
     u.admin && u.researcher ? "conflict" : u.admin ? "admin" : u.researcher ? "researcher" : "none",
@@ -277,6 +281,7 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
   const [error, setError] = useState<string | null>(null);
   const patch = diffUser(u, { name, role: u.role, admin, researcher, point, recoveryEmail: email });
   const dirty = Object.keys(patch).length > 0;
+  const reduceMotion = useReduceMotion();
 
   const run = useGuardedAction(async (what: "save" | "disable" | "removeEmail") => {
     try {
@@ -294,7 +299,24 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
 
   const setP = (k: keyof PointFields) => (v: string) => setPoint((p) => (p ? { ...p, [k]: v } : p));
   return (
-    <>
+    <Modal visible transparent animationType={reduceMotion ? "none" : "slide"} onRequestClose={onClose}>
+      <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.editorSafe}>
+        <View style={styles.editorBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fechar edição" onPress={onClose} />
+          <View testID={`editar-usuario-${u.uid}`} accessibilityViewIsModal style={[styles.editorSheet, { backgroundColor: p.surface3 }]}>
+            <View style={[styles.editorHeader, { borderBottomColor: p.border }]}>
+              <View style={[styles.editorHandle, { backgroundColor: p.muted }]} />
+              <View style={styles.editorTitleRow}>
+                <View style={styles.grow}>
+                  <Text accessibilityRole="header" style={[styles.editorTitle, { color: p.text }]}>Editar usuária</Text>
+                  <Text style={{ color: p.muted }}>{u.name || "Conta sem nome"}</Text>
+                </View>
+                <Pressable testID={`fechar-editor-${u.uid}`} accessibilityRole="button" accessibilityLabel="Fechar edição" onPress={onClose} style={[styles.editorClose, { backgroundColor: p.surface2 }]}>
+                  <X size={20} color={p.muted} />
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView contentContainerStyle={styles.editorContent} keyboardShouldPersistTaps="handled">
       <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
       <Body>Tipo de conta: Usuária</Body>
       <Body>Nível de acesso</Body>
@@ -358,7 +380,11 @@ function UserEditor({ u, onChanged, onClose }: { u: AdminUser; onChanged: () => 
         onConfirm={() => void run.trigger("disable")}
         onCancel={() => setConfirm(null)}
       />
-    </>
+            </ScrollView>
+          </View>
+        </View>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -400,15 +426,27 @@ function OutlineAction({ label, onPress, testID, tone = "neutral" }: { label: st
 function UsersList({ onNew }: { onNew?: () => void }) {
   const p = usePalette();
   const [list, setList] = useState<AdminUser[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<UserFilter>("todas");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [details, setDetails] = useState<string | null>(null);
-  const load = async () => {
+  const load = useCallback(async (targetPage = page) => {
     try {
-      setList(await userAdminRepository.list());
+      const result = await userAdminRepository.list(targetPage, 5);
+      if (Array.isArray(result)) {
+        setList(result);
+        setPages(1);
+        setTotal(result.length);
+      } else {
+        setList(result.items);
+        setPages(result.pages);
+        setTotal(result.total);
+      }
       setLoadFailed(false);
       setError(null);
     } catch (e) {
@@ -416,10 +454,10 @@ function UsersList({ onNew }: { onNew?: () => void }) {
       setLoadFailed(true);
       setError(errorText(e, "Não foi possível carregar as contas."));
     }
-  };
+  }, [page]);
   useEffect(() => {
-    void load();
-  }, []);
+    void load(page);
+  }, [load, page]);
   const all = list ?? [];
   const personal = all.filter((u) => u.role === "user");
   const counts = countUsers(personal);
@@ -429,7 +467,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
       <View style={styles.listHeader}>
         <View style={styles.listHeading}>
           <Text accessibilityRole="header" style={[styles.listTitle, { color: p.text }]}>Lista de Usuárias</Text>
-          <Text style={{ color: p.muted, fontSize: 14 }}>{personal.length}</Text>
+          <Text style={{ color: p.muted, fontSize: 14 }}>{total}</Text>
         </View>
         {onNew ? (
           <Pressable
@@ -443,8 +481,8 @@ function UsersList({ onNew }: { onNew?: () => void }) {
           </Pressable>
         ) : null}
       </View>
-      <Field testID="busca-contas" label="Buscar por nome" value={search} onChangeText={setSearch} autoCorrect={false} />
-      <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => setFilter(f as UserFilter)} />
+      <Field testID="busca-contas" label="Buscar por nome" value={search} onChangeText={(value) => { setPage(1); setSearch(value); }} autoCorrect={false} />
+      <Chips items={USER_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={(f) => { setPage(1); setFilter(f as UserFilter); }} />
       <ErrorText onDismiss={() => setError(null)}>{error}</ErrorText>
       {list === null && !loadFailed ? <SkeletonList rows={3} testID="users-skeleton" /> : null}
       {loadFailed ? (
@@ -463,7 +501,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
           <Body muted>{u.hasRecoveryEmail ? "E-mail de recuperação configurado" : "Sem e-mail de recuperação"}</Body>
           {details === u.uid && open !== u.uid ? (
             <View style={styles.details}>
-              {u.point ? <Body muted>{`Estabelecimento: ${u.point.name}`}</Body> : null}
+              {u.point ? <Body muted>{`Ponto de acolhimento: ${u.point.name}`}</Body> : null}
               {u.createdAt ? <Body muted>{`Conta criada em ${DATE.format(new Date(u.createdAt))}`}</Body> : null}
               <Body muted>{u.lastLogin ? `Último acesso ${DATE_TIME.format(new Date(u.lastLogin))}` : "Ainda não entrou no app"}</Body>
             </View>
@@ -473,7 +511,7 @@ function UsersList({ onNew }: { onNew?: () => void }) {
               u={u}
               onClose={() => setOpen(null)}
               onChanged={() => {
-                void load();
+                void load(page);
               }}
             />
           ) : (
@@ -488,11 +526,22 @@ function UsersList({ onNew }: { onNew?: () => void }) {
           )}
         </Card>
       ))}
+      <PaginationControl page={page} pages={pages} onChange={setPage} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  editorSafe: { flex: 1 },
+  editorBackdrop: { flex: 1, backgroundColor: "rgba(20,16,20,0.62)", justifyContent: "flex-end" },
+  editorSheet: { maxHeight: "92%", borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" },
+  editorHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: 1 },
+  editorHandle: { width: 44, height: 4, borderRadius: 4, alignSelf: "center", marginBottom: spacing.md },
+  editorTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  editorTitle: { fontSize: 22, fontWeight: "800" },
+  editorClose: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  editorContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
+  grow: { flex: 1 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   listHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   listHeading: { flex: 1, flexDirection: "row", alignItems: "baseline", gap: spacing.xs },
