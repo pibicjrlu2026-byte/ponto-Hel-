@@ -61,20 +61,20 @@ describe("registro de conta no servidor", () => {
 
   it("classifica automaticamente códigos curtos pelo prefixo e rejeita campos duplicados", async () => {
     const t = setup();
-    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH234567" }));
-    assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH234567" });
-    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD234567" }));
-    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD234567" });
+    await t.use.execute("uid-1", loginIdFromDocument(CPF), input({ accessCode: "PH222222" }));
+    assert.deepEqual(t.saved[0]!.accessCode, { kind: "researcher", code: "PH222222" });
+    await t.use.execute("uid-2", loginIdFromDocument(CPF), input({ accessCode: "AD222222" }));
+    assert.deepEqual(t.saved[1]!.accessCode, { kind: "admin", code: "AD222222" });
     await t.use.execute("uid-3", loginIdFromDocument(CPF), input({ accessCode: "PH-7K2M-9QXA-BCDE" }));
     assert.deepEqual(t.saved[2]!.accessCode, { kind: "researcher", code: "PH-7K2M-9QXA-BCDE" });
     await rejects(t.use.execute("uid-4", loginIdFromDocument(CPF), input({ accessCode: "XX234567" })), "invalid_access_code");
     await rejects(t.use.execute("uid-5", loginIdFromDocument(CPF), input({ researcherCode: "PH-OLD-CODE" })), "invalid_payload");
     await rejects(
-      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, accessCode: "PH234567" })),
+      t.use.execute("company-1", loginIdFromDocument(CNPJ), input({ role: "company", document: CNPJ, accessCode: "PH222222" })),
       "invalid_access_code",
     );
     await rejects(
-      t.use.execute("uid-6", loginIdFromDocument(CPF), input({ accessCode: "PH234567", adminInviteCode: "AD234567" })),
+      t.use.execute("uid-6", loginIdFromDocument(CPF), input({ accessCode: "PH222222", adminInviteCode: "AD222222" })),
       "invalid_payload",
     );
     await rejects(

@@ -41,9 +41,9 @@ describe("cadastro que parou no meio (rede caiu entre o login e o perfil)", () =
   });
   it("envia o código unificado sem classificar o tipo no cliente", async () => {
     mockCreate.mockResolvedValue({ user: { uid: "u3" } });
-    await firebaseAccountRepository.signUp({ ...input, accessCode: "PH234567" });
+    await firebaseAccountRepository.signUp({ ...input, accessCode: "PH222222" });
     expect(mockApiRequest).toHaveBeenCalledWith("/api/me?action=register-account", expect.objectContaining({
-      body: expect.objectContaining({ accessCode: "PH234567" }),
+      body: expect.objectContaining({ accessCode: "PH222222" }),
     }));
     const body = mockApiRequest.mock.calls[0]![1] as { body: Record<string, unknown> };
     expect(body.body).not.toHaveProperty("researcherCode");

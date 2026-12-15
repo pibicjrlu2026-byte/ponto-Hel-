@@ -9,7 +9,7 @@ import type { Profile, ProfileRepository } from "../../../src/modules/account/po
 import { FakeFirestore } from "../../support/fakeFirestore.js";
 
 const SALT = "sal";
-const CODE = "PH234567";
+const CODE = "PH222222";
 
 function setup(role: Profile["role"] = "user", active = true) {
   const granted: string[] = [];
@@ -38,12 +38,12 @@ function setup(role: Profile["role"] = "user", active = true) {
 describe("código de pesquisadora", () => {
   it("aceita o código com ou sem hífen, espaços e caixa", async () => {
     const { granted, use } = setup();
-    assert.deepEqual(await use.execute("u1", " ph 23-45 67 "), { granted: true, already: false });
+    assert.deepEqual(await use.execute("u1", " ph 22-22 22 "), { granted: true, already: false });
     assert.deepEqual(granted, ["u1"]);
     assert.deepEqual(await use.execute("u1", "errado"), { granted: true, already: true });
   });
   it("recusa código errado, desativado ou conta de estabelecimento", async () => {
-    await assert.rejects(setup().use.execute("u1", "PH234568"), { reason: "wrong_code" });
+    await assert.rejects(setup().use.execute("u1", "PH333333"), { reason: "wrong_code" });
     await assert.rejects(setup("user", false).use.execute("u1", CODE), { reason: "wrong_code" });
     await assert.rejects(setup("company").use.execute("u1", CODE), { reason: "not_personal_account" });
   });

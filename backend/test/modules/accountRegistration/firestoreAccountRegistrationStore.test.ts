@@ -8,7 +8,7 @@ import { hashResearcherCode, researcherCodeId } from "../../../src/modules/field
 import type { NewAccount } from "../../../src/modules/accountRegistration/ports.js";
 import { FakeFirestore } from "../../support/fakeFirestore.js";
 
-const CODE = "PH234567";
+const CODE = "PH222222";
 const NOW = 1_800_000_000_000;
 const CPF = "52998224725";
 const OTHER_CPF = "11144477735";
