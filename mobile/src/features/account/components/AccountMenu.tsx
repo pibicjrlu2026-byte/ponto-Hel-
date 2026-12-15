@@ -15,6 +15,8 @@ import { useAccountActions } from "../hooks/useAccountActions";
 import { AccountDetails } from "./AccountDetails";
 import { MenuDisclosure, MenuRow, MenuSection } from "./MenuRow";
 import { RecoveryEmailSection } from "./RecoveryEmailSection";
+import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { CLEAR_HISTORY_CONFIRM, DELETE_CONFIRM } from "../domain/accountMessages";
 
 const LOGO = require("../../../../assets/icon.png") as number;
 const LOGO_SIZE = 56;
@@ -43,6 +45,7 @@ function OtherAccess({ group, children }: { group: MenuGroup; children: ReactNod
 
 type Actions = ReturnType<typeof useAccountActions>;
 type ResearcherAccess = ReturnType<typeof useResearcher>;
+type SensitiveAction = "clearHistory" | "deleteAccount";
 
 function ProfileIdentity({ name, admin, role, research }: { name: string; admin: boolean; role: string; research: ResearcherAccess["status"] }) {
   const p = usePalette();
@@ -63,7 +66,7 @@ function ProfileIdentity({ name, admin, role, research }: { name: string; admin:
 }
 
 /** Uma linha do menu: abre outra tela ou faz a ação no lugar. */
-function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions: Actions; researcher: ResearcherAccess; onNotice: (text: string) => void }) {
+function Item({ item, actions, researcher, onNotice, onRequestConfirm }: { item: MenuItem; actions: Actions; researcher: ResearcherAccess; onNotice: (text: string) => void; onRequestConfirm: (action: SensitiveAction) => void }) {
   const router = useRouter();
   const { resetMode } = useAppMode();
   const row = { icon: item.icon, label: item.label, testID: item.testID, danger: item.danger };
@@ -83,11 +86,11 @@ function Item({ item, actions, researcher, onNotice }: { item: MenuItem; actions
         </MenuDisclosure>
       );
     case "limparHistorico":
-      return <MenuRow {...row} busy={actions.clearHistory.isRunning} label={actions.clearHistory.isRunning ? "Limpando…" : item.label} onPress={() => void actions.clearHistory.trigger()} />;
+      return <MenuRow {...row} busy={actions.clearHistory.isRunning} label={actions.clearHistory.isRunning ? "Limpando…" : item.label} onPress={() => onRequestConfirm("clearHistory")} />;
     case "sair":
       return <MenuRow {...row} busy={actions.logout.isRunning} label={actions.logout.isRunning ? "Saindo…" : item.label} onPress={() => void actions.logout.trigger()} />;
     case "excluir":
-      return <MenuRow {...row} busy={actions.remove.isRunning} label={actions.remove.isRunning ? "Excluindo…" : item.label} onPress={() => void actions.remove.trigger()} />;
+      return <MenuRow {...row} busy={actions.remove.isRunning} label={actions.remove.isRunning ? "Excluindo…" : item.label} onPress={() => onRequestConfirm("deleteAccount")} />;
     case "entrar":
       return <MenuRow {...row} onPress={() => router.replace("/entrar")} />;
     case "trocarModo":
@@ -117,6 +120,7 @@ export function AccountMenu({ section }: { section?: AccountSection } = {}) {
   const { mode } = useAppMode();
   const actions = useAccountActions();
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<SensitiveAction | null>(null);
   const groups = accountMenu({ signedIn: Boolean(user), verified, role: profile?.role ?? null, admin, mode, research, team });
   const sectionLinks = SECTION_LINKS.filter((item) => item.id === "perfil" || item.id === "seguranca"
     || (item.id === "empresas" && (profile?.role === "company" || admin || research === "researcher"))
@@ -145,22 +149,38 @@ export function AccountMenu({ section }: { section?: AccountSection } = {}) {
           <ProfileIdentity name={profile.name} admin={admin} role={profile.role} research={research} />
           <AccountDetails profile={profile} admin={admin} research={research} account={account} />
           <MenuSection title="Conta">
-            <Item item={ITEMS.emailRecuperacao} actions={actions} researcher={researcher} onNotice={setNotice} />
-            <Item item={ITEMS.sair} actions={actions} researcher={researcher} onNotice={setNotice} />
+            <Item item={ITEMS.emailRecuperacao} actions={actions} researcher={researcher} onNotice={setNotice} onRequestConfirm={setConfirmAction} />
+            <Item item={ITEMS.sair} actions={actions} researcher={researcher} onNotice={setNotice} onRequestConfirm={setConfirmAction} />
           </MenuSection>
           <MenuSection title="Zona de risco">
-            <Item item={ITEMS.excluir} actions={actions} researcher={researcher} onNotice={setNotice} />
+            <Item item={ITEMS.excluir} actions={actions} researcher={researcher} onNotice={setNotice} onRequestConfirm={setConfirmAction} />
           </MenuSection>
         </>
       ) : null}
       {(section && !profileOnly ? visibleGroups : !section && (!user || !verified) ? groups : []).map((g) => {
-        const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} />);
+        const items = g.items.map((item) => <Item key={item.id + item.label} item={item} actions={actions} researcher={researcher} onNotice={setNotice} onRequestConfirm={setConfirmAction} />);
         return g.id === "other" ? <OtherAccess key={g.id} group={g}>{items}</OtherAccess> : (
           <MenuSection key={g.id} title={g.title}>
             {items}
           </MenuSection>
         );
       })}
+      <ConfirmModal
+        testID={confirmAction ? `confirm-${confirmAction}` : undefined}
+        visible={confirmAction !== null}
+        tone="danger"
+        title={confirmAction === "deleteAccount" ? DELETE_CONFIRM.title : CLEAR_HISTORY_CONFIRM.title}
+        message={confirmAction === "deleteAccount" ? DELETE_CONFIRM.message : CLEAR_HISTORY_CONFIRM.message}
+        confirmLabel={confirmAction === "deleteAccount" ? DELETE_CONFIRM.confirmLabel : CLEAR_HISTORY_CONFIRM.confirmLabel}
+        busy={confirmAction === "deleteAccount" ? actions.remove.isRunning : actions.clearHistory.isRunning}
+        busyLabel={confirmAction === "deleteAccount" ? "Excluindo…" : "Limpando…"}
+        onConfirm={() => {
+          const action = confirmAction;
+          if (!action) return;
+          void (action === "deleteAccount" ? actions.remove.trigger() : actions.clearHistory.trigger()).finally(() => setConfirmAction(null));
+        }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </Screen>
   );
 }

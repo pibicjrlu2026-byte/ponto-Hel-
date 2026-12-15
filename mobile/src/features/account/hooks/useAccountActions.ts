@@ -7,8 +7,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { forgetAlertReceiver } from "@/features/notifications/data/alertChannels";
 import { unregisterPush } from "@/features/notifications/data/push";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
-import { confirmDialog } from "@/shared/ui/confirm";
-import { accountActionError, CLEAR_HISTORY_CONFIRM, DELETE_CONFIRM, HISTORY_CLEARED } from "../domain/accountMessages";
+import { accountActionError, HISTORY_CLEARED } from "../domain/accountMessages";
 
 /**
  * Sair, excluir a conta e limpar o histórico (issue #147): param o trajeto e o
@@ -35,7 +34,6 @@ export function useAccountActions() {
   });
 
   const remove = useGuardedAction(async () => {
-    if (!(await confirmDialog(DELETE_CONFIRM))) return;
     setError(null);
     try {
       await stopSharing();
@@ -48,7 +46,6 @@ export function useAccountActions() {
   });
 
   const clearHistory = useGuardedAction(async () => {
-    if (!(await confirmDialog(CLEAR_HISTORY_CONFIRM))) return;
     setError(null);
     setNotice(null);
     try {
