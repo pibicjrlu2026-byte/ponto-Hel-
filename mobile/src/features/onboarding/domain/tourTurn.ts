@@ -2,7 +2,7 @@ import { createMemoryStore } from "@/features/alerts/domain/activeHelp";
 
 /**
  * Um guia por vez: guarda o uid da conta cujo tour de boas-vindas já terminou
- * ou não será mostrado. As dicas do mapa só abrem depois disso.
+ * ou não será mostrado. As dicas do mapa e do estabelecimento só abrem depois disso.
  */
 export const accountTourDoneStore = createMemoryStore<string>();
 

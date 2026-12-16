@@ -36,7 +36,7 @@ export function AccountTour() {
       const [seen, onDevice] = await Promise.all([accountTour.get(uid).catch(() => undefined), deviceTour.get(role)]);
       if (!alive) return;
       const need = accountNeedsTour(role, seen, onDevice);
-      // Com o tour na tela as dicas do mapa esperam; em qualquer outro caso (até leitura com erro), seguem.
+      // Com o tour na tela as dicas esperam; em qualquer outro caso (até leitura com erro), seguem.
       accountTourDoneStore.set(need === "show" ? null : uid);
       if (need === "show") setShow(true);
       if (need === "credit") await accountTour.set(uid, tourVersion(role)).catch(() => undefined);
@@ -46,7 +46,7 @@ export function AccountTour() {
     };
   }, [uid, role]);
 
-  // Perfil ou leitura do tour sem resposta: as dicas do mapa não ficam presas.
+  // Perfil ou leitura do tour sem resposta: as dicas não ficam presas.
   useEffect(() => {
     if (!uid || show) return;
     const timer = setTimeout(() => accountTourDoneStore.set(uid), TOUR_WAIT_MS);
