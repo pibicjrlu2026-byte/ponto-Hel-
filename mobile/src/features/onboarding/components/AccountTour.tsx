@@ -10,6 +10,7 @@ import { Enter } from "@/shared/ui/motion";
 import { MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import { accountTour, deviceTour } from "../data/tourStore";
 import { accountNeedsTour, accountSlides, tourProfileOf, tourVersion } from "../domain/tour";
+import { accountTourDoneStore, TOUR_WAIT_MS } from "../domain/tourTurn";
 import { Slide } from "./TourSlide";
 
 /**
@@ -35,6 +36,8 @@ export function AccountTour() {
       const [seen, onDevice] = await Promise.all([accountTour.get(uid).catch(() => undefined), deviceTour.get(role)]);
       if (!alive) return;
       const need = accountNeedsTour(role, seen, onDevice);
+      // Com o tour na tela as dicas do mapa esperam; em qualquer outro caso (até leitura com erro), seguem.
+      accountTourDoneStore.set(need === "show" ? null : uid);
       if (need === "show") setShow(true);
       if (need === "credit") await accountTour.set(uid, tourVersion(role)).catch(() => undefined);
     })();
@@ -42,6 +45,13 @@ export function AccountTour() {
       alive = false;
     };
   }, [uid, role]);
+
+  // Perfil ou leitura do tour sem resposta: as dicas do mapa não ficam presas.
+  useEffect(() => {
+    if (!uid || show) return;
+    const timer = setTimeout(() => accountTourDoneStore.set(uid), TOUR_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [uid, show]);
 
   useAndroidBack(() => {
     if (!show || index === 0) return false;
@@ -54,6 +64,7 @@ export function AccountTour() {
   const last = index === slides.length - 1;
   const finish = () => {
     setShow(false);
+    accountTourDoneStore.set(uid);
     void deviceTour.set(role, tourVersion(role));
     void accountTour.set(uid, tourVersion(role)).catch(() => undefined);
   };
