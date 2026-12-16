@@ -21,6 +21,7 @@ import { decisionNote, EDIT_PENDING_TEXT, missingData, pointSituation, type MyPo
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
 import { TextLink } from "@/shared/ui/TextLink";
+import { AfterAccountTour } from "@/features/onboarding/components/AfterAccountTour";
 import { InstallHint } from "@/features/onboarding/components/InstallHint";
 import type { PartnerTab } from "../domain/partnerTabs";
 import { useReviewSummary } from "../hooks/useReviewSummary";
@@ -156,7 +157,9 @@ function PointHome({ uid, point, go, training }: { uid: string; point: MyPoint; 
       <SectionTitle>Guia rápido</SectionTitle>
       <HowToHelpLink />
 
-      <InstallHint />
+      <AfterAccountTour>
+        <InstallHint />
+      </AfterAccountTour>
     </>
   );
 }
