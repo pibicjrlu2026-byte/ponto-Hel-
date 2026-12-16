@@ -32,7 +32,7 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     requiresVerifiedEmail: false,
     fields: ["name", "document", "accessCode", "password"],
     consentText:
-      "Guardamos só seu nome e um resumo do CPF. Sua localização vai apenas para quem recebe seu alerta. " +
+      "Guardamos só seu nome e seu CPF, cifrado. Só você vê o número completo; a administração vê só o meio. Sua localização vai apenas para quem recebe seu alerta. " +
       "Você pode excluir a conta quando quiser, em Perfil → Dados da conta.",
   },
   company: {
@@ -43,7 +43,7 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     requiresVerifiedEmail: true,
     fields: ["name", "document", "address", "email", "password"],
     consentText:
-      "Guardamos o nome e o endereço do ponto de acolhimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
+      "Guardamos o nome e o endereço do ponto de acolhimento, o documento, cifrado se for CPF, e o e-mail, usado para confirmar a conta e recuperar a senha. " +
       "Você pode excluir a conta quando quiser, em Perfil → Dados do ponto.",
   },
 };

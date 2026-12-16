@@ -10,6 +10,7 @@ import { HmacIdentityFingerprint } from "../../../src/modules/authentication/ide
 import { PrefixInviteRoleResolver } from "../../../src/modules/invites/inviteRoleResolver.js";
 import { FirestorePointAccessStore } from "../../../src/modules/pointAccess/infra/firestorePointAccessStore.js";
 import { ManagePointAccess, temporaryPassword } from "../../../src/modules/pointAccess/pointAccess.js";
+import { FirestoreLoginDocumentStore } from "../../../src/modules/account/infra/firestoreLoginDocumentStore.js";
 import { ManageDrafts } from "../../../src/modules/pointRegistry/drafts.js";
 import { FirestoreDraftStore } from "../../../src/modules/pointRegistry/infra/firestoreDraftStore.js";
 import { FirestoreRegistryStore } from "../../../src/modules/pointRegistry/infra/firestoreRegistryStore.js";
@@ -47,7 +48,7 @@ const logins = {
 const locator = { execute: async () => null as { lat: number; lng: number } | null };
 const setup = () => {
   const db = fake.asFirestore();
-  const points = new ManagePointAccess(access, new FirestorePointAccessStore(db, "chave"), logins, new HmacIdentityFingerprint("k"), clock, "maceio");
+  const points = new ManagePointAccess(access, new FirestorePointAccessStore(db, "chave"), logins, new HmacIdentityFingerprint("k"), clock, "maceio", new FirestoreLoginDocumentStore(db, "chave"));
   const draftStore = new FirestoreDraftStore(db);
   return { points, drafts: new ManageDrafts(access, draftStore, clock), register: new RegisterPoint(access, new FirestoreRegistryStore(db), locator, clock, "maceio", points, draftStore) };
 };

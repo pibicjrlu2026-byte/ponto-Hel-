@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { usePaged } from "@/shared/hooks/usePaged";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -11,6 +12,7 @@ import { Segmented } from "@/shared/ui/Segmented";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { showToast } from "@/shared/ui/toast";
+import { useLoginDocument } from "../hooks/useLoginDocument";
 import { sessionsRepository, type AccountSession } from "../data/sessionsRepository";
 import { useAccountActions } from "../hooks/useAccountActions";
 
@@ -19,6 +21,9 @@ const when = (iso: string) => WHEN.format(new Date(iso));
 
 /** Aparelhos em que a conta está aberta (dá para encerrar um ou todos) e o histórico dos que já saíram. */
 export function SessionsScreen() {
+  const { user, profile } = useAuth();
+  const uid = user?.uid;
+  const document = useLoginDocument();
   const actions = useAccountActions();
   const [sessions, setSessions] = useState<Awaited<ReturnType<typeof sessionsRepository.list>> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +39,11 @@ export function SessionsScreen() {
       setError("Não foi possível carregar os aparelhos.");
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  // Trocou de conta: a lista anterior sai antes de a nova chegar.
+  useEffect(() => {
+    setSessions(null);
+    if (uid) void load();
+  }, [load, uid]);
   const end = useGuardedAction(async () => {
     if (!target) return;
     try {
@@ -52,7 +61,8 @@ export function SessionsScreen() {
   });
   return (
     <Screen title="Aparelhos conectados">
-      <Body muted>Não reconhece algum? Encerre o acesso e troque a senha.</Body>
+      <Body>{[profile?.name, document.value && `${document.label} ${document.value}`].filter(Boolean).join(" · ")}</Body>
+      <Body muted>Só aparecem os acessos desta conta. Não reconhece algum? Encerre o acesso e troque a senha.</Body>
       <Segmented testID="acessos" options={[{ value: "conectados", label: "Conectados" }, { value: "historico", label: "Histórico de acesso" }]} value={view} onChange={setView} />
       {error && !sessions ? <ErrorState title={error} onRetry={() => void load()} /> : <ErrorText>{error}</ErrorText>}
       {!sessions && !error ? <SkeletonList rows={2} /> : null}

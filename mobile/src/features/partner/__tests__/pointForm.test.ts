@@ -12,7 +12,7 @@ import {
 } from "../domain/pointForm";
 
 const here = { latitude: -9.5, longitude: -35.7 };
-const form: PointForm = { name: "Padaria", activity: "", address: "", phone: "", employeeCountRange: "", schedule: [], legacyHours: "", cnpj: "11.222.333/0001-81" };
+const form: PointForm = { name: "Padaria", activity: "", address: "", phone: "", employeeCountRange: "", schedule: [], legacyHours: "" };
 const point: MyPoint = { name: "Padaria", lat: -9.5, lng: -35.7, status: "liberado", createdAt: new Date(0), cnpj: "11222333000181" };
 
 describe("cadastro do estabelecimento", () => {
@@ -24,23 +24,13 @@ describe("cadastro do estabelecimento", () => {
     expect(pointFormProblem({ ...form, phone: "(82) 9999" })).toMatch(/Telefone incompleto/);
     expect(pointFormProblem({ ...form, phone: "(82) 99999-8888" })).toBeNull();
     expect(pointFormProblem({ ...form, schedule: [{ days: [], open: "08:00", close: "18:00" }] })).toMatch(/Horário/);
-    expect(pointFormProblem({ ...form, cnpj: "123" })).toMatch(/CNPJ inválido/);
-    // Estabelecimento cadastrado com CPF (comércio informal): CNPJ em branco vale.
-    expect(pointFormProblem({ ...form, cnpj: "" })).toBeNull();
-    expect(toPointInput({ ...form, cnpj: "" }, here).cnpj).toBe("");
     // A localização é opcional: sem ela, o servidor usa o endereço.
     expect(toPointInput(form, null)).toMatchObject({ lat: null, lng: null });
-  });
-
-  it("com os dados públicos travados, só confere o CNPJ", () => {
-    expect(pointFormProblem({ ...form, name: "", phone: "123" }, false)).toBeNull();
-    expect(pointFormProblem({ ...form, cnpj: "123" }, false)).toMatch(/CNPJ/);
   });
 
   it("gera o horário em texto a partir do seletor e mantém o texto antigo quando não há seletor", () => {
     const schedule = [{ days: [6], open: "08:00", close: "12:00" }, { days: [1, 2, 3, 4, 5], open: "08:00", close: "18:00" }];
     expect(toPointInput({ ...form, schedule, phone: "82999998888" }, here)).toMatchObject({
-      cnpj: "11222333000181",
       phone: "(82) 99999-8888",
       hours: "Seg a Sex 8h às 18h; Sáb 8h às 12h",
       schedule: [{ days: [1, 2, 3, 4, 5] }, { days: [6] }],
@@ -54,7 +44,6 @@ describe("cadastro do estabelecimento", () => {
     expect(formFromPoint(null, "Nome do perfil").name).toBe("Nome do perfil");
     expect(formFromPoint({ ...point, phone: "82999998888", hours: "seg a sex" }, "x")).toMatchObject({
       name: "Padaria",
-      cnpj: "11.222.333/0001-81",
       phone: "(82) 99999-8888",
       legacyHours: "seg a sex",
       schedule: [],

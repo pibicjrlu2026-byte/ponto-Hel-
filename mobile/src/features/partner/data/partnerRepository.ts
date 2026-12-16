@@ -37,8 +37,7 @@ export const firestorePartnerRepository: PartnerRepository = {
   },
 
   /** Pela API, numa gravação só: ponto aprovado não muda no mapa antes de a equipe revisar. */
-  async save({ cnpj, ...point }) {
-    await apiRequest("/api/me?action=company-document", { method: "POST", auth: true, body: { cnpj: cnpj || null } });
+  async save(point) {
     const { outcome } = await apiRequest<{ outcome: SaveOutcome }>("/api/me?action=company-point", { method: "POST", auth: true, body: point });
     return outcome;
   },

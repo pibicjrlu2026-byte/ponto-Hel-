@@ -31,6 +31,10 @@ export const GET = endpoint(async (request) => {
     const uid = await authorize(request, "recoveryEmail");
     return json(await requireServerServices().recoveryEmail.status(uid));
   }
+  if (action === "document") {
+    const user = await authorizeUser(request, "me");
+    return json(await requireServerServices().loginDocument.own(user.uid, user.email), { cache: "no-store" });
+  }
   if (action === "sessions") {
     const uid = await authorize(request, "me");
     const iso = (ms: number) => new Date(ms).toISOString();
@@ -53,7 +57,11 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
   /** POST /api/me?action=register-account: valida identidade, dados e código opcional no servidor. */
   async "register-account"(request, body) {
     const user = await authorizeUser(request, "accountRegistration");
-    return json(await requireServerServices().registerAccount.execute(user.uid, user.email, body));
+    const { registerAccount, loginDocument } = requireServerServices();
+    const result = await registerAccount.execute(user.uid, user.email, body);
+    // Se falhar, o documento é guardado no próximo login.
+    await loginDocument.remember(user.uid, user.email, body.document).catch(() => undefined);
+    return json(result);
   },
   /** POST /api/me?action=partner-start { consent?, passwordChanged? }: o ponto entrou no app; a senha provisória some. */
   async "partner-start"(request, body) {
@@ -62,8 +70,14 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
   },
   /** POST /api/me?action=company-document { cnpj: string | null }: grava documento validado no servidor. */
   async "company-document"(request, body) {
-    const uid = await authorize(request, "companyDocument");
-    return json(await requireServerServices().updateCompanyDocument.execute(uid, body.cnpj));
+    const user = await authorizeUser(request, "companyDocument");
+    return json(await requireServerServices().updateCompanyDocument.execute(user.uid, user.email, body.cnpj));
+  },
+  /** POST /api/me?action=login-document { document }: guarda, cifrado, o documento com que a pessoa acabou de entrar. */
+  async "login-document"(request, body) {
+    const user = await authorizeUser(request, "companyDocument");
+    await requireServerServices().loginDocument.remember(user.uid, user.email, body.document);
+    return json({ saved: true });
   },
   /** POST /api/me?action=company-point { name, address, lat, lng, … }: cadastra, corrige ou, se já aprovado, pede a revisão da edição. */
   async "company-point"(request, body) {

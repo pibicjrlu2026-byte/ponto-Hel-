@@ -10,6 +10,7 @@ import { useIncomingAlerts } from "@/features/alerts/hooks/useIncomingAlerts";
 import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
+import { useLoginDocument } from "@/features/account/hooks/useLoginDocument";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ErrorState } from "@/shared/ui/StatePanel";
 import { useNow } from "@/shared/hooks/useNow";
@@ -36,13 +37,13 @@ type Go = (tab: PartnerTab) => void;
 
 /** De quanto em quanto tempo um pedido antigo deixa de contar como ativo. */
 const CLOCK_MS = 60_000;
-const formatCnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
-/** Cartão vinho do alto: situação do ponto, nome e CNPJ. `loaded`: sem isso, carregar ou falhar pareceria uma situação do ponto. */
+/** Cartão vinho do alto: situação do ponto, nome e documento do login. `loaded`: sem isso, carregar ou falhar pareceria uma situação do ponto. */
 function Hero({ point, loaded, training }: { point: MyPoint | null; loaded: boolean; training: string | null }) {
   const { profile } = useAuth();
   const p = usePalette();
   const depth = useDepth();
+  const document = useLoginDocument();
   const name = point?.name || profile?.name || "Meu ponto de acolhimento";
   return (
     <View testID="partner-hero" style={[styles.hero, depth, { backgroundColor: p.hero }]}>
@@ -54,10 +55,10 @@ function Hero({ point, loaded, training }: { point: MyPoint | null; loaded: bool
       ) : null}
       <Text style={[styles.heroEyebrow, { color: p.onHero }]}>MEU PONTO DE ACOLHIMENTO</Text>
       <Text accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: p.onHero }]}>{name}</Text>
-      {point?.cnpj ? (
+      {document.value ? (
         <View style={[styles.documentPill, { backgroundColor: "rgba(255,255,255,0.14)" }]}>
-          <Text style={[styles.documentLabel, { color: p.onHero }]}>CNPJ</Text>
-          <Text style={[styles.heroSub, { color: p.onHero }]}>{formatCnpj(point.cnpj)}</Text>
+          <Text style={[styles.documentLabel, { color: p.onHero }]}>{document.label}</Text>
+          <Text style={[styles.heroSub, { color: p.onHero }]}>{document.value}</Text>
         </View>
       ) : null}
     </View>

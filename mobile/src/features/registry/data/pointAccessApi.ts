@@ -1,6 +1,6 @@
 import { apiRequest } from "@/shared/api/client";
 
-/** Senha do primeiro login. `document` é null quando o login é o CPF de quem responde, que não fica guardado. */
+/** Senha do primeiro login. `document` é null quando o login é o CPF de quem responde, que a equipe não vê. */
 export type PointAccess = { document: string | null; password: string };
 
 export const pointAccessApi = {

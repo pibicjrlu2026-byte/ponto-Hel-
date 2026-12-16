@@ -11,7 +11,7 @@ describe("composição", () => {
     assert.deepEqual(Object.keys(publicServices()).sort(), ["getPoint", "listPoints", "planRoute"]);
     const db = getFirestore(initializeApp({ projectId: "demo-ponto-helo" }, "teste-composicao"));
     const services = createServerServices(db, { sendEachForMulticast: async () => ({ responses: [], successCount: 0, failureCount: 0 }) });
-    assert.equal(Object.keys(services).length, 52);
+    assert.equal(Object.keys(services).length, 53);
     assert.ok("registerAccount" in services);
     assert.ok("redeemInvite" in services);
   });

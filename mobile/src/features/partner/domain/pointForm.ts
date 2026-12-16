@@ -1,6 +1,5 @@
 import type { Coordinates } from "@/shared/geo/geo";
 import { hasValidName, onlyDigits } from "@/shared/validation/text";
-import { isValidCnpj, maskCnpj } from "@/shared/format/cnpj";
 import { isValidPhone, maskPhone } from "@/shared/format/phone";
 import { HOURS_MAX_LENGTH, normalizeSchedule, parseSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import type { PartnerPointStatus, PointDoc, PointStatus } from "@/features/points/domain/types";
@@ -15,7 +14,6 @@ export type PointForm = {
   schedule: WeeklySchedule;
   /** Horário em texto livre de cadastros antigos; vale enquanto o seletor estiver vazio. */
   legacyHours: string;
-  cnpj: string;
 };
 /** Última decisão da equipe sobre o cadastro (issue #112). */
 export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null; /** Recusou uma edição; o ponto continua aprovado. */ editRejected?: boolean };
@@ -29,7 +27,7 @@ export type MyPoint = Omit<PointDoc, "status" | "name" | "lat" | "lng" | "create
   cnpj: string | null;
   lastDecision?: LastDecision | null;
   /** O que o ponto pediu para mudar e a equipe ainda não revisou; o mapa segue com os outros campos. */
-  pendingEdit?: Partial<Omit<PointInput, "cnpj" | "employeeCountRange"> & { employeeCountRange: "1" | "2a5" | "6mais" | null }> | null;
+  pendingEdit?: Partial<Omit<PointInput, "employeeCountRange"> & { employeeCountRange: "1" | "2a5" | "6mais" | null }> | null;
 };
 export type PointInput = {
   name: string;
@@ -39,7 +37,6 @@ export type PointInput = {
   employeeCountRange: "1" | "2a5" | "6mais" | "";
   hours: string;
   schedule: WeeklySchedule | null;
-  cnpj: string;
   /** null: não marcada. O servidor mantém a que já existe ou usa o endereço. */
   lat: number | null;
   lng: number | null;
@@ -80,8 +77,8 @@ export function pointSituation(status: PartnerPointStatus | null, training: stri
 /** O cadastro já foi recebido; dá para completar a qualquer momento. */
 export const missingData = (p: Pick<MyPoint, "address" | "phone" | "hours"> | null): string[] => [[p?.address, "endereço"], [p?.phone, "telefone"], [p?.hours, "horário"]].flatMap(([value, label]) => (value ? [] : [label as string]));
 
-/** Os dados do ponto podem ser corrigidos pela própria empresa; um CNPJ já cadastrado fica bloqueado. */
-export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Depois de cadastrado, o CNPJ não muda. Se o ponto mudou de lugar, corrija o endereço e a localização.";
+/** Os dados do ponto podem ser corrigidos pela própria empresa; o documento é o do login e não muda. */
+export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Se o ponto mudou de lugar, corrija o endereço e a localização.";
 export const REVIEW_NOTE = "Seu ponto já foi aprovado: o que você mudar passa pela equipe antes de ir para o mapa.";
 export const EDIT_PENDING_TEXT = "Edição em revisão. O mapa continua com os dados de antes até a equipe aprovar.";
 
@@ -100,7 +97,6 @@ export function formFromPoint(saved: MyPoint | null, fallbackName: string): Poin
     employeeCountRange: point?.employeeCountRange ?? "",
     schedule,
     legacyHours: schedule.length ? "" : (point?.hours ?? ""),
-    cnpj: point?.cnpj ? maskCnpj(point.cnpj) : "",
   };
 }
 
@@ -114,21 +110,12 @@ export function decisionNote(point: MyPoint | null): string | null {
 
 export const canEditPublicData = (_point: Pick<MyPoint, "status"> | null) => true;
 
-const CNPJ_PROBLEM = "CNPJ inválido: confira os 14 números.";
-
 function tooLong(label: string, value: string, max: number): string | null {
   return value.trim().length > max ? `${label}: use até ${max} caracteres.` : null;
 }
 
-/**
- * CNPJ é opcional: o estabelecimento pode ter se cadastrado com CPF (comércio
- * informal) e a equipe confere o ponto antes de liberar. Se vier, tem de ser válido.
- */
-const cnpjProblem = (cnpj: string): string | null => (!onlyDigits(cnpj) || isValidCnpj(cnpj) ? null : CNPJ_PROBLEM);
-
 /** Primeiro problema a corrigir, dizendo qual campo. */
-export function pointFormProblem(form: PointForm, editable = true): string | null {
-  if (!editable) return onlyDigits(form.cnpj) ? cnpjProblem(form.cnpj) : "Informe o CNPJ para salvar.";
+export function pointFormProblem(form: PointForm): string | null {
   if (!hasValidName(form.name)) return "Informe o nome do ponto de acolhimento.";
   const long =
     tooLong("Nome", form.name, FIELD_LIMITS.name) ??
@@ -139,7 +126,7 @@ export function pointFormProblem(form: PointForm, editable = true): string | nul
   const hours = scheduleProblem(form.schedule);
   if (hours) return hours;
   if (!form.schedule.length && form.legacyHours.trim().length > FIELD_LIMITS.hours) return "Horário longo demais: escolha os dias no seletor.";
-  return cnpjProblem(form.cnpj);
+  return null;
 }
 
 export function toPointInput(form: PointForm, coords: Coordinates | null): PointInput {
@@ -152,7 +139,6 @@ export function toPointInput(form: PointForm, coords: Coordinates | null): Point
     employeeCountRange: form.employeeCountRange,
     hours: schedule ? scheduleToHours(schedule) : form.legacyHours.trim(),
     schedule,
-    cnpj: onlyDigits(form.cnpj),
     lat: coords?.latitude ?? null,
     lng: coords?.longitude ?? null,
   };

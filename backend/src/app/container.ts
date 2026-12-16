@@ -16,6 +16,8 @@ import { ClearHistory } from "../modules/account/clearHistory.js";
 import { DeleteAccount } from "../modules/account/deleteAccount.js";
 import { GetProfile } from "../modules/account/getProfile.js";
 import { RegisterAccount } from "../modules/accountRegistration/registerAccount.js";
+import { ManageLoginDocument } from "../modules/account/loginDocument.js";
+import { FirestoreLoginDocumentStore } from "../modules/account/infra/firestoreLoginDocumentStore.js";
 import { UpdateCompanyDocument } from "../modules/accountRegistration/updateCompanyDocument.js";
 import { FirestoreAccountRegistrationStore, FirestoreCompanyDocumentStore } from "../modules/accountRegistration/infra/firestoreAccountRegistrationStore.js";
 import { FirestoreAdminDirectory, FirestoreStaffDirectory } from "../modules/account/infra/firestoreAdminDirectory.js";
@@ -153,7 +155,8 @@ export function createServerServices(
   const registryAccess = { isStaff: (uid: string) => admins.isAdmin(uid), isAdmin: (uid: string) => accountAdmins.isAdmin(uid) };
   const resolveLocation = new ResolveLocation(locationResolvers);
   const territory = territories.default.id;
-  const pointAccess = new ManagePointAccess(registryAccess, new FirestorePointAccessStore(db), auth, identityFingerprint, clock, territory);
+  const loginDocuments = new FirestoreLoginDocumentStore(db);
+  const pointAccess = new ManagePointAccess(registryAccess, new FirestorePointAccessStore(db), auth, identityFingerprint, clock, territory, loginDocuments);
   const draftStore = new FirestoreDraftStore(db);
   return {
     sessions: new ManageSessions(new FirestoreSessionStore(db), auth, clock),
@@ -166,6 +169,7 @@ export function createServerServices(
     reportRegistry: new ReportRegistry(registryAccess, registryStore, clock, territories.default.timeZone),
     getProfile: new GetProfile(profiles),
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint, { territory, locator: resolveLocation }),
+    loginDocument: new ManageLoginDocument(loginDocuments, profiles, new FirestoreCompanyDocumentStore(db), accountAdmins),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts, cancellations, clock),

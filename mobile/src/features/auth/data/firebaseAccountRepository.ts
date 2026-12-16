@@ -20,6 +20,9 @@ import type { AccountRepository } from "./AccountRepository";
 const ACCOUNT_TIMEOUT_MS = 30_000;
 
 const loginId = (document: DocumentId) => document.loginId(sha256Hex);
+/** Guarda o documento do login, para a própria pessoa conferir. Falhar aqui não atrapalha a entrada: tenta no próximo login. */
+const rememberDocument = (document: DocumentId) =>
+  void apiRequest<unknown>("/api/me?action=login-document", { method: "POST", auth: true, body: { document: document.digits } }).catch(() => undefined);
 const userRef = (uid: string) => doc(getFirebase().db, "users", uid);
 
 const errorCode = (e: unknown) => (typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "");
@@ -56,7 +59,11 @@ export const firebaseAccountRepository: AccountRepository = {
     const { auth } = getFirebase();
     const id = await loginId(document);
     const account = await createOrResume(id, password);
-    if (!account) return "existing"; // Conta já completa com essa senha: só entrou.
+    if (!account) {
+      // Conta já completa com essa senha: só entrou.
+      rememberDocument(document);
+      return "existing";
+    }
     await apiRequest("/api/me?action=register-account", {
       method: "POST",
       auth: true,
@@ -74,6 +81,7 @@ export const firebaseAccountRepository: AccountRepository = {
 
   async signIn(document, password) {
     await signInWithEmailAndPassword(getFirebase().auth, await loginId(document), password);
+    rememberDocument(document);
   },
 
   async signOut() {

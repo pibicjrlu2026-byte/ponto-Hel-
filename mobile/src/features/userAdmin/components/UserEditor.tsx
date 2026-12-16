@@ -8,6 +8,7 @@ import { Body, ErrorText, Field } from "@/shared/ui/Screen";
 import { Segmented } from "@/shared/ui/Segmented";
 import { TextLink } from "@/shared/ui/TextLink";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { AdminDocument } from "./AdminDocument";
 import { userAdminRepository } from "../data/userAdminRepository";
 import { errorText } from "../domain/accessCode";
 import { accessLabel, diffUser, type AdminUser } from "../domain/users";
@@ -65,6 +66,7 @@ export function UserEditor({ u, self, onClose, onSaved }: { u: AdminUser; self: 
           <Text style={[styles.badgeText, { color: u.disabled ? p.danger : p.success }]}>{u.disabled ? "Desativada" : accessLabel(u)}</Text>
         </View>
       </View>
+      <AdminDocument uid={u.uid} />
       <Field testID={`nome-${u.uid}`} label="Nome" value={name} onChangeText={setName} maxLength={80} />
       <Field testID={`email-${u.uid}`} label="E-mail" placeholder={u.hasRecoveryEmail ? "Cadastrado. Digite para trocar" : "Sem e-mail cadastrado"} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} />
       {u.hasRecoveryEmail ? <TextLink label="Remover e-mail" tone="danger" onPress={() => setRemoving(true)} /> : null}

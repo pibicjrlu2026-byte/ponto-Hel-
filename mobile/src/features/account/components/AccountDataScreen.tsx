@@ -11,10 +11,11 @@ import { Body, Card, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/
 import { showToast } from "@/shared/ui/toast";
 import { accountActionError, DELETE_CONFIRM, passwordChangeError, passwordChangeProblem } from "../domain/accountMessages";
 import { useAccountActions } from "../hooks/useAccountActions";
+import { LoginDocumentField } from "./LoginDocumentField";
 import { MenuDisclosure, MenuRow, MenuSection } from "./MenuRow";
 import { RecoveryEmailSection } from "./RecoveryEmailSection";
 
-/** Nome da conta pessoal (o do ponto fica em "Dados do ponto"); o documento é só leitura (o servidor guarda apenas um resumo dele). */
+/** Nome da conta pessoal (o do ponto fica em "Dados do ponto"); o documento é só leitura. */
 function NameForm() {
   const { account, profile, reload } = useAuth();
   const [name, setName] = useState(profile?.name ?? "");
@@ -34,8 +35,7 @@ function NameForm() {
   return (
     <Card raised>
       <Field testID="conta-nome" label="Nome" value={name} onChangeText={setName} maxLength={80} autoComplete="name" />
-      <Field testID="conta-documento" label="CPF" value="Protegido" editable={false} />
-      <Body muted>O documento não pode ser trocado. Guardamos só um resumo dele, sem os números.</Body>
+      <LoginDocumentField />
       <ErrorText>{error}</ErrorText>
       <ActionButton testID="conta-salvar" label="Salvar nome" variant="primary" disabled={!changed} busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} />
     </Card>

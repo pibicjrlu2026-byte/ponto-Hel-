@@ -12,7 +12,8 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 
 | Dado | Onde fica | Para quê | Por quanto tempo |
 |---|---|---|---|
-| Login (resumo SHA-256 do CPF com sal, em formato de e-mail `…@cpf.pontohelo.invalid`) e senha | Firebase Authentication (Google) | Entrar na conta; uma conta por CPF. O CPF nunca é gravado em texto. | Até a exclusão da conta |
+| Login (resumo SHA-256 do CPF com sal, em formato de e-mail `…@cpf.pontohelo.invalid`) e senha | Firebase Authentication (Google) | Entrar na conta; uma conta por CPF. | Até a exclusão da conta |
+| Documento do login `users/{uid}/private/document`: CPF ou CNPJ **cifrado** (AES-256-GCM), gravado ao criar a conta ou ao entrar | Firestore (só servidor) | Mostrar à própria pessoa o documento da conta, completo. A administração vê o CPF só pelo meio (`•••.456.789-••`); pesquisadoras não veem | Até a exclusão da conta |
 | Perfil `users/{uid}`: nome, papel-base (usuária ou estabelecimento), versão e data do termo aceito, data de criação | Firestore, São Paulo | Identificar quem pede ajuda para o ponto e os contatos; provar o consentimento | Até a exclusão da conta |
 | Acesso administrativo/pesquisadora (`admins/{uid}`, `researchers/{uid}`): UID, concessor e data; nome no acesso de pesquisadora | Firestore (só servidor/equipe) | Autorizar funções administrativas e de campo | Enquanto o acesso existir; removido ao revogar |
 | Código de pesquisadora (`researcherCodes/{id}`): hash e salt, validade, estado, UID emissor e, após resgate, UID e horário de uso | Firestore (só servidor) | Conceder acesso individual, de uso único, a pesquisadora | Até expirar; a rotina diária remove códigos vencidos |

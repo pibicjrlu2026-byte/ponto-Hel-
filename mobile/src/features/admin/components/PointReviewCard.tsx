@@ -2,6 +2,7 @@ import { useState } from "react";
 import { usePaged } from "@/shared/hooks/usePaged";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { StyleSheet, Text, View } from "react-native";
+import { AdminDocument } from "@/features/userAdmin/components/AdminDocument";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Checkbox } from "@/shared/ui/Checkbox";
@@ -41,7 +42,7 @@ export function PointReview({ point, onDecided, onError }: { point: AdminPoint; 
       <Row label="Localização" value={point.lat !== null && point.lng !== null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : null} />
       <Row label="Cadastrado em" value={point.createdAt ? DATE.format(point.createdAt) : null} />
       <Row label="Responsável" value={d ? d.ownerName : "…"} />
-      <Row label="CNPJ" value={d ? d.cnpj && formatCnpj(d.cnpj) : "…"} />
+      {d && !d.cnpj ? <AdminDocument uid={point.id} /> : <Row label="CNPJ" value={d?.cnpj ? formatCnpj(d.cnpj) : "…"} />}
       {r.incomplete ? <ErrorText>Não foi possível carregar o responsável e as decisões anteriores. Feche e abra de novo antes de decidir.</ErrorText> : null}
 
       {d && d.decisions.length > 0 ? (

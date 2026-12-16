@@ -54,7 +54,8 @@ describe("cadastro que parou no meio (rede caiu entre o login e o perfil)", () =
     mockSignIn.mockResolvedValue({ user: { uid: "u1" } });
     mockGetDoc.mockResolvedValue({ exists: () => true });
     await firebaseAccountRepository.signUp(input);
-    expect(mockApiRequest).not.toHaveBeenCalled();
+    // Só guarda o documento do login, para a própria pessoa conferir.
+    expect(mockApiRequest.mock.calls.map(([path]) => path)).toEqual(["/api/me?action=login-document"]);
   });
   it("outra senha: continua 'já existe uma conta'", async () => {
     mockCreate.mockRejectedValue(inUse);

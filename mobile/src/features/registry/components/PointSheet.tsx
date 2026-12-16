@@ -5,6 +5,7 @@ import { ACCREDITATION_CRITERIA } from "@/features/admin/domain/criteria";
 import { REASON_MAX_LENGTH } from "@/features/admin/domain/decision";
 import { usePointReview } from "@/features/admin/hooks/usePointReview";
 import { ADHESION, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
+import { AdminDocument } from "@/features/userAdmin/components/AdminDocument";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { normalizeSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
@@ -156,7 +157,7 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
       </View>
       <Body muted>É esta posição que o mapa usa. Ao mudar o endereço, corrija as duas.</Body>
       <Field label="Telefone" value={form.phone} onChangeText={set("phone")} maxLength={20} keyboardType="phone-pad" />
-      <Field label="CNPJ" value={item.contact?.cnpj ? formatCnpj(item.contact.cnpj) : "Não informado"} editable={false} />
+      {item.contact?.cnpj ? <Field label="CNPJ" value={formatCnpj(item.contact.cnpj)} editable={false} /> : <AdminDocument uid={item.id} />}
       <SectionTitle>Horário de funcionamento</SectionTitle>
       {!item.schedule && item.hours ? <Body muted>{`Horário atual: ${item.hours}. Para trocar, escolha os dias abaixo.`}</Body> : null}
       <SchedulePicker value={schedule} onChange={setSchedule} />

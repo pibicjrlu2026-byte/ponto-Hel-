@@ -10,7 +10,7 @@ import type { IdentityFingerprint } from "../authentication/identityFingerprint.
 /**
  * Administração de contas (só admins, coleção admins/): ver e corrigir dados,
  * níveis de acesso e e-mail de recuperação. A administração nunca define nem
- * vê senha, nem o CPF/CNPJ (só existe o resumo). Toda ação fica no registro de auditoria.
+ * vê senha, e do CPF vê só o meio (loginDocument). Toda ação fica no registro de auditoria.
  */
 export type Role = "user" | "company";
 export type AccessPatch = Partial<{ name: string; role: Role; admin: boolean; researcher: boolean }>;

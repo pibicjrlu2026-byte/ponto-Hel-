@@ -23,12 +23,18 @@ export type PaginatedCodes = { items: AccessCodeRecord[]; page: number; limit: n
 export type PaginatedUsers = { items: AdminUser[]; page: number; limit: number; total: number; pages: number; counts: Record<UserFilter, number> };
 export type UserQuery = { page: number; role: AdminUser["role"]; filter?: UserFilter; search?: string };
 
+/** CPF vem mascarado do servidor ("•••.456.789-••"); null se a conta antiga ainda não entrou de novo. */
+export type AccountDocument = { kind: "cpf" | "cnpj" | null; document: string | null };
+
 /** Administração de contas pela API (só admins). Senha escolhida pela pessoa nunca passa por aqui. */
 export const userAdminRepository = {
   /** Busca e filtro no servidor, sobre todas as contas. */
   async list({ page, role, filter, search }: UserQuery): Promise<PaginatedUsers> {
     const params = new URLSearchParams({ action: "users", page: String(page), limit: "5", role, ...(filter ? { filter } : {}), ...(search ? { search } : {}) });
     return apiRequest<PaginatedUsers>(`${BASE}?${params}`, { auth: true });
+  },
+  async document(uid: string): Promise<AccountDocument> {
+    return apiRequest<AccountDocument>(withId("login-document", uid), { auth: true });
   },
   async update(uid: string, patch: UserPatch): Promise<string[]> {
     return (await apiRequest<{ changed: string[] }>(withId("user-update", uid), { method: "POST", auth: true, body: patch })).changed;

@@ -16,6 +16,7 @@ jest.mock("@/features/fieldwork/components/ResearcherRequests", () => ({ Researc
 jest.mock("../data/userAdminRepository", () => ({
   userAdminRepository: {
     list: jest.fn(),
+    document: jest.fn(async () => ({ kind: "cpf", document: "•••.982.247-••" })),
     issueResearcherCode: jest.fn(),
     issueAdminInvite: jest.fn(),
     accessCodes: jest.fn(),
@@ -148,7 +149,7 @@ describe("gerenciamento de códigos de acesso", () => {
 const mariana: AdminUser = { uid: "u1", name: "Mariana Silva", role: "user", admin: false, researcher: false, disabled: false, hasRecoveryEmail: false, point: null, createdAt: "2026-12-01T10:00:00.000Z", lastLogin: null };
 
 describe("lista de usuárias", () => {
-  it("mostra acesso e situação, sem documento nem contagem, e abre a edição", async () => {
+  it("mostra acesso e situação, sem documento nem contagem; a edição traz o CPF só com o meio", async () => {
     repo.list.mockResolvedValue(users([mariana]));
     const root = await render("list");
     const text = JSON.stringify(root.container.toJSON());
@@ -159,6 +160,7 @@ describe("lista de usuárias", () => {
     await act(async () => tap(root.container, "editar-u1"));
     const open = JSON.stringify(root.container.toJSON());
     expect(open).toContain("Editar usuária");
+    expect(open).toContain("CPF: •••.982.247-••");
     expect(open).toContain("Sem e-mail cadastrado");
     expect(button(root.container, "salvar-u1")!.props.disabled).toBe(true);
     await act(async () => root.unmount());

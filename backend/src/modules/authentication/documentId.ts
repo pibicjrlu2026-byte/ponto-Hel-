@@ -54,6 +54,12 @@ export function loginIdFromDocument(document: string): string {
   return loginIdFor(kind, onlyDigits(document));
 }
 
+/** Tipo do documento pelo login interno, que não traz os números. */
+export function loginKind(loginId: string | null): DocumentKind | null {
+  const domain = loginId?.toLowerCase().split("@")[1];
+  return (Object.keys(LOGIN_SCHEMES) as DocumentKind[]).find((kind) => LOGIN_SCHEMES[kind].domain === domain) ?? null;
+}
+
 export function loginIdFromCpf(cpf: string): string {
   if (!isValidCpf(cpf)) throw new Error("CPF inválido");
   return loginIdFor("cpf", onlyDigits(cpf));

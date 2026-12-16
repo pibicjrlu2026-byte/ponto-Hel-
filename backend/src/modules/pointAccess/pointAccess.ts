@@ -3,6 +3,7 @@ import type { Clock } from "../../shared/clock.js";
 import { HttpError } from "../../shared/http/httpError.js";
 import { documentKind, loginIdFromDocument, normalizedDocument, type DocumentKind } from "../authentication/documentId.js";
 import type { IdentityFingerprint } from "../authentication/identityFingerprint.js";
+import type { LoginDocumentStore } from "../account/loginDocument.js";
 import { CONSENT_VERSION } from "../accountRegistration/registerAccount.js";
 
 /**
@@ -10,7 +11,7 @@ import { CONSENT_VERSION } from "../accountRegistration/registerAccount.js";
  * provisória, guardada cifrada até o primeiro login do ponto: depois some.
  */
 
-/** O que a equipe passa ao ponto. `document` é null quando o login é o CPF de quem responde: ele não fica guardado. */
+/** O que a equipe passa ao ponto. `document` é null quando o login é o CPF de quem responde, que a equipe não vê. */
 export type AccessInfo = { document: string | null; password: string };
 
 export type NewPointAccount = {
@@ -66,6 +67,7 @@ export class ManagePointAccess {
     private readonly fingerprint: Pick<IdentityFingerprint, "forDocument">,
     private readonly clock: Clock,
     private readonly territory: string,
+    private readonly documents: Pick<LoginDocumentStore, "save">,
     private readonly newPassword: () => string = temporaryPassword,
   ) {}
 
@@ -92,6 +94,8 @@ export class ManagePointAccess {
       identityFingerprint: this.fingerprint.forDocument(digits),
     });
     if (created === "visit_changed") throw new HttpError(409, "Este cadastro já tem conta. Atualize a lista");
+    // Se falhar, o documento é guardado quando o ponto entrar.
+    await this.documents.save(uid, digits).catch(() => undefined);
     return { document: kind === "cnpj" ? digits : null, password };
   }
 

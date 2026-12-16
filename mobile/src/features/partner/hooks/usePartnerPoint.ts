@@ -88,7 +88,7 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
 
   const save = useGuardedAction(async () => {
     if (!user || load.status !== "ready") return;
-    const problem = pointFormProblem(form, editable);
+    const problem = pointFormProblem(form);
     setError(problem);
     setMessage(null);
     if (problem) return;

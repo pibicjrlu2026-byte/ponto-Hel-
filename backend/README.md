@@ -26,12 +26,14 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/points?action=register` | sim (equipe) | Cadastra o ponto. Com CNPJ, já cria a conta e devolve a senha do primeiro login. |
 | `GET /api/points?action=drafts`, `POST ?action=save-draft`, `POST ?action=delete-draft` | sim (equipe) | Rascunhos de cadastro: cada pessoa vê os seus; a administração vê todos. |
 | `GET /api/points?action=first-access&id=`, `POST ?action=point-access` | sim (quem cadastrou ou admin) | Senha do primeiro login, guardada cifrada até o ponto entrar; `point-access` gera o acesso de um cadastro sem documento. |
+| `GET /api/me?action=document`, `POST ?action=login-document` | sim | Documento do login da própria conta, completo; o `POST` guarda cifrado o que a pessoa digitou ao entrar, se for o dela. |
+| `GET /api/admin/training/publish?action=login-document&id=` | admin | Documento de uma conta; o CPF vem só com o meio visível. |
 | `POST /api/me?action=partner-start` | sim (ponto) | Primeiro login: apaga a senha provisória e diz se falta aceitar os termos ou trocar a senha. |
 | `GET /api/admin/ops` | admin | Registro de operações: falhas e ações, com tipo de conta, aparelho, cidade aproximada e nomes dos campos enviados. A usuária nunca é identificada. |
 | `POST /api/route` | não | Rota a pé `{ from: {lat,lng}, to: {lat,lng} }` pelo OSRM/OpenStreetMap, com passos em português. A posição vai no corpo (nunca na URL), é arredondada a ~11 m antes de sair para o provedor e nada é gravado: a mesma rota fica só 10 minutos na memória da função, para poupar o servidor público. Se o provedor cair, devolve linha reta com `approximate: true`. |
 | `GET /api/me` | sim | Perfil da conta logada. |
 | `POST /api/me?action=register-account` | sim, com identidade verificada | Cria o perfil após validar CPF/CNPJ, nome, consentimento e documento compatível com o tipo de conta. O campo opcional `accessCode` é classificado no servidor (`PH-` para pesquisadora, `AD-` para convite admin) e consumido atomicamente; campos separados antigos continuam aceitos durante a migração de clientes. |
-| `POST /api/me?action=company-document` | sim | Atualiza ou remove o CNPJ da conta de estabelecimento, com validação no servidor. |
+| `POST /api/me?action=company-document` | sim | Grava o CNPJ do ponto, que precisa ser o mesmo do login. Mantido para versões antigas do app. |
 | `POST /api/me?action=researcher-code` | sim | Resgata um código individual, válido por sete dias e de uso único, para conceder acesso de pesquisadora a uma conta pessoal. Pode ser informado em Minha conta → Outros acessos ou na tela Coleta em campo. |
 | `POST /api/devices` | sim | Registra o token de push do aparelho: `{ deviceId, platform, token }`. |
 | `DELETE /api/devices?deviceId=` | sim | Remove o aparelho (logout). |

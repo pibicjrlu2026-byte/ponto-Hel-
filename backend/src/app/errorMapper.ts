@@ -122,9 +122,10 @@ const REGISTRATION_PROBLEMS: Record<RegistrationError, ProblemSpec> = {
   account_conflict: { status: 409, title: "Esta conta já possui outro perfil" },
 };
 
-const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj" | "document_locked", ProblemSpec> = {
+const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj" | "login_mismatch" | "document_locked", ProblemSpec> = {
   not_company: { status: 403, title: "Apenas pontos de acolhimento podem alterar o CNPJ" },
   invalid_cnpj: { status: 422, title: "CNPJ inválido" },
+  login_mismatch: { status: 422, title: "O documento do ponto é o mesmo usado para entrar no app" },
   document_locked: { status: 409, title: "O CNPJ já cadastrado não pode ser alterado" },
 };
 

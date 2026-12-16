@@ -13,6 +13,7 @@ jest.mock("@/features/auth/hooks/AuthProvider", () => {
   const value = { user: { uid: "loja" }, profile: { name: "Padaria" }, reload: async () => undefined };
   return { useAuth: () => value };
 });
+jest.mock("@/features/account/hooks/useLoginDocument", () => ({ useLoginDocument: () => ({ label: "CNPJ", value: "11.222.333/0001-81", status: "ready" }) }));
 jest.mock("@/shared/location/currentPosition", () => ({ requestCurrentPosition: (_ms?: number) => mockPosition() }));
 jest.mock("@/shared/hooks/useGuardedAction", () => ({
   useGuardedAction: <A extends unknown[]>(fn: (...args: A) => Promise<unknown>) => ({ trigger: fn, isRunning: false }),
@@ -31,7 +32,7 @@ const texts = (tree: Tree) => tree.queryAll((n) => n.type === "Text").map((n) =>
 const button = (tree: Tree, testID: string) => tree.queryAll((n) => n.type === "TestButton" && n.props.testID === testID)[0];
 const labels = (tree: Tree) => tree.queryAll((n) => n.type === "TestButton").map((n) => n.props.label as string);
 const press = async (tree: Tree, testID: string) => act(async () => button(tree, testID)!.props.onPress());
-const input = (tree: Tree, testID: string) => tree.queryAll((n) => n.props.testID === testID && typeof n.props.onChangeText === "function")[0]!;
+const input = (tree: Tree, testID: string) => tree.queryAll((n) => n.props.testID === testID && "value" in n.props)[0]!;
 const type = async (tree: Tree, testID: string, value: string) => act(async () => input(tree, testID).props.onChangeText(value));
 
 async function render() {
@@ -57,26 +58,23 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     mockLoad.mockResolvedValueOnce(pending);
     await press(tree, "point-retry");
     expect(button(tree, "point-save")).toBeDefined();
-    expect(input(tree, "point-cnpj").props.value).toBe("11.222.333/0001-81");
+    expect(input(tree, "conta-documento").props.value).toBe("11.222.333/0001-81");
   });
 
   it("aplica as máscaras, marca a localização e salva com o horário do seletor", async () => {
     const tree = await render();
     await type(tree, "point-phone", "82999998888");
     expect(input(tree, "point-phone").props.value).toBe("(82) 99999-8888");
-    await type(tree, "point-cnpj", "11222333000181");
-    expect(input(tree, "point-cnpj").props.value).toBe("11.222.333/0001-81");
     await press(tree, "schedule-add");
     await press(tree, "point-locate");
     await press(tree, "point-save");
-    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888", cnpj: "11222333000181" }));
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888" }));
     expect(texts(tree).join(" ")).toMatch(/Cadastro enviado/);
   });
 
   it("salva sem marcar a localização, que é opcional", async () => {
     const tree = await render();
     expect(button(tree, "point-locate")!.props.label).toMatch(/opcional/);
-    await type(tree, "point-cnpj", "11222333000181");
     await press(tree, "point-save");
     expect(mockPosition).not.toHaveBeenCalled();
     expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ lat: null, lng: null }));
@@ -98,12 +96,12 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     expect(button(tree, "point-locate")!.props.label).toBe("Tentar de novo");
   });
 
-  it("ponto aprovado: a mudança vai para revisão, com a localização, e o CNPJ segue bloqueado", async () => {
+  it("ponto aprovado: a mudança vai para revisão, com a localização, e o documento é o do login, travado", async () => {
     mockLoad.mockResolvedValue({ ...pending, status: "liberado", hours: "seg a sex 8h às 18h" });
     mockSave.mockResolvedValueOnce("review");
     const tree = await render();
     expect(button(tree, "point-locate")).toBeDefined();
-    expect(input(tree, "point-cnpj").props.editable).toBe(false);
+    expect(input(tree, "conta-documento").props.editable).toBe(false);
     expect(labels(tree)).toContain("Enviar para revisão");
     await type(tree, "point-name", "Padaria Nova");
     await press(tree, "point-save");

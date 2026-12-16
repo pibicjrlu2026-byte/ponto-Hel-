@@ -226,6 +226,11 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const result = await requireServerServices().manageUsers.listPage(uid, page, limit, { role: params.get("role"), filter: params.get("filter"), search: params.get("search") });
     return json({ ...result, items: result.items.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
   },
+  /** GET ...?action=login-document&id=: documento da conta; CPF só com o meio visível (só admins). */
+  async "login-document"(request) {
+    const uid = await authorize(request, "userAdmin");
+    return json(await requireServerServices().loginDocument.forAdmin(uid, new URL(request.url).searchParams.get("id")), { cache: "no-store" });
+  },
   /** GET ...?action=access-codes&page=1&limit=5&type=researcher|admin&used=true|false: códigos paginados; o código em si só vem enquanto está disponível. */
   async "access-codes"(request) {
     const uid = await authorize(request, "userAdmin");

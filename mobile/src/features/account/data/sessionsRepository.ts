@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { firebaseAccountRepository } from "@/features/auth/data/firebaseAccountRepository";
 import { apiRequest } from "@/shared/api/client";
 import { randomId } from "@/shared/crypto";
 import { deviceLabel } from "../domain/deviceLabel";
@@ -10,13 +11,16 @@ export type PastSession = { id: string; label: string; createdAt: string; endedA
 /** Sair não pode esperar uma rede ruim. */
 const CLOSE_TIMEOUT_MS = 4000;
 const KEY = "account.session.v1";
+const SEPARATOR = "|";
 
-/** Um id por login neste aparelho; não identifica o aparelho fora da conta. */
+/** Um id por login neste aparelho, preso à conta: outra conta no mesmo aparelho nunca reaproveita. */
 async function sessionId(): Promise<string> {
+  const uid = firebaseAccountRepository.currentUser()?.uid ?? "";
   const saved = await SecureStore.getItemAsync(KEY).catch(() => null);
-  if (saved) return saved;
+  const [owner, known] = saved?.includes(SEPARATOR) ? saved.split(SEPARATOR) : [uid, saved];
+  if (known && owner === uid) return known;
   const id = randomId();
-  await SecureStore.setItemAsync(KEY, id).catch(() => undefined);
+  await SecureStore.setItemAsync(KEY, `${uid}${SEPARATOR}${id}`).catch(() => undefined);
   return id;
 }
 

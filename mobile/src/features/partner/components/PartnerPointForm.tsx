@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CNPJ_MASK_LENGTH, maskCnpj } from "@/shared/format/cnpj";
+import { LoginDocumentField } from "@/features/account/components/LoginDocumentField";
 import { maskPhone, PHONE_MASK_LENGTH } from "@/shared/format/phone";
 import { normalizeSchedule, scheduleToHours } from "@/shared/schedule/weeklySchedule";
 import { ErrorState } from "@/shared/ui/StatePanel";
@@ -84,8 +84,8 @@ export function PartnerPointForm({ footer }: { footer?: ReactNode } = {}) {
         <Body>{hoursText || "Não informado."}</Body>
       )}
 
-      <SectionTitle>CNPJ e localização</SectionTitle>
-      <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} editable={!point?.cnpj} />
+      <SectionTitle>Documento e localização</SectionTitle>
+      <LoginDocumentField />
       <Body muted>{describeLocation(coords)}</Body>
       {editable ? (
           <ActionButton testID="point-locate" label={locationFailure ? "Tentar de novo" : "Usar localização do aparelho (opcional)"} busy={locate.isRunning} busyLabel="Localizando…" onPress={() => void locate.trigger()} />

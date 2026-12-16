@@ -5,6 +5,8 @@ import { sessionsRepository } from "../data/sessionsRepository";
 
 jest.mock("react-native-safe-area-context", () => jest.requireActual<{ default: object }>("react-native-safe-area-context/jest/mock").default);
 jest.mock("../hooks/useAccountActions", () => ({ useAccountActions: () => ({ logout: { trigger: jest.fn() } }) }));
+jest.mock("@/features/auth/hooks/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "loja" }, profile: { name: "Padaria Sol" } }) }));
+jest.mock("../hooks/useLoginDocument", () => ({ useLoginDocument: () => ({ label: "CNPJ", value: "11.222.333/0001-81", status: "ready" }) }));
 jest.mock("@/shared/ui/Screen", () => ({ ...jest.requireActual<object>("@/shared/ui/Screen"), Screen: ({ children }: { children: unknown }) => children }));
 jest.mock("../data/sessionsRepository", () => ({ sessionsRepository: { list: jest.fn() } }));
 
@@ -16,6 +18,7 @@ it("conectados e histórico ficam em abas separadas; quem saiu aparece como desl
   const root = createRoot({ textComponentTypes: ["Text"] });
   await act(async () => root.render(<SessionsScreen />));
   const text = () => JSON.stringify(root.container.toJSON());
+  expect(text()).toContain("Padaria Sol · CNPJ 11.222.333/0001-81");
   expect(text()).toContain("Este aparelho");
   expect(text()).not.toContain("Deslogado");
   const tab = root.container.queryAll((n) => n.props.testID === "acessos-historico" && typeof n.props.onClick === "function")[0]!;
