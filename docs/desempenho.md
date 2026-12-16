@@ -9,7 +9,7 @@ Issue de origem: #76. Ela foi escrita para um site (LCP, CLS, Lighthouse CI, lar
 | Nenhuma fonte externa baixada | O app usa só as fontes do sistema (não há `expo-font` nem `fontFamily`) | O mesmo passo reprova se o bundle JS citar `fonts.googleapis.com` ou `fonts.gstatic.com` |
 | Sem sourcemaps no bundle de produção | Nenhum `*.map` dentro do APK | O mesmo passo lista o APK e reprova se houver `*.map` |
 | Imagens comprimidas, logotipo leve | PNGs de `mobile/assets` recomprimidos sem perda | Conferido pixel a pixel neste PR (abaixo) |
-| CLS < 0,1; sem rolagem horizontal em 320–1440 px | Não se aplica do mesmo jeito: telas nativas com layout flexível, sem rolagem horizontal | Prints do roteiro do Maestro (Pixel 6) em `mobile/docs/telas`; conferir em tela pequena a cada mudança visual |
+| CLS < 0,1; sem rolagem horizontal em 320–1440 px | Não se aplica do mesmo jeito: telas nativas com layout flexível, sem rolagem horizontal | Prints em `mobile/docs/telas` (390 px de largura); conferir em tela pequena a cada mudança visual |
 
 ## Orçamento de tamanho do APK
 
