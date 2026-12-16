@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { defaultLockService } from "@/features/disguise/data/defaultLockService";
 import type { LockService } from "@/features/disguise/domain/lockService";
 import { systemDialogs } from "@/shared/system/systemDialog";
+import { syncLauncherName } from "../data/launcherName";
 import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
 import { gateAfterModeChange, gateAfterNewCode, gateOnBackground, initialGate, locksOn, resolveMode, type AppMode, type Gate } from "../domain/appMode";
 
@@ -44,6 +45,12 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, lock: LockS
       sub.remove();
     };
   }, [modes, lock]);
+
+  // Nome e ícone na lista de apps seguem o modo (issue #139). Antes de ler o modo, não mexe.
+  const loaded = gate !== "loading";
+  useEffect(() => {
+    if (loaded) void syncLauncherName(mode);
+  }, [loaded, mode]);
 
   const chooseMode = useCallback(
     async (m: AppMode) => {

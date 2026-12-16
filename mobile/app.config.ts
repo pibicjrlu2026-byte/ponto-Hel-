@@ -21,7 +21,7 @@ const build = {
   runUrl: process.env.BUILD_RUN_URL?.trim() || "",
   source: REPO,
   releases: `${REPO}/releases`,
-  signing: "Chave de debug do React Native (APK de teste, não é da Play Store)",
+  signing: process.env.APK_SIGNING === "release" ? "Assinado com a chave própria do projeto (não é da Play Store)" : "Chave de debug do React Native (APK de teste, não é da Play Store)",
 };
 
 // Território (issue #119): centro do mapa, zoom, fuso e serviços locais vêm da
@@ -63,9 +63,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     versionCode,
     // Sem backup automático: tokens, sessão e código do disfarce não saem do aparelho.
     allowBackup: false,
+    // Fora do app, nome e ícone de calculadora comum; o atalho com a marca vem de withNeutralLauncher (issue #139).
+    icon: "./assets/icon-neutral.png",
     adaptiveIcon: {
       backgroundColor: "#1F1A1E",
-      foregroundImage: "./assets/android-icon-foreground.png",
+      foregroundImage: "./assets/android-icon-neutral-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
@@ -146,5 +148,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-notifications", { defaultChannel: "alertas", color: "#6B2D8F" }],
     // Regras do R8 para o WorkManager do push (ver plugins/withKeepRules.js).
     "./plugins/withKeepRules",
+    // Nome e ícone neutros na lista de apps, em Configurações e nas notificações (issue #139).
+    "./plugins/withNeutralLauncher",
   ],
 });
