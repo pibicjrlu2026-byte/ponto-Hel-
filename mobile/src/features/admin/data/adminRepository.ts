@@ -45,6 +45,7 @@ export function toDecisionRecord(data: Record<string, unknown>): DecisionRecord 
     reason: typeof data.reason === "string" ? data.reason : null,
     adminName: typeof data.adminName === "string" ? data.adminName : null,
     at: toDate(data.at),
+    edit: data.edit === "approved" || data.edit === "rejected" ? data.edit : null,
   };
 }
 

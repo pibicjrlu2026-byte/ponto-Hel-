@@ -1,7 +1,7 @@
 import { ApiError } from "@/shared/api/client";
 import { createLocalQueue } from "@/features/fieldwork/data/visitQueue";
 import { syncRegistrations } from "../data/registrationQueue";
-import { emptyRegistration, fromRegistration, parseCoordinates, statusOf, registrationProblem, registrationSummary, toRegistration, type QueuedRegistration, type RegistrationForm } from "../domain/registry";
+import { editRows, emptyRegistration, fromRegistration, parseCoordinates, statusOf, registrationProblem, registrationSummary, toRegistration, type QueuedRegistration, type RegistrationForm, type RegistryItem } from "../domain/registry";
 
 jest.mock("@/shared/firebase/client", () => ({ getFirebase: jest.fn() }));
 jest.mock("@/features/fieldwork/data/fieldworkRepository", () => ({ firestoreFieldworkRepository: {} }));
@@ -74,5 +74,15 @@ describe("fila de cadastros", () => {
   it("posição do ponto: aceita vírgula e recusa meia coordenada", () => {
     expect(parseCoordinates("-9,65", " -35.7 ")).toEqual({ lat: -9.65, lng: -35.7 });
     expect([parseCoordinates("-9.65", ""), parseCoordinates("abc", "1"), parseCoordinates("91", "0")]).toEqual([null, null, null]);
+  });
+  it("edição de ponto aprovado: mostra só o que muda, antes e depois", () => {
+    const item = { name: "Padaria", address: "Rua A", hours: "Seg 8h às 18h", coordinates: { lat: -9.5, lng: -35.7 }, contact: null } as unknown as RegistryItem;
+    const edit = { requestedAt: 1, changes: { address: "Rua B", lat: -9.6, lng: -35.7, phone: "(82) 3333-4444" } };
+    expect(statusOf({ status: "liberado", onMap: true, resubmitted: false, edit }).text).toBe("Edição para revisar");
+    expect(editRows(item, edit)).toEqual([
+      { label: "Endereço", before: "Rua A", after: "Rua B" },
+      { label: "Posição no mapa", before: "-9.50000, -35.70000", after: "-9.60000, -35.70000" },
+      { label: "Telefone", before: "não informado", after: "(82) 3333-4444" },
+    ]);
   });
 });

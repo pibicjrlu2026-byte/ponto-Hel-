@@ -18,7 +18,7 @@ import {
   HELP_FAILED_ANNOUNCEMENT,
   helpResultAnnouncement,
   helpResultNotice,
-  NO_ONE_TO_NOTIFY,
+  NO_POSITION,
   type Notice,
 } from "../domain/helpMessages";
 import { CONTACTS_TIMEOUT_MS, helpQueue } from "../useCases/helpService";
@@ -52,11 +52,11 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
   const { user, profile, profileLoading, ensureProfile } = useAuth();
   const [sending, setSending] = useState(false);
 
-  const deliver = async (uid: string, name: string) => {
+  const deliver = async (uid: string, name: string, found: Coordinates | null) => {
     setSending(true);
     try {
       // Sem posição no mapa ainda: tenta uma leitura rápida, mas o alerta sai de qualquer jeito.
-      const here = coords ?? (await requestCurrentPosition(POSITION_TIMEOUT_MS).catch(() => null));
+      const here = coords ?? found ?? (await requestCurrentPosition(POSITION_TIMEOUT_MS).catch(() => null));
       const result = await helpQueue.send({ uid, name, coords: here, pointId: point?.id ?? null, role });
       const active = activeHelpFrom(result, point, Date.now());
       if (active) activeHelpStore.set(active);
@@ -78,14 +78,16 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
     if (!sender) return showAlert("Não foi possível abrir sua conta", "Confira a internet e toque em Gerar alerta de novo. Em perigo agora, ligue 190.");
     // Sem internet a lista pode não vir: a confirmação não espera por ela (issue #75).
     const contacts = await withTimeout(firestoreContactsRepository.list(user.uid), CONTACTS_TIMEOUT_MS).catch(() => null);
-    if (!point && contacts?.length === 0) return show(NO_ONE_TO_NOTIFY);
+    // A lista de pontos pode não ter chegado: com a posição, o servidor acha o mais próximo, a qualquer distância.
+    const found = coords ?? (!point && contacts?.length === 0 ? await requestCurrentPosition(POSITION_TIMEOUT_MS).catch(() => null) : null);
+    if (!point && contacts?.length === 0 && !found) return show(NO_POSITION);
     const ok = await confirmDialog({
       title: "Enviar alerta?",
-      message: helpConfirmMessage(point, contacts ? contacts.length : null, role),
+      message: helpConfirmMessage(point ?? (found && contacts?.length === 0 ? { name: "" } : null), contacts ? contacts.length : null, role),
       confirmLabel: "Enviar",
     });
     if (!ok) return;
-    await deliver(user.uid, sender.name);
+    await deliver(user.uid, sender.name, found);
   });
 
   // O botão aparece já com o perfil guardado no aparelho ou enquanto ele carrega (issue #156).

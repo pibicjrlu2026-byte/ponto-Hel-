@@ -6,7 +6,6 @@ import {
   describeLocation,
   formFromPoint,
   pointFormProblem,
-  saveModeFor,
   toPointInput,
   type MyPoint,
   type PointForm,
@@ -67,13 +66,6 @@ describe("cadastro do estabelecimento", () => {
     expect(describeLocation(null)).toMatch(/não marcada/);
     expect(describeLocation(here)).toBe("Localização marcada (-9.50000, -35.70000).");
   });
-
-  it("decide criar ou editar os dados pelo estado do servidor", () => {
-    expect(saveModeFor(null)).toBe("create");
-    expect(saveModeFor({ status: "pending" })).toBe("update");
-    expect(saveModeFor({ status: "liberado" })).toBe("update");
-    expect(saveModeFor({ status: "bloqueado" })).toBe("update");
-  });
 });
 
 describe("mensagens de erro (issue #178)", () => {
@@ -107,6 +99,9 @@ describe("decisão da equipe em Meu estabelecimento (issue #112)", () => {
     expect(decisionNote({ ...blocked, status: "liberado" })).toBeNull();
     expect(decisionNote({ ...point, lastDecision: { status: "liberado", reason: null } })).toBeNull();
     expect(decisionNote(null)).toBeNull();
+    const refused: MyPoint = { ...point, lastDecision: { status: "liberado", reason: "Endereço não existe.", editRejected: true } };
+    expect(decisionNote(refused)).toMatch(/não aprovou a sua última edição.*Motivo: Endereço não existe\./);
+    expect(decisionNote({ ...refused, pendingEdit: { address: "Rua B" } })).toBeNull();
   });
   it("formata o CNPJ para a equipe conferir", () => {
     expect(formatCnpj("11222333000181")).toBe("11.222.333/0001-81");

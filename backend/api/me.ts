@@ -57,7 +57,12 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
     const uid = await authorize(request, "companyDocument");
     return json(await requireServerServices().updateCompanyDocument.execute(uid, body.cnpj));
   },
-  /** POST /api/me?action=company-resubmit: ponto bloqueado corrigiu os dados e volta para a análise da equipe. */
+  /** POST /api/me?action=company-point { name, address, lat, lng, … }: cadastra, corrige ou, se já aprovado, pede a revisão da edição. */
+  async "company-point"(request, body) {
+    const uid = await authorize(request, "companyDocument");
+    return json(await requireServerServices().savePoint.execute(uid, body));
+  },
+  /** POST /api/me?action=company-resubmit (apps antigos; o novo usa company-point): ponto bloqueado corrigiu os dados e volta para a análise da equipe. */
   async "company-resubmit"(request) {
     const uid = await authorize(request, "companyDocument");
     return json(await requireServerServices().resubmitPoint.execute(uid));

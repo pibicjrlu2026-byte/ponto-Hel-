@@ -72,4 +72,15 @@ describe("HelpButton (issue #157)", () => {
     await flush();
     expect(alert.mock.calls[0]![0]).toBe("Alerta enviado");
   });
+
+  it("sem ponto na tela nem contatos, o alerta sai com a posição: o servidor acha o ponto, a qualquer distância", async () => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    (helpQueue.send as jest.Mock).mockResolvedValueOnce({ sent: 1, failed: 0, pointId: "p9" });
+    const root = newRoot();
+    act(() => root.render(<HelpButton point={null} role="nearest" coords={{ latitude: -23.5, longitude: -46.6 }} />));
+    press(root);
+    await flush();
+    await flush();
+    expect(helpQueue.send).toHaveBeenCalledWith(expect.objectContaining({ pointId: null, coords: { latitude: -23.5, longitude: -46.6 } }));
+  });
 });

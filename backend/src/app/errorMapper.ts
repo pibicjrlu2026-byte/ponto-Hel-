@@ -49,6 +49,11 @@ const ACCREDITATION_PROBLEMS: Record<AccreditationRejection, ProblemSpec> = {
   point_not_found: { status: 404, title: "Ponto não encontrado" },
   missing_criteria: { status: 422, title: "Para aprovar, marque todos os critérios" },
   missing_reason: { status: 422, title: "Para bloquear, escreva o motivo" },
+  missing_edit_reason: { status: 422, title: "Para recusar, escreva o motivo" },
+  invalid_point: { status: 422, title: "Algum dado do ponto está fora do formato" },
+  invalid_decision: { status: 422, title: "Decisão fora do formato esperado" },
+  not_company: { status: 403, title: "Só contas de ponto de acolhimento têm dados de ponto" },
+  edit_changed: { status: 409, title: "O ponto mudou ou retirou este pedido. Abra de novo para ver como está agora" },
 };
 
 const INSIGHTS_PROBLEMS: Record<InsightsRejection, ProblemSpec> = {

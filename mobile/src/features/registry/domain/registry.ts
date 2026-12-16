@@ -27,6 +27,8 @@ export type RegistryItem = {
   address: string;
   hours: string;
   schedule: WeeklySchedule | null;
+  /** Quadro de funcionários informado pelo próprio ponto. */
+  employeeCountRange?: Staff | null;
   coordinates: { lat: number; lng: number } | null;
   createdAt: string | null;
   registeredBy: string;
@@ -42,6 +44,12 @@ export type RegistryItem = {
   rejectReason: string | null;
   /** Estava bloqueado, corrigiu os dados e pediu nova análise. */
   resubmitted: boolean;
+  /** Edição esperando a revisão (só a administração recebe); o mapa ainda mostra os dados antigos. */
+  edit: PendingEdit | null;
+};
+export type PendingEdit = {
+  requestedAt: number;
+  changes: Partial<{ name: string; activity: string; address: string; phone: string; hours: string; schedule: WeeklySchedule | null; employeeCountRange: Staff | null; lat: number; lng: number }>;
 };
 export type RegistryPage = { items: RegistryItem[]; page: number; limit: number; total: number; pages: number; counts: Record<RegistryFilter, number> };
 
@@ -57,10 +65,28 @@ export const STATUS_TEXT: Record<RegistryStatus, string> = {
 };
 
 /** A situação de verdade: aprovado sem formação ainda não é um ponto ativo. */
-export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted">): { text: string; tone: "warning" | "info" | "danger" | "success" } {
+export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted"> & Partial<Pick<RegistryItem, "edit">>): { text: string; tone: "warning" | "info" | "danger" | "success" } {
+  if (i.status === "liberado" && i.edit) return { text: "Edição para revisar", tone: "warning" };
   if (i.status === "liberado") return i.onMap ? { text: "Ativo no mapa", tone: "success" } : { text: "Aprovado, falta a formação", tone: "warning" };
   if (i.status === "pending") return { text: i.resubmitted ? "Corrigido, analisar de novo" : STATUS_TEXT.pending, tone: "warning" };
   return { text: STATUS_TEXT[i.status], tone: i.status === "validated" ? "info" : "danger" };
+}
+
+const place = (lat?: number, lng?: number) => (lat !== undefined && lng !== undefined ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "");
+
+/** O que muda com a edição, campo a campo: o que está no mapa e o que passaria a valer. */
+export function editRows(i: RegistryItem, { changes: c }: PendingEdit): { label: string; before: string; after: string }[] {
+  const row = (label: string, before: string | null | undefined, after: string | null | undefined) => ({ label, before: before || "não informado", after: after || "não informado" });
+  const staff = (v: Staff | null | undefined) => (v ? labelOf(STAFF, v) : null);
+  return [
+    ...(c.name !== undefined ? [row("Nome", i.name, c.name)] : []),
+    ...(c.activity !== undefined ? [row("Atividade", i.activity, c.activity)] : []),
+    ...(c.address !== undefined ? [row("Endereço", i.address, c.address)] : []),
+    ...(c.lat !== undefined ? [row("Posição no mapa", place(i.coordinates?.lat, i.coordinates?.lng), place(c.lat, c.lng))] : []),
+    ...(c.phone !== undefined ? [row("Telefone", i.contact?.phone, c.phone)] : []),
+    ...(c.hours !== undefined ? [row("Horário", i.hours, c.hours)] : []),
+    ...(c.employeeCountRange !== undefined ? [row("Equipe", staff(i.employeeCountRange), staff(c.employeeCountRange))] : []),
+  ];
 }
 
 /** Aceita vírgula ou ponto; null se uma das duas faltar ou estiver fora do globo. */

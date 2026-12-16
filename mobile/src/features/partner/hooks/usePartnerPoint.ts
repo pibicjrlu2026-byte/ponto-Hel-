@@ -7,7 +7,7 @@ import type { WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import { firestorePartnerRepository } from "../data/partnerRepository";
 import type { PartnerRepository } from "../domain/partnerRepository";
 import { errorCode, locationErrorMessage, pointErrorMessage, type LocationFailure } from "../domain/pointErrors";
-import { canEditPublicData, formFromPoint, pointFormProblem, toPointInput, type MyPoint, type PointForm } from "../domain/pointForm";
+import { canEditPublicData, formFromPoint, pointFormProblem, SAVE_TEXT, toPointInput, withPendingEdit, type MyPoint, type PointForm } from "../domain/pointForm";
 
 /** GPS que não responde não pode deixar o botão girando para sempre. */
 const LOCATE_TIMEOUT_MS = 20_000;
@@ -38,9 +38,10 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
   profileName.current = profile?.name ?? "";
 
   const apply = useCallback(
-    (p: MyPoint | null) => {
-      setPoint(p);
-      setForm(formFromPoint(p, profileName.current));
+    (saved: MyPoint | null) => {
+      setPoint(saved);
+      setForm(formFromPoint(saved, profileName.current));
+      const p = withPendingEdit(saved);
       setCoords(p && typeof p.lat === "number" && typeof p.lng === "number" ? { latitude: p.lat, longitude: p.lng } : null);
       setManualLatitude(p && typeof p.lat === "number" ? String(p.lat) : "");
       setManualLongitude(p && typeof p.lng === "number" ? String(p.lng) : "");
@@ -106,17 +107,7 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     setMessage(null);
     if (problem || !coords) return;
     try {
-      const mode = await repo.save(user.uid, toPointInput(form, coords));
-      setMessage(mode === "create" ? "Cadastro enviado. A equipe confere antes de mostrar no mapa." : "Dados atualizados com sucesso.");
-      if (mode === "update" && point?.status === "bloqueado") {
-        await repo.resubmit().then(
-          () => setMessage("Dados corrigidos e reenviados. A equipe vai analisar de novo."),
-          () => {
-            setMessage(null);
-            setError("Os dados foram salvos, mas o pedido de nova análise não saiu. Toque em Salvar de novo.");
-          },
-        );
-      }
+      setMessage(SAVE_TEXT[await repo.save(toPointInput(form, coords))]);
     } catch (e) {
       logDev("salvar", e);
       setError(pointErrorMessage(e, "save"));

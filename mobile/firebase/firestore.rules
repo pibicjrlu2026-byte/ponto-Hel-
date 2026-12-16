@@ -151,7 +151,8 @@ service cloud.firestore {
               && request.resource.data.createdAt == request.time)
           ) && validChangedPointFields(request.resource.data, changed);
       }
-      allow update: if isUid(uid) && validPointUpdate();
+      // Ponto aprovado: só pela API, que abre a revisão e mantém os dados antigos no mapa.
+      allow update: if isUid(uid) && resource.data.get('status', null) != 'liberado' && validPointUpdate();
       allow delete: if isUid(uid) || isAdmin();
 
       // Avaliações do ponto (issue #5). Uma por pessoa (o ID é o uid de quem avalia),

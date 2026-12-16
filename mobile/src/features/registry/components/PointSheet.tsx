@@ -26,6 +26,7 @@ import { spacing, usePalette } from "@/shared/ui/theme";
 import { registryApi } from "../data/registryApi";
 import { registryChanged } from "../data/registryEvents";
 import { parseCoordinates, toAdminPoint, type RegistryItem } from "../domain/registry";
+import { EditReview } from "./EditReview";
 import { RegistryBadge } from "./RegistryBadge";
 
 const DATE = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -256,6 +257,8 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
 
 /** Folha de um ponto, conforme o perfil e a situação. */
 export function PointSheet({ item, admin, onClose, onReport }: SheetProps & { admin: boolean; onReport: (item: RegistryItem) => void }) {
+  const [openPoint, setOpenPoint] = useState(false);
+  if (item.kind === "point" && admin && item.edit && !openPoint) return <EditReview item={item} edit={item.edit} onClose={onClose} onOpenPoint={() => setOpenPoint(true)} />;
   if (item.kind === "point" && admin) {
     if (item.status !== "pending") return <EditPoint item={item} onClose={onClose} onReport={() => onReport(item)} />;
     return (

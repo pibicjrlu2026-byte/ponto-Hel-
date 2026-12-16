@@ -18,7 +18,7 @@ export type PointForm = {
   cnpj: string;
 };
 /** Última decisão da equipe sobre o cadastro (issue #112). */
-export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null };
+export type LastDecision = { status: "liberado" | "bloqueado"; reason: string | null; /** Recusou uma edição; o ponto continua aprovado. */ editRejected?: boolean };
 export type MyPoint = Omit<PointDoc, "status" | "name" | "lat" | "lng" | "createdAt" | "cnpj"> & {
   status: PartnerPointStatus;
   name?: string;
@@ -28,6 +28,8 @@ export type MyPoint = Omit<PointDoc, "status" | "name" | "lat" | "lng" | "create
   schedule?: WeeklySchedule | null;
   cnpj: string | null;
   lastDecision?: LastDecision | null;
+  /** O que o ponto pediu para mudar e a equipe ainda não revisou; o mapa segue com os outros campos. */
+  pendingEdit?: Partial<Omit<PointInput, "cnpj" | "employeeCountRange"> & { employeeCountRange: "1" | "2a5" | "6mais" | null }> | null;
 };
 export type PointInput = {
   name: string;
@@ -41,8 +43,15 @@ export type PointInput = {
   lat: number;
   lng: number;
 };
-/** create: ponto novo; update: atualizar os dados de um ponto existente. */
-export type SaveMode = "create" | "update";
+/** O que o servidor fez com os dados (backend accreditation/ports.ts). */
+export type SaveOutcome = "created" | "updated" | "resubmitted" | "review" | "unchanged";
+export const SAVE_TEXT: Record<SaveOutcome, string> = {
+  created: "Cadastro enviado. A equipe confere antes de mostrar no mapa.",
+  updated: "Dados atualizados com sucesso.",
+  resubmitted: "Dados corrigidos e reenviados. A equipe vai analisar de novo.",
+  review: "Edição enviada para revisão. O mapa continua com os dados de antes até a equipe aprovar.",
+  unchanged: "Dados salvos. Nada mudou no mapa.",
+};
 
 /** Limites iguais aos de firebase/firestore.rules (points). */
 export const FIELD_LIMITS = { name: 80, activity: 80, address: 160, phone: 20, hours: HOURS_MAX_LENGTH } as const;
@@ -71,9 +80,15 @@ export function pointSituation(status: PartnerPointStatus | null, training: stri
 export const DRAFT_STATUS_TEXT = "Cadastro não enviado. Complete os dados para enviar à equipe.";
 
 /** Os dados do ponto podem ser corrigidos pela própria empresa; um CNPJ já cadastrado fica bloqueado. */
-export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Depois de cadastrado, o CNPJ não muda. Se o ponto mudou de lugar, corrija o endereço e fale com a equipe do projeto: é ela que ajusta a posição no mapa.";
+export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Depois de cadastrado, o CNPJ não muda. Se o ponto mudou de lugar, corrija o endereço e a localização.";
+export const REVIEW_NOTE = "Seu ponto já foi aprovado: o que você mudar passa pela equipe antes de ir para o mapa.";
+export const EDIT_PENDING_TEXT = "Edição em revisão. O mapa continua com os dados de antes até a equipe aprovar.";
 
-export function formFromPoint(point: MyPoint | null, fallbackName: string): PointForm {
+/** O formulário mostra o que foi pedido, e não o que está no mapa, para dar para corrigir o pedido. */
+export const withPendingEdit = (point: MyPoint | null): MyPoint | null => (point?.pendingEdit ? ({ ...point, ...point.pendingEdit } as MyPoint) : point);
+
+export function formFromPoint(saved: MyPoint | null, fallbackName: string): PointForm {
+  const point = withPendingEdit(saved);
   const schedule = parseSchedule(point?.schedule) ?? [];
   const phone = point?.phone ?? "";
   return {
@@ -88,18 +103,12 @@ export function formFromPoint(point: MyPoint | null, fallbackName: string): Poin
   };
 }
 
-/** Motivo da recusa, só enquanto o ponto segue bloqueado por essa decisão. */
+/** Motivo da recusa: do ponto, enquanto ele segue bloqueado, ou da última edição, até pedir outra. */
 export function decisionNote(point: MyPoint | null): string | null {
   const d = point?.lastDecision;
+  if (point?.status === "liberado" && d?.editRejected && !point.pendingEdit) return `A equipe não aprovou a sua última edição, e o mapa não mudou.${d.reason ? ` Motivo: ${d.reason}` : ""}`;
   if (!point || !d || d.status !== point.status || d.status !== "bloqueado") return null;
   return d.reason ? `Motivo: ${d.reason}` : null;
-}
-
-/** Como salvar, pelo estado do ponto no servidor (não pelo que a tela carregou antes). */
-export function saveModeFor(existing: { status?: PointStatus } | null): SaveMode {
-  if (!existing) return "create";
-  if (!existing.status) return "create";
-  return "update";
 }
 
 export const canEditPublicData = (_point: Pick<MyPoint, "status"> | null) => true;

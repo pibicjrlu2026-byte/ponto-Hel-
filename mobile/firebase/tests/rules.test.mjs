@@ -122,8 +122,9 @@ describe("pontos de acolhimento", () => {
     await assertFails(updateDoc(ref, { schedule: [{ days: [1], open: "08:00", close: "25:00" }] }));
     await assertSucceeds(updateDoc(ref, { schedule: deleteField() }));
   });
-  it("ponto aprovado: a dona corrige dados e não muda a situação nem grava CNPJ diretamente", async () => {
-    await assertSucceeds(updateDoc(doc(db(loja), "points/loja"), { name: "Outro", schedule: [{ days: [1], open: "08:00", close: "18:00" }] }));
+  it("ponto aprovado: a dona só muda os dados pela API, que abre a revisão", async () => {
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { name: "Outro" }));
+    await assertFails(updateDoc(doc(db(loja), "points/loja"), { pendingEdit: { changes: { name: "Outro" } } }));
     await assertFails(updateDoc(doc(db(loja), "points/loja"), { status: "pending" }));
     await assertFails(setDoc(doc(db(loja), "companies/loja"), { cnpj: "11222333000181" }));
   });

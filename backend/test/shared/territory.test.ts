@@ -12,7 +12,6 @@ describe("territórios (issue #119)", () => {
   it("o territorios.json do repositório carrega e o padrão é a parte alta de Maceió", () => {
     assert.equal(territories.default.id, "maceio-parte-alta");
     assert.deepEqual(territories.default.center, { lat: -9.5605, lng: -35.7845 });
-    assert.equal(territories.default.alertRadiusKm, 5);
     assert.equal(territories.default.timeZone, "America/Maceio");
     assert.ok(territories.default.services.some((s) => s.phone === "190"));
   });
@@ -23,7 +22,7 @@ describe("territórios (issue #119)", () => {
   it("um segundo território funciona só com configuração", () => {
     const t = twoTerritories();
     assert.equal(t.all.length, 2);
-    assert.equal(t.byId("arapiraca-teste")?.alertRadiusKm, 2);
+    assert.equal(t.byId("arapiraca-teste")?.areaRadiusKm, 15);
     assert.deepEqual(t.byId("arapiraca-teste")?.services, []);
     assert.equal(t.byId("arapiraca-teste")?.timeZoneLabel, "America/Maceio");
     assert.equal(t.at({ lat: -9.75, lng: -36.66 }).id, "arapiraca-teste");
@@ -42,7 +41,7 @@ describe("territórios (issue #119)", () => {
     const repetido = clone();
     repetido.territories[1]!.id = "maceio-parte-alta";
     assert.throws(() => parseTerritoryConfig(repetido), /repetido/);
-    for (const [field, value] of [["id", "Com Espaço"], ["center", { lat: 200, lng: 0 }], ["zoom", { app: 0, web: 11 }], ["alertRadiusKm", -1], ["timeZone", "Lua/Base"], ["services", [{ name: "x" }]]] as const) {
+    for (const [field, value] of [["id", "Com Espaço"], ["center", { lat: 200, lng: 0 }], ["zoom", { app: 0, web: 11 }], ["areaRadiusKm", -1], ["timeZone", "Lua/Base"], ["services", [{ name: "x" }]]] as const) {
       const bad = clone();
       bad.territories[0]![field] = value;
       assert.throws(() => parseTerritoryConfig(bad), /formato/, field);

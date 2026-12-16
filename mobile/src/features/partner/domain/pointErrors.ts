@@ -17,6 +17,9 @@ export function errorCode(error: unknown): string {
 const OFFLINE = "Sem internet. Confira a conexão e tente de novo.";
 
 export function pointErrorMessage(error: unknown, action: PointAction): string {
+  // A API já explica o que recusou (e quando não há conexão).
+  const status = (error as { status?: unknown } | null)?.status;
+  if (error instanceof Error && typeof status === "number" && status < 500) return error.message;
   switch (errorCode(error)) {
     case "unavailable":
       return OFFLINE;

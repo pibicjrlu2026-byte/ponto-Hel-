@@ -49,6 +49,15 @@ describe("pontos pela API", () => {
     expect(points.map((p) => p.id)).toEqual(["a", "b"]);
     expect(f.mock.calls.map((c) => String(c[0]).match(/raio_km=(\d+)/)?.[1])).toEqual(["10", "25"]);
   });
+  it("longe de todos os pontos, busca sem limite de distância", async () => {
+    const far = { id: "a", name: "A", activity: null, address: null, hours: null, lat: -9.5, lng: -35.7 };
+    const none = { ok: true, status: 200, json: async () => ({ points: [] }) };
+    const f = jest.fn().mockResolvedValueOnce(none).mockResolvedValueOnce(none).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ points: [far] }) });
+    global.fetch = f;
+    const points = await createApiPointsSource(() => 25)({ near: { latitude: -23.55, longitude: -46.63 } });
+    expect(points.map((p) => p.id)).toEqual(["a"]);
+    expect(String(f.mock.calls[2][0])).not.toMatch(/raio_km/);
+  });
   it("a API recebe a posição arredondada para privacidade", async () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError("offline"));
     const near = { latitude: -9.56, longitude: -35.78 };

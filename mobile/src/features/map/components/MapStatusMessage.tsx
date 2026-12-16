@@ -33,7 +33,7 @@ function messageFor({ location, points, onRetryLocation, onRetryPoints }: Props)
     return { text: "Não foi possível carregar os pontos de acolhimento.", action: { label: "Tentar de novo", onPress: onRetryPoints } };
   }
   if (location.status === "loading" || points.status === "loading") return { text: "Procurando o ponto mais próximo…" };
-  if (points.points.length === 0) return { text: "Ainda não há pontos de acolhimento aprovados na região." };
+  if (points.points.length === 0) return { text: "Ainda não há pontos de acolhimento aprovados." };
   return null;
 }
 

@@ -1,6 +1,4 @@
 import type { Clock } from "../../shared/clock.js";
-import { territories as configuredTerritories } from "../../shared/territory/config.js";
-import type { Territories } from "../../shared/territory/territory.js";
 import type { ProfileRepository } from "../account/ports.js";
 import { checkFix, type Fix } from "../locations/fix.js";
 import type { LastLocationRepository } from "../locations/ports.js";
@@ -23,7 +21,7 @@ export type CreateAlertsInput = {
   fix: Fix;
   includeContacts: boolean;
   includeNearestPoint: boolean;
-  /** Ponto escolhido no modo GPS (issue #107); vale se estiver no mapa e no raio do alerta. */
+  /** Ponto escolhido no modo GPS (issue #107); vale se estiver no mapa. */
   destinationPointId?: string | null;
 };
 /** pointId: o ponto avisado (o destino do modo GPS ou o mais próximo). */
@@ -31,9 +29,8 @@ export type CreateAlertsResult = { created: NewAlert[]; repeated: number; pointI
 
 /**
  * Cria o pedido de ajuda no servidor: valida a localização, escolhe o ponto
- * (o destino do modo GPS ou o visível no mapa mais próximo, dentro do raio de
- * alerta do território onde a pessoa está, issue #119)
- * e os contatos que aceitaram convite.
+ * (o que o app mostrou a ela ou o visível no mapa mais próximo) e os contatos que
+ * aceitaram convite. Sem limite de distância: longe é melhor do que ninguém saber.
  */
 export class CreateAlerts {
   constructor(
@@ -42,7 +39,6 @@ export class CreateAlerts {
     private readonly alerts: AlertRepository,
     private readonly locations: LastLocationRepository,
     private readonly clock: Clock,
-    private readonly territories: Territories = configuredTerritories,
   ) {}
 
   async execute(input: CreateAlertsInput): Promise<CreateAlertsResult> {
@@ -70,11 +66,11 @@ export class CreateAlerts {
     await this.locations.save(uid, fix);
   }
 
-  /** O destino do modo GPS, se for válido; senão o ponto mais próximo. Nunca a própria conta. */
+  /** O ponto que o app mostrou, se estiver no mapa; senão o ponto mais próximo. Nunca a própria conta. */
   private async pointId({ uid, fix, destinationPointId }: CreateAlertsInput): Promise<string | null> {
-    const inRange = nearest(visibleOnMap(await this.points.listApproved(), this.clock.now()), fix, this.territories.at(fix).alertRadiusKm, Infinity).filter((p) => p.id !== uid);
-    const destination = destinationPointId ? inRange.find((p) => p.id === destinationPointId) : undefined;
-    return (destination ?? inRange[0])?.id ?? null;
+    const onMap = nearest(visibleOnMap(await this.points.listApproved(), this.clock.now()), fix, null, Infinity).filter((p) => p.id !== uid);
+    const destination = destinationPointId ? onMap.find((p) => p.id === destinationPointId) : undefined;
+    return (destination ?? onMap[0])?.id ?? null;
   }
 
   private async contacts(uid: string): Promise<Recipient[]> {

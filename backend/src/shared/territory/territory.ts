@@ -2,7 +2,7 @@ import { distanceMeters, parseCoords, type Coords } from "../geo.js";
 
 /**
  * Território onde o Ponto Helô funciona (issue #119). Tudo que era fixo em
- * Maceió (centro do mapa, zoom, raio do alerta, fuso, serviços da rede local)
+ * Maceió (centro do mapa, zoom, fuso, serviços da rede local)
  * vem daqui. A configuração única fica em backend/public/territorios.json e é
  * lida pela API, pelo site (fetch) e pelo app (app.config.ts, no build).
  */
@@ -14,10 +14,8 @@ export type Territory = {
   name: string;
   center: Coords;
   zoom: { app: number; web: number };
-  /** Raio em volta do centro que conta como o território (alertas e indicadores). */
+  /** Raio em volta do centro que conta como o território (indicadores e exportação). */
   areaRadiusKm: number;
-  /** Raio em que o servidor procura o ponto aprovado mais próximo de um alerta. */
-  alertRadiusKm: number;
   /** Fuso IANA, ex.: America/Maceio. Define o "dia" dos indicadores. */
   timeZone: string;
   timeZoneLabel: string;
@@ -63,7 +61,7 @@ function parseTerritory(raw: unknown): Territory | null {
   const services = parseServices(t.services);
   if (!isTerritoryId(t.id) || !isText(t.name, 80) || !center || !services) return null;
   if (!inRange(zoom.app, 1, MAX_ZOOM) || !inRange(zoom.web, 1, MAX_ZOOM)) return null;
-  if (!inRange(t.areaRadiusKm, 0.1, MAX_RADIUS_KM) || !inRange(t.alertRadiusKm, 0.1, MAX_RADIUS_KM)) return null;
+  if (!inRange(t.areaRadiusKm, 0.1, MAX_RADIUS_KM)) return null;
   if (!isTimeZone(t.timeZone)) return null;
   return {
     id: t.id,
@@ -71,7 +69,6 @@ function parseTerritory(raw: unknown): Territory | null {
     center,
     zoom: { app: zoom.app, web: zoom.web },
     areaRadiusKm: t.areaRadiusKm,
-    alertRadiusKm: t.alertRadiusKm,
     timeZone: t.timeZone,
     timeZoneLabel: isText(t.timeZoneLabel, 80) ? t.timeZoneLabel : t.timeZone,
     services,

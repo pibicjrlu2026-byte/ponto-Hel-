@@ -1,14 +1,13 @@
 import { act } from "react";
 import { createRoot } from "test-renderer";
-import type { MyPoint, PointInput, SaveMode } from "../domain/pointForm";
+import type { MyPoint, PointInput, SaveOutcome } from "../domain/pointForm";
 
 const mockLoad = jest.fn(async (_uid: string): Promise<MyPoint | null> => null);
-const mockSave = jest.fn(async (_uid: string, _input: PointInput): Promise<SaveMode> => "create");
-const mockResubmit = jest.fn(async () => undefined);
+const mockSave = jest.fn(async (_input: PointInput): Promise<SaveOutcome> => "created");
 const mockPosition = jest.fn(async () => ({ latitude: -9.5, longitude: -35.7 }) as { latitude: number; longitude: number } | null);
 
 jest.mock("../data/partnerRepository", () => ({
-  firestorePartnerRepository: { load: (uid: string) => mockLoad(uid), save: (uid: string, input: PointInput) => mockSave(uid, input), resubmit: () => mockResubmit() },
+  firestorePartnerRepository: { load: (uid: string) => mockLoad(uid), save: (input: PointInput) => mockSave(input) },
 }));
 jest.mock("@/features/auth/hooks/AuthProvider", () => {
   const value = { user: { uid: "loja" }, profile: { name: "Padaria" }, reload: async () => undefined };
@@ -46,7 +45,7 @@ const pending: MyPoint = { name: "Padaria", lat: -9.5, lng: -35.7, status: "pend
 
 beforeEach(() => {
   mockLoad.mockReset().mockResolvedValue(null);
-  mockSave.mockReset().mockResolvedValue("create");
+  mockSave.mockReset().mockResolvedValue("created");
   mockPosition.mockReset().mockResolvedValue({ latitude: -9.5, longitude: -35.7 });
 });
 
@@ -71,7 +70,7 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     await press(tree, "schedule-add");
     await press(tree, "point-locate");
     await press(tree, "point-save");
-    expect(mockSave).toHaveBeenCalledWith("loja", expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888", cnpj: "11222333000181" }));
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888", cnpj: "11222333000181" }));
     expect(texts(tree).join(" ")).toMatch(/Cadastro enviado/);
   });
 
@@ -91,30 +90,33 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     expect(button(tree, "point-locate")!.props.label).toBe("Tentar de novo");
   });
 
-  it("ponto aprovado: permite atualizar dados e mantém o CNPJ já cadastrado bloqueado", async () => {
+  it("ponto aprovado: a mudança vai para revisão, com a localização, e o CNPJ segue bloqueado", async () => {
     mockLoad.mockResolvedValue({ ...pending, status: "liberado", hours: "seg a sex 8h às 18h" });
-    mockSave.mockResolvedValueOnce("update");
+    mockSave.mockResolvedValueOnce("review");
     const tree = await render();
-    expect(input(tree, "point-name").props.editable).toBe(true);
-    expect(button(tree, "point-locate")).toBeUndefined();
-    expect(button(tree, "schedule-add")).toBeDefined();
+    expect(button(tree, "point-locate")).toBeDefined();
     expect(input(tree, "point-cnpj").props.editable).toBe(false);
-    expect(labels(tree)).toContain("Salvar dados");
-    expect(texts(tree).join(" ")).toMatch(/fale com a equipe do projeto/);
+    expect(labels(tree)).toContain("Enviar para revisão");
+    await type(tree, "point-name", "Padaria Nova");
     await press(tree, "point-save");
-    expect(texts(tree).join(" ")).toMatch(/Dados atualizados com sucesso/);
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ name: "Padaria Nova" }));
+    expect(texts(tree).join(" ")).toMatch(/O mapa continua com os dados de antes/);
   });
 
-  it("ponto bloqueado: salvar a correção pede nova análise; se o pedido falhar, avisa", async () => {
+  it("edição já em revisão: o formulário mostra o que foi pedido e deixa pedir de novo", async () => {
+    mockLoad.mockResolvedValue({ ...pending, status: "liberado", pendingEdit: { name: "Padaria Nova" } });
+    const tree = await render();
+    expect(input(tree, "point-name").props.value).toBe("Padaria Nova");
+    expect(texts(tree).join(" ")).toMatch(/Edição em revisão/);
+    expect(labels(tree)).toContain("Enviar para revisão");
+  });
+
+  it("ponto bloqueado: salvar a correção pede nova análise", async () => {
     mockLoad.mockResolvedValue({ ...pending, status: "bloqueado" });
-    mockSave.mockResolvedValue("update");
+    mockSave.mockResolvedValue("resubmitted");
     const tree = await render();
     expect(labels(tree)).toContain("Salvar e pedir nova análise");
     await press(tree, "point-save");
-    expect(mockResubmit).toHaveBeenCalledTimes(1);
     expect(texts(tree).join(" ")).toMatch(/vai analisar de novo/);
-    mockResubmit.mockRejectedValueOnce(new Error("sem rede"));
-    await press(tree, "point-save");
-    expect(texts(tree).join(" ")).toMatch(/nova análise não saiu/);
   });
 });

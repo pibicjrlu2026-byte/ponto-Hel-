@@ -162,3 +162,14 @@ describe("cadastro único de ponto de acolhimento", () => {
     assert.deepEqual(many.at(-1), { id: "outros-bairros", label: "Outros bairros", count: 12 - 7 + (12 - 8) + (12 - 9) });
   });
 });
+
+describe("edição de ponto aprovado na lista", () => {
+  it("entra em Pendentes sem sair de Aprovados, e só a administração vê o pedido", async () => {
+    const s = setup();
+    s.store.pointList = [{ id: "loja", name: "Padaria", activity: "", address: "", phone: null, hours: "", schedule: null, cnpj: null, coordinates: null, status: "liberado", onMap: true, edit: { changes: { name: "Nova" }, requestedAt: NOW }, createdAt: NOW }];
+    const pending = await s.list.execute("adm", { ...page, filter: "pendentes" });
+    assert.deepEqual([pending.items[0]?.edit?.changes.name, pending.items[0]?.name, pending.counts.ativos], ["Nova", "Padaria", 1]);
+    const team = await s.list.execute("ana", { ...page, filter: "ativos" });
+    assert.deepEqual([team.items[0]?.edit, team.counts.pendentes], [null, 0]);
+  });
+});

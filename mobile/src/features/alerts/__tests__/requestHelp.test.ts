@@ -28,7 +28,8 @@ describe("requestHelp", () => {
     const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 2, repeated: 0, nearestPointId: "loja" })) });
     await expect(requestHelp(base)).resolves.toEqual({ sent: 2, failed: 0, via: "servidor", pointId: "loja", key: "pedido-uuid-0001" });
     expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ key: "pedido-uuid-0001", contacts: true, nearestPoint: true }));
-    expect(deps.sendViaApi).toHaveBeenCalledWith(expect.not.objectContaining({ destinationPointId: expect.anything() }));
+    // O ponto que a confirmação mostrou é o que recebe, mesmo sendo só "o mais próximo".
+    expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ destinationPointId: "loja" }));
     expect(deps.startTracking).toHaveBeenCalled();
     expect(deps.sendDirect).not.toHaveBeenCalled();
   });
@@ -37,11 +38,11 @@ describe("requestHelp", () => {
     await expect(requestHelp({ ...base, pointId: "farmacia", role: "destination" })).resolves.toMatchObject({ pointId: "farmacia" });
     expect(deps.sendViaApi).toHaveBeenCalledWith(expect.objectContaining({ destinationPointId: "farmacia" }));
   });
-  it("o ponto escolhido na lista vai como destino; o mais próximo, não", async () => {
+  it("o ponto escolhido na lista vai como destino; sem ponto na tela, o servidor acha o mais próximo", async () => {
     const { deps, requestHelp } = setup({ sendViaApi: jest.fn(async () => ({ sent: 1, repeated: 0, pointId: "mercado", nearestPointId: "loja" })) });
     await expect(requestHelp({ ...base, pointId: "mercado", role: "chosen" })).resolves.toMatchObject({ pointId: "mercado" });
     expect(deps.sendViaApi).toHaveBeenLastCalledWith(expect.objectContaining({ destinationPointId: "mercado" }));
-    await requestHelp({ ...base, pointId: "loja", role: "nearest" });
+    await requestHelp({ ...base, pointId: null, role: "nearest" });
     expect(deps.sendViaApi).toHaveBeenLastCalledWith(expect.not.objectContaining({ destinationPointId: expect.anything() }));
   });
   it("cai para o Firestore se a API estiver fora", async () => {

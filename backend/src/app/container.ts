@@ -6,6 +6,8 @@ import type { App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { DecidePoint } from "../modules/accreditation/decidePoint.js";
+import { DecideEdit } from "../modules/accreditation/decideEdit.js";
+import { SavePoint } from "../modules/accreditation/savePoint.js";
 import { ResubmitPoint } from "../modules/accreditation/resubmitPoint.js";
 import { FirestoreAccreditationRepository } from "../modules/accreditation/infra/firestoreAccreditationRepository.js";
 import { ClearHistory } from "../modules/account/clearHistory.js";
@@ -161,6 +163,8 @@ export function createServerServices(
     getProtocolForStaff: new GetProtocolForStaff(accountAdmins, protocols),
     publishProtocol,
     protocolLibrary: new ManageProtocolLibrary(accountAdmins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
+    savePoint: new SavePoint(new FirestoreAccreditationRepository(db), clock, territories.default.id),
+    decideEdit: new DecideEdit(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     resubmitPoint: new ResubmitPoint(new FirestoreAccreditationRepository(db), clock),
     decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),

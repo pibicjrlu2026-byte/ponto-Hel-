@@ -7,7 +7,6 @@
       "center": { "lat": -9.5605, "lng": -35.7845 },
       "zoom": { "app": 13, "web": 11 },
       "areaRadiusKm": 25,
-      "alertRadiusKm": 5,
       "timeZone": "America/Maceio",
       "timeZoneLabel": "Horário de Maceió (UTC−3)",
       "services": [

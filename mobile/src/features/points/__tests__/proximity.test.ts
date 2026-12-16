@@ -18,7 +18,7 @@ describe("pontos por proximidade (issue #177)", () => {
   });
 
   it("amplia o raio só quando vêm poucos pontos", async () => {
-    const few = jest.fn(async (km: number) => (km === 10 ? ["a", "b"] : ["a", "b", "c", "d", "e", "f"]));
+    const few = jest.fn(async (km: number | null) => (km === 10 ? ["a", "b"] : ["a", "b", "c", "d", "e", "f"]));
     await expect(widenUntilEnough(few, [10, 25])).resolves.toHaveLength(6);
     expect(few.mock.calls.map((c) => c[0])).toEqual([10, 25]);
 

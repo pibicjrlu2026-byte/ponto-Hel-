@@ -18,7 +18,7 @@ import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { decisionNote, pointSituation, type MyPoint } from "../domain/pointForm";
+import { decisionNote, EDIT_PENDING_TEXT, pointSituation, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
 import { TextLink } from "@/shared/ui/TextLink";
@@ -136,6 +136,7 @@ function PointHome({ uid, point, go, training }: { uid: string; point: MyPoint; 
   return (
     <>
       {situation.text ? <Body muted>{situation.text}</Body> : null}
+      {point.status === "liberado" && point.pendingEdit ? <Body>{EDIT_PENDING_TEXT}</Body> : null}
       {note ? <Body>{note}</Body> : null}
       {point.status === "bloqueado" ? <ActionButton testID="home-corrigir" label="Corrigir dados do ponto" variant="primary" onPress={() => router.push("/estabelecimento")} /> : null}
       <TrainingCard training={training} go={go} />

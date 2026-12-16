@@ -69,6 +69,12 @@ const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     await requireServerServices().decideVisit.execute(uid, body?.id, body?.approved, body?.reason);
     return json({ updated: true });
   },
+  /** POST /api/points?action=decide-edit { pointId, approved, requestedAt, reason? }: edição de ponto já aprovado (só admin). */
+  async "decide-edit"(request) {
+    const uid = await authorize(request, "pointDecision");
+    await requireServerServices().decideEdit.execute(uid, await readJsonBody(request));
+    return json({ updated: true });
+  },
   /** POST /api/fieldwork/geocode: tenta localizar o endereço manual da visita. */
   async "fieldwork-geocode"(request) {
     await authorize(request, "fieldwork");

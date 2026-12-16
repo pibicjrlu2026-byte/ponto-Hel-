@@ -9,7 +9,13 @@ export type Notice = { title: string; message: string };
 
 export const NO_ONE_TO_NOTIFY: Notice = {
   title: "Ninguém para avisar",
-  message: `Ainda não há ponto próximo nem contato de confiança. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
+  message: `Ainda não há ponto de acolhimento no mapa nem contato de confiança. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
+};
+
+/** Sem a posição não dá para saber qual é o ponto mais próximo; ela ainda pode escolher um. */
+export const NO_POSITION: Notice = {
+  title: "Falta a sua localização",
+  message: `Libere a localização para avisar o ponto mais próximo, ou escolha um em "Ver pontos". Se estiver em perigo, ligue para o ${EMERGENCY_NUMBER}.`,
 };
 
 /**
@@ -82,7 +88,7 @@ export function helpResultNotice({ sent, failed }: SendResult): Notice {
   if (sent === 0 && failed === 0) {
     return {
       title: NO_ONE_TO_NOTIFY.title,
-      message: `Não encontramos ponto aprovado por perto nem contato. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
+      message: `Não encontramos ponto de acolhimento no mapa nem contato de confiança. Ligue para o ${EMERGENCY_NUMBER} se estiver em perigo.`,
     };
   }
   if (failed > 0) {

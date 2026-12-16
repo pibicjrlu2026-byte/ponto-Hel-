@@ -3,7 +3,7 @@
 Issue #119. Tudo que era fixo na parte alta de Maceió fica em **um arquivo só**:
 [`backend/public/territorios.json`](../backend/public/territorios.json). Ele é lido:
 
-- pela **API** (raio do alerta e recortes de indicadores e exportação), no import de `src/shared/territory/config.ts`;
+- pela **API** (recortes de indicadores e exportação), no import de `src/shared/territory/config.ts`;
 - pelo **site** (mapa público), que busca `/territorios.json` para o centro e o zoom iniciais;
 - pelo **app**, que embute o território escolhido no build (`app.config.ts`, em `extra.territory`).
 
@@ -17,8 +17,7 @@ Nenhum código precisa mudar para um território novo.
 | `name` | `Parte alta de Maceió (AL)` | Nome no painel de indicadores e no guia "Como atender" |
 | `center` | `{ "lat": -9.5605, "lng": -35.7845 }` | Centro inicial do mapa, antes da localização chegar |
 | `zoom.app`, `zoom.web` | `13`, `11` | Zoom inicial no app e no site |
-| `areaRadiusKm` | `25` | Até onde, a partir do centro, um lugar conta como deste território (alertas sem ponto) |
-| `alertRadiusKm` | `5` | Raio em que o servidor procura o ponto mais próximo de um alerta feito no território |
+| `areaRadiusKm` | `25` | Até onde, a partir do centro, um lugar conta como deste território (indicadores e busca no mapa). **Não limita o alerta**: ele vai para o ponto mais próximo a qualquer distância |
 | `timeZone` | `America/Maceio` | Fuso IANA: define o "dia" dos indicadores e as datas no app |
 | `timeZoneLabel` | `Horário de Maceió (UTC−3)` | Texto do fuso |
 | `services` | `[{ "name": "SAMU", "phone": "192" }]` | Rede local. 190 e 180 já aparecem sempre; os outros viram botões "Rede local" no guia "Como atender" |
@@ -42,7 +41,6 @@ Nenhum código precisa mudar para um território novo.
   "center": { "lat": -9.7525, "lng": -36.6611 },
   "zoom": { "app": 14, "web": 12 },
   "areaRadiusKm": 15,
-  "alertRadiusKm": 2,
   "timeZone": "America/Maceio",
   "services": []
 }

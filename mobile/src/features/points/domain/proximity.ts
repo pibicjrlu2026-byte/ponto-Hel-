@@ -29,14 +29,18 @@ export function searchRadii(territoryRadiusKm: number, nearKm: number = PROXIMIT
   return nearKm < territoryRadiusKm ? [nearKm, territoryRadiusKm] : [territoryRadiusKm];
 }
 
-/** Busca no raio menor e amplia enquanto vierem menos pontos que o mínimo. */
-export async function widenUntilEnough<T>(fetchWithin: (radiusKm: number) => Promise<T[]>, radii: readonly number[], minResults: number = PROXIMITY.minResults): Promise<T[]> {
+/**
+ * Busca no raio menor e amplia enquanto vierem menos pontos que o mínimo. Sem
+ * nenhum no maior raio, busca sem limite (null): longe de tudo ela também precisa
+ * de um ponto para o alerta e para a rota.
+ */
+export async function widenUntilEnough<T>(fetchWithin: (radiusKm: number | null) => Promise<T[]>, radii: readonly number[], minResults: number = PROXIMITY.minResults): Promise<T[]> {
   let found: T[] = [];
   for (const radiusKm of radii) {
     found = await fetchWithin(radiusKm);
     if (found.length >= minResults) break;
   }
-  return found;
+  return found.length ? found : fetchWithin(null);
 }
 
 /**

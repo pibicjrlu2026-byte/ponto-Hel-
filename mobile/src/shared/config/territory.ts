@@ -12,7 +12,6 @@ export type Territory = {
   zoom: { app: number; web: number };
   /** Raio em volta do centro que conta como o território; a busca de pontos amplia até ele (issue #177). */
   areaRadiusKm: number;
-  alertRadiusKm: number;
   timeZone: string;
   timeZoneLabel: string;
   services: { name: string; phone: string }[];
@@ -25,7 +24,6 @@ export const FALLBACK_TERRITORY: Territory = {
   center: { lat: -9.5605, lng: -35.7845 },
   zoom: { app: 13, web: 11 },
   areaRadiusKm: 25,
-  alertRadiusKm: 5,
   timeZone: "America/Maceio",
   timeZoneLabel: "Horário de Maceió (UTC−3)",
   services: [
@@ -55,7 +53,6 @@ export function parseTerritory(raw: unknown): Territory {
     center: { lat: t.center!.lat, lng: t.center!.lng },
     zoom: { app: t.zoom!.app, web: isNumber(t.zoom!.web) ? t.zoom!.web : t.zoom!.app },
     areaRadiusKm: isNumber(t.areaRadiusKm) && t.areaRadiusKm > 0 ? t.areaRadiusKm : FALLBACK_TERRITORY.areaRadiusKm,
-    alertRadiusKm: isNumber(t.alertRadiusKm) ? t.alertRadiusKm : FALLBACK_TERRITORY.alertRadiusKm,
     timeZone: t.timeZone!,
     timeZoneLabel: typeof t.timeZoneLabel === "string" ? t.timeZoneLabel : t.timeZone!,
     services: Array.isArray(t.services) ? t.services.filter((s) => typeof s?.name === "string" && typeof s?.phone === "string") : [],

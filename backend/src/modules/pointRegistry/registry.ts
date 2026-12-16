@@ -2,6 +2,7 @@ import type { Clock } from "../../shared/clock.js";
 import { monthKey } from "../../shared/territory/zonedTime.js";
 import { HttpError } from "../../shared/http/httpError.js";
 import { parseSchedule, type ScheduleGroup } from "../points/point.js";
+import type { PointEdit } from "../accreditation/pointEdit.js";
 import { isValidCnpj } from "../authentication/documentId.js";
 import { CompanyAdminError } from "../companyAdmin/companyUseCases.js";
 import type { CompanyAddress, Coordinates } from "../companyAdmin/contracts.js";
@@ -46,7 +47,7 @@ export type Registration = {
   visitedAt: number;
 };
 export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; /** Por que os dados não conferem (só em recusados). */ rejectReason?: string | null; validatedByName: string | null; validatedAt: number | null; pointUid: string | null; inviteCode: string | null };
-export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; schedule: ScheduleGroup[] | null; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; /** Aprovado e com a formação valendo: só assim aparece no mapa. */ onMap?: boolean; employeeCountRange?: Staff | null; /** Bloqueado que corrigiu os dados e pediu nova análise. */ resubmitted?: boolean; createdAt: number | null };
+export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; schedule: ScheduleGroup[] | null; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; /** Aprovado e com a formação valendo: só assim aparece no mapa. */ onMap?: boolean; employeeCountRange?: Staff | null; /** Bloqueado que corrigiu os dados e pediu nova análise. */ resubmitted?: boolean; /** Aprovado que pediu para mudar os dados. */ edit?: PointEdit | null; createdAt: number | null };
 
 export interface RegistryStore {
   personName(uid: string): Promise<string | null>;
@@ -87,8 +88,12 @@ export type RegistryItem = {
   inviteCode: string | null;
   /** Ponto aprovado sem formação válida não aparece no mapa nem recebe alertas. */
   onMap: boolean;
+  /** Quadro de funcionários informado pelo próprio ponto. */
+  employeeCountRange: Staff | null;
   rejectReason: string | null;
   resubmitted: boolean;
+  /** Edição esperando a revisão; o mapa ainda mostra os dados antigos. Só a administração recebe. */
+  edit: PointEdit | null;
 };
 export type RegistryFilter = "todos" | "pendentes" | "aguardando" | "ativos" | "desativados";
 export type RegistryPage = { items: RegistryItem[]; page: number; limit: number; total: number; pages: number; counts: Record<RegistryFilter, number> };
@@ -100,6 +105,8 @@ const FILTERS: Record<RegistryFilter, readonly RegistryStatus[] | null> = {
   ativos: ["liberado"],
   desativados: ["bloqueado", "rejected"],
 };
+/** Edição esperando revisão também é pendência, sem deixar de ser ponto aprovado. */
+const inFilter = (i: RegistryItem, f: RegistryFilter) => !FILTERS[f] || FILTERS[f]!.includes(i.status) || (f === "pendentes" && i.edit !== null);
 const SELF_REGISTERED = "O próprio ponto";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CPF_OR_PHONE = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}|(\d[\s().-]?){8,}/;
@@ -266,7 +273,7 @@ export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], view
       id: p.id, kind: "point", visitId: v?.id ?? null, name: p.name || v?.name || "", status: p.status, activity: p.activity, address: p.address, hours: p.hours, schedule: p.schedule, coordinates: p.coordinates,
       createdAt: iso(v?.createdAt ?? p.createdAt), registeredBy: v?.createdByName ?? SELF_REGISTERED, mine,
       contact: full ? { cnpj: p.cnpj ?? v?.cnpj ?? null, phone: p.phone ?? v?.phone ?? null, email: v?.email ?? null } : null,
-      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null, onMap: p.status === "liberado" && p.onMap === true, rejectReason: null, resubmitted: p.status === "pending" && p.resubmitted === true,
+      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null, employeeCountRange: p.employeeCountRange ?? null, onMap: p.status === "liberado" && p.onMap === true, rejectReason: null, resubmitted: p.status === "pending" && p.resubmitted === true, edit: viewer.admin && p.status === "liberado" ? (p.edit ?? null) : null,
     };
   });
   const fromVisits = visits.filter((v) => !v.pointUid || !pointIds.has(v.pointUid)).map((v): RegistryItem => {
@@ -276,7 +283,7 @@ export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], view
       id: v.id, kind: "visit", visitId: v.id, name: v.name || SHOP_TYPES[v.shopType], status: v.status, activity: SHOP_TYPES[v.shopType], address: [v.address, v.neighborhood].filter(Boolean).join(" · "), hours: v.hoursText ?? HOURS[v.hours], schedule: v.schedule, coordinates: v.coordinates,
       createdAt: iso(v.createdAt), registeredBy: v.createdByName, mine,
       contact: full ? { cnpj: v.cnpj, phone: v.phone, email: v.email } : null,
-      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null, onMap: false, rejectReason: full && v.status === "rejected" ? (v.rejectReason ?? null) : null, resubmitted: false,
+      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null, employeeCountRange: null, onMap: false, rejectReason: full && v.status === "rejected" ? (v.rejectReason ?? null) : null, resubmitted: false, edit: null,
     };
   });
   return [...fromPoints, ...fromVisits].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.name.localeCompare(b.name, "pt-BR"));
@@ -295,7 +302,7 @@ export class ListRegistry {
       (i) => (q.scope !== "mine" || i.mine) && (!term || fold(`${i.name} ${i.address} ${i.registeredBy}`).includes(term) || (termDigits.length >= 3 && (i.contact?.cnpj ?? "").includes(termDigits))),
     );
     const filter = q.filter && Object.hasOwn(FILTERS, q.filter) ? (q.filter as RegistryFilter) : "todos";
-    const within = (f: RegistryFilter) => (FILTERS[f] ? base.filter((i) => FILTERS[f]!.includes(i.status)) : base);
+    const within = (f: RegistryFilter) => base.filter((i) => inFilter(i, f));
     const list = within(filter);
     const limit = Math.max(1, Math.min(50, Math.trunc(q.limit) || 5));
     const pages = Math.max(1, Math.ceil(list.length / limit));

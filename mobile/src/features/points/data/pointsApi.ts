@@ -43,7 +43,7 @@ async function fetchPage(query: PointsQuery, radiusKm: number | null): Promise<S
 
 /**
  * Pontos visíveis pela API (aprovados e com formação válida), com cache na CDN.
- * Em volta dela: 10 km e, se vierem poucos, o raio do território.
+ * Em volta dela: 10 km se vierem poucos, o raio do território; sem nenhum, todos.
  */
 export function createApiPointsSource(territoryRadiusKm: () => number = () => currentTerritory().areaRadiusKm): SafePointsSource {
   return async (query = { near: null }) => {

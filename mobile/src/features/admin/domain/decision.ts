@@ -13,6 +13,8 @@ export type DecisionRecord = {
   reason: string | null;
   adminName: string | null;
   at: Date | null;
+  /** Decisão sobre uma edição de ponto já aprovado. */
+  edit?: "approved" | "rejected" | null;
 };
 
 export const STATUS_LABEL: Record<PointStatus, string> = { pending: "Pendentes", liberado: "Liberados", bloqueado: "Bloqueados" };
@@ -31,7 +33,7 @@ const DATE_TIME = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-d
 
 /** "Liberado por Carla em 08/12/2026, 09:00". */
 export function describeDecision(d: DecisionRecord): string {
-  const verb = d.status === "liberado" ? "Liberado" : "Bloqueado";
+  const verb = d.edit ? (d.edit === "approved" ? "Edição aprovada" : "Edição recusada") : d.status === "liberado" ? "Liberado" : "Bloqueado";
   const who = d.adminName ? ` por ${d.adminName}` : "";
   const when = d.at ? ` em ${DATE_TIME.format(d.at)}` : "";
   return `${verb}${who}${when}`;
