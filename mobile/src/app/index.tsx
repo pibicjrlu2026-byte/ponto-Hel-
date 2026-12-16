@@ -131,11 +131,10 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
           {chosen ? <MapChip testID="map-back" label="‹ Voltar" accessibilityLabel="Voltar" accessibilityHint="Desmarca o ponto e volta para o alerta de ajuda" onPress={() => setChosenId(null)} /> : onExit ? <MapChip testID="map-exit" label="‹ Início" accessibilityLabel="Voltar ao início" onPress={onExit} /> : null}
         </SafeAreaView>
       ) : null}
-      {guidance.state.status === "idle" ? (
-        <SafeAreaView edges={["top"]} style={styles.top} pointerEvents="box-none">
-          <AccountChip signedIn={Boolean(user)} onPress={() => router.push(user ? "/conta" : "/entrar")} />
-        </SafeAreaView>
-      ) : null}
+      {/* Também durante a rota: a conta abre por cima e o trajeto continua. */}
+      <SafeAreaView edges={["top"]} style={styles.top} pointerEvents="box-none">
+        <AccountChip signedIn={Boolean(user)} onPress={() => router.push(user ? "/conta" : "/entrar")} />
+      </SafeAreaView>
 
       <MapSheet
         active={help !== null || finished}
