@@ -139,7 +139,7 @@ export class ManageUsers {
           ...p,
           name: (p.role === "company" && points.get(p.uid)?.name) || p.name,
           admin: admins.has(p.uid),
-          researcher: researchers.has(p.uid),
+          researcher: researchers.has(p.uid) && !admins.has(p.uid),
           disabled: l?.disabled ?? false,
           hasRecoveryEmail: emails.has(p.uid),
           point: points.get(p.uid) ?? null,

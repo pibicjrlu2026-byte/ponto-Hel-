@@ -23,6 +23,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     return d.exists ? { name: str(d.get("name")), role: (d.get("role") === "company" ? "company" : "user") as Role } : null;
   }
 
+  /** Administração já faz tudo que a pesquisadora faz: quem vira admin deixa de ser pesquisadora. */
   async updateAccess(uid: string, patch: AccessPatch, by: string, at: number): Promise<AccessUpdateResult> {
     const profileRef = this.db.doc(`users/${uid}`);
     const adminRef = this.db.doc(`admins/${uid}`);
@@ -38,7 +39,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
       if (role !== "user" && role !== "company") return "invalid";
       const nextRole = patch.role ?? role;
       const nextAdmin = patch.admin ?? admin.exists;
-      const nextResearcher = patch.researcher ?? researcher.exists;
+      const nextResearcher = patch.researcher ?? (researcher.exists && !nextAdmin);
       if ((nextRole === "company" && (nextAdmin || nextResearcher)) || (nextAdmin && nextResearcher)) return "invalid";
 
       const profilePatch: Partial<{ name: string; role: Role }> = {};
@@ -49,8 +50,8 @@ export class FirestoreUserAdminStore implements UserAdminStore {
         if (patch.admin) transaction.set(adminRef, { grantedBy: by, createdAt: Timestamp.fromMillis(at) });
         else transaction.delete(adminRef);
       }
-      if (patch.researcher !== undefined && patch.researcher !== researcher.exists) {
-        if (patch.researcher) {
+      if (nextResearcher !== researcher.exists) {
+        if (nextResearcher) {
           transaction.set(researcherRef, {
             name: patch.name ?? str(profile.get("name")).slice(0, 80),
             grantedBy: by,

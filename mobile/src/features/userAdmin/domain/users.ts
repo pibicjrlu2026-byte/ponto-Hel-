@@ -21,10 +21,11 @@ export const USER_FILTERS: { id: UserFilter; label: string }[] = [
   { id: "equipe", label: "Equipe" },
 ];
 
-/** Nível de acesso em palavras, do maior para o menor. */
+/** Nível de acesso em palavras: cada conta tem um só, e a administração já inclui o da pesquisadora. */
 export function accessLabel(u: AdminUser): string {
-  const parts = [u.admin && "Administração", u.researcher && "Pesquisadora", u.role === "company" ? "Ponto de acolhimento" : !u.admin && !u.researcher && "Usuária"].filter(Boolean);
-  return parts.join(" · ");
+  if (u.role === "company") return "Ponto de acolhimento";
+  if (u.admin) return "Administração";
+  return u.researcher ? "Pesquisadora" : "Usuária";
 }
 
 /** Só o que mudou vai para a API (e para o registro de auditoria). */

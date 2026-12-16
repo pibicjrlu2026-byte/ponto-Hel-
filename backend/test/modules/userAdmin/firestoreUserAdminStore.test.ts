@@ -53,6 +53,21 @@ describe("decisão de pedido de pesquisadora no Firestore", () => {
     assert.equal(await store.updateAccess("ana", { admin: false, researcher: true }, "admin", NOW), "updated");
     assert.equal(db.store.has("admins/ana"), false);
     assert.equal(db.store.has("researchers/ana"), true);
+
+    assert.equal(await store.updateAccess("ana", { admin: true }, "admin", NOW), "updated");
+    assert.equal(db.store.has("admins/ana"), true);
+    assert.equal(db.store.has("researchers/ana"), false, "quem vira administração deixa de ser pesquisadora");
+  });
+
+  it("conta antiga com os dois acessos fica só com a administração na próxima alteração", async () => {
+    const db = new FakeFirestore(() => NOW);
+    db.store.set("users/ana", { name: "Ana", role: "user" });
+    db.store.set("admins/ana", { grantedBy: "root" });
+    db.store.set("researchers/ana", { name: "Ana", grantedBy: "code" });
+
+    assert.equal(await new FirestoreUserAdminStore(db.asFirestore()).updateAccess("ana", { name: "Ana Lima" }, "admin", NOW), "updated");
+    assert.equal(db.store.has("admins/ana"), true);
+    assert.equal(db.store.has("researchers/ana"), false);
   });
 
   describe("convite de administração no Firestore", () => {

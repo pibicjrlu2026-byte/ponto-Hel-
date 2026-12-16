@@ -8,7 +8,7 @@ describe("contas e acessos", () => {
   it("nível de acesso em palavras", () => {
     expect(accessLabel(list[0]!)).toBe("Usuária");
     expect(accessLabel(list[1]!)).toBe("Administração");
-    expect(accessLabel(u({ admin: true, researcher: true }))).toBe("Administração · Pesquisadora");
+    expect(accessLabel(u({ admin: true, researcher: true }))).toBe("Administração");
     expect(accessLabel(shop)).toBe("Ponto de acolhimento");
   });
 

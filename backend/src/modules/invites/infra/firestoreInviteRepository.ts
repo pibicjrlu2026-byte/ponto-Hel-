@@ -22,7 +22,7 @@ export class FirestoreInviteRepository implements IInviteRepository {
       const [inviteSnapshot, admin, researcher] = await Promise.all([tx.get(inviteRef), tx.get(adminRef), tx.get(researcherRef)]);
       const data = inviteSnapshot.data();
       if (admin.exists && inviteSnapshot.get("state") === "redeemed" && inviteSnapshot.get("redeemedBy") === uid) return "already";
-      if (admin.exists || researcher.exists) return "invalid";
+      if (admin.exists) return "invalid";
       const invite = readInvite(codeId, data);
       const fingerprint = profile.get("identityFingerprint");
       if (typeof fingerprint !== "string" || !invite || !adminInviteMatchesFingerprint(invite, code, fingerprint, at)) return "invalid";
@@ -30,6 +30,8 @@ export class FirestoreInviteRepository implements IInviteRepository {
       if (!issuedBy) return "invalid";
       tx.update(inviteRef, { state: "redeemed", redeemedBy: uid, redeemedAt: Timestamp.fromMillis(at) });
       tx.create(adminRef, { name: String(profile.get("name") ?? "").slice(0, 80), grantedBy: issuedBy, createdAt: Timestamp.fromMillis(at) });
+      // Administração já faz tudo que a pesquisadora faz: fica um acesso só.
+      if (researcher.exists) tx.delete(researcherRef);
       return "granted";
     });
   }

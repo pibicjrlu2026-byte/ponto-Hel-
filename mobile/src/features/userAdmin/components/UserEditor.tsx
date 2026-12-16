@@ -24,14 +24,13 @@ const DATE = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 /** Edição de uma conta: um X para fechar, salvar fixo embaixo e desativar em vermelho. */
 export function UserEditor({ u, self, onClose, onSaved }: { u: AdminUser; self: boolean; onClose: () => void; onSaved: (message: string) => void }) {
   const p = usePalette();
-  const both = u.admin && u.researcher;
   const [name, setName] = useState(u.name);
-  const [access, setAccess] = useState<Access | null>(both ? null : u.admin ? "admin" : u.researcher ? "researcher" : "none");
+  const [access, setAccess] = useState<Access>(u.admin ? "admin" : u.researcher ? "researcher" : "none");
   const [email, setEmail] = useState("");
   const [toggling, setToggling] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const patch = diffUser(u, { name, role: u.role, admin: access === null ? u.admin : access === "admin", researcher: access === null ? u.researcher : access === "researcher", recoveryEmail: email });
+  const patch = diffUser(u, { name, role: u.role, admin: access === "admin", researcher: access === "researcher", recoveryEmail: email });
   const dirty = Object.keys(patch).length > 0;
 
   const run = useGuardedAction(async (what: "save" | "toggle" | "removeEmail") => {
@@ -72,7 +71,6 @@ export function UserEditor({ u, self, onClose, onSaved }: { u: AdminUser; self: 
       {u.hasRecoveryEmail ? <TextLink label="Remover e-mail" tone="danger" onPress={() => setRemoving(true)} /> : null}
       <View style={styles.access}>
         <Text style={[styles.label, { color: p.text }]}>Nível de acesso</Text>
-        {both ? <ErrorText>Esta conta tem dois acessos. Escolha um para corrigir.</ErrorText> : null}
         {self ? <Body muted>Você não pode mudar o próprio acesso.</Body> : <Segmented testID={`nivel-acesso-${u.uid}`} options={ACCESS} value={access} onChange={setAccess} />}
       </View>
       <Body muted>{[u.createdAt ? `Conta criada em ${DATE.format(new Date(u.createdAt))}.` : "", u.lastLogin ? `Último acesso em ${DATE.format(new Date(u.lastLogin))}.` : "Ainda não entrou no app."].filter(Boolean).join(" ")}</Body>

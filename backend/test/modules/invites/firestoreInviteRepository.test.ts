@@ -36,4 +36,16 @@ describe("resgate de convites concorrente", () => {
     assert.equal(await repository.redeem({ uid: "first", code: issued.code, kind: "admin", at: NOW }), "granted");
     assert.equal(await repository.redeem({ uid: "first", code: issued.code, kind: "admin", at: NOW }), "already");
   });
+
+  it("pesquisadora que usa o convite de administração fica só como administração", async () => {
+    const db = new FakeFirestore(() => NOW);
+    const fingerprint = new HmacIdentityFingerprint("test-key").forDocument(CPF);
+    const issued = newAdminInvite(CPF, NOW, fingerprint);
+    db.store.set(`adminInvitations/${issued.stored.id}`, { ...issued.stored, expiresAt: Timestamp.fromMillis(issued.stored.expiresAt), issuedBy: "admin-1" });
+    db.store.set("users/first", { name: "Ana", role: "user", identityFingerprint: fingerprint });
+    db.store.set("researchers/first", { name: "Ana", grantedBy: "code" });
+    assert.equal(await new FirestoreInviteRepository(db.asFirestore()).redeem({ uid: "first", code: issued.code, kind: "admin", at: NOW }), "granted");
+    assert.equal(db.store.has("admins/first"), true);
+    assert.equal(db.store.has("researchers/first"), false);
+  });
 });
