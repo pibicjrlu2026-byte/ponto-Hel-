@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { publicConfig } from "../config.js";
+import { noteActor } from "../observability/requestAudit.js";
 import { HttpError } from "./httpError.js";
 
 const FIREBASE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
@@ -31,5 +32,6 @@ export async function verifyIdToken(request: Request): Promise<AuthenticatedUser
 export async function requireUser(request: Request): Promise<AuthenticatedUser> {
   const user = await verifyIdToken(request);
   if (!user) throw new HttpError(401, "Login necessário");
+  noteActor(request, user.uid);
   return user;
 }

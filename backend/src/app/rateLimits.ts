@@ -35,11 +35,10 @@ export const RATE_LIMITS = {
   // Confirmação do e-mail do estabelecimento (issue #181): consulta/confirmação por minuto e envios por hora.
   emailVerification: { limit: 10, windowMs: MINUTE_MS },
   emailVerificationSend: { limit: 5, windowMs: 60 * MINUTE_MS },
-  // Coleta em campo: etapas dos comércios e convite por e-mail.
+  // Coleta em campo: etapas dos comércios.
   fieldwork: { limit: 30, windowMs: MINUTE_MS },
   // Lista única de pontos (com páginas vizinhas pré-carregadas) e relatório.
   pointRegistry: { limit: 60, windowMs: MINUTE_MS },
-  fieldworkInvite: { limit: 20, windowMs: 60 * MINUTE_MS },
   // Código de pesquisadora: poucas tentativas, para não dar para adivinhar.
   researcherCode: { limit: 5, windowMs: 15 * MINUTE_MS },
   // Rastreabilidade: erros que o app relata (por IP) e o registro que a equipe consulta.

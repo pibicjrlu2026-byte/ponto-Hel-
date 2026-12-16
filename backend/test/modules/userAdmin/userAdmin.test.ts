@@ -47,11 +47,11 @@ function setup() {
     recoveryEmails: async () => new Set(emails.keys()),
     createResearcherCode: async (c, _by, at) => {
       code = c;
-    accessCodes.push({ id: c.id, type: "researcher", state: c.state, createdAt: at, expiresAt: c.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null });
+    accessCodes.push({ id: c.id, type: "researcher", state: c.state, createdAt: at, expiresAt: c.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null, revokedAt: null });
     },
     createAdminInvite: async (invite, _by, at) => {
       adminInvite = invite;
-    accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null });
+    accessCodes.push({ id: invite.id, type: "admin", state: invite.state, createdAt: at, expiresAt: invite.expiresAt, redeemedAt: null, redeemedBy: null, redeemedByName: null, revokedAt: null });
     },
     issueResearcherCodeIdempotently: async (c, _by, at, shareCode, request) => {
       const prior = issueKeys.get(request.keyId);
@@ -182,14 +182,18 @@ describe("administração de contas", () => {
 
   it("admin lista metadados e cancela somente códigos ainda ativos", async () => {
     const t = setup();
-    await rejects(t.users.listAccessCodes("ana"), "not_admin");
+    const all = { page: 1, limit: 20 };
+    await rejects(t.users.listAccessCodes("ana", all), "not_admin");
     const issued = await t.users.issueResearcherCode("adm");
     const invite = await t.users.issueAdminInvite("adm", "52998224725");
-    const codes = await t.users.listAccessCodes("adm");
+    const codes = (await t.users.listAccessCodes("adm", all)).items;
     assert.deepEqual(codes.map(({ type }) => type).sort(), ["admin", "researcher"]);
     assert.equal(JSON.stringify(codes).includes(issued.code), false);
+    // Uma lista por tipo, e os usados separados dos gerados.
+    assert.deepEqual((await t.users.listAccessCodes("adm", { ...all, type: "admin", used: false })).items.map((c) => c.id), [invite.id]);
+    assert.equal((await t.users.listAccessCodes("adm", { ...all, type: "admin", used: true })).total, 0);
     await t.users.revokeAccessCode("adm", "researcher", issued.id);
-    assert.equal((await t.users.listAccessCodes("adm")).find((code) => code.type === "researcher")!.state, "revoked");
+    assert.equal((await t.users.listAccessCodes("adm", all)).items.find((code) => code.type === "researcher")!.state, "revoked");
     await rejects(t.users.revokeAccessCode("adm", "researcher", issued.id), "inactive_code");
     await rejects(t.users.revokeAccessCode("ana", "admin", invite.id), "not_admin");
     assert.equal(t.audit.at(-1)!.action, "access-code-revoked");

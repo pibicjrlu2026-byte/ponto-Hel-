@@ -46,7 +46,7 @@ export type Registration = {
   accuracy: number | null;
   visitedAt: number;
 };
-export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; /** Por que os dados não conferem (só em recusados). */ rejectReason?: string | null; validatedByName: string | null; validatedAt: number | null; pointUid: string | null; inviteCode: string | null };
+export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; /** Por que os dados não conferem (só em recusados). */ rejectReason?: string | null; validatedByName: string | null; validatedAt: number | null; pointUid: string | null };
 export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; schedule: ScheduleGroup[] | null; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; /** Aprovado e com a formação valendo: só assim aparece no mapa. */ onMap?: boolean; employeeCountRange?: Staff | null; /** Bloqueado que corrigiu os dados e pediu nova análise. */ resubmitted?: boolean; /** Aprovado que pediu para mudar os dados. */ edit?: PointEdit | null; createdAt: number | null };
 
 export interface RegistryStore {
@@ -63,6 +63,10 @@ export interface RegistryAccess {
   isAdmin(uid: string): Promise<boolean>;
   isStaff(uid: string): Promise<boolean>;
 }
+/** Conta do ponto com senha provisória (pointAccess); sem isso, o cadastro fica sem login. */
+export type AccessIssuer = { assertFree(document: string): Promise<void>; issueFor(actor: string, visitId: string, document: string): Promise<{ document: string | null; password: string } | null> };
+/** Rascunho que deu origem ao cadastro: a autoria é de quem começou. */
+export type DraftSource = { get(id: string): Promise<{ createdBy: string; createdByName: string } | null>; remove(id: string): Promise<void> };
 type Locator = { execute(raw: unknown): Promise<Coordinates | null> };
 
 export type RegistryStatus = PointStatus | VisitStatus;
@@ -84,7 +88,6 @@ export type RegistryItem = {
   contact: { cnpj: string | null; phone: string | null; email: string | null } | null;
   profile: { shopType: ShopType; staff: Staff; womenOnStaff: Women; adhesion: number; notes: string | null } | null;
   validatedBy: string | null;
-  inviteCode: string | null;
   /** Ponto aprovado sem formação válida não aparece no mapa nem recebe alertas. */
   onMap: boolean;
   /** Quadro de funcionários informado pelo próprio ponto. */
@@ -206,23 +209,34 @@ export class RegisterPoint {
     private readonly locator: Locator,
     private readonly clock: Clock,
     private readonly territory: string | null = null,
+    private readonly issuer: AccessIssuer | null = null,
+    private readonly drafts: DraftSource | null = null,
   ) {}
 
   /** Idempotente pelo id gerado no app: reenviar o mesmo cadastro não duplica. */
-  async execute(uid: string, raw: unknown): Promise<{ id: string; created: boolean }> {
+  async execute(uid: string, raw: unknown): Promise<{ id: string; created: boolean; access: { document: string | null; password: string } | null }> {
     if (!(await this.access.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
     const now = this.clock.now();
     const { data, address } = parseRegistration(raw, now);
+    const draft = await this.drafts?.get(data.id);
+    if (draft && draft.createdBy !== uid && !(await this.access.isAdmin(uid))) throw new HttpError(403, "Este rascunho é de outra pessoa");
+    // Conta criada por último: se ela falhar, reenviar o mesmo cadastro termina o que faltou.
+    const finish = async (created: boolean) => {
+      const access = data.cnpj && this.issuer ? await this.issuer.issueFor(uid, data.id, data.cnpj) : null;
+      await this.drafts?.remove(data.id);
+      return { id: data.id, created, access };
+    };
+    const author = draft ? { uid: draft.createdBy, name: draft.createdByName } : { uid, name: (await this.store.personName(uid)) ?? "Equipe" };
     const before = await this.store.existing(data.id);
     if (before) {
-      if (before.createdBy !== uid) throw new HttpError(409, "Este cadastro já existe");
-      return { id: data.id, created: false };
+      if (before.createdBy !== author.uid) throw new HttpError(409, "Este cadastro já existe");
+      return finish(false);
     }
+    if (data.cnpj) await this.issuer?.assertFree(data.cnpj);
     const coordinates = data.coordinates ?? (await this.locator.execute({ address }));
-    const name = (await this.store.personName(uid)) ?? "Equipe";
-    const result = await this.store.create({ ...data, coordinates }, { uid, name }, now, this.territory);
+    const result = await this.store.create({ ...data, coordinates }, author, now, this.territory);
     if (result === "conflict") throw new HttpError(409, "Este cadastro já existe");
-    return { id: data.id, created: result === "created" };
+    return finish(result === "created");
   }
 }
 
@@ -257,7 +271,7 @@ export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], view
       id: p.id, kind: "point", visitId: v?.id ?? null, name: p.name || v?.name || "", status: p.status, activity: p.activity, address: p.address, hours: p.hours, schedule: p.schedule, coordinates: p.coordinates,
       createdAt: iso(v?.createdAt ?? p.createdAt), registeredBy: v?.createdByName ?? SELF_REGISTERED, mine,
       contact: full ? { cnpj: p.cnpj ?? v?.cnpj ?? null, phone: p.phone ?? v?.phone ?? null, email: v?.email ?? null } : null,
-      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null, employeeCountRange: p.employeeCountRange ?? null, onMap: p.status === "liberado" && p.onMap === true, rejectReason: null, resubmitted: p.status === "pending" && p.resubmitted === true, edit: viewer.admin && p.status === "liberado" ? (p.edit ?? null) : null,
+      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, employeeCountRange: p.employeeCountRange ?? null, onMap: p.status === "liberado" && p.onMap === true && p.coordinates !== null, rejectReason: null, resubmitted: p.status === "pending" && p.resubmitted === true, edit: viewer.admin && p.status === "liberado" ? (p.edit ?? null) : null,
     };
   });
   const fromVisits = visits.filter((v) => !v.pointUid || !pointIds.has(v.pointUid)).map((v): RegistryItem => {
@@ -267,7 +281,7 @@ export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], view
       id: v.id, kind: "visit", visitId: v.id, name: v.name || SHOP_TYPES[v.shopType], status: v.status, activity: SHOP_TYPES[v.shopType], address: [v.address, v.neighborhood].filter(Boolean).join(" · "), hours: v.hoursText ?? HOURS[v.hours], schedule: v.schedule, coordinates: v.coordinates,
       createdAt: iso(v.createdAt), registeredBy: v.createdByName, mine,
       contact: full ? { cnpj: v.cnpj, phone: v.phone, email: v.email } : null,
-      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null, employeeCountRange: null, onMap: false, rejectReason: full && v.status === "rejected" ? (v.rejectReason ?? null) : null, resubmitted: false, edit: null,
+      profile: profileOf(v, full), validatedBy: v.validatedByName, employeeCountRange: null, onMap: false, rejectReason: full && v.status === "rejected" ? (v.rejectReason ?? null) : null, resubmitted: false, edit: null,
     };
   });
   return [...fromPoints, ...fromVisits].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.name.localeCompare(b.name, "pt-BR"));

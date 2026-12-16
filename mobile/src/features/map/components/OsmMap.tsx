@@ -3,18 +3,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useMapStyle, usePalette } from "@/shared/ui/theme";
-import { boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
+import { aroundMe, boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
 import { MapLoadingCover } from "./MapLoadingCover";
 import { MeDot, PointPin } from "./pins";
 import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
 
 /** OpenStreetMap via MapLibre + OpenFreeMap: sem chave e sem cartão. */
-export function OsmMap({ me, points, nearest, padding, route, follow = false, onSelectPoint }: MapCanvasProps) {
+export function OsmMap({ me, points, nearest, padding, route, follow = false, onSelectPoint, onView, recenter = 0 }: MapCanvasProps) {
   const palette = usePalette();
   const mapStyle = useMapStyle();
   const reduceMotion = useReduceMotion();
   const camera = useRef<CameraRef>(null);
   const framed = useRef<string | null>(null);
+  const recentered = useRef(recenter);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -24,6 +25,12 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false, on
     if (follow) {
       framed.current = null; // ao sair do modo GPS, enquadra de novo
       camera.current?.easeTo({ center, zoom: ZOOM.following, duration: duration(CAMERA_MS.follow), padding });
+      return;
+    }
+    if (recentered.current !== recenter) {
+      recentered.current = recenter;
+      const { ne, sw } = aroundMe(me);
+      camera.current?.fitBounds([sw.longitude, sw.latitude, ne.longitude, ne.latitude], { padding, duration: duration(CAMERA_MS.frame) });
       return;
     }
     const targets = nearest ? framingTargets(me, nearest, points) : null;
@@ -36,7 +43,7 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false, on
     }
     const { ne, sw } = boundsOf(targets);
     camera.current?.fitBounds([sw.longitude, sw.latitude, ne.longitude, ne.latitude], { padding, duration: duration(CAMERA_MS.frame) });
-  }, [me, nearest, points, padding, follow, reduceMotion]);
+  }, [me, nearest, points, padding, follow, reduceMotion, recenter]);
 
   // A fonte da rota fica sempre montada (vazia sem rota) para não depender da ordem de carregamento do estilo.
   const routeShape = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(() => {
@@ -58,6 +65,10 @@ export function OsmMap({ me, points, nearest, padding, route, follow = false, on
         logo={false}
         compass
         accessibilityLabel="Mapa dos pontos de acolhimento"
+        onRegionDidChange={(e) => {
+          const [west, south, east, north] = e.nativeEvent.bounds;
+          onView?.({ ne: { latitude: north, longitude: east }, sw: { latitude: south, longitude: west } });
+        }}
         onDidFinishLoadingMap={onLoaded}
         onDidFailLoadingMap={onLoaded}
       >

@@ -1,13 +1,14 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveHelpCard, CancelHelpButton } from "@/features/alerts/components/ActiveHelpCard";
 import { FinishedHelpCard } from "@/features/alerts/components/FinishedHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
 import { finishedHelpStore } from "@/features/alerts/domain/activeHelp";
 import { useActiveHelp } from "@/features/alerts/hooks/useActiveHelp";
+import { useAccountActions } from "@/features/account/hooks/useAccountActions";
 import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
@@ -15,6 +16,8 @@ import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
 import { useGuidance } from "@/features/guidance/hooks/useGuidance";
 import { AccountChip, MapChip } from "@/features/map/components/AccountChip";
 import { MapCanvas } from "@/features/map/components/MapCanvas";
+import { RecenterButton } from "@/features/map/components/RecenterButton";
+import { isAway, type Bounds } from "@/features/map/domain/framing";
 import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
 import { MapTour } from "@/features/map/components/MapTour";
@@ -89,6 +92,12 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
     profile?.role === "user" ? (point: SafePoint) => router.push({ pathname: "/avaliar", params: { ponto: point.id, nome: point.name } }) : undefined;
   const guidance = useGuidance(location.coords);
   const [sheetHeight, setSheetHeight] = useState(INITIAL_SHEET_HEIGHT);
+  const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [view, setView] = useState<Bounds | null>(null);
+  const [recenter, setRecenter] = useState(0);
+  const covered = sheetHeight + insets.bottom + spacing.sm;
+  const away = location.coords !== null && view !== null && isAway(location.coords, view, screen, { top: 0, bottom: covered });
   const active = guidance.state.status === "active" ? guidance.state : null;
   // No modo GPS o alerta vai para o ponto de destino (issue #107).
   const destination = guidance.state.status !== "idle" ? guidance.state.to : null;
@@ -124,7 +133,10 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
         route={active?.route.path ?? null}
         follow={active !== null && !active.progress.arrived}
         onSelectPoint={guidance.state.status === "idle" ? (point) => setDetailsId(point.id) : undefined}
+        onView={setView}
+        recenter={recenter}
       />
+      {away ? <RecenterButton bottom={covered + spacing.md} onPress={() => setRecenter((n) => n + 1)} /> : null}
 
       {guidance.state.status === "idle" ? (
         <SafeAreaView edges={["top"]} style={styles.topLeft} pointerEvents="box-none">
@@ -256,6 +268,7 @@ function Loading() {
 function AccountError() {
   const router = useRouter();
   const { reload, account } = useAuth();
+  const { logout } = useAccountActions();
   return (
     <Screen title="Não deu para abrir sua conta" edges={["top", "bottom", "left", "right"]}>
       <ErrorState testID="account-error" title="Sua conta não carregou" message="Pode ser a internet." onRetry={() => void reload()} />
@@ -266,12 +279,13 @@ function AccountError() {
         variant="link"
         onPress={() => void account.signOut().then(() => router.push("/criar-conta"))}
       />
-      <ActionButton label="Sair" variant="link" onPress={() => void account.signOut()} />
+      <ActionButton label="Sair" variant="link" onPress={() => void logout.trigger()} />
     </Screen>
   );
 }
 
 export default function HomeScreen() {
+  const { logout } = useAccountActions();
   const { user, profile, profileChecked, admin } = useAuth();
   const { mode } = useAppMode();
   const [guest, setGuest] = useState(false);
@@ -281,7 +295,7 @@ export default function HomeScreen() {
       return <ResearchPanel home admin={admin} />;
     case "partner":
       return (
-        <EmailVerificationGate deferrable>
+        <EmailVerificationGate deferrable onSignOut={() => void logout.trigger()}>
           <PartnerHome />
         </EmailVerificationGate>
       );

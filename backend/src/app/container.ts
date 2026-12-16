@@ -67,7 +67,10 @@ import { FirestoreProtocolLibrary } from "../modules/training/infra/firestorePro
 import { RedeemInvite } from "../modules/invites/redeemInvite.js";
 import { FirestoreInviteRepository } from "../modules/invites/infra/firestoreInviteRepository.js";
 import { ListPreparingShops, ListShopStages } from "../modules/fieldwork/listShopStages.js";
-import { SendShopInvite } from "../modules/fieldwork/sendShopInvite.js";
+import { ManagePointAccess } from "../modules/pointAccess/pointAccess.js";
+import { FirestorePointAccessStore } from "../modules/pointAccess/infra/firestorePointAccessStore.js";
+import { ManageDrafts } from "../modules/pointRegistry/drafts.js";
+import { FirestoreDraftStore } from "../modules/pointRegistry/infra/firestoreDraftStore.js";
 import { ConfirmVerificationCode } from "../modules/emailVerification/confirmVerificationCode.js";
 import { GetVerificationStatus } from "../modules/emailVerification/getVerificationStatus.js";
 import { FirestoreEmailVerificationStore } from "../modules/emailVerification/infra/firestoreEmailVerificationStore.js";
@@ -79,7 +82,7 @@ import { emailSenderFromEnv } from "../modules/passwordReset/infra/smtpEmailSend
 import { ManageRecoveryEmail } from "../modules/passwordReset/manageRecoveryEmail.js";
 import type { EmailSender } from "../modules/passwordReset/ports.js";
 import { RequestPasswordReset } from "../modules/passwordReset/requestPasswordReset.js";
-import { appDownloadUrl, passwordResetPageUrl, serviceAccount } from "../shared/config.js";
+import { passwordResetPageUrl, serviceAccount } from "../shared/config.js";
 import { FirestoreUserAdminStore } from "../modules/userAdmin/infra/firestoreUserAdminStore.js";
 import { ManageUsers } from "../modules/userAdmin/userAdmin.js";
 import { systemClock, type Clock } from "../shared/clock.js";
@@ -109,7 +112,7 @@ const authMissing = async (): Promise<never> => {
   throw new Error("Firebase Auth não configurado");
 };
 /** Sem o Auth do Admin (testes de composição), excluir conta falha antes de apagar o login. */
-const noAuth: AdminAuth = { deleteUser: authMissing, getUserByEmail: authMissing, updateUser: authMissing, revokeRefreshTokens: authMissing, setDisabled: authMissing, lookupMany: authMissing };
+const noAuth: AdminAuth = { createUser: authMissing, deleteUser: authMissing, getUserByEmail: authMissing, updateUser: authMissing, revokeRefreshTokens: authMissing, setDisabled: authMissing, lookupMany: authMissing };
 
 export function createServerServices(
   db: Firestore,
@@ -145,15 +148,20 @@ export function createServerServices(
   const registryStore = new FirestoreRegistryStore(db);
   const registryAccess = { isStaff: (uid: string) => admins.isAdmin(uid), isAdmin: (uid: string) => accountAdmins.isAdmin(uid) };
   const resolveLocation = new ResolveLocation(locationResolvers);
+  const territory = territories.default.id;
+  const pointAccess = new ManagePointAccess(registryAccess, new FirestorePointAccessStore(db), auth, identityFingerprint, clock, territory);
+  const draftStore = new FirestoreDraftStore(db);
   return {
     sessions: new ManageSessions(new FirestoreSessionStore(db), auth, clock),
-    registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, clock, territories.default.id),
+    registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, clock, territory, pointAccess, draftStore),
+    pointAccess,
+    pointDrafts: new ManageDrafts(registryAccess, draftStore, clock),
     decideVisit: new DecideVisit(registryAccess, registryStore, clock),
     listRegistry: new ListRegistry(registryAccess, registryStore),
     pointAdmin: new PointAdminService(registryAccess, new FirestoreInternalPointRepository(db), new MappedPlacesProvider(db), clock),
     reportRegistry: new ReportRegistry(registryAccess, registryStore, clock, territories.default.timeZone),
     getProfile: new GetProfile(profiles),
-    registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
+    registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint, { territory, locator: resolveLocation }),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
     cancelAlerts: new CancelAlerts(alerts, cancellations, clock),
@@ -174,7 +182,7 @@ export function createServerServices(
     getProtocolForStaff: new GetProtocolForStaff(admins, protocols),
     publishProtocol,
     protocolLibrary: new ManageProtocolLibrary(admins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, new RetireProtocol(admins, protocols, partners, trainingSeal), clock),
-    savePoint: new SavePoint(new FirestoreAccreditationRepository(db), clock, territories.default.id),
+    savePoint: new SavePoint(new FirestoreAccreditationRepository(db), clock, territory, resolveLocation),
     decideEdit: new DecideEdit(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     resubmitPoint: new ResubmitPoint(new FirestoreAccreditationRepository(db), clock),
     decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), trainingSeal, notifier, clock),
@@ -188,7 +196,6 @@ export function createServerServices(
     sendVerificationCode: new SendVerificationCode(profiles, emailVerification, mailer, clock),
     confirmVerificationCode: new ConfirmVerificationCode(emailVerification, clock),
     verificationStatus: new GetVerificationStatus(emailVerification, clock),
-    sendShopInvite: new SendShopInvite(fieldwork, mailer, clock, appDownloadUrl()),
     listShopStages: new ListShopStages(fieldwork, clock),
     listPreparingShops: new ListPreparingShops(fieldwork, clock),
     /** Admin ou pesquisadora (registro de operações do painel). */

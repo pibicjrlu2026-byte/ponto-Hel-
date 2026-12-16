@@ -4,8 +4,8 @@ import { webTransition } from "./motion";
 import { noSelect } from "./noSelect";
 import { radius, spacing, usePalette } from "./theme";
 
-/** Linha de lista: nome, resumo e um botão. Igual em usuárias e pontos. */
-export function ListRow({ title, subtitle, action, onPress, testID, badge }: { title: string; subtitle: string; action: string; onPress: () => void; testID?: string; badge?: ReactNode }) {
+/** Linha de lista: nome, resumo e, se houver o que fazer, um botão. Igual em usuárias e pontos. */
+export function ListRow({ title, subtitle, action, onPress, testID, badge }: { title: string; subtitle: string; action?: string; onPress?: () => void; testID?: string; badge?: ReactNode }) {
   const p = usePalette();
   return (
     <View style={[styles.row, { borderBottomColor: p.divider }]}>
@@ -14,9 +14,11 @@ export function ListRow({ title, subtitle, action, onPress, testID, badge }: { t
         <Text numberOfLines={2} style={[styles.subtitle, { color: p.muted }]}>{subtitle}</Text>
         {badge}
       </View>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${action} ${title}`} onPress={onPress} style={({ pressed }) => [styles.button, noSelect, webTransition("transform, background-color", 120), pressed && { transform: [{ scale: 0.95 }] }, { borderColor: p.border, backgroundColor: pressed ? p.primarySurface : "transparent" }]}>
-        <Text selectable={false} style={[styles.action, { color: p.text }]}>{action}</Text>
-      </Pressable>
+      {action ? (
+        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${action} ${title}`} onPress={onPress} style={({ pressed }) => [styles.button, noSelect, webTransition("transform, background-color", 120), pressed && { transform: [{ scale: 0.95 }] }, { borderColor: p.border, backgroundColor: pressed ? p.primarySurface : "transparent" }]}>
+          <Text selectable={false} style={[styles.action, { color: p.text }]}>{action}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

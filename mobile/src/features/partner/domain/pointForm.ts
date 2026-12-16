@@ -40,8 +40,9 @@ export type PointInput = {
   hours: string;
   schedule: WeeklySchedule | null;
   cnpj: string;
-  lat: number;
-  lng: number;
+  /** null: não marcada. O servidor mantém a que já existe ou usa o endereço. */
+  lat: number | null;
+  lng: number | null;
 };
 /** O que o servidor fez com os dados (backend accreditation/ports.ts). */
 export type SaveOutcome = "created" | "updated" | "resubmitted" | "review" | "unchanged";
@@ -55,7 +56,6 @@ export const SAVE_TEXT: Record<SaveOutcome, string> = {
 
 /** Limites iguais aos de firebase/firestore.rules (points). */
 export const FIELD_LIMITS = { name: 80, activity: 80, address: 160, phone: 20, hours: HOURS_MAX_LENGTH } as const;
-const COORD_DECIMALS = 5;
 
 export const STATUS_TEXT: Record<PointStatus, string> = {
   pending: "Em análise: ainda não aparece no mapa.",
@@ -63,22 +63,22 @@ export const STATUS_TEXT: Record<PointStatus, string> = {
   bloqueado: "Fora do mapa. Corrija os dados do ponto e salve: a equipe analisa de novo.",
 };
 /** A situação que vale para quem usa o mapa: aprovado sem formação não aparece nem recebe alertas. */
-export function pointSituation(status: PartnerPointStatus | null, training: string | null): { badge: string; live: boolean; text: string | null } {
+export function pointSituation(status: PartnerPointStatus | null, training: string | null, located = true): { badge: string; live: boolean; text: string | null } {
   switch (status) {
-    case "pending":
-      return { badge: "Cadastro em análise", live: false, text: STATUS_TEXT.pending };
     case "bloqueado":
       return { badge: "Ponto bloqueado", live: false, text: STATUS_TEXT.bloqueado };
     case "liberado":
       if (training === "nao_iniciada") return { badge: "Falta a formação", live: false, text: "Cadastro aprovado. Para aparecer no mapa e receber pedidos, conclua a formação." };
+      if (!located) return { badge: "Falta a localização", live: false, text: "Cadastro aprovado. Para aparecer no mapa, confira o endereço ou marque a localização em Dados do ponto." };
       if (training === "atualizacao_pendente") return { badge: "Ativo · formação pendente", live: true, text: null };
       if (training === "vencida") return { badge: "Formação vencida", live: false, text: "O prazo da formação venceu e o ponto saiu do mapa. Conclua a formação para voltar." };
       return { badge: training ? "Ponto de Acolhimento ativo" : "Cadastro aprovado", live: true, text: null };
     default:
-      return { badge: "Cadastro não enviado", live: false, text: DRAFT_STATUS_TEXT };
+      return { badge: "Cadastro em análise", live: false, text: STATUS_TEXT.pending };
   }
 }
-export const DRAFT_STATUS_TEXT = "Cadastro não enviado. Complete os dados para enviar à equipe.";
+/** O cadastro já foi recebido; dá para completar a qualquer momento. */
+export const missingData = (p: Pick<MyPoint, "address" | "phone" | "hours"> | null): string[] => [[p?.address, "endereço"], [p?.phone, "telefone"], [p?.hours, "horário"]].flatMap(([value, label]) => (value ? [] : [label as string]));
 
 /** Os dados do ponto podem ser corrigidos pela própria empresa; um CNPJ já cadastrado fica bloqueado. */
 export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Depois de cadastrado, o CNPJ não muda. Se o ponto mudou de lugar, corrija o endereço e a localização.";
@@ -127,7 +127,7 @@ function tooLong(label: string, value: string, max: number): string | null {
 const cnpjProblem = (cnpj: string): string | null => (!onlyDigits(cnpj) || isValidCnpj(cnpj) ? null : CNPJ_PROBLEM);
 
 /** Primeiro problema a corrigir, dizendo qual campo. */
-export function pointFormProblem(form: PointForm, coords: Coordinates | null, editable = true): string | null {
+export function pointFormProblem(form: PointForm, editable = true): string | null {
   if (!editable) return onlyDigits(form.cnpj) ? cnpjProblem(form.cnpj) : "Informe o CNPJ para salvar.";
   if (!hasValidName(form.name)) return "Informe o nome do ponto de acolhimento.";
   const long =
@@ -139,13 +139,10 @@ export function pointFormProblem(form: PointForm, coords: Coordinates | null, ed
   const hours = scheduleProblem(form.schedule);
   if (hours) return hours;
   if (!form.schedule.length && form.legacyHours.trim().length > FIELD_LIMITS.hours) return "Horário longo demais: escolha os dias no seletor.";
-  const cnpj = cnpjProblem(form.cnpj);
-  if (cnpj) return cnpj;
-  if (!coords) return "Informe latitude e longitude manualmente ou use a localização do aparelho.";
-  return null;
+  return cnpjProblem(form.cnpj);
 }
 
-export function toPointInput(form: PointForm, coords: Coordinates): PointInput {
+export function toPointInput(form: PointForm, coords: Coordinates | null): PointInput {
   const schedule = form.schedule.length ? normalizeSchedule(form.schedule) : null;
   return {
     name: form.name.trim(),
@@ -156,12 +153,11 @@ export function toPointInput(form: PointForm, coords: Coordinates): PointInput {
     hours: schedule ? scheduleToHours(schedule) : form.legacyHours.trim(),
     schedule,
     cnpj: onlyDigits(form.cnpj),
-    lat: coords.latitude,
-    lng: coords.longitude,
+    lat: coords?.latitude ?? null,
+    lng: coords?.longitude ?? null,
   };
 }
 
 export function describeLocation(coords: Coordinates | null): string {
-  if (!coords) return "Localização ainda não marcada.";
-  return `Localização marcada (${coords.latitude.toFixed(COORD_DECIMALS)}, ${coords.longitude.toFixed(COORD_DECIMALS)}).`;
+  return coords ? "Localização marcada." : "Localização não marcada. É opcional: sem ela, a posição no mapa vem do endereço.";
 }

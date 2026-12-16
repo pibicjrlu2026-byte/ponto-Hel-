@@ -110,10 +110,7 @@ export type MappedShop = VisitData & {
   status: VisitStatus;
   validatedBy?: string;
   validatedByName?: string;
-  inviteCode?: string;
   pointUid?: string;
-  /** O convite já foi enviado por e-mail pela API. */
-  inviteEmailSent?: boolean;
 };
 
 export const emptyVisitForm = (): VisitForm => ({
@@ -191,13 +188,6 @@ export function toVisitData(form: VisitForm, position: Position | null, author: 
 
 /** A autora nunca valida o próprio registro; só registros pendentes são validados. */
 export const canValidate = (shop: MappedShop, uid: string) => shop.status === "pending" && shop.createdBy !== uid;
-
-/** Convite só para comércio validado que ainda não se cadastrou. */
-export const canInvite = (shop: MappedShop) => shop.status === "validated" && !shop.pointUid;
-
-/** Convite por e-mail: comércio com e-mail que ainda não se cadastrou, enviado por quem registrou. */
-export const canEmailInvite = (shop: MappedShop, uid: string) =>
-  Boolean(shop.shopEmail) && !shop.pointUid && shop.status !== "rejected" && shop.createdBy === uid;
 
 export const labelOf = <T extends string | number>(options: readonly Option<T>[], value: T) =>
   options.find((o) => o.value === value)?.label ?? String(value);

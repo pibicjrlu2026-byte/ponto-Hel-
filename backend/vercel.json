@@ -18,10 +18,6 @@
       "destination": "/api/points?action=fieldwork-stages"
     },
     {
-      "source": "/api/fieldwork/invite",
-      "destination": "/api/points?action=fieldwork-invite"
-    },
-    {
       "source": "/api/points/:id",
       "destination": "/api/points/[id]?id=:id"
     },

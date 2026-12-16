@@ -1,4 +1,4 @@
-import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import type { Firestore } from "firebase-admin/firestore";
 import { parsePointTraining } from "../../training/status.js";
 import type { AccountState, FieldworkStore, MappedShopRecord } from "../ports.js";
 import type { VisitStatus } from "../stage.js";
@@ -20,16 +20,13 @@ function toRecord(id: string, d: Record<string, unknown>): MappedShopRecord | nu
     createdBy: d.createdBy,
     shopName: text(d.shopName),
     neighborhood: text(d.neighborhood),
-    shopEmail: text(d.shopEmail),
     status: STATUSES.includes(d.status as VisitStatus) ? (d.status as VisitStatus) : "pending",
-    inviteCode: text(d.inviteCode),
-    inviteEmailSentAt: millis(d.inviteEmailSentAt),
     pointUid: text(d.pointUid),
     createdAt: millis(d.createdAt) ?? 0,
   };
 }
 
-/** mappedShops, shopInvites, researchers, admins, users e points pelo Admin SDK. */
+/** mappedShops, researchers, admins, users e points pelo Admin SDK. */
 export class FirestoreFieldworkStore implements FieldworkStore {
   constructor(private readonly db: Firestore) {}
 
@@ -40,12 +37,6 @@ export class FirestoreFieldworkStore implements FieldworkStore {
   async isFieldTeam(uid: string) {
     const [researcher, admin] = await Promise.all([this.db.doc(`researchers/${uid}`).get(), this.isAdmin(uid)]);
     return researcher.exists || admin;
-  }
-
-  async shop(id: string) {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
-    const snap = await this.db.doc(`mappedShops/${id}`).get();
-    return snap.exists ? toRecord(snap.id, snap.data() ?? {}) : null;
   }
 
   async shops(limit: number) {
@@ -61,31 +52,6 @@ export class FirestoreFieldworkStore implements FieldworkStore {
       emailVerified: user.exists && user.get("emailVerifiedAt") != null,
       point: point.exists ? { status: String(point.get("status") ?? "pending"), training: parsePointTraining(point.get("training")) } : null,
     };
-  }
-
-  async createInvite(code: string, shop: MappedShopRecord, by: string, expiresAtMs: number) {
-    try {
-      await this.db.doc(`shopInvites/${code}`).create({
-        mappedShopId: shop.id,
-        ...(shop.shopName ? { shopName: shop.shopName } : {}),
-        createdBy: by,
-        createdAt: Timestamp.now(),
-        expiresAt: Timestamp.fromMillis(expiresAtMs),
-      });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async inviteUsable(code: string, now: number) {
-    const invite = await this.db.doc(`shopInvites/${code}`).get();
-    const expiresAt = invite.get("expiresAt");
-    return invite.exists && !invite.get("usedBy") && expiresAt instanceof Timestamp && expiresAt.toMillis() > now;
-  }
-
-  async markInviteSent(shopId: string, code: string, sentAtMs: number) {
-    await this.db.doc(`mappedShops/${shopId}`).update({ inviteCode: code, inviteEmailSentAt: Timestamp.fromMillis(sentAtMs) });
   }
 }
 

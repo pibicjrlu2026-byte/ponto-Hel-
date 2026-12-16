@@ -24,7 +24,7 @@ async function listApproved(request: Request): Promise<Response> {
 }
 
 // Rotas da coleta em campo ficam aqui pelo limite de funções do plano da Vercel
-// (rewrites em vercel.json): /api/points/preparing, /api/fieldwork/stages e /api/fieldwork/invite.
+// (rewrites em vercel.json): /api/points/preparing e /api/fieldwork/stages.
 const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /** GET /api/points/preparing: comércios a caminho do mapa (nome, bairro e etapa), sem login. */
   async preparing(request) {
@@ -48,6 +48,16 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const q = new URL(request.url).searchParams;
     return json(await requireServerServices().reportRegistry.execute(uid, { filter: q.get("filter"), shopType: q.get("shopType"), women: q.get("women") }), { cache: "no-store" });
   },
+  /** GET /api/points?action=drafts: rascunhos próprios; a administração vê todos. */
+  async drafts(request) {
+    const uid = await authorize(request, "pointRegistry");
+    return json({ drafts: await requireServerServices().pointDrafts.list(uid) }, { cache: "no-store" });
+  },
+  /** GET /api/points?action=first-access&id=: senha provisória, só até o primeiro login do ponto. */
+  async "first-access"(request) {
+    const uid = await authorize(request, "pointRegistry");
+    return json({ access: await requireServerServices().pointAccess.read(uid, new URL(request.url).searchParams.get("id")) }, { cache: "no-store" });
+  },
   /** GET /api/fieldwork/stages: etapa de cada comércio mapeado, para a equipe de campo. */
   async "fieldwork-stages"(request) {
     const uid = await authorize(request, "fieldwork");
@@ -60,7 +70,7 @@ const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   async register(request) {
     const uid = await authorize(request, "fieldwork");
     const result = await requireServerServices().registerPoint.execute(uid, await readJsonBody(request));
-    return json(result, { status: result.created ? 201 : 200 });
+    return json(result, { status: result.created ? 201 : 200, cache: "no-store" });
   },
   /** POST /api/points?action=decide-visit { id, approved, reason? }: validação do cadastro (só admin). */
   async "decide-visit"(request) {
@@ -86,12 +96,23 @@ const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     await authorize(request, "fieldwork");
     return json({ coordinates: await requireServerServices().resolveLocation.execute(await readJsonBody(request)) });
   },
-  /** POST /api/fieldwork/invite { shopId }: manda o convite ao e-mail do comércio. */
-  async "fieldwork-invite"(request) {
-    const uid = await authorize(request, "fieldworkInvite");
-    const body = (await readJsonBody(request)) as { shopId?: unknown } | null;
-    if (typeof body?.shopId !== "string") throw new HttpError(422, "shopId obrigatório");
-    return json(await requireServerServices().sendShopInvite.execute(uid, body.shopId), { status: 201 });
+  /** POST /api/points?action=save-draft { id, step, form, position }: cadastro começado. */
+  async "save-draft"(request) {
+    const uid = await authorize(request, "pointRegistry");
+    await requireServerServices().pointDrafts.save(uid, await readJsonBody(request));
+    return json({ saved: true });
+  },
+  /** POST /api/points?action=delete-draft { id }. */
+  async "delete-draft"(request) {
+    const uid = await authorize(request, "pointRegistry");
+    await requireServerServices().pointDrafts.remove(uid, ((await readJsonBody(request)) as { id?: unknown } | null)?.id);
+    return json({ deleted: true });
+  },
+  /** POST /api/points?action=point-access { id, document }: cria a conta de um cadastro que ficou sem documento. */
+  async "point-access"(request) {
+    const uid = await authorize(request, "fieldwork");
+    const body = (await readJsonBody(request)) as { id?: unknown; document?: unknown } | null;
+    return json({ access: await requireServerServices().pointAccess.issue(uid, body?.id, body?.document) }, { cache: "no-store" });
   },
 };
 

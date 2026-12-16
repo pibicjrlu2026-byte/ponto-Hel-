@@ -55,6 +55,7 @@ export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier, onDone
         password: form.password,
         document: DocumentId.parse(form.document, type.documents)!,
         consent: form.consent,
+        ...(form.role === "company" ? { address: form.address.trim() } : {}),
         ...(accessCode ? { accessCode } : {}),
       });
     } catch (e) {

@@ -13,8 +13,9 @@ export type PointData = {
   /** null: sem dias escolhidos (vale o texto em `hours`). */
   schedule: ScheduleGroup[] | null;
   employeeCountRange: "1" | "2a5" | "6mais" | null;
-  lat: number;
-  lng: number;
+  /** null: não marcada; a posição que já existe continua. */
+  lat: number | null;
+  lng: number | null;
 };
 /** Só o que muda: aprovar não desfaz o que a equipe corrigiu nesse meio-tempo. */
 export type PointChanges = Partial<PointData>;
@@ -36,14 +37,15 @@ export function parsePointData(body: unknown): PointData | null {
     texts[key] = value.trim();
   }
   if (!texts.name) return null;
-  const { lat, lng } = b;
-  if (typeof lat !== "number" || typeof lng !== "number" || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return null;
+  const lat = b.lat ?? null;
+  const lng = b.lng ?? null;
+  if ((lat !== null || lng !== null) && (typeof lat !== "number" || typeof lng !== "number" || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180))) return null;
   const hasSchedule = b.schedule !== undefined && b.schedule !== null;
   const schedule = parseSchedule(b.schedule);
   if (hasSchedule && !schedule) return null;
   const range = b.employeeCountRange || null;
   if (range !== null && !STAFF.includes(range)) return null;
-  return { ...texts, schedule, employeeCountRange: range as PointData["employeeCountRange"], lat, lng };
+  return { ...texts, schedule, employeeCountRange: range as PointData["employeeCountRange"], lat: lat as number | null, lng: lng as number | null };
 }
 
 const sameSchedule = (a: ScheduleGroup[] | null, b: ScheduleGroup[] | null) => JSON.stringify((a ?? []).map((g) => [g.days, g.open, g.close])) === JSON.stringify((b ?? []).map((g) => [g.days, g.open, g.close]));
@@ -55,7 +57,7 @@ function same(key: keyof PointData, current: unknown, next: unknown): boolean {
 
 /** O que muda em relação ao que está no mapa. */
 export function changesFrom(current: Record<string, unknown>, next: PointData): PointChanges {
-  const changed = new Set((Object.keys(next) as (keyof PointData)[]).filter((key) => !same(key, current[key], next[key])));
+  const changed = new Set((Object.keys(next) as (keyof PointData)[]).filter((key) => !((key === "lat" || key === "lng") && next[key] === null) && !same(key, current[key], next[key])));
   for (const group of TOGETHER) if (group.some((key) => changed.has(key))) group.forEach((key) => changed.add(key));
   return Object.fromEntries([...changed].map((key) => [key, next[key]])) as PointChanges;
 }

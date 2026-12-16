@@ -1,4 +1,5 @@
 import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
+import { POINT_DRAFTS } from "../../pointRegistry/infra/firestoreDraftStore.js";
 import { CANCELLATIONS } from "../../alerts/infra/firestoreCancellationStore.js";
 import { deleteTrack, SENDERS } from "../../alerts/infra/sentAlerts.js";
 import type { RetentionStore } from "../ports.js";
@@ -81,6 +82,15 @@ export class FirestoreRetentionStore implements RetentionStore {
 
   async deleteCancellations(ids: string[]): Promise<void> {
     await this.deleteAll(CANCELLATIONS, ids);
+  }
+
+  async pointDraftsExpiredBefore(cutoffMs: number, limit: number): Promise<string[]> {
+    const snap = await this.db.collection(POINT_DRAFTS).where("expireAt", "<", Timestamp.fromMillis(cutoffMs)).limit(limit).get();
+    return snap.docs.map((d) => d.id);
+  }
+
+  async deletePointDrafts(ids: string[]): Promise<void> {
+    await this.deleteAll(POINT_DRAFTS, ids);
   }
 
   private async deleteAll(collection: string, ids: string[]): Promise<void> {

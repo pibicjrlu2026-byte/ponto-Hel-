@@ -1,6 +1,8 @@
 import { waitUntil } from "@vercel/functions";
 import { authorize, authorizeUser } from "../src/app/authorize.js";
 import { requireServerServices } from "../src/app/container.js";
+import { verifyIdToken } from "../src/shared/http/auth.js";
+import { noteActor } from "../src/shared/observability/requestAudit.js";
 import { recordClientError, requestIdOf } from "../src/shared/observability/tracer.js";
 import { endpoint } from "../src/app/endpoint.js";
 import { logUnexpectedError } from "../src/app/errorMapper.js";
@@ -32,8 +34,9 @@ export const GET = endpoint(async (request) => {
   if (action === "sessions") {
     const uid = await authorize(request, "me");
     const iso = (ms: number) => new Date(ms).toISOString();
-    const sessions = (await requireServerServices().sessions.list(uid)).map((s) => ({ ...s, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) }));
-    return json({ sessions }, { cache: "no-store" });
+    const dates = <T extends { createdAt: number; lastSeenAt: number }>(s: T) => ({ ...s, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) });
+    const { sessions, history } = await requireServerServices().sessions.list(uid);
+    return json({ sessions: sessions.map(dates), history: history.map((s) => ({ ...dates(s), endedAt: iso(s.endedAt) })) }, { cache: "no-store" });
   }
   const uid = await authorize(request, "me");
   const profile = await requireServerServices().getProfile.execute(uid);
@@ -51,6 +54,11 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
   async "register-account"(request, body) {
     const user = await authorizeUser(request, "accountRegistration");
     return json(await requireServerServices().registerAccount.execute(user.uid, user.email, body));
+  },
+  /** POST /api/me?action=partner-start { consent?, passwordChanged? }: o ponto entrou no app; a senha provisória some. */
+  async "partner-start"(request, body) {
+    const uid = await authorize(request, "me");
+    return json(await requireServerServices().pointAccess.start(uid, body));
   },
   /** POST /api/me?action=company-document { cnpj: string | null }: grava documento validado no servidor. */
   async "company-document"(request, body) {
@@ -74,7 +82,9 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
    */
   async "client-error"(request, body) {
     await enforceRateLimit(rateLimiterFor("clientError"), clientIp(request));
-    recordClientError(body, requestIdOf(request));
+    const user = await verifyIdToken(request);
+    if (user) noteActor(request, user.uid);
+    recordClientError(body, requestIdOf(request), request);
     return json({ ok: true }, { status: 202 });
   },
   /** POST /api/me?action=researcher-code { code }: identifica o tipo e concede o acesso do convite. */

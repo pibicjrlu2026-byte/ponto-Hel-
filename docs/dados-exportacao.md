@@ -47,7 +47,7 @@ Nome de ninguém, CPF, CNPJ, telefone, endereço, observações livres, relato d
 | `adesao` | 1 a 5 | Receptividade percebida na visita |
 | `lat`, `lng` | número | Coordenadas do comércio |
 | `data_visita` | AAAA-MM-DD | Dia da visita |
-| `cadastrou_ponto` | `sim` \| `nao` | Usou o convite e criou o ponto |
+| `cadastrou_ponto` | `sim` \| `nao` | O cadastro já tem conta de ponto |
 | `credenciado` | `sim` \| `nao` | O ponto ligado está liberado |
 
 ## `alertas` (agregado)

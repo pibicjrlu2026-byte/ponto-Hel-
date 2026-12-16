@@ -1,4 +1,4 @@
-import { boundsFor, boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
+import { aroundMe, boundsFor, boundsOf, framingTargets, isAway, nextFrameKey } from "../domain/framing";
 import { lineToDraw } from "../components/types";
 
 const me = { latitude: -9.56, longitude: -35.78 };
@@ -34,5 +34,27 @@ describe("enquadramento do mapa", () => {
     expect(lineToDraw({ me, nearest: point, route })).toEqual(route);
     expect(lineToDraw({ me, nearest: point, route: null })).toEqual([me, point]);
     expect(lineToDraw({ me: null, nearest: point })).toEqual([]);
+  });
+});
+
+describe("botão de centralizar", () => {
+  const screen = { width: 400, height: 800 };
+  const covered = { top: 0, bottom: 300 };
+  const view = (dLat: number, dLng: number, span = 0.02) => ({
+    ne: { latitude: me.latitude + dLat + span, longitude: me.longitude + dLng + span },
+    sw: { latitude: me.latitude + dLat - span, longitude: me.longitude + dLng - span },
+  });
+  it("fica escondido com a pessoa à vista", () => {
+    expect(isAway(me, view(0, 0), screen, covered)).toBe(false);
+    expect(isAway(me, aroundMe(me), screen, covered)).toBe(false);
+  });
+  it("aparece quando ela sai da tela, fica atrás do painel ou o mapa se afasta demais", () => {
+    expect(isAway(me, view(0.05, 0), screen, covered)).toBe(true);
+    expect(isAway(me, view(0, -0.05), screen, covered)).toBe(true);
+    expect(isAway(me, view(0.015, 0), screen, covered)).toBe(true);
+    expect(isAway(me, view(0, 0, 0.4), screen, covered)).toBe(true);
+  });
+  it("mapa ainda sem tamanho não mostra nada", () => {
+    expect(isAway(me, { ne: me, sw: me }, screen, covered)).toBe(false);
   });
 });

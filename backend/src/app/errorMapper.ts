@@ -91,14 +91,6 @@ const EMAIL_VERIFICATION_PROBLEMS: Record<EmailVerificationRejection, ProblemSpe
 
 const FIELDWORK_PROBLEMS: Record<FieldworkRejection, ProblemSpec> = {
   not_field_team: { status: 403, title: "Acesso restrito à equipe de campo" },
-  shop_not_found: { status: 404, title: "Registro não encontrado" },
-  not_author: { status: 403, title: "Só quem registrou a visita envia o convite" },
-  no_email: { status: 422, title: "O registro não tem e-mail do ponto" },
-  already_joined: { status: 409, title: "O ponto já se cadastrou no app" },
-  rejected: { status: 409, title: "Registro marcado como dados que não conferem" },
-  too_soon: { status: 429, title: "O convite acabou de ser enviado. Aguarde alguns minutos para reenviar" },
-  not_configured: { status: 503, title: "O envio de e-mail ainda não está configurado. Passe o código pessoalmente" },
-  send_failed: { status: 503, title: "Não deu para enviar o e-mail agora. Tente mais tarde" },
   wrong_code: { status: 403, title: "Código de pesquisadora inválido" },
   not_personal_account: { status: 403, title: "O acesso de pesquisadora é só para contas pessoais" },
 };

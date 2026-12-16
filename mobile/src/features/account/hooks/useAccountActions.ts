@@ -37,6 +37,7 @@ export function useAccountActions() {
     // Nada aqui pode prender a pessoa na conta (sem rede, o push e o registro do aparelho falham).
     await stopSharing().catch(() => undefined);
     await unregisterPush().catch(() => undefined);
+    await sessionsRepository.close().catch(() => undefined);
     await sessionsRepository.forget().catch(() => undefined);
     await account.signOut();
     router.replace("/");

@@ -104,14 +104,16 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect(fieldIds(tree)).toEqual([]);
     await choose(tree, "company");
     expect(tree.queryAll((n) => n.type === "TestOptions")).toHaveLength(0);
-    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-email", "cadastro-password"]);
+    expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-address", "cadastro-email", "cadastro-password"]);
     await type(tree, "cadastro-name", "Padaria");
     await type(tree, "cadastro-document", "11222333000181");
+    await type(tree, "cadastro-address", " Rua A, 10, Centro ");
     await type(tree, "cadastro-email", " Contato@Padaria.com.br ");
     await type(tree, "cadastro-password", "senhaboa123");
     await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
     await press(tree, "Criar conta");
-    const input = mockSignUp.mock.calls[0]![0] as { role: string; document: { kind: string; digits: string } };
+    const input = mockSignUp.mock.calls[0]![0] as { role: string; address?: string; document: { kind: string; digits: string } };
+    expect(input.address).toBe("Rua A, 10, Centro");
     expect([input.role, input.document.kind, input.document.digits]).toEqual(["company", "cnpj", "11222333000181"]);
     expect(send).toHaveBeenCalledWith("contato@padaria.com.br");
     expect(signupEmailMemory.get()).toBe("contato@padaria.com.br");

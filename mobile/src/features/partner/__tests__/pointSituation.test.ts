@@ -6,9 +6,10 @@ describe("situação do ponto no início", () => {
     expect(pointSituation("liberado", "atualizacao_pendente")).toMatchObject({ badge: "Ativo · formação pendente", live: true });
     expect(pointSituation("liberado", "nao_iniciada")).toMatchObject({ badge: "Falta a formação", live: false });
     expect(pointSituation("liberado", "vencida")).toMatchObject({ badge: "Formação vencida", live: false });
+    expect(pointSituation("liberado", "em_dia", false)).toMatchObject({ badge: "Falta a localização", live: false });
     // Enquanto a formação não carrega, não promete nada.
     expect(pointSituation("liberado", null).badge).toBe("Cadastro aprovado");
     expect(pointSituation("bloqueado", "em_dia").live).toBe(false);
-    expect(pointSituation(null, null).badge).toBe("Cadastro não enviado");
+    expect(pointSituation(null, null).badge).toBe("Cadastro em análise");
   });
 });

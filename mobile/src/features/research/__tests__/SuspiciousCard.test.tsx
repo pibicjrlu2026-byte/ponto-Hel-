@@ -22,5 +22,6 @@ describe("atividades suspeitas", () => {
     expect(byId("suspeita-enviada-k2")).toBeUndefined();
     await act(async () => byId("suspeita-enviada-k1")!.props.onClick());
     expect(onReview).toHaveBeenCalledWith("k1", "forwarded");
+    await act(async () => root.unmount());
   });
 });

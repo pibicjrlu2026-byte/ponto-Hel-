@@ -16,7 +16,7 @@ class MemoryStore implements RegistryStore {
   async visits() { return this.visitList; }
   async existing(id: string) { const v = this.visitList.find((x) => x.id === id); return v ? { createdBy: v.createdBy } : null; }
   async create(...[v, by, at]: Parameters<RegistryStore["create"]>) {
-    this.visitList.push({ ...v, createdBy: by.uid, createdByName: by.name, createdAt: at, status: "pending", validatedByName: null, validatedAt: null, pointUid: null, inviteCode: null });
+    this.visitList.push({ ...v, createdBy: by.uid, createdByName: by.name, createdAt: at, status: "pending", validatedByName: null, validatedAt: null, pointUid: null });
     return "created" as const;
   }
   async decideVisit(id: string, approved: boolean, by: { name: string }, _at: number, reason: string | null) {
@@ -38,8 +38,8 @@ const page = { page: 1, limit: 5 };
 describe("cadastro único de ponto de acolhimento", () => {
   it("é idempotente: reenviar a mesma chave não duplica; chave de outra pessoa é recusada", async () => {
     const s = setup();
-    assert.deepEqual(await s.register.execute("ana", form()), { id: "cadastro-0001", created: true });
-    assert.deepEqual(await s.register.execute("ana", form()), { id: "cadastro-0001", created: false });
+    assert.deepEqual(await s.register.execute("ana", form()), { id: "cadastro-0001", created: true, access: null });
+    assert.deepEqual(await s.register.execute("ana", form()), { id: "cadastro-0001", created: false, access: null });
     assert.equal(s.store.visitList.length, 1);
     await assert.rejects(s.register.execute("bia", form()), status(409));
   });
@@ -126,11 +126,12 @@ describe("cadastro único de ponto de acolhimento", () => {
     const s = setup();
     const base = { activity: "Loja", address: "Rua B", phone: null, hours: "", cnpj: null, coordinates: null, status: "liberado" as const, createdAt: NOW };
     s.store.pointList.push(
-      { ...base, id: "a", name: "A", schedule: [{ days: [1], open: "00:00", close: "24:00" }], employeeCountRange: "6mais", onMap: true },
+      { ...base, id: "a", name: "A", schedule: [{ days: [1], open: "00:00", close: "24:00" }], employeeCountRange: "6mais", coordinates: { lat: -9.6, lng: -35.7 }, onMap: true },
       { ...base, id: "b", name: "B", schedule: null },
+      { ...base, id: "c", name: "C (sem localização)", schedule: null, onMap: true },
     );
     const { items } = await s.list.execute("adm", page);
-    assert.deepEqual(items.map((i) => [i.id, i.onMap]), [["a", true], ["b", false]]);
+    assert.deepEqual(items.map((i) => [i.id, i.onMap]), [["a", true], ["b", false], ["c", false]]);
     const r = await s.report.execute("adm", {});
     assert.deepEqual([r.hours.map((h) => [h.id, h.count]), r.staff.map((h) => [h.id, h.count])], [[["24h", 1]], [["6mais", 1]]]);
   });

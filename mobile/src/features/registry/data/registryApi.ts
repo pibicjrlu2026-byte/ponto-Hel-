@@ -1,6 +1,7 @@
 import { apiRequest } from "@/shared/api/client";
 import type { WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import type { Registration, RegistryFilter, RegistryItem, RegistryPage, RegistryReport, RegistryScope } from "../domain/registry";
+import type { PointAccess } from "./pointAccessApi";
 
 export type RegistryQuery = { page: number; scope: RegistryScope; filter: RegistryFilter; search: string };
 export type PointPatch = Partial<{ name: string; activity: string; address: string; phone: string; hours: string; schedule: WeeklySchedule; lat: number; lng: number }>;
@@ -19,7 +20,7 @@ export const registryApi = {
   list: (q: RegistryQuery) => apiRequest<RegistryPage>(query("registry", { page: q.page, limit: 5, scope: q.scope, filter: q.filter, search: q.search.trim() }), { auth: true }),
   one: (id: string) => apiRequest<RegistryItem>(query("registry-item", { id }), { auth: true }),
   report: (q: ReportQuery) => apiRequest<RegistryReport>(query("registry-report", q), { auth: true }),
-  register: ({ id, ...rest }: Registration) => apiRequest<{ id: string; created: boolean }>(query("register", {}), { method: "POST", auth: true, body: { id, ...rest }, timeoutMs: SEND_TIMEOUT_MS }),
+  register: ({ id, ...rest }: Registration) => apiRequest<{ id: string; created: boolean; access: PointAccess | null }>(query("register", {}), { method: "POST", auth: true, body: { id, ...rest }, timeoutMs: SEND_TIMEOUT_MS }),
   /** Corrige um ponto da base; `id` é a chave dele em points/. */
   updatePoint: (id: string, point: PointPatch) => apiRequest<{ changed: string[] }>(query("update-point", {}), { method: "POST", auth: true, body: { id, point } }),
   /** Edição de ponto já aprovado; `requestedAt` diz qual pedido a pessoa viu. */

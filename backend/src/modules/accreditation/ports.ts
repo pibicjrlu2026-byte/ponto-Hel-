@@ -11,6 +11,9 @@ export interface AccreditationRepository {
 }
 
 /** created/updated: gravado · resubmitted: bloqueado voltou para a análise · review: aprovado, espera a revisão · unchanged: igual ao do mapa. */
+/** Endereço escrito → posição no mapa; null se não achou. */
+export type AddressLocator = { execute(raw: unknown): Promise<{ lat: number; lng: number } | null> };
+
 export type SaveOutcome = "created" | "updated" | "resubmitted" | "review" | "unchanged";
 export type EditDecision = {
   pointId: string;

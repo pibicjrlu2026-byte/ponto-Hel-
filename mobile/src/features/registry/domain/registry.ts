@@ -37,7 +37,6 @@ export type RegistryItem = {
   contact: { cnpj: string | null; phone: string | null; email: string | null } | null;
   profile: { shopType: ShopType; staff: Staff; womenOnStaff: WomenOnStaff; adhesion: number; notes: string | null } | null;
   validatedBy: string | null;
-  inviteCode: string | null;
   /** Aprovado sem formação válida não aparece no mapa nem recebe alertas. */
   onMap: boolean;
   /** Por que a administração recusou os dados; só quem cadastrou e a administração veem. */
@@ -65,8 +64,9 @@ export const STATUS_TEXT: Record<RegistryStatus, string> = {
 };
 
 /** A situação de verdade: aprovado sem formação ainda não é um ponto ativo. */
-export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted"> & Partial<Pick<RegistryItem, "edit">>): { text: string; tone: "warning" | "info" | "danger" | "success" } {
+export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted"> & Partial<Pick<RegistryItem, "edit" | "coordinates">>): { text: string; tone: "warning" | "info" | "danger" | "success" } {
   if (i.status === "liberado" && i.edit) return { text: "Edição para revisar", tone: "warning" };
+  if (i.status === "liberado" && i.coordinates === null) return { text: "Aprovado, falta a localização", tone: "warning" };
   if (i.status === "liberado") return i.onMap ? { text: "Ativo no mapa", tone: "success" } : { text: "Aprovado, falta a formação", tone: "warning" };
   if (i.status === "pending") return { text: i.resubmitted ? "Corrigido, analisar de novo" : STATUS_TEXT.pending, tone: "warning" };
   return { text: STATUS_TEXT[i.status], tone: i.status === "validated" ? "info" : "danger" };
@@ -163,24 +163,39 @@ export const emptyRegistration = (city: string, state: string): RegistrationForm
 const digits = (v: string) => v.replace(/\D/g, "");
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** Primeiro problema do formulário, na ordem em que os campos aparecem. */
+/** O que confere cada etapa do cadastro, na ordem das telas. */
+export const STEP_PROBLEMS: readonly ((f: RegistrationForm) => string | null)[] = [
+  (f) => {
+    if (!f.name.trim()) return "Informe o nome do ponto de acolhimento.";
+    if (!f.shopType) return "Escolha o tipo de comércio.";
+    return f.cnpj.trim() && !DocumentId.parse(f.cnpj, ["cnpj"]) ? "Confira o CNPJ." : null;
+  },
+  (f) => {
+    if (f.postalCode.trim() && digits(f.postalCode).length !== 8) return "Confira o CEP.";
+    if (!f.street.trim()) return "Informe a rua.";
+    if (!f.district.trim()) return "Informe o bairro.";
+    if (!f.city.trim()) return "Informe a cidade.";
+    return /^[A-Za-z]{2}$/.test(f.state.trim()) ? null : "Informe a UF com duas letras.";
+  },
+  (f) => {
+    if (f.phone.trim() && ![10, 11].includes(digits(f.phone).length)) return "Confira o telefone com DDD.";
+    return f.email.trim() && !EMAIL.test(f.email.trim()) ? "Confira o e-mail." : null;
+  },
+  (f) => scheduleProblem(f.schedule),
+  (f) => {
+    if (!f.staff) return "Escolha quantas pessoas trabalham lá.";
+    if (!f.womenOnStaff) return "Informe se há mulheres na equipe.";
+    if (!f.adhesion) return "Escolha o potencial de adesão.";
+    return hasPersonalData(f.notes) ? "Não anote CPF nem telefone pessoal nas observações." : null;
+  },
+];
+
+/** Primeiro problema do formulário inteiro. */
 export function registrationProblem(f: RegistrationForm): string | null {
-  if (!f.name.trim()) return "Informe o nome do ponto de acolhimento.";
-  if (!f.shopType) return "Escolha o tipo de comércio.";
-  if (f.postalCode.trim() && digits(f.postalCode).length !== 8) return "Confira o CEP.";
-  if (!f.street.trim()) return "Informe a rua.";
-  if (!f.district.trim()) return "Informe o bairro.";
-  if (!f.city.trim()) return "Informe a cidade.";
-  if (!/^[A-Za-z]{2}$/.test(f.state.trim())) return "Informe a UF com duas letras.";
-  if (f.phone.trim() && ![10, 11].includes(digits(f.phone).length)) return "Confira o telefone com DDD.";
-  if (f.email.trim() && !EMAIL.test(f.email.trim())) return "Confira o e-mail.";
-  if (f.cnpj.trim() && !DocumentId.parse(f.cnpj, ["cnpj"])) return "Confira o CNPJ.";
-  const schedule = scheduleProblem(f.schedule);
-  if (schedule) return schedule;
-  if (!f.staff) return "Escolha quantas pessoas trabalham lá.";
-  if (!f.womenOnStaff) return "Informe se há mulheres na equipe.";
-  if (!f.adhesion) return "Escolha o potencial de adesão.";
-  if (hasPersonalData(f.notes)) return "Não anote CPF nem telefone pessoal nas observações.";
+  for (const problem of STEP_PROBLEMS) {
+    const found = problem(f);
+    if (found) return found;
+  }
   return null;
 }
 

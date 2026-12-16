@@ -14,7 +14,6 @@ jest.mock("@/features/auth/hooks/AuthProvider", () => {
   return { useAuth: () => value };
 });
 jest.mock("@/shared/location/currentPosition", () => ({ requestCurrentPosition: (_ms?: number) => mockPosition() }));
-jest.mock("@/features/fieldwork/components/ShopInviteCard", () => ({ ShopInviteCard: () => null }));
 jest.mock("@/shared/hooks/useGuardedAction", () => ({
   useGuardedAction: <A extends unknown[]>(fn: (...args: A) => Promise<unknown>) => ({ trigger: fn, isRunning: false }),
 }));
@@ -72,6 +71,15 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     await press(tree, "point-save");
     expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ hours: "Seg a Sex 8h às 18h", phone: "(82) 99999-8888", cnpj: "11222333000181" }));
     expect(texts(tree).join(" ")).toMatch(/Cadastro enviado/);
+  });
+
+  it("salva sem marcar a localização, que é opcional", async () => {
+    const tree = await render();
+    expect(button(tree, "point-locate")!.props.label).toMatch(/opcional/);
+    await type(tree, "point-cnpj", "11222333000181");
+    await press(tree, "point-save");
+    expect(mockPosition).not.toHaveBeenCalled();
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ lat: null, lng: null }));
   });
 
   it("erro ao salvar vira mensagem específica", async () => {

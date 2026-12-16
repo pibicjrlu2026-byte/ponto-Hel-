@@ -24,4 +24,7 @@ export interface RetentionStore {
   /** Cancelamentos de alerta (justificativa ou lugar) com mais de 12 meses. */
   cancellationsExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
   deleteCancellations(ids: string[]): Promise<void>;
+  /** Cadastros de ponto começados e parados há mais de 90 dias. */
+  pointDraftsExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
+  deletePointDrafts(ids: string[]): Promise<void>;
 }

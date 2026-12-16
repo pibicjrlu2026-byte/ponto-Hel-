@@ -2,6 +2,7 @@ import { Redirect } from "expo-router";
 import { useState } from "react";
 import { passwordProblem } from "@/features/auth/domain/password";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { startPartner } from "@/features/partner/data/firstAccess";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
@@ -42,7 +43,7 @@ function NameForm() {
 }
 
 function PasswordForm() {
-  const { account } = useAuth();
+  const { account, user, profile } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -53,6 +54,8 @@ function PasswordForm() {
     if (problem) return;
     try {
       await account.changePassword(current, next);
+      // A senha provisória da equipe deixa de valer: some a recomendação de trocar.
+      if (user && profile?.role === "company") void startPartner(user.uid, { passwordChanged: true }).catch(() => undefined);
       setNext("");
       setRepeat("");
       showToast("Senha trocada. Os outros aparelhos vão pedir a senha nova.");

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useIsDark, usePalette } from "@/shared/ui/theme";
-import { boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
+import { aroundMe, boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
 import { DARK_GOOGLE_STYLE } from "./googleDarkStyle";
 import { MapLoadingCover } from "./MapLoadingCover";
 import { INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
@@ -68,7 +68,7 @@ export function centerAbove(maps: Gm, map: Gm, at: { lat: number; lng: number },
 type Props = MapCanvasProps & { apiKey: string; onFail: () => void };
 
 /** Mapa web com Google Maps (chave web restrita ao domínio). Mesmo contrato do nativo. */
-export function GoogleWebMap({ me, points, nearest, padding, route, follow = false, onSelectPoint, apiKey, onFail }: Props) {
+export function GoogleWebMap({ me, points, nearest, padding, route, follow = false, onSelectPoint, onView, recenter = 0, apiKey, onFail }: Props) {
   const palette = usePalette();
   const dark = useIsDark();
   const reduceMotion = useReduceMotion();
@@ -79,8 +79,11 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
   const meMarker = useRef<Gm>(null);
   const lines = useRef<Gm[]>([]);
   const framed = useRef<string | null>(null);
+  const recentered = useRef(recenter);
   const select = useRef(onSelectPoint);
   select.current = onSelectPoint;
+  const view = useRef(onView);
+  view.current = onView;
   const fail = useRef(onFail);
   fail.current = onFail;
   const [ready, setReady] = useState(false);
@@ -107,6 +110,12 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
           clickableIcons: false,
           gestureHandling: "greedy",
           styles: dark ? DARK_GOOGLE_STYLE : null,
+        });
+        map.current.addListener("idle", () => {
+          const b = map.current?.getBounds();
+          if (!b) return;
+          const [ne, sw] = [b.getNorthEast(), b.getSouthWest()];
+          view.current?.({ ne: { latitude: ne.lat(), longitude: ne.lng() }, sw: { latitude: sw.lat(), longitude: sw.lng() } });
         });
         maps.event.addListenerOnce(map.current, "tilesloaded", () => alive && setReady(true));
       })
@@ -183,6 +192,12 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
       else m.panTo(center);
       return;
     }
+    if (recentered.current !== recenter) {
+      recentered.current = recenter;
+      const { ne, sw } = aroundMe(me);
+      m.fitBounds(new maps.LatLngBounds(toLatLng(sw), toLatLng(ne)), padding);
+      return;
+    }
     const targets = nearest ? framingTargets(me, nearest, points) : null;
     const key = nextFrameKey(framed.current, nearest && targets ? `${nearest.id}:${targets.length}` : null);
     if (!key) return;
@@ -195,7 +210,7 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
     const { ne, sw } = boundsOf(targets);
     m.fitBounds(new maps.LatLngBounds(toLatLng(sw), toLatLng(ne)), padding);
     if (m.getZoom() > ZOOM.following) m.setZoom(ZOOM.following);
-  }, [me, nearest, points, padding, follow, ready, reduceMotion]);
+  }, [me, nearest, points, padding, follow, ready, reduceMotion, recenter]);
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.background }]}>

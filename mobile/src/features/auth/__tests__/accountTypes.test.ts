@@ -3,12 +3,12 @@ import { DocumentId } from "../domain/documentId";
 import { emailProblem } from "../domain/email";
 
 const user = { ...emptySignUp("user"), name: "Ana", document: "529.982.247-25", hasCode: false, password: "senhaboa123", consent: true };
-const company = { ...emptySignUp("company"), name: "Padaria", document: "11.222.333/0001-81", email: "contato@padaria.com.br", password: "senhaboa123", consent: true };
+const company = { ...emptySignUp("company"), name: "Padaria", document: "11.222.333/0001-81", address: "Rua A, 10, Centro", email: "contato@padaria.com.br", password: "senhaboa123", consent: true };
 
 describe("tipos de conta (issues #181, #183 e #187)", () => {
   it("cada tipo diz seus campos e documentos", () => {
     expect(ACCOUNT_TYPES.user.fields).toEqual(["name", "document", "accessCode", "password"]);
-    expect(ACCOUNT_TYPES.company.fields).toEqual(["name", "document", "email", "password"]);
+    expect(ACCOUNT_TYPES.company.fields).toEqual(["name", "document", "address", "email", "password"]);
     expect(documentFieldLabel(ACCOUNT_TYPES.user)).toBe("CPF");
     expect(documentFieldLabel(ACCOUNT_TYPES.company)).toBe("CNPJ ou CPF");
     expect(ACCOUNT_TYPES.company.requiresVerifiedEmail).toBe(true);
@@ -29,6 +29,7 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     expect(signUpProblem({ ...company, document: "529.982.247-25" })).toBeNull();
     expect(signUpProblem({ ...company, document: "11.222.333/0001-80" })).toMatch(/CNPJ ou CPF inválido/);
     expect(signUpProblem({ ...company, name: "" })).toBe("Informe o nome do ponto de acolhimento.");
+    expect(signUpProblem({ ...company, address: " " })).toMatch(/endereço/);
     expect(signUpProblem({ ...company, email: "" })).toBe("Informe um e-mail válido.");
     expect(signUpProblem({ ...company, email: "padaria@" })).toBe("Informe um e-mail válido.");
   });

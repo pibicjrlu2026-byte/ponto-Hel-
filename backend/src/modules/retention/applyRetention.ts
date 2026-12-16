@@ -6,7 +6,7 @@ import { alertCutoff, anonymizeAlert, LAST_LOCATION_TTL_MS } from "./retention.j
 export const RETENTION_PAGE = 100;
 export const RETENTION_MAX_PER_RUN = 1_000;
 
-export type RetentionStep = "alerts" | "lastLocations" | "notifications" | "invites" | "researcherCodes" | "adminInvites" | "cancellations";
+export type RetentionStep = "alerts" | "lastLocations" | "notifications" | "invites" | "researcherCodes" | "adminInvites" | "cancellations" | "pointDrafts";
 
 export type RetentionReport = {
   alertsAnonymized: number;
@@ -17,6 +17,7 @@ export type RetentionReport = {
   researcherCodesDeleted: number;
   adminInvitesDeleted: number;
   cancellationsDeleted: number;
+  pointDraftsDeleted: number;
   /** false quando bateu o teto: o restante sai na próxima execução diária. */
   complete: boolean;
   failed: RetentionStep[];
@@ -38,7 +39,7 @@ export class ApplyRetention {
 
   async execute(): Promise<RetentionReport> {
     const now = this.clock.now();
-    const report: RetentionReport = { alertsAnonymized: 0, trackPointsDeleted: 0, lastLocationsDeleted: 0, notificationsDeleted: 0, invitesDeleted: 0, researcherCodesDeleted: 0, adminInvitesDeleted: 0, cancellationsDeleted: 0, complete: true, failed: [] };
+    const report: RetentionReport = { alertsAnonymized: 0, trackPointsDeleted: 0, lastLocationsDeleted: 0, notificationsDeleted: 0, invitesDeleted: 0, researcherCodesDeleted: 0, adminInvitesDeleted: 0, cancellationsDeleted: 0, pointDraftsDeleted: 0, complete: true, failed: [] };
     const steps: [RetentionStep, () => Promise<boolean>][] = [
       ["alerts", () => this.anonymizeAlerts(alertCutoff(now), report)],
       ["lastLocations", () => this.deleteLastLocations(now - LAST_LOCATION_TTL_MS, report)],
@@ -47,6 +48,7 @@ export class ApplyRetention {
       ["researcherCodes", () => this.deleteResearcherCodes(now, report)],
       ["adminInvites", () => this.deleteAdminInvites(now, report)],
       ["cancellations", () => this.deleteCancellations(now, report)],
+      ["pointDrafts", () => this.deletePointDrafts(now, report)],
     ];
     for (const [step, run] of steps) {
       try {
@@ -128,6 +130,16 @@ export class ApplyRetention {
       async (ids) => {
         await this.store.deleteCancellations(ids);
         report.cancellationsDeleted += ids.length;
+      },
+    );
+  }
+
+  private async deletePointDrafts(now: number, report: RetentionReport): Promise<boolean> {
+    return this.drain(
+      () => this.store.pointDraftsExpiredBefore(now, RETENTION_PAGE),
+      async (ids) => {
+        await this.store.deletePointDrafts(ids);
+        report.pointDraftsDeleted += ids.length;
       },
     );
   }

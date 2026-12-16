@@ -7,6 +7,7 @@ const STATUSES: readonly string[] = ["pending", "liberado", "bloqueado"];
 
 const millis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 /** Vazio some do documento em vez de ficar como null. */
+const withoutMissingPosition = ({ lat, lng, ...data }: PointData): PointChanges => (lat === null || lng === null ? data : { ...data, lat, lng });
 const toFields = (changes: PointChanges) => Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value ?? FieldValue.delete()]));
 
 /** points/{uid}.status e points/{uid}/decisions/{autoId} (só inclusão, escrito pelo servidor). */
@@ -61,7 +62,7 @@ export class FirestoreAccreditationRepository implements AccreditationRepository
         return "created";
       }
       const blocked = status === "bloqueado";
-      tx.update(ref, { ...toFields(data), pendingEdit: FieldValue.delete(), ...(blocked ? { status: "pending", resubmittedAt: Timestamp.fromMillis(at) } : {}) });
+      tx.update(ref, { ...toFields(withoutMissingPosition(data)), pendingEdit: FieldValue.delete(), ...(blocked ? { status: "pending", resubmittedAt: Timestamp.fromMillis(at) } : {}) });
       return blocked ? "resubmitted" : "updated";
     });
   }

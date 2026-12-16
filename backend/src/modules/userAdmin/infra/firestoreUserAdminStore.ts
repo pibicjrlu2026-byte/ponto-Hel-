@@ -192,13 +192,8 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     });
   }
 
-  async accessCodes(page?: number, limit?: number): Promise<ManagedAccessCode[]> {
-    const paged = page !== undefined && limit !== undefined;
-    const offset = paged ? (page! - 1) * limit! : 0;
-    const [researcherCodes, adminInvites] = await Promise.all([
-      paged ? this.db.collection("researcherCodes").orderBy("createdAt", "desc").limit(offset + limit!).get() : this.db.collection("researcherCodes").get(),
-      paged ? this.db.collection("adminInvitations").orderBy("createdAt", "desc").limit(offset + limit!).get() : this.db.collection("adminInvitations").get(),
-    ]);
+  async accessCodes(): Promise<ManagedAccessCode[]> {
+    const [researcherCodes, adminInvites] = await Promise.all([this.db.collection("researcherCodes").get(), this.db.collection("adminInvitations").get()]);
     const parse = (docs: typeof researcherCodes.docs, type: AccessCodeType): ManagedAccessCode[] =>
       docs.flatMap((doc) => {
         const data = doc.data();
@@ -220,6 +215,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
           redeemedAt: millis(data.usedAt) ?? millis(data.redeemedAt),
           redeemedBy: str(data.usedBy) || str(data.redeemedBy) || null,
           redeemedByName: str(data.usedByName) || str(data.redeemedByName) || null,
+          revokedAt: millis(data.revokedAt),
           shareCode: data.state === "issued" && expiresAt > Date.now() ? this.cipher.decrypt(data.shareCode) : null,
         }];
       });
@@ -236,12 +232,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
         if (code.redeemedBy && !code.redeemedByName) code.redeemedByName = names.get(code.redeemedBy) ?? null;
       }
     }
-    return paged ? merged.slice(offset, offset + limit!) : merged;
-  }
-
-  async accessCodeCount(): Promise<number> {
-    const [researcher, admin] = await Promise.all([this.db.collection("researcherCodes").count().get(), this.db.collection("adminInvitations").count().get()]);
-    return researcher.data().count + admin.data().count;
+    return merged;
   }
 
   async revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation> {

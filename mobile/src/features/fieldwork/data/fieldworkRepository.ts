@@ -11,20 +11,15 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
-import { randomBytes } from "@/shared/crypto";
 import { getFirebase } from "@/shared/firebase/client";
-import { randomInviteCode, SHOP_INVITE_TTL_MS } from "../domain/shopInvite";
-import { labelOf, SHOP_TYPES, type MappedShop, type QueuedVisit } from "../domain/visit";
+import { type MappedShop, type QueuedVisit } from "../domain/visit";
 import type { VisitSender } from "../useCases/syncVisits";
 import { currentTerritory } from "@/shared/config/territory";
 
 export type ResearcherStatus = "none" | "requested" | "researcher";
-/** O mínimo para gerar o convite de um ponto validado. */
-export type InviteShop = Pick<MappedShop, "id" | "shopName" | "shopType">;
 export type Person = { uid: string; name: string };
 
 const LIST_LIMIT = 100;
-const INVITE_ATTEMPTS = 3;
 
 /** Coleta em campo no Firestore. As regras conferem quem pode cada ação. */
 export interface FieldworkRepository extends VisitSender {
@@ -32,18 +27,14 @@ export interface FieldworkRepository extends VisitSender {
   requestAccess(person: Person, school: string): Promise<void>;
   list(): Promise<MappedShop[]>;
   validate(id: string, approved: boolean, by: Person): Promise<void>;
-  /** Cria o convite e devolve o código para passar ao comércio. */
-  createInvite(shop: InviteShop, by: Person): Promise<string>;
-  /** O código existe, não venceu e ninguém usou. */
-  inviteUsable(code: string): Promise<boolean>;
 }
 
 const db = () => getFirebase().db;
 
 function toMappedShop(id: string, data: Record<string, unknown>): MappedShop {
-  const { visitedAt, createdAt: _createdAt, validatedAt: _validatedAt, inviteEmailSentAt, ...rest } = data;
+  const { visitedAt, createdAt: _createdAt, validatedAt: _validatedAt, inviteEmailSentAt: _invite, inviteCode: _code, ...rest } = data;
   const ms = visitedAt instanceof Timestamp ? visitedAt.toMillis() : 0;
-  return { ...(rest as Omit<MappedShop, "id" | "visitedAtMs">), id, visitedAtMs: ms, inviteEmailSent: inviteEmailSentAt != null };
+  return { ...(rest as Omit<MappedShop, "id" | "visitedAtMs">), id, visitedAtMs: ms };
 }
 
 export const firestoreFieldworkRepository: FieldworkRepository = {
@@ -92,34 +83,5 @@ export const firestoreFieldworkRepository: FieldworkRepository = {
       validatedByName: by.name.trim().slice(0, 80),
       validatedAt: serverTimestamp(),
     });
-  },
-
-  async inviteUsable(code) {
-    const invite = await getDoc(doc(db(), "shopInvites", code));
-    const expiresAt = invite.get("expiresAt");
-    return invite.exists() && !invite.get("usedBy") && expiresAt instanceof Timestamp && expiresAt.toMillis() > Date.now();
-  },
-
-  async createInvite(shop, by) {
-    // Código repetido vira "atualização" e as regras recusam; tenta outro.
-    for (let attempt = 0; attempt < INVITE_ATTEMPTS; attempt++) {
-      const code = randomInviteCode(randomBytes(8));
-      try {
-        await setDoc(doc(db(), "shopInvites", code), {
-          mappedShopId: shop.id,
-          ...(shop.shopName ? { shopName: shop.shopName } : {}),
-          activity: labelOf(SHOP_TYPES, shop.shopType),
-          createdBy: by.uid,
-          createdAt: serverTimestamp(),
-          expiresAt: Timestamp.fromMillis(Date.now() + SHOP_INVITE_TTL_MS),
-        });
-      } catch (e) {
-        if (attempt === INVITE_ATTEMPTS - 1) throw e;
-        continue;
-      }
-      await updateDoc(doc(db(), "mappedShops", shop.id), { inviteCode: code });
-      return code;
-    }
-    throw new Error("Sem código");
   },
 };

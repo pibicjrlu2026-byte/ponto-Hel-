@@ -20,7 +20,7 @@ const mockToast = jest.fn();
 jest.mock("@/shared/ui/toast", () => ({ showToast: (m: string) => mockToast(m) }));
 
 const api = jest.mocked(registryApi);
-const point = (id: string, name: string): RegistryItem => ({ id, kind: "point", visitId: null, name, status: "bloqueado", activity: "", address: "Rua A", hours: "", schedule: null, coordinates: null, createdAt: null, registeredBy: "O próprio ponto", mine: false, contact: { cnpj: null, phone: null, email: null }, profile: null, validatedBy: null, inviteCode: null, onMap: false, rejectReason: null, resubmitted: false, edit: null });
+const point = (id: string, name: string): RegistryItem => ({ id, kind: "point", visitId: null, name, status: "bloqueado", activity: "", address: "Rua A", hours: "", schedule: null, coordinates: null, createdAt: null, registeredBy: "O próprio ponto", mine: false, contact: { cnpj: null, phone: null, email: null }, profile: null, validatedBy: null, onMap: false, rejectReason: null, resubmitted: false, edit: null });
 const page = (items: RegistryItem[]) => ({ items, page: 1, limit: 5, total: items.length, pages: 1, counts: { todos: items.length, pendentes: 0, aguardando: 0, ativos: 0, desativados: items.length } });
 
 type Root = ReturnType<typeof createRoot>;

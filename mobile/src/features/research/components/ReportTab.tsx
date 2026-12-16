@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SHOP_TYPES, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
@@ -7,8 +8,9 @@ import { onRegistryChanged } from "@/features/registry/data/registryEvents";
 import { REGISTRY_FILTERS, type RegistryItem, type RegistryReport } from "@/features/registry/domain/registry";
 import { criterionLabel } from "@/features/admin/domain/criteria";
 import { usePaged } from "@/shared/hooks/usePaged";
-import { BarChart, DonutChart } from "@/shared/ui/charts/Charts";
-import { TrendChart } from "@/shared/ui/charts/TrendChart";
+import { ChartCard } from "@/shared/ui/charts/ChartCard";
+import type { ChartBlock } from "@/shared/ui/charts/chartSpec";
+import { ActionButton } from "@/shared/ui/ActionButton";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Body, Card, SectionTitle } from "@/shared/ui/Screen";
@@ -16,6 +18,7 @@ import { SelectField } from "@/shared/ui/SelectField";
 import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { TextLink } from "@/shared/ui/TextLink";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
+import { REPORT_HELP } from "../domain/reportHelp";
 import { researchRepository, type CompanyReport } from "../data/researchRepository";
 
 const TYPE_ORDER = SHOP_TYPES.map((t) => t.value);
@@ -33,6 +36,7 @@ const NO_DECISIONS: CompanyReport["decisions"] = [];
 /** Gráficos da base. Trocar um filtro busca de novo e mantém o gráfico anterior até chegar o novo. */
 function Dashboard() {
   const p = usePalette();
+  const router = useRouter();
   const [filter, setFilter] = useState("todos");
   const [shopType, setShopType] = useState("");
   const [women, setWomen] = useState("");
@@ -54,6 +58,13 @@ function Dashboard() {
       current = false;
     };
   }, [filter, shopType, women, attempt]);
+  const chosen = [
+    ["Situação", REGISTRY_FILTERS.find((f) => f.id === filter && filter !== "todos")?.label],
+    ["Tipo", SHOP_TYPES.find((t) => t.value === shopType)?.label],
+    ["Mulheres na equipe", WOMEN_ON_STAFF.find((w) => w.value === women)?.label],
+  ].flatMap(([name, value]) => (value ? [`${name}: ${value}`] : []));
+  const context = chosen.length ? chosen.join(" · ") : "Todos os pontos de acolhimento";
+  const chart = (id: keyof typeof REPORT_HELP, title: string, block: ChartBlock) => <ChartCard testID={`cartao-${id}`} title={title} context={context} help={REPORT_HELP[id]} blocks={[{ ...block, testID: `grafico-${id}` } as ChartBlock]} />;
   const known = report ? report.total - report.withoutProfile : 0;
   return (
     <>
@@ -70,55 +81,23 @@ function Dashboard() {
       {report && !failed && report.total === 0 ? <EmptyState title="Nenhum ponto com esses filtros" message="Mude a situação, o tipo ou a equipe." /> : null}
       {report && !failed && report.total > 0 ? (
         <>
-          <Card raised>
-            <SectionTitle>Cadastros por mês</SectionTitle>
-            <TrendChart testID="grafico-meses" kind="colunas" data={report.timeline} unit={POINTS} summary={`Últimos 12 meses: ${report.timeline.reduce((n, m) => n + m.count, 0)}`} />
-          </Card>
-          <Card raised>
-            <SectionTitle>Situação dos pontos</SectionTitle>
-            <DonutChart testID="grafico-situacao" data={report.status} order={STATUS_ORDER} />
-          </Card>
+          {chart("meses", "Cadastros por mês", { kind: "trend", style: "colunas", data: report.timeline, unit: POINTS, summary: `Últimos 12 meses: ${report.timeline.reduce((n, m) => n + m.count, 0)}` })}
+          {chart("situacao", "Situação dos pontos", { kind: "donut", data: report.status, order: STATUS_ORDER })}
           {known > 0 ? (
             <>
-              <Card raised>
-                <SectionTitle>Tipos de comércio</SectionTitle>
-                <DonutChart testID="grafico-tipos" data={report.types} order={TYPE_ORDER} />
-              </Card>
-              <Card raised>
-                <SectionTitle>Mulheres na equipe</SectionTitle>
-                <DonutChart testID="grafico-mulheres" data={report.women} order={WOMEN_ORDER} />
-              </Card>
-              <Card raised>
-                <SectionTitle>Adesão ao projeto, de 1 a 5</SectionTitle>
-                <TrendChart testID="grafico-adesao" kind="colunas" data={report.adhesion.map((a) => ({ ...a, label: `Nota ${a.label}` }))} unit={POINTS} summary={`Média: ${average(report.adhesion)}`} />
-              </Card>
+              {chart("tipos", "Tipos de comércio", { kind: "donut", data: report.types, order: TYPE_ORDER })}
+              {chart("mulheres", "Mulheres na equipe", { kind: "donut", data: report.women, order: WOMEN_ORDER })}
+              {chart("adesao", "Adesão ao projeto, de 1 a 5", { kind: "trend", style: "colunas", data: report.adhesion.map((a) => ({ ...a, label: `Nota ${a.label}` })), unit: POINTS, summary: `Média: ${average(report.adhesion)}` })}
             </>
           ) : null}
-          {report.hours.length > 0 ? (
-            <Card raised>
-              <SectionTitle>Horário de funcionamento</SectionTitle>
-              <BarChart testID="grafico-horarios" data={report.hours} />
-            </Card>
-          ) : null}
-          {report.staff.length > 0 ? (
-            <Card raised>
-              <SectionTitle>Tamanho da equipe</SectionTitle>
-              <BarChart testID="grafico-equipe" data={report.staff} />
-            </Card>
-          ) : null}
-          {report.neighborhoods.length > 0 ? (
-            <Card raised>
-              <SectionTitle>Pontos por bairro</SectionTitle>
-              <BarChart testID="grafico-bairros" data={report.neighborhoods} />
-            </Card>
-          ) : null}
-          <Card raised>
-            <SectionTitle>Quem cadastrou</SectionTitle>
-            <BarChart testID="grafico-origem" data={report.origin} />
-          </Card>
+          {report.hours.length > 0 ? chart("horarios", "Horário de funcionamento", { kind: "bars", data: report.hours }) : null}
+          {report.staff.length > 0 ? chart("equipe", "Tamanho da equipe", { kind: "bars", data: report.staff }) : null}
+          {report.neighborhoods.length > 0 ? chart("bairros", "Pontos por bairro", { kind: "bars", data: report.neighborhoods }) : null}
+          {chart("origem", "Quem cadastrou", { kind: "bars", data: report.origin })}
           {report.withoutProfile > 0 ? <Body muted>{report.withoutProfile === 1 ? "1 ponto se cadastrou sozinho: tipo, mulheres na equipe e adesão só vêm da visita da equipe, e ele não entra nesses gráficos." : `${report.withoutProfile} pontos se cadastraram sozinhos: tipo, mulheres na equipe e adesão só vêm da visita da equipe, e eles não entram nesses gráficos.`}</Body> : null}
         </>
       ) : null}
+      <ActionButton testID="exportar-base" label="Exportar base territorial" onPress={() => router.push("/exportar")} />
     </>
   );
 }

@@ -1,6 +1,8 @@
 import { FieldValue, type Firestore, type QuerySnapshot } from "firebase-admin/firestore";
 import { RATING_DOC } from "../../alerts/infra/firestoreAlertRepository.js";
 import { CANCELLATIONS } from "../../alerts/infra/firestoreCancellationStore.js";
+import { FIRST_ACCESS } from "../../pointAccess/infra/firestorePointAccessStore.js";
+import { POINT_DRAFTS } from "../../pointRegistry/infra/firestoreDraftStore.js";
 import { sentAlertDocs } from "../../alerts/infra/sentAlerts.js";
 import { FirestoreRetentionStore, toAlertRecord } from "../../retention/infra/firestoreRetentionStore.js";
 import type { AlertRecord, AnonymizedAlert } from "../../retention/retention.js";
@@ -56,6 +58,8 @@ export class FirestorePersonalDataStore implements PersonalDataStore {
   async deleteProfile(uid: string): Promise<void> {
     await this.deleteDocs(await this.db.collection(`users/${uid}/private`).limit(MAX_DOCS).get());
     await this.db.doc(`researcherRequests/${uid}`).delete();
+    await this.db.doc(`${FIRST_ACCESS}/${uid}`).delete();
+    await this.deleteDocs(await this.db.collection(POINT_DRAFTS).where("createdBy", "==", uid).limit(MAX_DOCS).get());
     await this.db.doc(`users/${uid}`).delete();
   }
 

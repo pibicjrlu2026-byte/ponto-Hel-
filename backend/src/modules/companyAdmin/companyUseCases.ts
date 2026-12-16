@@ -23,7 +23,7 @@ export class ResolveLocation {
     const rawAddress = value.address && typeof value.address === "object" ? value.address as Record<string, unknown> : value;
     const address: CompanyAddress = {
       postalCode: text(rawAddress.postalCode, 9) ?? "",
-      street: text(rawAddress.street, 120) ?? "",
+      street: text(rawAddress.street, 160) ?? "",
       number: text(rawAddress.number, 20) ?? "",
       district: text(rawAddress.district, 80) ?? "",
       city: text(rawAddress.city, 80) ?? "",

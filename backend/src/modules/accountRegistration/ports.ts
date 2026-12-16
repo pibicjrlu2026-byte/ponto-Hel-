@@ -9,6 +9,8 @@ export type NewAccount = {
   documentKind: DocumentKind;
   identityFingerprint?: string;
   accessCode: AccountAccessCode | null;
+  /** Só ponto de acolhimento: o cadastro já cria o ponto, em análise. */
+  point?: { address: string; coordinates: { lat: number; lng: number } | null; territory: string };
   at: number;
 };
 

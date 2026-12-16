@@ -48,7 +48,7 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   async "ops-review"(request) {
     const uid = await authorize(request, "opsLog");
     const services = requireServerServices();
-    if (!(await services.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    if (!(await services.isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
     const store = opsReviewStore();
     if (!store) throw new HttpError(503, "Serviço não configurado", { configured: false });
     const body = await libraryBody(request);
@@ -185,12 +185,12 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
 const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /**
    * GET /api/admin/ops: registro de operações dos últimos 30 dias (falhas da API
-   * e do app, ações concluídas), com o total de falhas nas últimas 24 h. Só a equipe.
+   * e do app, ações concluídas), com quem fez, o aparelho e a cidade aproximada. Só a administração.
    */
   async ops(request) {
     const uid = await authorize(request, "opsLog");
     const services = requireServerServices();
-    if (!(await services.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    if (!(await services.isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
     const sink = opsSink();
     if (!sink) throw new HttpError(503, "Serviço não configurado", { configured: false });
     const report = summarize(await sink.recent(150), Date.now());
@@ -226,13 +226,15 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const result = await requireServerServices().manageUsers.listPage(uid, page, limit, { role: params.get("role"), filter: params.get("filter"), search: params.get("search") });
     return json({ ...result, items: result.items.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
   },
-  /** GET ...?action=access-codes&page=1&limit=5: metadados paginados, sem hashes, códigos ou documentos. */
+  /** GET ...?action=access-codes&page=1&limit=5&type=researcher|admin&used=true|false: códigos paginados; o código em si só vem enquanto está disponível. */
   async "access-codes"(request) {
     const uid = await authorize(request, "userAdmin");
     const params = new URL(request.url).searchParams;
     const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
     const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
-    const result = await requireServerServices().manageUsers.listAccessCodes(uid, page, limit);
+    const type = params.get("type");
+    const used = params.get("used");
+    const result = await requireServerServices().manageUsers.listAccessCodes(uid, { page, limit, type: type === "researcher" || type === "admin" ? type : null, used: used === "true" ? true : used === "false" ? false : null });
     return json({
       ...result,
       items: result.items.map((code) => ({
@@ -240,6 +242,7 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
         createdAt: iso(code.createdAt),
         expiresAt: iso(code.expiresAt),
         redeemedAt: code.redeemedAt === null ? null : iso(code.redeemedAt),
+        revokedAt: code.revokedAt === null ? null : iso(code.revokedAt),
       })),
     }, { cache: "no-store" });
   },

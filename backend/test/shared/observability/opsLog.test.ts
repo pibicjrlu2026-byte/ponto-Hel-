@@ -22,6 +22,7 @@ const quiet = <T>(fn: () => Promise<T>) => {
     Object.assign(console, { log, warn, error });
   });
 };
+const appRequest = new Request("https://x.app/api/me?action=client-error", { method: "POST" });
 const flush = () => new Promise((r) => setTimeout(r, 5));
 
 afterEach(() => setOpsSink(undefined));
@@ -94,8 +95,8 @@ describe("rastreabilidade: endpoint", () => {
   it("erro relatado pelo app: tela validada, mensagem limpa", async () => {
     const sink = new MemorySink();
     setOpsSink(sink);
-    await quiet(async () => recordClientError({ message: "Falhou para 741.244.522-76", screen: "/estabelecimento", kind: "api", status: 503 }, "req"));
-    await quiet(async () => recordClientError({ message: "x", screen: "<script>" }, "req"));
+    await quiet(async () => recordClientError({ message: "Falhou para 741.244.522-76", screen: "/estabelecimento", kind: "api", status: 503 }, "req", appRequest));
+    await quiet(async () => recordClientError({ message: "x", screen: "<script>" }, "req", appRequest));
     await flush();
     assert.equal(sink.events[0]!.source, "app");
     assert.equal(sink.events[0]!.route, "/estabelecimento");

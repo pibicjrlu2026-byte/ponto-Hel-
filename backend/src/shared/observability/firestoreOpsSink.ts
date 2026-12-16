@@ -1,5 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
-import { OPS_RETENTION_MS, type OpsEvent, type OpsReviewStatus, type OpsReviewStore, type OpsSink } from "./opsLog.js";
+import { OPS_RETENTION_MS, type OpsEvent, type OpsProfile, type OpsReviewStatus, type OpsReviewStore, type OpsSink } from "./opsLog.js";
 
 /** opsEvents/{auto}: só a API escreve e lê (as regras negam o app). expireAt para a limpeza diária. */
 export class FirestoreOpsSink implements OpsSink, OpsReviewStore {
@@ -7,11 +7,12 @@ export class FirestoreOpsSink implements OpsSink, OpsReviewStore {
 
   async record(event: OpsEvent): Promise<void> {
     const ref = this.db.collection("opsEvents").doc();
-    await ref.set({ ...event, at: new Date(event.at), reviewStatus: "open", reviewedBy: null, reviewedAt: null, expireAt: new Date(event.at + OPS_RETENTION_MS) });
+    await ref.set({ ...event, ...(await this.actor(event.actorUid ?? null)), at: new Date(event.at), reviewStatus: "open", reviewedBy: null, reviewedAt: null, expireAt: new Date(event.at + OPS_RETENTION_MS) });
   }
 
   async recent(limit: number): Promise<OpsEvent[]> {
     const snap = await this.db.collection("opsEvents").orderBy("at", "desc").limit(limit).get();
+    const names = await this.names(snap.docs.flatMap((d) => [d.get("actorUid"), d.get("reviewedBy")]));
     return snap.docs.map((d) => {
       const x = d.data();
       return {
@@ -25,11 +26,34 @@ export class FirestoreOpsSink implements OpsSink, OpsReviewStore {
         durationMs: x.durationMs ?? 0,
         requestId: x.requestId ?? "",
         message: x.message ?? null,
+        actorUid: x.actorUid ?? null,
+        // Sem valor: evento de antes da auditoria. null: chamada sem login.
+        actorProfile: x.actorProfile,
+        actorName: names.get(x.actorUid) ?? null,
+        device: x.device ?? null,
+        place: x.place ?? null,
+        fields: x.fields,
         reviewStatus: x.reviewStatus ?? "open",
         reviewedBy: x.reviewedBy ?? null,
         reviewedAt: x.reviewedAt?.toMillis?.() ?? null,
+        reviewerName: names.get(x.reviewedBy) ?? null,
       } as OpsEvent;
     });
+  }
+
+  /** Da usuária fica só o tipo de conta: o registro não pode dizer quem pediu ajuda. */
+  private async actor(uid: string | null): Promise<{ actorUid: string | null; actorProfile: OpsProfile | null }> {
+    if (!uid) return { actorUid: null, actorProfile: null };
+    const [admin, researcher, user] = await this.db.getAll(this.db.doc(`admins/${uid}`), this.db.doc(`researchers/${uid}`), this.db.doc(`users/${uid}`));
+    const actorProfile = admin?.exists ? "admin" : researcher?.exists ? "researcher" : user?.get("role") === "company" ? "company" : "user";
+    return { actorUid: actorProfile === "user" ? null : uid, actorProfile };
+  }
+
+  private async names(uids: unknown[]): Promise<Map<unknown, string>> {
+    const unique = [...new Set(uids)].filter((u): u is string => typeof u === "string" && u !== "");
+    if (unique.length === 0) return new Map();
+    const docs = await this.db.getAll(...unique.map((u) => this.db.doc(`users/${u}`)));
+    return new Map(docs.flatMap((d) => (typeof d.get("name") === "string" ? [[d.id, d.get("name") as string]] : [])));
   }
 
   async updateReview(id: string, status: OpsReviewStatus, reviewerUid: string, at: number): Promise<boolean> {

@@ -17,23 +17,24 @@ const point: MyPoint = { name: "Padaria", lat: -9.5, lng: -35.7, status: "libera
 
 describe("cadastro do estabelecimento", () => {
   it("confere cada campo antes de salvar e diz qual está errado", () => {
-    expect(pointFormProblem(form, here)).toBeNull();
-    expect(pointFormProblem({ ...form, name: "P" }, here)).toMatch(/nome/);
-    expect(pointFormProblem({ ...form, name: "x".repeat(81) }, here)).toBe("Nome: use até 80 caracteres.");
-    expect(pointFormProblem({ ...form, address: "x".repeat(161) }, here)).toBe("Endereço: use até 160 caracteres.");
-    expect(pointFormProblem({ ...form, phone: "(82) 9999" }, here)).toMatch(/Telefone incompleto/);
-    expect(pointFormProblem({ ...form, phone: "(82) 99999-8888" }, here)).toBeNull();
-    expect(pointFormProblem({ ...form, schedule: [{ days: [], open: "08:00", close: "18:00" }] }, here)).toMatch(/Horário/);
-    expect(pointFormProblem({ ...form, cnpj: "123" }, here)).toMatch(/CNPJ inválido/);
+    expect(pointFormProblem(form)).toBeNull();
+    expect(pointFormProblem({ ...form, name: "P" })).toMatch(/nome/);
+    expect(pointFormProblem({ ...form, name: "x".repeat(81) })).toBe("Nome: use até 80 caracteres.");
+    expect(pointFormProblem({ ...form, address: "x".repeat(161) })).toBe("Endereço: use até 160 caracteres.");
+    expect(pointFormProblem({ ...form, phone: "(82) 9999" })).toMatch(/Telefone incompleto/);
+    expect(pointFormProblem({ ...form, phone: "(82) 99999-8888" })).toBeNull();
+    expect(pointFormProblem({ ...form, schedule: [{ days: [], open: "08:00", close: "18:00" }] })).toMatch(/Horário/);
+    expect(pointFormProblem({ ...form, cnpj: "123" })).toMatch(/CNPJ inválido/);
     // Estabelecimento cadastrado com CPF (comércio informal): CNPJ em branco vale.
-    expect(pointFormProblem({ ...form, cnpj: "" }, here)).toBeNull();
+    expect(pointFormProblem({ ...form, cnpj: "" })).toBeNull();
     expect(toPointInput({ ...form, cnpj: "" }, here).cnpj).toBe("");
-    expect(pointFormProblem(form, null)).toMatch(/localização/);
+    // A localização é opcional: sem ela, o servidor usa o endereço.
+    expect(toPointInput(form, null)).toMatchObject({ lat: null, lng: null });
   });
 
   it("com os dados públicos travados, só confere o CNPJ", () => {
-    expect(pointFormProblem({ ...form, name: "", phone: "123" }, here, false)).toBeNull();
-    expect(pointFormProblem({ ...form, cnpj: "123" }, here, false)).toMatch(/CNPJ/);
+    expect(pointFormProblem({ ...form, name: "", phone: "123" }, false)).toBeNull();
+    expect(pointFormProblem({ ...form, cnpj: "123" }, false)).toMatch(/CNPJ/);
   });
 
   it("gera o horário em texto a partir do seletor e mantém o texto antigo quando não há seletor", () => {
@@ -64,7 +65,7 @@ describe("cadastro do estabelecimento", () => {
     expect(canEditPublicData(point)).toBe(true);
     expect(canEditPublicData({ ...point, status: "pending" })).toBe(true);
     expect(describeLocation(null)).toMatch(/não marcada/);
-    expect(describeLocation(here)).toBe("Localização marcada (-9.50000, -35.70000).");
+    expect(describeLocation(here)).toBe("Localização marcada.");
   });
 });
 

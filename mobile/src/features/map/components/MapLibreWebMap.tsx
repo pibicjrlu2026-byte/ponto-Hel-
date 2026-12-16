@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useReduceMotion } from "@/shared/a11y/useReduceMotion";
 import { useMapStyle, usePalette } from "@/shared/ui/theme";
-import { boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
+import { aroundMe, boundsOf, framingTargets, nextFrameKey } from "../domain/framing";
 import { MapLoadingCover } from "./MapLoadingCover";
 import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvasProps } from "./types";
 
@@ -74,7 +74,7 @@ function meElement(doc: any, color: string, border: string) {
 const toLngLat = (c: { latitude: number; longitude: number }): [number, number] => [c.longitude, c.latitude];
 
 /** Mapa web sem chave: MapLibre GL JS com OpenStreetMap, mesmo contrato do nativo (MapCanvasProps). */
-export function MapLibreWebMap({ me, points, nearest, padding, route, follow = false, onSelectPoint }: MapCanvasProps) {
+export function MapLibreWebMap({ me, points, nearest, padding, route, follow = false, onSelectPoint, onView, recenter = 0 }: MapCanvasProps) {
   const palette = usePalette();
   const mapStyle = useMapStyle();
   const reduceMotion = useReduceMotion();
@@ -84,8 +84,11 @@ export function MapLibreWebMap({ me, points, nearest, padding, route, follow = f
   const markers = useRef<GlMarker[]>([]);
   const meMarker = useRef<GlMarker>(null);
   const framed = useRef<string | null>(null);
+  const recentered = useRef(recenter);
   const select = useRef(onSelectPoint);
   select.current = onSelectPoint;
+  const view = useRef(onView);
+  view.current = onView;
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -112,6 +115,10 @@ export function MapLibreWebMap({ me, points, nearest, padding, route, follow = f
         m.on("load", () => {
           setLoaded(true);
           setReady(true);
+        });
+        m.on("moveend", () => {
+          const b = m.getBounds();
+          view.current?.({ ne: { latitude: b.getNorth(), longitude: b.getEast() }, sw: { latitude: b.getSouth(), longitude: b.getWest() } });
         });
         m.on("error", () => setLoaded(true));
         map.current = m;
@@ -185,6 +192,12 @@ export function MapLibreWebMap({ me, points, nearest, padding, route, follow = f
       m.easeTo({ center: toLngLat(me), zoom: ZOOM.following, duration: duration(CAMERA_MS.follow), padding });
       return;
     }
+    if (recentered.current !== recenter) {
+      recentered.current = recenter;
+      const { ne, sw } = aroundMe(me);
+      m.fitBounds([toLngLat(sw), toLngLat(ne)], { padding, duration: duration(CAMERA_MS.frame) });
+      return;
+    }
     const targets = nearest ? framingTargets(me, nearest, points) : null;
     const key = nextFrameKey(framed.current, nearest && targets ? `${nearest.id}:${targets.length}` : null);
     if (!key) return;
@@ -195,7 +208,7 @@ export function MapLibreWebMap({ me, points, nearest, padding, route, follow = f
     }
     const { ne, sw } = boundsOf(targets);
     m.fitBounds([toLngLat(sw), toLngLat(ne)], { padding, duration: duration(CAMERA_MS.frame), maxZoom: ZOOM.following });
-  }, [me, nearest, points, padding, follow, ready, reduceMotion]);
+  }, [me, nearest, points, padding, follow, ready, reduceMotion, recenter]);
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.background }]}>

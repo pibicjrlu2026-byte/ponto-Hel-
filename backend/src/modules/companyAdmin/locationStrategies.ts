@@ -8,15 +8,18 @@ export class CoordinateInputStrategy implements ILocationResolverStrategy {
   }
 }
 
-/** Usa um geocodificador configurado pelo projeto; não depende de GPS nem de API de navegador. */
+const OPEN_STREET_MAP = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br";
+const TIMEOUT_MS = 4_000;
+
+/** Endereço → posição, pelo OpenStreetMap ou pelo geocodificador configurado. Só o endereço sai daqui. */
 export class ManualAddressGeocodingStrategy implements ILocationResolverStrategy {
-  constructor(private readonly endpoint = process.env.GEOCODING_ENDPOINT, private readonly fetcher: typeof fetch = fetch) {}
+  constructor(private readonly endpoint: string | undefined = process.env.GEOCODING_ENDPOINT || OPEN_STREET_MAP, private readonly fetcher: typeof fetch = fetch) {}
   async resolve(input: LocationInput): Promise<Coordinates | null> {
     if (!this.endpoint) return null;
     const address = [input.address.street, input.address.number, input.address.district, input.address.city, input.address.state, input.address.postalCode, "Brasil"].filter(Boolean).join(", ");
     const url = new URL(this.endpoint);
     url.searchParams.set("q", address);
-    const response = await this.fetcher(url, { headers: { Accept: "application/json" } });
+    const response = await this.fetcher(url, { headers: { Accept: "application/json", "User-Agent": "mapa-de-pontos/1.0" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) return null;
     const result: unknown = await response.json();
     const first = Array.isArray(result) ? result[0] : result;

@@ -5,7 +5,7 @@ import { PUBLIC_STAGE_LABEL, publicStage, shopStage, STAGE_LABEL, type PublicSta
 
 const MAX_SHOPS = 200;
 
-export type ShopStageView = { id: string; stage: ShopStage; label: string; inviteEmailSentAt: string | null };
+export type ShopStageView = { id: string; stage: ShopStage; label: string };
 export type PreparingShop = { name: string; neighborhood: string | null; stage: PublicStage; label: string };
 
 async function withStages(store: FieldworkStore, shops: MappedShopRecord[], now: number) {
@@ -13,7 +13,7 @@ async function withStages(store: FieldworkStore, shops: MappedShopRecord[], now:
   return Promise.all(
     shops.map(async (shop) => {
       const account = shop.pointUid ? await store.accountState(shop.pointUid) : empty;
-      const stage = shopStage({ visitStatus: shop.status, inviteEmailSentAt: shop.inviteEmailSentAt, pointUid: shop.pointUid, ...account }, now);
+      const stage = shopStage({ visitStatus: shop.status, pointUid: shop.pointUid, ...account }, now);
       return { shop, stage };
     }),
   );
@@ -33,7 +33,6 @@ export class ListShopStages {
       id: shop.id,
       stage,
       label: STAGE_LABEL[stage],
-      inviteEmailSentAt: shop.inviteEmailSentAt === null ? null : new Date(shop.inviteEmailSentAt).toISOString(),
     }));
   }
 }

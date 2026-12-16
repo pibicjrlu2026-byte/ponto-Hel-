@@ -40,7 +40,6 @@ function toVisit(id: string, d: Record<string, unknown>, contact: Record<string,
     validatedByName: str(d.validatedByName),
     validatedAt: ms(d.validatedAt),
     pointUid: str(d.pointUid),
-    inviteCode: str(d.inviteCode),
   };
 }
 
@@ -103,7 +102,7 @@ export class FirestoreRegistryStore implements RegistryStore {
         visitedAt: Timestamp.fromMillis(v.visitedAt),
         createdAt: Timestamp.fromMillis(at),
       });
-      if (v.cnpj || v.phone) tx.create(ref.collection("private").doc("contact"), { ...(v.cnpj ? { cnpj: v.cnpj } : {}), ...(v.phone ? { phone: v.phone } : {}) });
+      if (v.cnpj || v.phone) tx.create(this.db.doc(`mappedShops/${v.id}/private/contact`), { ...(v.cnpj ? { cnpj: v.cnpj } : {}), ...(v.phone ? { phone: v.phone } : {}) });
       return "created" as const;
     });
   }

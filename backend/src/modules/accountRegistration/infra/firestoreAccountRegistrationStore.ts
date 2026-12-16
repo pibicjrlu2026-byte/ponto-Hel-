@@ -52,8 +52,12 @@ export class FirestoreAccountRegistrationStore implements AccountRegistrationSto
           ...(account.identityFingerprint ? { identityFingerprint: account.identityFingerprint } : {}),
         });
       }
-      if (account.role === "company" && account.documentKind === "cnpj") {
-        transaction.set(establishmentRef, { cnpj: account.document }, { merge: true });
+      const cnpj = account.role === "company" && account.documentKind === "cnpj" ? { cnpj: account.document } : {};
+      if (account.role === "company" && !current.exists && account.point) {
+        const { address, coordinates, territory } = account.point;
+        transaction.set(establishmentRef, { name: account.name, ...(address ? { address } : {}), ...(coordinates ?? {}), ...cnpj, territory, status: "pending", createdAt: Timestamp.fromMillis(account.at) }, { merge: true });
+      } else if ("cnpj" in cnpj) {
+        transaction.set(establishmentRef, cnpj, { merge: true });
       }
     });
   }

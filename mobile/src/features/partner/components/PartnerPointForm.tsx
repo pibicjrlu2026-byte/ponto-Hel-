@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
 import { CNPJ_MASK_LENGTH, maskCnpj } from "@/shared/format/cnpj";
 import { maskPhone, PHONE_MASK_LENGTH } from "@/shared/format/phone";
 import { normalizeSchedule, scheduleToHours } from "@/shared/schedule/weeklySchedule";
@@ -9,7 +8,7 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { MaskedField } from "@/shared/ui/MaskedField";
 import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
 import { OptionGroup } from "@/shared/ui/OptionGroup";
-import { decisionNote, describeLocation, DRAFT_STATUS_TEXT, EDIT_PENDING_TEXT, FIELD_LIMITS, LOCKED_NOTE, REVIEW_NOTE, STATUS_TEXT } from "../domain/pointForm";
+import { decisionNote, describeLocation, EDIT_PENDING_TEXT, FIELD_LIMITS, LOCKED_NOTE, REVIEW_NOTE, STATUS_TEXT } from "../domain/pointForm";
 import { usePartnerPoint } from "../hooks/usePartnerPoint";
 import { SchedulePicker } from "@/shared/ui/SchedulePicker";
 
@@ -18,7 +17,7 @@ const TITLE = "Dados do ponto";
 
 /** `footer`: acesso e encerramento da conta, na mesma tela (conta e ponto são uma coisa só). */
 export function PartnerPointForm({ footer }: { footer?: ReactNode } = {}) {
-  const { load, retryLoad, point, editable, form, setField, setSchedule, coords, manualLatitude, manualLongitude, setManualCoordinate, error, message, locate, locationFailure, save } = usePartnerPoint();
+  const { load, retryLoad, point, editable, form, setField, setSchedule, coords, error, message, locate, locationFailure, save } = usePartnerPoint();
 
   if (load.status === "loading") {
     return (
@@ -43,20 +42,11 @@ export function PartnerPointForm({ footer }: { footer?: ReactNode } = {}) {
 
   return (
     <Screen title={TITLE}>
-      {point ? <Body>{point.status === "draft" ? DRAFT_STATUS_TEXT : STATUS_TEXT[point.status]}</Body> : <Body muted>A equipe confere antes de mostrar no mapa.</Body>}
+      <Body>{STATUS_TEXT[point && point.status !== "draft" ? point.status : "pending"]}</Body>
       {point?.pendingEdit ? <Body>{EDIT_PENDING_TEXT}</Body> : null}
       {note ? <Body>{note}</Body> : null}
       {point?.status === "liberado" && !point.pendingEdit ? <Body muted>{REVIEW_NOTE}</Body> : null}
       {point ? <Body muted>{LOCKED_NOTE}</Body> : null}
-      {/* Comércio mapeado pela equipe de campo (issue #113): o código preenche nome e atividade. */}
-      {!point || point.status === "draft" ? (
-        <ShopInviteCard
-          onClaimed={(i) => {
-            if (i.shopName) setField("name")(i.shopName);
-            if (i.activity) setField("activity")(i.activity);
-          }}
-        />
-      ) : null}
       <Field testID="point-name" label="Nome" value={form.name} onChangeText={setField("name")} maxLength={FIELD_LIMITS.name} editable={editable} />
       <Field label="Atividade (ex.: padaria)" value={form.activity} onChangeText={setField("activity")} maxLength={FIELD_LIMITS.activity} editable={editable} />
       <Field label="Endereço" value={form.address} onChangeText={setField("address")} maxLength={FIELD_LIMITS.address} editable={editable} />
@@ -98,11 +88,7 @@ export function PartnerPointForm({ footer }: { footer?: ReactNode } = {}) {
       <MaskedField testID="point-cnpj" label="CNPJ (se tiver)" placeholder="00.000.000/0000-00" value={form.cnpj} onChangeText={setField("cnpj")} mask={maskCnpj} maskLength={CNPJ_MASK_LENGTH} editable={!point?.cnpj} />
       <Body muted>{describeLocation(coords)}</Body>
       {editable ? (
-        <>
-          <Field testID="point-latitude" label="Latitude (opcional)" value={manualLatitude} onChangeText={(v) => setManualCoordinate("latitude", v)} keyboardType="decimal-pad" />
-          <Field testID="point-longitude" label="Longitude (opcional)" value={manualLongitude} onChangeText={(v) => setManualCoordinate("longitude", v)} keyboardType="decimal-pad" />
-          <ActionButton testID="point-locate" label={locationFailure ? "Tentar de novo" : "Usar localização do aparelho"} busy={locate.isRunning} busyLabel="Localizando…" onPress={() => void locate.trigger()} />
-        </>
+          <ActionButton testID="point-locate" label={locationFailure ? "Tentar de novo" : "Usar localização do aparelho (opcional)"} busy={locate.isRunning} busyLabel="Localizando…" onPress={() => void locate.trigger()} />
       ) : null}
       <ErrorText>{error}</ErrorText>
       {message ? <Body muted>{message}</Body> : null}

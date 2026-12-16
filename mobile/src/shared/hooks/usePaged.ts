@@ -10,5 +10,5 @@ export function usePaged<T>(list: readonly T[], resetKey: unknown = null, size =
   useEffect(() => setPage(1), [resetKey]);
   const current = Math.min(page, pages);
   const items = useMemo(() => list.slice((current - 1) * size, current * size), [list, current, size]);
-  return { items, page: current, pages, setPage };
+  return { items, total: list.length, page: current, pages, setPage };
 }

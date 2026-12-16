@@ -1,5 +1,6 @@
 import type { SafePoint } from "@/features/points/domain/types";
 import type { Coordinates } from "@/shared/geo/geo";
+import type { Bounds } from "../domain/framing";
 import { currentTerritory } from "@/shared/config/territory";
 
 export type EdgePadding = { top: number; right: number; bottom: number; left: number };
@@ -20,6 +21,10 @@ export type MapCanvasProps = {
   follow?: boolean;
   /** Toque no marcador de um ponto: abre os detalhes (issue #186). */
   onSelectPoint?: (point: SafePoint) => void;
+  /** A câmera parou: o pedaço do mapa que está na tela. */
+  onView?: (view: Bounds) => void;
+  /** Cada número novo leva o mapa de volta para a pessoa. */
+  recenter?: number;
 };
 
 const territory = currentTerritory();

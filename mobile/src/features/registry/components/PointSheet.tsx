@@ -4,11 +4,7 @@ import { PointReview } from "@/features/admin/components/PointReviewCard";
 import { ACCREDITATION_CRITERIA } from "@/features/admin/domain/criteria";
 import { REASON_MAX_LENGTH } from "@/features/admin/domain/decision";
 import { usePointReview } from "@/features/admin/hooks/usePointReview";
-import { useAuth } from "@/features/auth/hooks/AuthProvider";
-import { fieldworkApi } from "@/features/fieldwork/data/fieldworkApi";
-import { firestoreFieldworkRepository } from "@/features/fieldwork/data/fieldworkRepository";
 import { ADHESION, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
-import { API_URL } from "@/shared/config/env";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { normalizeSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
@@ -18,7 +14,6 @@ import { Checkbox } from "@/shared/ui/Checkbox";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { SchedulePicker } from "@/shared/ui/SchedulePicker";
 import { Body, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
-import { shareText } from "@/shared/ui/shareText";
 import { TextLink } from "@/shared/ui/TextLink";
 import { showToast } from "@/shared/ui/toast";
 import { spacing, usePalette } from "@/shared/ui/theme";
@@ -26,6 +21,7 @@ import { leaveMissingPoint } from "../data/missingPoint";
 import { registryApi } from "../data/registryApi";
 import { registryChanged } from "../data/registryEvents";
 import { originOf, parseCoordinates, toAdminPoint, type RegistryItem } from "../domain/registry";
+import { IssueAccess, PendingAccess } from "./AccessCard";
 import { EditReview } from "./EditReview";
 import { RegistryBadge } from "./RegistryBadge";
 
@@ -150,6 +146,7 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
     >
       <RegistryBadge item={item} />
       <Body muted>{originOf(item)}</Body>
+      <PendingAccess pointUid={item.id} name={item.name} />
       <Field label="Nome" value={form.name} onChangeText={set("name")} maxLength={80} />
       <Field label="Atividade" value={form.activity} onChangeText={set("activity")} maxLength={80} />
       <Field label="Endereço" value={form.address} onChangeText={set("address")} maxLength={160} />
@@ -169,15 +166,12 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
   );
 }
 
-/** Cadastro da equipe: dados, validação (administração) e convite para o ponto criar a conta. */
+/** Cadastro da equipe: dados, validação (administração) e o acesso do ponto. */
 function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
-  const { user, profile } = useAuth();
   const [deciding, setDeciding] = useState<boolean | null>(null);
-  const [code, setCode] = useState(item.inviteCode);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const canInvite = item.kind === "visit" && item.status === "validated" && (admin || item.mine);
+  const canSeeAccess = admin || item.mine;
   const decide = useGuardedAction(async () => {
     if (deciding === null) return;
     try {
@@ -191,28 +185,6 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
       setError(message(e, "Não foi possível salvar a decisão."));
     }
   });
-  const share = useGuardedAction(async () => {
-    if (!user || !profile) return;
-    try {
-      // Código vencido ou já usado não serve: gera outro em vez de mandar um que não funciona.
-      const invite = code && (await firestoreFieldworkRepository.inviteUsable(code)) ? code : (await firestoreFieldworkRepository.createInvite({ id: item.id, shopName: item.name, shopType: item.profile?.shopType ?? "outro" }, { uid: user.uid, name: profile.name }));
-      setCode(invite);
-      const how = await shareText("Convite do Ponto Helô", `Convite para ${item.name} ser um ponto de acolhimento (${API_URL}/app/):\n\n${invite}\n\nCrie a conta como ponto de acolhimento e informe este código no cadastro do ponto.`);
-      setNotice(how === "copied" ? "Mensagem copiada. Cole na conversa com o ponto." : how === "shared" ? "Convite compartilhado." : null);
-      setError(null);
-      registryChanged();
-    } catch {
-      setError("Não foi possível gerar o convite.");
-    }
-  });
-  const email = useGuardedAction(async () => {
-    try {
-      setNotice(`Convite enviado para ${(await fieldworkApi.sendInvite(item.id)).email}.`);
-      setError(null);
-    } catch (e) {
-      setError(message(e, "Não foi possível enviar o convite."));
-    }
-  });
   const pending = admin && item.status === "pending";
   const refused = admin && item.status === "rejected";
   return (
@@ -224,7 +196,6 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
       footer={
         <>
           <ErrorText>{error}</ErrorText>
-          {notice ? <Body>{notice}</Body> : null}
           {pending ? (
             <>
               <ActionButton testID={`validar-${item.id}`} label="Validar cadastro" variant="primary" onPress={() => setDeciding(true)} />
@@ -232,20 +203,19 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
             </>
           ) : null}
           {refused ? <ActionButton testID={`validar-${item.id}`} label="Dados corrigidos: validar" variant="primary" onPress={() => setDeciding(true)} /> : null}
-          {canInvite ? <ActionButton testID={`convidar-${item.id}`} label="Compartilhar convite" variant="primary" busy={share.isRunning} onPress={() => void share.trigger()} /> : null}
-          {canInvite && item.contact?.email ? <TextLink label="Enviar convite por e-mail" align="center" onPress={() => void email.trigger()} /> : null}
         </>
       }
     >
       <RegistryBadge item={item} />
+      {canSeeAccess && item.kind === "point" ? <PendingAccess pointUid={item.id} name={item.name} /> : null}
+      {canSeeAccess && item.kind === "visit" && item.status !== "rejected" ? <IssueAccess id={item.id} name={item.name} /> : null}
       <RegistryFacts item={item} />
-      {code && canInvite ? <Body>{`Código de convite: ${code}`}</Body> : null}
       <ConfirmModal
         testID={`decidir-${item.id}`}
         visible={deciding !== null}
         tone={deciding === false ? "danger" : "primary"}
         title={deciding === false ? "Os dados não conferem?" : `Validar ${item.name}?`}
-        message={deciding === false ? "O cadastro sai da fila e aparece em Desativados. Quem cadastrou vê o motivo, e dá para validar depois." : "Depois de validado, o ponto pode receber o convite para criar a conta. Ele só entra no mapa após a formação e a aprovação."}
+        message={deciding === false ? "O cadastro sai da fila e aparece em Desativados. Quem cadastrou vê o motivo, e dá para validar depois." : "Os dados ficam conferidos. O ponto só entra no mapa com conta, formação e aprovação."}
         confirmLabel={deciding === false ? "Recusar cadastro" : "Validar"}
         busy={decide.isRunning}
         busyLabel="Salvando…"
@@ -267,6 +237,7 @@ export function PointSheet({ item, admin, onClose, onReport }: SheetProps & { ad
     if (item.status !== "pending") return <EditPoint item={item} onClose={onClose} onReport={() => onReport(item)} />;
     return (
       <BottomSheet visible testID={`ponto-${item.id}`} title={`Validar ${item.name}`} onClose={onClose}>
+        <PendingAccess pointUid={item.id} name={item.name} />
         <PointReview point={toAdminPoint(item)} onError={(e) => leaveMissingPoint(e, item.id, onClose)} onDecided={() => { registryChanged(); showToast("Decisão salva. O ponto foi avisado."); onClose(); }} />
       </BottomSheet>
     );

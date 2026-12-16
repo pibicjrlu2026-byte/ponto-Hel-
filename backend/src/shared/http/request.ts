@@ -1,3 +1,4 @@
+import { noteFields } from "../observability/requestAudit.js";
 import { HttpError } from "./httpError.js";
 
 export const DEFAULT_MAX_BODY_BYTES = 64 * 1024;
@@ -7,7 +8,9 @@ export async function readJsonBody(request: Request, maxBytes = DEFAULT_MAX_BODY
   const text = await request.text();
   if (text.length > maxBytes) throw new HttpError(400, "JSON inválido");
   try {
-    return JSON.parse(text);
+    const body: unknown = JSON.parse(text);
+    noteFields(request, body);
+    return body;
   } catch {
     throw new HttpError(400, "JSON inválido");
   }

@@ -1,3 +1,5 @@
+import * as toastModule from "@/shared/ui/toast";
+import { codeFacts } from "../domain/accessCode";
 import * as Clipboard from "expo-clipboard";
 import { act } from "react";
 import { toastStore } from "@/shared/ui/toast";
@@ -28,6 +30,7 @@ jest.mock("@/shared/ui/ActionButton", () => ({
   },
 }));
 
+const toast = jest.spyOn(toastModule, "showToast");
 const activeCode: AccessCodeRecord = {
   id: "a".repeat(64),
   type: "researcher",
@@ -94,24 +97,50 @@ describe("gerenciamento de códigos de acesso", () => {
     expect(root.container.queryAll((node) => node.props.testID === copy)).toHaveLength(1);
     await act(async () => button(root.container, copy)!.props.onPress());
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("AD-2345-6789-ABCD", { android: { isSensitive: true } });
-    expect(JSON.stringify(root.container.toJSON())).toContain("Código copiado.");
+    expect(toast).toHaveBeenCalledWith("Código copiado.");
     await act(async () => jest.runOnlyPendingTimers());
     await act(async () => root.unmount());
   });
 
   it("lista metadados e cancela um código ainda ativo após confirmação", async () => {
-    repo.accessCodes
-      .mockResolvedValueOnce(codes([activeCode]))
-      .mockResolvedValueOnce(codes([{ ...activeCode, state: "revoked" }]));
+    repo.accessCodes.mockResolvedValue(codes([{ ...activeCode, shareCode: "PH-2345-6789" }]));
     const root = await render("permissions");
-    expect(root.container.queryAll((node) => node.props.testID === `cancelar-codigo-${activeCode.id}`)).toHaveLength(1);
+    expect(JSON.stringify(root.container.toJSON())).not.toContain("PH-2345-6789");
+    await act(async () => tap(root.container, `ver-codigo-${activeCode.id}`));
+    expect(JSON.stringify(root.container.toJSON())).toContain("PH-2345-6789");
 
     await act(async () => tap(root.container, `cancelar-codigo-${activeCode.id}`));
+    repo.accessCodes.mockResolvedValue(codes([{ ...activeCode, state: "revoked" }]));
     await act(async () => button(root.container, "confirm-revoke-access-code-confirmar")!.props.onPress());
 
     expect(repo.revokeAccessCode).toHaveBeenCalledWith("researcher", activeCode.id);
-    expect(JSON.stringify(root.container.toJSON())).toContain("Pesquisadora · Cancelado");
+    expect(JSON.stringify(root.container.toJSON())).toContain("Cancelado");
     await act(async () => jest.runOnlyPendingTimers());
+    await act(async () => root.unmount());
+  });
+
+  it("código usado ou cancelado diz o que houve e não pode ser revisto", async () => {
+    const usedCode: AccessCodeRecord = { ...activeCode, state: "redeemed", redeemedByName: "Bia Souza", redeemedAt: "2026-12-14T13:05:42.000Z" };
+    repo.accessCodes.mockResolvedValue(codes([usedCode]));
+    const root = await render("permissions");
+    await act(async () => tap(root.container, `ver-codigo-${activeCode.id}`));
+    const ids = root.container.queryAll((n) => typeof n.props.testID === "string").map((n) => n.props.testID as string);
+    expect(ids).toContain("detalhe-codigo");
+    expect(ids.filter((id) => /^(codigo|copiar|compartilhar|cancelar-codigo)-/.test(id))).toEqual([]);
+    expect(codeFacts(usedCode).slice(0, 2)).toEqual(["Usado por Bia Souza", expect.stringMatching(/^Usado em 14\/12\/2026, \d{2}:05$/)]);
+    expect(codeFacts({ ...activeCode, state: "revoked", revokedAt: "2026-12-14T13:05:42.000Z" })[0]).toMatch(/^Cancelado em/);
+    await act(async () => jest.runOnlyPendingTimers());
+    await act(async () => root.unmount());
+  });
+
+  it("pesquisadoras e administração, gerados e usados: cada combinação tem a sua lista", async () => {
+    const root = await render("permissions");
+    expect(repo.accessCodes).toHaveBeenLastCalledWith({ page: 1, type: "researcher", used: false });
+    await act(async () => tap(root.container, "lista-codigos-usados"));
+    expect(repo.accessCodes).toHaveBeenLastCalledWith({ page: 1, type: "researcher", used: true });
+    expect(JSON.stringify(root.container.toJSON())).toContain("Nenhum código usado");
+    await act(async () => tap(root.container, "tipo-codigo-acesso-admin"));
+    expect(repo.accessCodes).toHaveBeenLastCalledWith({ page: 1, type: "admin", used: true });
     await act(async () => root.unmount());
   });
 });

@@ -51,3 +51,30 @@ export function nextFrameKey(current: string | null, nearestId: string | null): 
   if (current === key || (current && !nearestId)) return null;
   return key;
 }
+
+/** Acima disto o mapa está tão afastado que a pessoa vira só um ponto perdido na cidade (~33 km de altura). */
+const FAR_SPAN = 0.3;
+
+type Screen = { width: number; height: number };
+type Covered = { top: number; bottom: number };
+
+/**
+ * A pessoa saiu da parte visível do mapa (fora da tela ou atrás do painel), ou o
+ * mapa está afastado demais? É quando aparece o botão de voltar para ela.
+ */
+export function isAway(me: Coordinates, view: Bounds, screen: Screen, covered: Covered): boolean {
+  const height = view.ne.latitude - view.sw.latitude;
+  const width = view.ne.longitude - view.sw.longitude;
+  if (height <= 0 || width <= 0) return false;
+  if (height > FAR_SPAN) return true;
+  const x = (me.longitude - view.sw.longitude) / width;
+  const y = ((view.ne.latitude - me.latitude) / height) * screen.height;
+  return x < 0 || x > 1 || y < covered.top || y > screen.height - covered.bottom;
+}
+
+/** Cerca de 600 m para cada lado: o quarteirão da pessoa e as ruas em volta. */
+const AROUND = 0.0055;
+export const aroundMe = (me: Coordinates): Bounds => ({
+  ne: { latitude: me.latitude + AROUND, longitude: me.longitude + AROUND },
+  sw: { latitude: me.latitude - AROUND, longitude: me.longitude - AROUND },
+});

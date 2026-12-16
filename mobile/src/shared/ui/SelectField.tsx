@@ -5,10 +5,10 @@ import { BottomSheet } from "./BottomSheet";
 import { noSelect } from "./noSelect";
 import { fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
 
-type Props<T extends string | number> = { label: string; options: readonly { value: T; label: string }[]; value: T | null; onChange: (value: T) => void; placeholder?: string; testID?: string };
+type Props<T extends string | number> = { label: string; options: readonly { value: T; label: string }[]; value: T | null; onChange: (value: T) => void; placeholder?: string; disabled?: boolean; testID?: string };
 
 /** Campo com lista: mostra só o escolhido e abre as opções ao tocar. */
-export function SelectField<T extends string | number>({ label, options, value, onChange, placeholder = "Escolher", testID }: Props<T>) {
+export function SelectField<T extends string | number>({ label, options, value, onChange, placeholder = "Escolher", disabled = false, testID }: Props<T>) {
   const p = usePalette();
   const [open, setOpen] = useState(false);
   const chosen = options.find((o) => o.value === value);
@@ -19,9 +19,10 @@ export function SelectField<T extends string | number>({ label, options, value, 
         testID={testID}
         accessibilityRole="combobox"
         accessibilityLabel={`${label}: ${chosen?.label ?? "não escolhido"}`}
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open, disabled }}
+        disabled={disabled}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.input, noSelect, { backgroundColor: p.inputBackground, borderColor: open ? p.focusBorder : p.inputBorder, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.input, noSelect, { backgroundColor: p.inputBackground, borderColor: open ? p.focusBorder : p.inputBorder, opacity: pressed || disabled ? 0.8 : 1 }]}
       >
         <Text numberOfLines={1} selectable={false} style={[styles.value, { color: chosen ? p.text : p.placeholder }]}>{chosen?.label ?? placeholder}</Text>
         <ChevronDown size={20} color={p.muted} />

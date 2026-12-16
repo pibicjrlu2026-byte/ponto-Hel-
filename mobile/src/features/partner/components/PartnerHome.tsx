@@ -10,7 +10,6 @@ import { useIncomingAlerts } from "@/features/alerts/hooks/useIncomingAlerts";
 import { HowToHelpLink } from "@/features/guide/components/HowToHelpLink";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
-import { needsEmailVerification } from "@/features/auth/domain/emailVerification";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { ErrorState } from "@/shared/ui/StatePanel";
 import { useNow } from "@/shared/hooks/useNow";
@@ -18,15 +17,19 @@ import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { fontSize, radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
-import { decisionNote, EDIT_PENDING_TEXT, pointSituation, type MyPoint } from "../domain/pointForm";
+import { decisionNote, EDIT_PENDING_TEXT, missingData, pointSituation, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
 import { TextLink } from "@/shared/ui/TextLink";
 import { InstallHint } from "@/features/onboarding/components/InstallHint";
 import type { PartnerTab } from "../domain/partnerTabs";
 import { useReviewSummary } from "../hooks/useReviewSummary";
+import { useFirstAccess } from "../data/firstAccess";
+import { FirstAccessCards } from "./FirstAccessCards";
 import { PartnerRequests } from "./PartnerRequests";
 import { PartnerTabBar } from "./PartnerTabBar";
+
+const located = (p: MyPoint | null) => !p || typeof p.lat === "number";
 
 type Go = (tab: PartnerTab) => void;
 
@@ -34,7 +37,7 @@ type Go = (tab: PartnerTab) => void;
 const CLOCK_MS = 60_000;
 const formatCnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
-/** Cartão vinho do alto: situação do ponto, nome e CNPJ. `loaded`: sem isso, carregar ou falhar parecia "cadastro não enviado". */
+/** Cartão vinho do alto: situação do ponto, nome e CNPJ. `loaded`: sem isso, carregar ou falhar pareceria uma situação do ponto. */
 function Hero({ point, loaded, training }: { point: MyPoint | null; loaded: boolean; training: string | null }) {
   const { profile } = useAuth();
   const p = usePalette();
@@ -45,7 +48,7 @@ function Hero({ point, loaded, training }: { point: MyPoint | null; loaded: bool
       {loaded ? (
         <View style={[styles.badge, { backgroundColor: "rgba(255,255,255,0.18)" }]}>
           <ShieldCheck color={p.onHero} size={16} />
-          <Text style={[styles.badgeText, { color: p.onHero }]}>{pointSituation(point?.status ?? null, training).badge}</Text>
+          <Text style={[styles.badgeText, { color: p.onHero }]}>{pointSituation(point?.status ?? null, training, located(point)).badge}</Text>
         </View>
       ) : null}
       <Text style={[styles.heroEyebrow, { color: p.onHero }]}>MEU PONTO DE ACOLHIMENTO</Text>
@@ -87,26 +90,6 @@ function TrainingCard({ training, go }: { training: Training; go: Go }) {
   );
 }
 
-/** Ainda sem cadastro: formação (pode ser feita antes) e os dados do ponto. */
-function NoPoint({ go, training }: { go: Go; training: Training }) {
-  const router = useRouter();
-  const { profile, profileLoading } = useAuth();
-  useOpenTrainingFirst(training.trainingState, go);
-  const confirmFirst = needsEmailVerification(profile, profileLoading);
-  return (
-    <>
-      <Card highlighted>
-        <Body>Cadastre o seu ponto de acolhimento. A administração confere antes de mostrar no mapa.</Body>
-        {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do ponto. Toque em Cadastrar o ponto para receber o código.</Body> : null}
-        <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
-      </Card>
-      <TrainingCard training={training} go={go} />
-      <HowToHelpLink />
-      <InstallHint />
-    </>
-  );
-}
-
 type Tone = "info" | "teal" | "warning";
 
 function Metric({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: string; label: string; tone: Tone }) {
@@ -124,15 +107,15 @@ function Metric({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: s
 }
 
 function PointHome({ uid, point, go, training }: { uid: string; point: MyPoint; go: Go; training: Training }) {
+  const missing = missingData(point);
   const router = useRouter();
   const { alerts, loading, error, repo } = useIncomingAlerts();
   const reviews = useReviewSummary(uid);
   const now = useNow(CLOCK_MS);
   const waiting = waitingAlerts(alerts, now);
   const metrics = helpMetrics(alerts, now);
-  const situation = pointSituation(point.status, training.trainingState);
+  const situation = pointSituation(point.status, training.trainingState, located(point));
   const note = decisionNote(point);
-  useOpenTrainingFirst(training.trainingState, go);
   const rating = reviews?.average != null ? reviews.average.toFixed(1).replace(".", ",") : "—";
 
   return (
@@ -141,6 +124,12 @@ function PointHome({ uid, point, go, training }: { uid: string; point: MyPoint; 
       {point.status === "liberado" && point.pendingEdit ? <Body>{EDIT_PENDING_TEXT}</Body> : null}
       {note ? <Body>{note}</Body> : null}
       {point.status === "bloqueado" ? <ActionButton testID="home-corrigir" label="Corrigir dados do ponto" variant="primary" onPress={() => router.push("/estabelecimento")} /> : null}
+      {missing.length && point.status !== "bloqueado" ? (
+        <Card raised>
+          <Body>{`Falta informar: ${missing.join(", ")}.`}</Body>
+          <ActionButton testID="home-completar" label="Completar dados do ponto" onPress={() => router.push("/estabelecimento")} />
+        </Card>
+      ) : null}
       <TrainingCard training={training} go={go} />
 
       <View testID="home-metricas" style={styles.metrics}>
@@ -197,23 +186,31 @@ export function PartnerHome() {
   );
 }
 
+/** Conta recém-criada cujo cadastro ainda está chegando: já conta como em análise. */
+const NEW_POINT: MyPoint = { status: "pending", cnpj: null };
+
 function Inicio({ go }: { go: Go }) {
   const palette = usePalette();
   const { uid, state, retry } = useMyPoint();
   const point = state.status === "ready" ? state.point : null;
   const training = useTrainingStatus();
+  const access = useFirstAccess(uid, () => {
+    if (!point || point.status === "draft") retry();
+  });
+  // Os termos e a troca da senha vêm antes da formação.
+  const settled = access !== null && !access.needsConsent && !access.temporaryPassword;
+  useOpenTrainingFirst(settled ? training.trainingState : null, go);
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.safe, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Hero point={point} loaded={state.status === "ready"} training={training.trainingState} />
+        <FirstAccessCards access={access} />
         {state.status === "loading" || !uid ? (
           <SkeletonList />
         ) : state.status === "error" ? (
           <ErrorState testID="home" title={state.message} onRetry={retry} />
-        ) : point && point.status !== "draft" ? (
-          <PointHome uid={uid} point={point} go={go} training={training} />
         ) : (
-          <NoPoint go={go} training={training} />
+          <PointHome uid={uid} point={point ?? NEW_POINT} go={go} training={training} />
         )}
       </ScrollView>
     </SafeAreaView>

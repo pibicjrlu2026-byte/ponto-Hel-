@@ -1,4 +1,8 @@
-/** Registro de operações (GET /api/admin/ops): falhas e ações concluídas, sem dados pessoais. */
+import type { BadgeTone } from "@/shared/ui/StatusBadge";
+
+export type OpsProfile = "admin" | "researcher" | "company" | "user";
+
+/** Registro de operações (GET /api/admin/ops): falhas e ações concluídas. */
 export type OpsEvent = {
   id?: string;
   at: string;
@@ -10,26 +14,54 @@ export type OpsEvent = {
   durationMs: number;
   requestId: string;
   message: string | null;
+  actorProfile?: OpsProfile | null;
+  /** Só da equipe e dos pontos; a usuária nunca é identificada. */
+  actorName?: string | null;
+  device?: string | null;
+  place?: string | null;
+  fields?: string[];
   reviewStatus?: OpsReviewStatus;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
+  reviewerName?: string | null;
 };
 export type OpsReport = { errors24h: number; completed24h: number; events: OpsEvent[] };
 export type OpsReviewStatus = "open" | "under_analysis" | "reviewed" | "ignored";
 export type OpsCategory = "operational" | "security" | "network";
 
-export const OPS_REVIEW_OPTIONS: { id: Exclude<OpsReviewStatus, "open">; label: string }[] = [
-  { id: "under_analysis", label: "Em análise" },
-  { id: "reviewed", label: "Revisado" },
-  { id: "ignored", label: "Ignorar" },
-];
-
-export const OPS_REVIEW_LABELS: Record<OpsReviewStatus, string> = {
-  open: "Pendente de revisão",
-  under_analysis: "Em análise",
-  reviewed: "Revisado",
-  ignored: "Ignorado",
+export const OPS_REVIEW: Record<OpsReviewStatus, { label: string; tone: BadgeTone }> = {
+  open: { label: "Pendente de revisão", tone: "warning" },
+  under_analysis: { label: "Em análise", tone: "info" },
+  reviewed: { label: "Revisado", tone: "success" },
+  ignored: { label: "Ignorado", tone: "neutral" },
 };
+
+const reviewOption = (value: OpsReviewStatus) => ({ value, ...OPS_REVIEW[value] });
+/** "Pendente" só aparece enquanto é a situação atual: não dá para voltar a ela. */
+export const reviewOptions = (current: OpsReviewStatus) => [...(current === "open" ? [reviewOption("open")] : []), ...(["under_analysis", "reviewed", "ignored"] as const).map(reviewOption)];
+
+const PROFILE_LABEL: Record<OpsProfile, string> = { admin: "Administração", researcher: "Pesquisadora", company: "Ponto de acolhimento", user: "Usuária" };
+/** Eventos de antes da auditoria não têm estes dados. */
+const MISSING = "Não registrado neste evento";
+
+export function actorText(e: Pick<OpsEvent, "actorProfile" | "actorName">): string {
+  if (e.actorProfile === undefined) return MISSING;
+  if (!e.actorProfile) return "Sem login (ou rotina do sistema)";
+  if (e.actorProfile === "user") return "Usuária (identidade protegida)";
+  return `${e.actorName ?? "Conta sem nome"} · ${PROFILE_LABEL[e.actorProfile]}`;
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  name: "nome", phone: "telefone", email: "e-mail", address: "endereço", cnpj: "CNPJ", cpf: "CPF", document: "documento",
+  lat: "latitude", lng: "longitude", schedule: "horário", hours: "horário", status: "situação", code: "código", password: "senha",
+  justification: "justificativa", modules: "etapas", id: "identificador", eventId: "identificador", activity: "atividade",
+};
+
+export const fieldsText = (e: Pick<OpsEvent, "fields">): string =>
+  !e.fields ? MISSING : [...new Set(e.fields.map((f) => FIELD_LABEL[f] ?? f))].join(", ") || "Nenhum campo enviado";
+
+export const deviceText = (e: Pick<OpsEvent, "device">): string => e.device ?? MISSING;
+export const placeText = (e: Pick<OpsEvent, "place">): string => (e.place ? `${e.place} (aproximada, pela rede)` : MISSING);
 
 /** Categorizes only from safe event metadata; no request payload is needed. */
 export function opsCategory(event: Pick<OpsEvent, "status" | "message" | "source" | "method">): OpsCategory {
@@ -53,6 +85,16 @@ const ACTIONS: [RegExp, string][] = [
   [/\/api\/alerts\?action=cancel/, "Alerta encerrado"],
   [/\/api\/alerts\?action=justify/, "Cancelamento justificado"],
   [/\/api\/alerts/, "Alerta enviado"],
+  [/action=save-draft/, "Rascunho salvo"],
+  [/action=delete-draft/, "Rascunho descartado"],
+  [/action=point-access/, "Acesso do ponto gerado"],
+  [/\/api\/points\?action=register/, "Ponto cadastrado"],
+  [/partner-start/, "Entrada do ponto"],
+  [/session-touch/, "Sessão aberta"],
+  [/session-end/, "Sessão encerrada"],
+  [/register-account/, "Conta criada"],
+  [/cancellation-review|ops-review/, "Revisão registrada"],
+  [/company-/, "Dados do ponto alterados"],
   [/decide-point/, "Decisão sobre ponto"],
   [/training\/publish$|action=publish/, "Protocolo publicado"],
   [/export-link/, "Exportação gerada"],

@@ -10,8 +10,7 @@ export const EMAIL_VERIFICATION_REQUIRED = false;
 
 export type ShopStage =
   | "dados_recusados"
-  | "convite_pendente"
-  | "convite_enviado"
+  | "sem_conta"
   | "confirmando_email"
   | "cadastrando_ponto"
   | "em_formacao"
@@ -23,7 +22,6 @@ export type VisitStatus = "pending" | "validated" | "rejected";
 
 export type ShopFacts = {
   visitStatus: VisitStatus;
-  inviteEmailSentAt: number | null;
   pointUid: string | null;
   /** E-mail da conta do estabelecimento confirmado (users/{uid}.emailVerifiedAt). */
   emailVerified: boolean;
@@ -33,8 +31,7 @@ export type ShopFacts = {
 /** Para a equipe de campo: cada passo com o que falta. */
 export const STAGE_LABEL: Record<ShopStage, string> = {
   dados_recusados: "Dados não conferem",
-  convite_pendente: "Convite ainda não enviado",
-  convite_enviado: "Convite enviado por e-mail",
+  sem_conta: "Sem conta no app",
   confirmando_email: "Conta criada, falta confirmar o e-mail",
   cadastrando_ponto: "E-mail confirmado, falta cadastrar o ponto",
   em_formacao: "Ponto cadastrado, falta a formação",
@@ -55,7 +52,7 @@ export const PUBLIC_STAGE_LABEL: Record<PublicStage, string> = {
 
 export function shopStage(f: ShopFacts, now: number): ShopStage {
   if (f.visitStatus === "rejected") return "dados_recusados";
-  if (!f.pointUid) return f.inviteEmailSentAt !== null ? "convite_enviado" : "convite_pendente";
+  if (!f.pointUid) return "sem_conta";
   if (EMAIL_VERIFICATION_REQUIRED && !f.emailVerified) return "confirmando_email";
   if (!f.point) return "cadastrando_ponto";
   if (f.point.status === "bloqueado") return "nao_aprovado";
@@ -66,8 +63,7 @@ export function shopStage(f: ShopFacts, now: number): ShopStage {
 /** null: não aparece na lista pública (já está no mapa, foi recusado ou não tem dados conferidos). */
 export function publicStage(stage: ShopStage): PublicStage | null {
   switch (stage) {
-    case "convite_pendente":
-    case "convite_enviado":
+    case "sem_conta":
       return "cadastrado";
     case "confirmando_email":
     case "cadastrando_ponto":

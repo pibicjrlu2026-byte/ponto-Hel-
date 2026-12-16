@@ -46,6 +46,7 @@ export type ManagedAccessCode = {
   redeemedAt: number | null;
   redeemedBy: string | null;
   redeemedByName: string | null;
+  revokedAt: number | null;
   shareCode?: string | null;
 };
 export type AccessCodeRevocation = "revoked" | "not_found" | "inactive";
@@ -68,8 +69,7 @@ export interface UserAdminStore {
   createAdminInvite(invite: StoredAdminInvite, by: string, at: number, shareCode?: string): Promise<void>;
   issueResearcherCodeIdempotently(code: StoredResearcherCode, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue>;
   issueAdminInviteIdempotently(invite: StoredAdminInvite, by: string, at: number, shareCode: string, request: InviteIssueRequest): Promise<IdempotentInviteIssue>;
-  accessCodes(page?: number, limit?: number): Promise<ManagedAccessCode[]>;
-  accessCodeCount?(): Promise<number>;
+  accessCodes(): Promise<ManagedAccessCode[]>;
   revokeAccessCode(type: AccessCodeType, id: string, by: string, at: number): Promise<AccessCodeRevocation>;
   audit(entry: AuditEntry): Promise<void>;
 }
@@ -261,19 +261,17 @@ export class ManageUsers {
     return { id: result.id, code: result.code, expiresAt: result.expiresAt, ...(result.status === "replayed" ? { replayed: true } : {}) };
   }
 
-  async listAccessCodes(actor: string): Promise<ManagedAccessCode[]>;
-  async listAccessCodes(actor: string, page: number, limit: number): Promise<PaginatedResponse<InviteCodeSummaryDTO>>;
-  async listAccessCodes(actor: string, page?: number, limit?: number): Promise<ManagedAccessCode[] | PaginatedResponse<InviteCodeSummaryDTO>> {
+  /** Uma lista por tipo de código, e os usados à parte dos gerados. */
+  async listAccessCodes(actor: string, q: { page: number; limit: number; type?: AccessCodeType | null; used?: boolean | null }): Promise<PaginatedResponse<InviteCodeSummaryDTO>> {
     await this.requireAdmin(actor);
     const now = this.clock.now();
-    const [items, total] = await Promise.all([this.store.accessCodes(page, limit), page === undefined ? Promise.resolve(0) : this.store.accessCodeCount?.() ?? Promise.resolve(0)]);
-    const codes = items
-      .map((code) => ({
-        ...code,
-        state: code.state === "issued" && code.expiresAt <= now ? "expired" : code.state,
-      }))
-      .sort((a, b) => b.createdAt - a.createdAt);
-    return page === undefined ? codes : { items: codes, page, limit: limit!, total, pages: Math.ceil(total / limit!) };
+    const all = (await this.store.accessCodes())
+      .filter((c) => (!q.type || c.type === q.type) && (q.used == null || (c.state === "redeemed") === q.used))
+      .map((c) => ({ ...c, state: c.state === "issued" && c.expiresAt <= now ? ("expired" as const) : c.state }))
+      .sort((a, b) => (q.used ? (b.redeemedAt ?? 0) - (a.redeemedAt ?? 0) : b.createdAt - a.createdAt));
+    const pages = Math.max(1, Math.ceil(all.length / q.limit));
+    const page = Math.min(pages, q.page);
+    return { items: all.slice((page - 1) * q.limit, page * q.limit), page, limit: q.limit, total: all.length, pages };
   }
 
   async revokeAccessCode(actor: string, rawType: unknown, rawId: unknown): Promise<void> {

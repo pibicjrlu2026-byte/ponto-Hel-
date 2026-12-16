@@ -1,6 +1,5 @@
 import type { VisitQueue } from "../data/visitQueue";
 import type { QueuedVisit } from "../domain/visit";
-import { sendInvitesFor } from "../useCases/sendInvites";
 import { syncVisits, type VisitSender } from "../useCases/syncVisits";
 
 function memoryQueue(ids: string[]): VisitQueue & { ids: () => string[] } {
@@ -41,23 +40,5 @@ describe("envio da fila", () => {
     const queue = memoryQueue(["a"]);
     const s = sender({ create: () => new Promise(() => undefined) });
     expect(await syncVisits(queue, s, 10)).toMatchObject({ sent: 0, pending: 1 });
-  });
-});
-
-describe("convite por e-mail depois do envio", () => {
-  const visit = (id: string, shopEmail?: string) => ({ id, data: { shopEmail } }) as unknown as QueuedVisit;
-
-  it("só para visitas com e-mail, e diz para onde foi", async () => {
-    const send = jest.fn(async () => ({ email: "c***@p***.test" }));
-    expect(await sendInvitesFor([visit("a"), visit("b", "c@p.test")], send)).toBe("Convite enviado para c***@p***.test.");
-    expect(send).toHaveBeenCalledWith("b");
-    expect(await sendInvitesFor([visit("a")], send)).toBeNull();
-  });
-
-  it("falha do envio vira aviso com a orientação do servidor; a visita fica", async () => {
-    const send = jest.fn(async () => Promise.reject(new Error("O envio de e-mail ainda não está configurado. Passe o código pessoalmente")));
-    expect(await sendInvitesFor([visit("b", "c@p.test")], send)).toBe(
-      "Convite por e-mail não enviado: O envio de e-mail ainda não está configurado. Passe o código pessoalmente. Dá para reenviar pelo card do registro.",
-    );
   });
 });

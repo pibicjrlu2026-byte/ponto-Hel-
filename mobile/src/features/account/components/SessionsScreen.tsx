@@ -1,28 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { usePaged } from "@/shared/hooks/usePaged";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { ListRow } from "@/shared/ui/ListRow";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
-import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
+import { Body, ErrorText, Screen } from "@/shared/ui/Screen";
+import { Segmented } from "@/shared/ui/Segmented";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { showToast } from "@/shared/ui/toast";
-import { spacing, usePalette } from "@/shared/ui/theme";
 import { sessionsRepository, type AccountSession } from "../data/sessionsRepository";
 import { useAccountActions } from "../hooks/useAccountActions";
 
 const WHEN = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const when = (iso: string) => WHEN.format(new Date(iso));
 
-/** Aparelhos em que a conta está aberta, com a opção de encerrar um ou todos. */
+/** Aparelhos em que a conta está aberta (dá para encerrar um ou todos) e o histórico dos que já saíram. */
 export function SessionsScreen() {
-  const p = usePalette();
   const actions = useAccountActions();
-  const [sessions, setSessions] = useState<AccountSession[] | null>(null);
+  const [sessions, setSessions] = useState<Awaited<ReturnType<typeof sessionsRepository.list>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState<AccountSession | "all" | null>(null);
-  const paged = usePaged(sessions ?? []);
+  const [view, setView] = useState<"conectados" | "historico">("conectados");
+  const active = usePaged(sessions?.active ?? []);
+  const history = usePaged(sessions?.history ?? []);
   const load = useCallback(async () => {
     try {
       setSessions(await sessionsRepository.list());
@@ -50,22 +53,28 @@ export function SessionsScreen() {
   return (
     <Screen title="Aparelhos conectados">
       <Body muted>Não reconhece algum? Encerre o acesso e troque a senha.</Body>
+      <Segmented testID="acessos" options={[{ value: "conectados", label: "Conectados" }, { value: "historico", label: "Histórico de acesso" }]} value={view} onChange={setView} />
       {error && !sessions ? <ErrorState title={error} onRetry={() => void load()} /> : <ErrorText>{error}</ErrorText>}
       {!sessions && !error ? <SkeletonList rows={2} /> : null}
-      {sessions?.length === 0 ? <EmptyState title="Nenhum aparelho registrado ainda" /> : null}
-      {paged.items.map((s) => (
-        <Card key={s.id} raised>
-          <View style={styles.row}>
-            <View style={styles.copy}>
-              <Text style={[styles.name, { color: p.text }]}>{s.label}</Text>
-              <Text style={{ color: s.current ? p.success : p.muted }}>{s.current ? "Este aparelho" : `Último acesso ${WHEN.format(new Date(s.lastSeenAt))}`}</Text>
-            </View>
-            <ActionButton testID={`encerrar-${s.id}`} label={s.current ? "Sair" : "Encerrar"} variant="danger" onPress={() => setTarget(s)} />
-          </View>
-        </Card>
-      ))}
-      <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
-      {sessions && sessions.length > 1 ? <ActionButton testID="encerrar-todos" label="Sair de todos os aparelhos" variant="danger" onPress={() => setTarget("all")} /> : null}
+      {sessions && view === "conectados" ? (
+        <>
+          {sessions.active.length === 0 ? <EmptyState title="Nenhum aparelho conectado" /> : null}
+          {active.items.map((s) => (
+            <ListRow key={s.id} testID={`encerrar-${s.id}`} title={s.label} subtitle={`Último acesso ${when(s.lastSeenAt)}`} badge={s.current ? <StatusBadge text="Este aparelho" tone="success" /> : undefined} action={s.current ? "Sair" : "Encerrar"} onPress={() => setTarget(s)} />
+          ))}
+          <PaginationControl page={active.page} pages={active.pages} onChange={active.setPage} />
+          {sessions.active.length > 1 ? <ActionButton testID="encerrar-todos" label="Sair de todos os aparelhos" variant="danger" onPress={() => setTarget("all")} /> : null}
+        </>
+      ) : null}
+      {sessions && view === "historico" ? (
+        <>
+          {sessions.history.length === 0 ? <EmptyState title="Nenhum acesso encerrado" message="Quando você sair de um aparelho, ele aparece aqui por 90 dias." /> : null}
+          {history.items.map((s) => (
+            <ListRow key={s.id} testID={`acesso-${s.id}`} title={s.label} subtitle={`Entrou em ${when(s.createdAt)} • saiu em ${when(s.endedAt)}`} badge={<StatusBadge text="Deslogado" tone="neutral" />} />
+          ))}
+          <PaginationControl page={history.page} pages={history.pages} onChange={history.setPage} />
+        </>
+      ) : null}
       <ConfirmModal
         testID="confirm-encerrar"
         visible={target !== null}
@@ -81,9 +90,3 @@ export function SessionsScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  copy: { flex: 1, gap: 2 },
-  name: { fontSize: 16, fontWeight: "700" },
-});

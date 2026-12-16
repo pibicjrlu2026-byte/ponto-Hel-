@@ -28,8 +28,6 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
   const [attempt, setAttempt] = useState(0);
   const [form, setForm] = useState<PointForm>(() => formFromPoint(null, ""));
   const [coords, setCoords] = useState<Coordinates | null>(null);
-  const [manualLatitude, setManualLatitude] = useState("");
-  const [manualLongitude, setManualLongitude] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [locationFailure, setLocationFailure] = useState<LocationFailure | null>(null);
@@ -43,8 +41,6 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
       setForm(formFromPoint(saved, profileName.current));
       const p = withPendingEdit(saved);
       setCoords(p && typeof p.lat === "number" && typeof p.lng === "number" ? { latitude: p.lat, longitude: p.lng } : null);
-      setManualLatitude(p && typeof p.lat === "number" ? String(p.lat) : "");
-      setManualLongitude(p && typeof p.lng === "number" ? String(p.lng) : "");
     },
     [],
   );
@@ -73,14 +69,6 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
   const retryLoad = () => setAttempt((n) => n + 1);
   const setField = (key: TextField) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const setSchedule = (schedule: WeeklySchedule) => setForm((f) => ({ ...f, schedule }));
-  const setManualCoordinate = (axis: "latitude" | "longitude", raw: string) => {
-    const nextLatitude = axis === "latitude" ? raw : manualLatitude;
-    const nextLongitude = axis === "longitude" ? raw : manualLongitude;
-    if (axis === "latitude") setManualLatitude(raw); else setManualLongitude(raw);
-    const latitude = Number(nextLatitude.replace(",", "."));
-    const longitude = Number(nextLongitude.replace(",", "."));
-    setCoords(nextLatitude.trim() && nextLongitude.trim() && Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null);
-  };
   const editable = canEditPublicData(point);
 
   const locate = useGuardedAction(async () => {
@@ -90,8 +78,6 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
       setLocationFailure(null);
       setError(null);
       setCoords(here);
-      setManualLatitude(String(here.latitude));
-      setManualLongitude(String(here.longitude));
     } catch (e) {
       const failure: LocationFailure = (e as { failure?: LocationFailure }).failure ?? "unavailable";
       logDev("localizar", e);
@@ -102,10 +88,10 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
 
   const save = useGuardedAction(async () => {
     if (!user || load.status !== "ready") return;
-    const problem = pointFormProblem(form, coords, editable);
+    const problem = pointFormProblem(form, editable);
     setError(problem);
     setMessage(null);
-    if (problem || !coords) return;
+    if (problem) return;
     try {
       setMessage(SAVE_TEXT[await repo.save(toPointInput(form, coords))]);
     } catch (e) {
@@ -134,9 +120,6 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     setField,
     setSchedule,
     coords,
-    manualLatitude,
-    manualLongitude,
-    setManualCoordinate,
     error,
     message,
     locate,

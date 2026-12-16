@@ -15,13 +15,15 @@ export type AccessCodeRecord = {
   redeemedAt: string | null;
   redeemedBy: string | null;
   redeemedByName: string | null;
+  revokedAt?: string | null;
+  /** O código em si, só enquanto está disponível. */
   shareCode?: string | null;
 };
 export type PaginatedCodes = { items: AccessCodeRecord[]; page: number; limit: number; total: number; pages: number };
 export type PaginatedUsers = { items: AdminUser[]; page: number; limit: number; total: number; pages: number; counts: Record<UserFilter, number> };
 export type UserQuery = { page: number; role: AdminUser["role"]; filter?: UserFilter; search?: string };
 
-/** Administração de contas pela API (só admins). A senha nunca passa por aqui. */
+/** Administração de contas pela API (só admins). Senha escolhida pela pessoa nunca passa por aqui. */
 export const userAdminRepository = {
   /** Busca e filtro no servidor, sobre todas as contas. */
   async list({ page, role, filter, search }: UserQuery): Promise<PaginatedUsers> {
@@ -37,8 +39,8 @@ export const userAdminRepository = {
   async issueAdminInvite(cpf: string, idempotencyKey = Crypto.randomUUID()): Promise<{ id: string; code: string; expiresAt: string }> {
     return apiRequest<{ id: string; code: string; expiresAt: string }>(`${BASE}?action=admin-invite-issue`, { method: "POST", auth: true, body: { cpf }, idempotencyKey });
   },
-  async accessCodes(page = 1, limit = 5): Promise<PaginatedCodes> {
-    return apiRequest<PaginatedCodes>(`${BASE}?action=access-codes&page=${page}&limit=${limit}`, { auth: true });
+  async accessCodes({ page, type, used }: { page: number; type: AccessCodeType; used: boolean }): Promise<PaginatedCodes> {
+    return apiRequest<PaginatedCodes>(`${BASE}?action=access-codes&page=${page}&limit=5&type=${type}&used=${used}`, { auth: true });
   },
   async revokeAccessCode(type: AccessCodeType, id: string): Promise<void> {
     await apiRequest(`${BASE}?action=access-code-revoke`, { method: "POST", auth: true, body: { type, id } });

@@ -26,6 +26,8 @@ function fieldProps(type: AccountType, field: TextField): FieldProps {
       return { label: type.nameLabel, autoComplete: "name" };
     case "document":
       return { label: documentFieldLabel(type), keyboardType: "number-pad", maxLength: documentMaskLength(type.documents), autoComplete: "off" };
+    case "address":
+      return { label: "Endereço do ponto", placeholder: "Rua, número e bairro", maxLength: 160, autoComplete: "street-address" };
     case "email":
       return { label: "E-mail", keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" };
     case "password":
@@ -119,7 +121,7 @@ export function SignUpForm({ onDone }: { onDone?: () => void } = {}) {
             <Field key={field} testID={`cadastro-${field}`} {...fieldProps(type, field)} value={form[field]} onChangeText={(v) => update(field, v)} />
           ),
         )}
-        {type.requiresVerifiedEmail ? <Body muted>Vamos mandar um código para confirmar o e-mail.</Body> : null}
+        {type.requiresVerifiedEmail ? <Body muted>O ponto já fica cadastrado, e a equipe confere antes de mostrar no mapa. Vamos mandar um código para confirmar o e-mail.</Body> : null}
         <Body muted>{type.consentText}</Body>
         <Checkbox testID="cadastro-consent" label="Li e concordo com os termos" checked={form.consent} onChange={(v) => update("consent", v)} />
         <ErrorText>{f.error}</ErrorText>

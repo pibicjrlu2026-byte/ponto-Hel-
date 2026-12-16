@@ -3,13 +3,16 @@
  * JSON no log da Vercel; falhas e ações concluídas também ficam no Firestore
  * (opsEvents, 30 dias) para a equipe ver no painel e ser alertada.
  *
- * Privacidade: eventos de requisição não incluem corpo, localização, nome,
- * documento, e-mail ou uid. A triagem registra separadamente o UID da revisora
- * e o horário, para manter a auditoria de quem alterou o estado.
+ * Privacidade: o evento leva o tipo de conta, o aparelho, a cidade aproximada e
+ * os nomes dos campos enviados; nunca valores, GPS, IP, documento ou e-mail. A
+ * conta só é identificada quando é da equipe ou de um ponto: a da usuária nunca.
+ * A triagem registra o UID de quem revisou e o horário.
  */
 export type OpsLevel = "info" | "warn" | "error";
 export type OpsSource = "api" | "app";
 export type OpsReviewStatus = "open" | "under_analysis" | "reviewed" | "ignored";
+
+export type OpsProfile = "admin" | "researcher" | "company" | "user";
 
 export type OpsEvent = {
   id?: string;
@@ -22,9 +25,17 @@ export type OpsEvent = {
   durationMs: number;
   requestId: string;
   message: string | null;
+  /** Quem chamou. Entra com o uid; ao gravar, o da usuária é descartado. */
+  actorUid?: string | null;
+  actorProfile?: OpsProfile | null;
+  actorName?: string | null;
+  device?: string | null;
+  place?: string | null;
+  fields?: string[];
   reviewStatus?: OpsReviewStatus;
   reviewedBy?: string | null;
   reviewedAt?: number | null;
+  reviewerName?: string | null;
 };
 
 export interface OpsSink {
@@ -76,7 +87,7 @@ export function sanitizeMessage(raw: unknown): string | null {
 
 /** Linha estruturada no log da Vercel (busca por "ops":true). */
 export function writeLine(event: OpsEvent): void {
-  const line = JSON.stringify({ ops: true, ...event, at: new Date(event.at).toISOString() });
+  const line = JSON.stringify({ ops: true, ...event, actorUid: undefined, at: new Date(event.at).toISOString() });
   if (event.level === "error") console.error(line);
   else if (event.level === "warn") console.warn(line);
   else console.log(line);

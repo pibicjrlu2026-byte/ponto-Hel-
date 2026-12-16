@@ -16,6 +16,7 @@ class MemoryRetentionStore implements RetentionStore {
   researcherCodes = new Map<string, number>();
   adminInvites = new Map<string, number>();
   cancellations = new Map<string, number>();
+  pointDrafts = new Map<string, number>();
   failOn: string | null = null;
 
   async alertsCreatedBefore(cutoff: number, limit: number) {
@@ -54,6 +55,10 @@ class MemoryRetentionStore implements RetentionStore {
     return [...this.cancellations].filter(([, at]) => at < cutoff).map(([id]) => id).slice(0, limit);
   }
   async deleteCancellations(ids: string[]) { for (const id of ids) this.cancellations.delete(id); }
+  async pointDraftsExpiredBefore(cutoff: number, limit: number) {
+    return [...this.pointDrafts].filter(([, at]) => at < cutoff).map(([id]) => id).slice(0, limit);
+  }
+  async deletePointDrafts(ids: string[]) { for (const id of ids) this.pointDrafts.delete(id); }
   private fail(step: string) { if (this.failOn === step) throw new Error(`falha simulada em ${step}`); }
 }
 
@@ -99,7 +104,7 @@ describe("retenção: rotina diária", () => {
 
     const report = await new ApplyRetention(store, fixedClock).execute();
 
-    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, researcherCodesDeleted: 1, adminInvitesDeleted: 1, cancellationsDeleted: 1, complete: true, failed: [] });
+    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, researcherCodesDeleted: 1, adminInvitesDeleted: 1, cancellationsDeleted: 1, pointDraftsDeleted: 0, complete: true, failed: [] });
     assert.deepEqual([...store.alerts.keys()], ["novo"]);
     assert.deepEqual([...store.summaries.keys()], ["velho"]);
     assert.deepEqual([...store.lastLocations.keys()], ["bia"]);

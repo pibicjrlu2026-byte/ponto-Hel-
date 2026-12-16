@@ -5,7 +5,7 @@ import { passwordProblem } from "./password";
 import type { Role } from "./types";
 
 /** Campos que um tipo de conta pode pedir no cadastro, na ordem em que aparecem. */
-export type SignUpField = "name" | "document" | "email" | "accessCode" | "password";
+export type SignUpField = "name" | "document" | "address" | "email" | "accessCode" | "password";
 
 /**
  * Tipo de conta (issue #187, aberto para extensão): cada tipo diz seus campos,
@@ -41,9 +41,9 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     nameLabel: "Nome do ponto de acolhimento",
     documents: ["cnpj", "cpf"],
     requiresVerifiedEmail: true,
-    fields: ["name", "document", "email", "password"],
+    fields: ["name", "document", "address", "email", "password"],
     consentText:
-      "Guardamos o nome do ponto de acolhimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
+      "Guardamos o nome e o endereço do ponto de acolhimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
       "Você pode excluir a conta quando quiser, em Perfil → Dados do ponto.",
   },
 };
@@ -59,9 +59,9 @@ export const SIGN_UP_CHOICES: readonly { role: Role; title: string; text: string
 /** Documentos aceitos no login: CPF de conta pessoal/admin ou CNPJ/CPF de estabelecimento. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 
-export type SignUpForm = { role: Role; name: string; document: string; email: string; /** null: ainda não respondeu se tem código (só a usuária responde). */ hasCode: boolean | null; accessCode: string; password: string; consent: boolean };
+export type SignUpForm = { role: Role; name: string; document: string; address: string; email: string; /** null: ainda não respondeu se tem código (só a usuária responde). */ hasCode: boolean | null; accessCode: string; password: string; consent: boolean };
 
-export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", hasCode: null, accessCode: "", password: "", consent: false });
+export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", address: "", email: "", hasCode: null, accessCode: "", password: "", consent: false });
 
 export const documentFieldLabel = (type: AccountType) => documentLabel(type.documents);
 
@@ -71,6 +71,8 @@ function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): 
       return hasValidName(form.name) ? null : type.role === "company" ? "Informe o nome do ponto de acolhimento." : "Informe seu nome.";
     case "document":
       return DocumentId.parse(form.document, type.documents) ? null : `${documentFieldLabel(type)} inválido. Confira os números.`;
+    case "address":
+      return form.address.trim().length >= 5 ? null : "Informe o endereço do ponto, com rua, número e bairro.";
     case "email":
       return emailProblem(form.email);
     case "accessCode":

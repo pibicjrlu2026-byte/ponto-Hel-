@@ -14,9 +14,9 @@ import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { canLeave } from "../domain/unsaved";
 import { useCancellations } from "../hooks/useCancellations";
 import { useOps } from "../hooks/useOps";
-import { BaseTab } from "./BaseTab";
 import { OpsAlert } from "./OpsCard";
 import { ProtocolsTab } from "./ProtocolsTab";
+import { BaseTab, type MetricsTopic } from "./BaseTab";
 import { ReportTab } from "./ReportTab";
 import { SuspiciousAlert } from "./SuspiciousCard";
 
@@ -88,6 +88,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const [primary, setPrimary] = useState<PrimaryNav>("pontos");
   const [context, setContext] = useState<ContextNav>("pesquisa");
   const [selected, setSelected] = useState<RegistryItem | null>(null);
+  const [topic, setTopic] = useState<MetricsTopic>("alertas");
   const ops = useOps(admin);
   const suspicious = useCancellations(admin);
   const tabs = admin ? ADMIN_PRIMARY_TABS : RESEARCHER_PRIMARY_TABS;
@@ -98,9 +99,14 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
     setContext(nextContext);
     setSelected(null);
   };
-  // Com as métricas abertas, a falha já está à vista, inclusive a que chegar agora.
+  const openMetrics = (next: MetricsTopic) => {
+    setTopic(next);
+    void go("pontos", "base");
+  };
+  // Com o assunto aberto, a falha já está à vista, inclusive a que chegar agora.
   const { unseen, markViewed } = ops;
-  const watching = primary === "pontos" && context === "base";
+  const seeing = (t: MetricsTopic) => primary === "pontos" && context === "base" && topic === t;
+  const watching = seeing("sistema");
   useEffect(() => {
     if (watching && unseen > 0) markViewed();
   }, [watching, unseen, markViewed]);
@@ -110,7 +116,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
     if (context === "protocolos") return <ProtocolsTab />;
     if (!admin || context === "pesquisa") return <RegistryTab admin={admin} onReport={(item) => { setSelected(item); setContext("relatorios"); }} />;
     if (context === "relatorios") return <ReportTab selected={selected} onBack={() => void go("pontos", "pesquisa")} />;
-    return <BaseTab ops={ops} suspicious={suspicious} />;
+    return <BaseTab topic={topic} onTopic={setTopic} ops={ops} suspicious={suspicious} />;
   };
   return (
     <View testID="painel-pesquisa" style={[styles.flex, { backgroundColor: p.background }]}>
@@ -120,8 +126,8 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
         <SafeAreaView edges={home ? ["top", "left", "right"] : ["left", "right"]} style={styles.flex}>
           {/* A chave volta a rolagem para o topo ao trocar de aba. */}
           <ScrollView key={`${primary}-${context}`} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {admin && !watching ? <SuspiciousAlert items={suspicious.items} onOpen={() => void go("pontos", "base")} /> : null}
-            {admin && primary === "pontos" && context !== "base" ? <OpsAlert failures={ops.unseen} onOpen={() => void go("pontos", "base")} onDismiss={ops.markViewed} /> : null}
+            {admin && !seeing("alertas") ? <SuspiciousAlert items={suspicious.items} onOpen={() => openMetrics("alertas")} /> : null}
+            {admin && primary === "pontos" && !watching ? <OpsAlert failures={ops.unseen} onOpen={() => openMetrics("sistema")} onDismiss={ops.markViewed} /> : null}
             {options.length ? <ContextTabs value={context} options={options} onChange={(next) => void go(primary, next)} /> : null}
             <Enter style={styles.body}>{body()}</Enter>
           </ScrollView>

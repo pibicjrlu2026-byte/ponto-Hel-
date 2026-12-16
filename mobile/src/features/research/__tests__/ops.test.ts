@@ -1,4 +1,4 @@
-import { filterOps, latestFailure, opsCategory, opsLabel, unseenFailures, type OpsEvent } from "../domain/ops";
+import { actorText, fieldsText, reviewOptions, filterOps, latestFailure, opsCategory, opsLabel, unseenFailures, type OpsEvent } from "../domain/ops";
 
 const ev = (over: Partial<OpsEvent>): OpsEvent => ({ at: "2026-12-12T10:00:00Z", level: "info", source: "api", route: "/api/alerts", method: "POST", status: 201, durationMs: 10, requestId: "r", message: null, ...over });
 
@@ -32,5 +32,25 @@ describe("aviso de falha já vista", () => {
     expect(latestFailure(events)).toBe("2026-12-16T11:00:00.000Z");
     expect(unseenFailures(events, latestFailure(events), now)).toBe(0);
     expect(unseenFailures([...events, at("2026-12-16T11:59:00.000Z")], latestFailure(events), now)).toBe(1);
+  });
+});
+
+describe("auditoria do evento", () => {
+  it("diz quem fez sem nunca nomear a usuária", () => {
+    expect(actorText({ actorProfile: "company", actorName: "Padaria Sol" })).toBe("Padaria Sol · Ponto de acolhimento");
+    expect(actorText({ actorProfile: "user", actorName: "Ana" })).toBe("Usuária (identidade protegida)");
+    expect(actorText({ actorProfile: null })).toBe("Sem login (ou rotina do sistema)");
+    expect(actorText({})).toBe("Não registrado neste evento");
+  });
+
+  it("lista os campos enviados em português, sem repetir", () => {
+    expect(fieldsText({ fields: ["name", "hours", "schedule"] })).toBe("nome, horário");
+    expect(fieldsText({ fields: [] })).toBe("Nenhum campo enviado");
+    expect(fieldsText({})).toBe("Não registrado neste evento");
+  });
+
+  it("pendente só é opção enquanto é a situação atual", () => {
+    expect(reviewOptions("open").map((o) => o.value)).toEqual(["open", "under_analysis", "reviewed", "ignored"]);
+    expect(reviewOptions("reviewed").map((o) => o.value)).toEqual(["under_analysis", "reviewed", "ignored"]);
   });
 });

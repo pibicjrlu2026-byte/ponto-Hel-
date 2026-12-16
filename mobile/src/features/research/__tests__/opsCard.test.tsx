@@ -3,6 +3,8 @@ import { createRoot } from "test-renderer";
 import { OpsCard } from "../components/OpsCard";
 import type { OpsReport } from "../domain/ops";
 
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+
 const report: OpsReport = {
   errors24h: 1,
   completed24h: 0,
@@ -17,6 +19,8 @@ const report: OpsReport = {
     durationMs: 42,
     requestId: "trace-1",
     message: "Tarefa agendada não configurada",
+    actorProfile: "admin",
+    actorName: "Ana",
     reviewStatus: "open",
     reviewedBy: null,
     reviewedAt: null,
@@ -35,6 +39,9 @@ describe("detalhes e revisão do registro de operações", () => {
     expect(root.container.queryAll((n) => n.props.testID === "ops-event-details")).toHaveLength(1);
     expect(root.container.queryAll((n) => n.props.testID === "ops-category")[0]!.children.join("")).toContain("Erro operacional");
 
+    expect(root.container.queryAll((n) => n.props.testID === "ops-actor")[0]!.children.join("")).toBe("Ana · Administração");
+    const field = root.container.queryAll((n) => n.props.testID === "ops-review" && typeof n.props.onClick === "function")[0]!;
+    await act(async () => field.props.onClick({ nativeEvent: {} }));
     const review = root.container.queryAll((n) => n.props.testID === "ops-review-reviewed" && typeof n.props.onClick === "function")[0]!;
     await act(async () => review.props.onClick({ nativeEvent: {} }));
     expect(onReview).toHaveBeenCalledWith("event-1", "reviewed");
@@ -54,7 +61,7 @@ describe("detalhes e revisão do registro de operações", () => {
     const row = root.container.queryAll((n) => n.props.testID === "ops-event-0" && typeof n.props.onClick === "function")[0]!;
     await act(async () => row.props.onClick({ nativeEvent: {} }));
     expect(root.container.queryAll((n) => n.props.testID === "ops-event-details")).toHaveLength(1);
-    expect(root.container.queryAll((n) => typeof n.props.testID === "string" && n.props.testID.startsWith("ops-review-"))).toHaveLength(0);
+    expect(root.container.queryAll((n) => typeof n.props.testID === "string" && n.props.testID.startsWith("ops-review"))).toHaveLength(0);
     await act(async () => root.unmount());
   });
 
@@ -69,7 +76,7 @@ describe("detalhes e revisão do registro de operações", () => {
     await act(async () => allEvents.props.onClick({ nativeEvent: {} }));
     const row = root.container.queryAll((n) => n.props.testID === "ops-event-0" && typeof n.props.onClick === "function")[0]!;
     await act(async () => row.props.onClick({ nativeEvent: {} }));
-    expect(root.container.queryAll((n) => n.props.testID === "ops-review-reviewed")).toHaveLength(1);
+    expect(root.container.queryAll((n) => n.props.testID === "ops-review" && typeof n.props.onClick === "function")).toHaveLength(1);
     await act(async () => root.unmount());
   });
 });

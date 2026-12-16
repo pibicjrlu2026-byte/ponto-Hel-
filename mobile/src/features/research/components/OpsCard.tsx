@@ -7,15 +7,22 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
+import { SelectField } from "@/shared/ui/SelectField";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { showToast } from "@/shared/ui/toast";
 import { radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import {
+  actorText,
+  deviceText,
+  fieldsText,
   filterOps,
   opsCategory,
   opsLabel,
   OPS_CATEGORY_LABELS,
   OPS_FILTERS,
-  OPS_REVIEW_LABELS,
-  OPS_REVIEW_OPTIONS,
+  OPS_REVIEW,
+  placeText,
+  reviewOptions,
   type OpsEvent,
   type OpsFilter,
   type OpsReport,
@@ -48,7 +55,6 @@ function OpsEventDetails({
   const p = usePalette();
   const depth = useDepth();
   const [saving, setSaving] = useState(false);
-  const [savingStatus, setSavingStatus] = useState<Exclude<OpsReviewStatus, "open"> | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   if (!event) return null;
   const category = OPS_CATEGORY_LABELS[opsCategory(event)];
@@ -57,16 +63,14 @@ function OpsEventDetails({
   const updateReview = async (status: Exclude<OpsReviewStatus, "open">) => {
     if (!event.id) return;
     setSaving(true);
-    setSavingStatus(status);
     setReviewError(null);
     try {
       await onReview(event.id, status);
-      onClose();
+      showToast(`Marcado como ${OPS_REVIEW[status].label.toLowerCase()}.`);
     } catch {
       setReviewError("Não foi possível atualizar a revisão. Tente novamente.");
     } finally {
       setSaving(false);
-      setSavingStatus(null);
     }
   };
   return (
@@ -87,32 +91,14 @@ function OpsEventDetails({
           <Detail label="Resposta" value={`HTTP ${event.status || "sem resposta"} · ${event.durationMs} ms`} />
           <Detail label="ID de rastreabilidade" value={event.requestId || "Não disponível"} />
           <Detail label="Erro registrado" value={event.message ?? "Nenhum detalhe de erro registrado"} />
-          {reviewable ? <Detail label="Situação da revisão" value={OPS_REVIEW_LABELS[reviewStatus]} /> : null}
-          {reviewable && event.reviewedBy ? <Detail label="Revisado por (UID)" value={event.reviewedBy} /> : null}
-          {reviewable && event.reviewedAt ? <Detail label="Última revisão" value={fullWhen(event.reviewedAt)} /> : null}
-          <Detail label="Usuário solicitante" value="Não identificado nos registros (minimização de dados)." />
-          <Detail label="Dispositivo e sistema operacional" value="Não coletados pelo registro atual." />
-          <Detail label="Localização" value="Localização GPS e endereço não são armazenados nos eventos." />
-          <Detail
-            label="Dados da transação"
-            value="Somente método, rota, status, duração e mensagem sanitizada. Corpos, cabeçalhos, credenciais e dados pessoais não são retidos."
-          />
+          <Detail label="Quem fez" value={actorText(event)} testID="ops-actor" />
+          <Detail label="Dispositivo e sistema operacional" value={deviceText(event)} />
+          <Detail label="Localização" value={placeText(event)} />
+          <Detail label="Dados enviados" value={fieldsText(event)} />
           {reviewable ? (
             <>
-              <Text style={[styles.detailLabel, { color: p.muted }]}>Marcar como</Text>
-              {OPS_REVIEW_OPTIONS.map((option) => (
-                <ActionButton
-                  key={option.id}
-                  testID={`ops-review-${option.id}`}
-                  label={option.label}
-                  variant={reviewStatus === option.id ? "primary" : "secondary"}
-                  selected={reviewStatus === option.id}
-                  disabled={saving || !event.id}
-                  busy={savingStatus === option.id}
-                  busyLabel="Salvando…"
-                  onPress={() => void updateReview(option.id)}
-                />
-              ))}
+              <SelectField testID="ops-review" label="Situação" options={reviewOptions(reviewStatus)} value={reviewStatus} disabled={saving || !event.id} onChange={(status) => { if (status !== "open" && status !== reviewStatus) void updateReview(status); }} />
+              {event.reviewedAt ? <Body muted>{`Marcado por ${event.reviewerName ?? "conta sem nome"} em ${fullWhen(event.reviewedAt)}`}</Body> : null}
             </>
           ) : null}
           <ErrorText onDismiss={() => setReviewError(null)}>{reviewError}</ErrorText>
@@ -145,7 +131,7 @@ export function OpsAlert({ failures, onOpen, onDismiss }: { failures: number; on
   );
 }
 
-/** Saúde do sistema: falhas e ações concluídas (rastreabilidade), sem dados de quem usou. */
+/** Saúde do sistema: falhas e ações concluídas (rastreabilidade), com quem fez e de onde. */
 export function OpsCard({
   report,
   error,
@@ -163,6 +149,8 @@ export function OpsCard({
   const [errorDismissed, setErrorDismissed] = useState(false);
   const events = useMemo(() => (report ? filterOps(report.events, filter) : []), [report, filter]);
   const paged = usePaged(events, filter);
+  // Depois de revisar, os detalhes abertos mostram o evento já atualizado.
+  const current = report?.events.find((e) => e.id && e.id === selected?.id) ?? selected;
   useEffect(() => setErrorDismissed(false), [error, report]);
   return (
     <>
@@ -186,6 +174,7 @@ export function OpsCard({
         {report && events.length === 0 ? <Body muted>{filter === "erros" ? "Nenhuma falha registrada nos últimos 30 dias." : "Nada registrado."}</Body> : null}
         {paged.items.map((e, i) => {
           const Icon = e.level === "error" ? CircleAlert : e.level === "warn" ? TriangleAlert : CircleCheck;
+          const review = e.level === "info" ? null : OPS_REVIEW[e.reviewStatus ?? "open"];
           const color = e.level === "error" ? p.danger : e.level === "warn" ? p.warning : p.success;
           return (
             <Pressable
@@ -205,8 +194,8 @@ export function OpsCard({
                 <Text style={[styles.meta, { color: p.muted }]}>
                   {when(e.at)} · {e.source === "app" ? "app" : "API"} · {e.route}
                 </Text>
-                {e.level !== "info" ? <Text style={[styles.reviewMeta, { color: p.info }]}>{OPS_REVIEW_LABELS[e.reviewStatus ?? "open"]}</Text> : null}
                 {e.message ? <Text style={[styles.meta, { color: p.muted }]}>{e.message}</Text> : null}
+                {review ? <StatusBadge text={review.label} tone={review.tone} /> : null}
               </View>
             </Pressable>
           );
@@ -214,7 +203,7 @@ export function OpsCard({
         <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
         <TextLink label="Atualizar" onPress={onReload} />
       </Card>
-      <OpsEventDetails event={selected} onClose={() => setSelected(null)} onReview={onReview} />
+      <OpsEventDetails event={current} onClose={() => setSelected(null)} onReview={onReview} />
     </>
   );
 }
@@ -232,7 +221,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   what: { fontSize: 15, fontWeight: "700" },
   meta: { fontSize: 12 },
-  reviewMeta: { fontSize: 12, fontWeight: "700" },
   backdrop: { flex: 1, backgroundColor: "rgba(20,16,20,0.55)", justifyContent: "center", padding: spacing.lg },
   detailsCard: { borderWidth: 2, borderRadius: radius.card, maxHeight: "90%", maxWidth: 560, width: "100%", alignSelf: "center" },
   detailsContent: { padding: spacing.lg, gap: spacing.md },

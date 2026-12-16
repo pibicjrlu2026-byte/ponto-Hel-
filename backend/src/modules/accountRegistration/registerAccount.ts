@@ -1,5 +1,6 @@
 import { documentKind, loginIdFromDocument, normalizedDocument, type DocumentKind } from "../authentication/documentId.js";
 import type { Role } from "../account/ports.js";
+import type { AddressLocator } from "../accreditation/ports.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AccountAccessCode, AccountRegistrationStore } from "./ports.js";
 import { RegistrationRejectedError } from "./registrationError.js";
@@ -15,11 +16,12 @@ export type RegistrationRequest = {
   role?: unknown;
   document?: unknown;
   consent?: unknown;
+  address?: unknown;
   accessCode?: unknown;
   [key: string]: unknown;
 };
 
-const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "accessCode"]);
+const ALLOWED_FIELDS = new Set(["name", "role", "document", "consent", "accessCode", "address"]);
 const DOCUMENT_POLICY: Record<Role, readonly DocumentKind[]> = { user: ["cpf"], company: ["cpf", "cnpj"] };
 const validName = (value: string) => value.length > 0 && value.length <= 80 && !/[\u0000-\u001f\u007f]/.test(value);
 const hasCode = (value: unknown) => value !== undefined && value !== null && value !== "";
@@ -38,6 +40,7 @@ export class RegisterAccount {
     private readonly clock: Clock,
     private readonly inviteRoleResolver: InviteRoleResolver,
     private readonly identityFingerprint: IdentityFingerprint,
+    private readonly points: { territory: string; locator: AddressLocator } | null = null,
   ) {}
 
   async execute(uid: string, authEmail: string | null, input: RegistrationRequest): Promise<{ registered: true }> {
@@ -54,6 +57,12 @@ export class RegisterAccount {
       throw new RegistrationRejectedError("identity_mismatch");
     }
 
+    const address = typeof input.address === "string" ? input.address.trim() : "";
+    if (address.length > 160 || (input.address !== undefined && typeof input.address !== "string")) throw new RegistrationRejectedError("invalid_payload");
+    const point = role === "company" && this.points
+      ? { address, territory: this.points.territory, coordinates: address ? await this.points.locator.execute({ address: { street: address } }).catch(() => null) : null }
+      : null;
+
     await this.store.register({
       uid,
       name,
@@ -62,6 +71,7 @@ export class RegisterAccount {
       documentKind: document.kind,
       identityFingerprint: this.identityFingerprint.forDocument(document.digits),
       accessCode: this.resolveAccessCode(input, role),
+      ...(point ? { point } : {}),
       at: this.clock.now(),
     });
     return { registered: true };

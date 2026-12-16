@@ -16,18 +16,20 @@ describe("aparelhos conectados", () => {
     await sessions.touch("ana", "aparelho-1", "Chrome · Mac");
     await sessions.touch("ana", "aparelho-2", "Safari · iPhone");
     await sessions.touch("ana", "aparelho-1", "Chrome · Mac");
-    assert.deepEqual((await sessions.list("ana")).map((s) => s.id), ["aparelho-1", "aparelho-2"]);
+    assert.deepEqual((await sessions.list("ana")).sessions.map((s) => s.id), ["aparelho-1", "aparelho-2"]);
     await sessions.end("ana", "aparelho-2");
+    const { history } = await sessions.list("ana");
+    assert.deepEqual(history.map((s) => [s.id, s.label, s.endedAt > s.lastSeenAt]), [["aparelho-2", "Safari · iPhone", true]]);
     assert.deepEqual(await sessions.touch("ana", "aparelho-2", "x"), { active: false });
     assert.deepEqual(await sessions.touch("ana", "aparelho-1", "x"), { active: true });
-    assert.equal((await sessions.list("bia")).length, 0);
+    assert.equal((await sessions.list("bia")).sessions.length, 0);
   });
   it("encerrar todos invalida os logins; id inválido é recusado", async () => {
     const { sessions, revoked } = setup();
     await sessions.touch("ana", "aparelho-1", "x");
     await sessions.endAll("ana");
     assert.deepEqual(revoked, ["ana"]);
-    assert.equal((await sessions.list("ana")).length, 0);
+    assert.equal((await sessions.list("ana")).sessions.length, 0);
     await assert.rejects(sessions.touch("ana", "../x", "x"), (e: unknown) => e instanceof HttpError && e.status === 422);
   });
 });

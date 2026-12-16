@@ -7,6 +7,7 @@
  * O teste `noAdminAuthImport` garante que ninguém volte a importar.
  */
 export interface AdminAuth {
+  createUser(email: string, password: string): Promise<{ uid: string }>;
   deleteUser(uid: string): Promise<void>;
   getUserByEmail(email: string): Promise<{ uid: string }>;
   updateUser(uid: string, props: { password: string }): Promise<unknown>;
@@ -38,6 +39,7 @@ const CODES: Record<string, string> = {
   EMAIL_NOT_FOUND: "auth/user-not-found",
   INVALID_PASSWORD: "auth/invalid-password",
   WEAK_PASSWORD: "auth/invalid-password",
+  EMAIL_EXISTS: "auth/email-already-exists",
 };
 
 export class RestAdminAuth implements AdminAuth {
@@ -65,6 +67,12 @@ export class RestAdminAuth implements AdminAuth {
       throw new AdminAuthError(CODES[key] ?? "auth/internal-error", `Firebase Auth: ${raw}`);
     }
     return json;
+  }
+
+  async createUser(email: string, password: string): Promise<{ uid: string }> {
+    const json = await this.call("accounts", { email, password });
+    if (typeof json.localId !== "string") throw new AdminAuthError("auth/internal-error", "Firebase Auth: resposta sem localId");
+    return { uid: json.localId };
   }
 
   async deleteUser(uid: string): Promise<void> {
