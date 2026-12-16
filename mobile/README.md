@@ -1,6 +1,6 @@
 # Ponto Helô — app Android
 
-App mobile do Ponto Helô em React Native com Expo (SDK 58), com login e dados no Firebase (Authentication + Cloud Firestore, região São Paulo).
+App mobile do Ponto Helô em React Native com Expo (SDK 59), com login e dados no Firebase (Authentication + Cloud Firestore, região São Paulo).
 
 Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Publica%C3%A7%C3%A3o-no-Android) da wiki.
 
