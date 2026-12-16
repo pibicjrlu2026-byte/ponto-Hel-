@@ -23,6 +23,10 @@ export interface AccountRepository {
   setRecoveryEmail(currentPassword: string, email: string | null): Promise<string | null>;
   /** Confere a senha atual e renova o login, para ações que o servidor só aceita com login recente. */
   confirmPassword(currentPassword: string): Promise<void>;
+  /** Troca o nome mostrado no app. */
+  updateName(name: string): Promise<void>;
+  /** Troca a senha depois de conferir a atual. */
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   /** "Esqueceu a senha?" com CPF ou CNPJ: o servidor responde igual exista ou não a conta ou o e-mail. */
   requestPasswordReset(document: string): Promise<void>;
   currentUser(): AuthUser | null;

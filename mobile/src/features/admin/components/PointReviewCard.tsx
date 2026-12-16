@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { Checkbox } from "@/shared/ui/Checkbox";
 import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import type { AdminPoint } from "../data/adminRepository";
@@ -56,21 +57,9 @@ export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided
       <Text accessibilityRole="header" style={[styles.subtitle, { color: palette.muted }]}>
         Critérios de credenciamento
       </Text>
-      {ACCREDITATION_CRITERIA.map((c) => {
-        const checked = r.criteria.includes(c.id);
-        return (
-          <ActionButton
-            key={c.id}
-            label={`${checked ? "✓ " : ""}${c.label}`}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked }}
-            selected={checked}
-            onPress={() => r.toggle(c.id)}
-          />
-        );
-      })}
+      {ACCREDITATION_CRITERIA.map((c) => <Checkbox key={c.id} label={c.label} checked={r.criteria.includes(c.id)} onChange={() => r.toggle(c.id)} />)}
       <Field
-        label="Motivo (obrigatório para bloquear; o estabelecimento vê)"
+        label="Motivo (obrigatório para bloquear; o ponto vê)"
         value={r.reason}
         onChangeText={r.setReason}
         maxLength={REASON_MAX_LENGTH}

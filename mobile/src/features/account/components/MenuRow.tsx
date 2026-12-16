@@ -1,19 +1,17 @@
 import {
-  GraduationCap,
-  ChartColumn,
   ChevronDown,
   ChevronRight,
-  ClipboardList,
   Calculator,
   Ellipsis,
   Eraser,
   History,
   Info,
+  KeyRound,
   LogIn,
-  LogOut,
   Mail,
+  LogOut,
+  MonitorSmartphone,
   RefreshCw,
-  ShieldCheck,
   Store,
   Trash2,
   UserCog,
@@ -28,22 +26,20 @@ import type { MenuIcon } from "../domain/menu";
 
 const ICONS: Record<MenuIcon, LucideIcon> = {
   users: UserCog,
+  devices: MonitorSmartphone,
+  key: KeyRound,
+  email: Mail,
   history: History,
   contacts: Users,
   store: Store,
-  approve: ShieldCheck,
-  metrics: ChartColumn,
-  fieldwork: ClipboardList,
   disguise: Calculator,
   clearHistory: Eraser,
-  email: Mail,
   about: Info,
   logout: LogOut,
   delete: Trash2,
   login: LogIn,
   switchMode: RefreshCw,
   more: Ellipsis,
-  training: GraduationCap,
 };
 
 const ICON_SIZE = 22;
@@ -52,6 +48,8 @@ const PRESSED_OPACITY = 0.6;
 type RowProps = {
   icon: MenuIcon;
   label: string;
+  /** Explica a linha sem precisar abrir. */
+  hint?: string;
   onPress: () => void;
   testID?: string;
   danger?: boolean;
@@ -61,7 +59,7 @@ type RowProps = {
 };
 
 /** Linha do menu: ícone, texto e seta. O nome acessível é o texto visível. */
-export function MenuRow({ icon, label, onPress, testID, danger = false, busy = false, expanded }: RowProps) {
+export function MenuRow({ icon, label, hint, onPress, testID, danger = false, busy = false, expanded }: RowProps) {
   const p = usePalette();
   const Icon = ICONS[icon];
   const color = danger ? p.danger : p.text;
@@ -71,14 +69,18 @@ export function MenuRow({ icon, label, onPress, testID, danger = false, busy = f
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ busy, disabled: busy, ...(expanded === undefined ? {} : { expanded }) }}
       disabled={busy}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed || busy ? PRESSED_OPACITY : 1 }]}
     >
       <Icon size={ICON_SIZE} color={danger ? p.danger : p.primary} />
-      <Text style={[styles.label, { color }]}>{label}</Text>
-      <Trailing size={ICON_SIZE} color={p.muted} />
+      <View style={styles.copy}>
+        <Text style={[styles.label, { color }]}>{label}</Text>
+        {hint ? <Text style={[styles.hint, { color: p.muted }]}>{hint}</Text> : null}
+      </View>
+      <Trailing size={20} color={p.muted} />
     </Pressable>
   );
 }
@@ -107,6 +109,8 @@ export function MenuSection({ title, children }: { title: string; children: Reac
 const styles = StyleSheet.create({
   section: { gap: spacing.xs },
   row: { minHeight: MIN_TOUCH, flexDirection: "row", alignItems: "center", gap: spacing.md },
-  label: { flex: 1, fontSize: fontSize.body + 1, fontWeight: "600" },
+  copy: { flex: 1, gap: 1 },
+  label: { fontSize: fontSize.body, fontWeight: "600" },
+  hint: { fontSize: 13, lineHeight: 18 },
   panel: { gap: spacing.sm, paddingBottom: spacing.sm },
 });

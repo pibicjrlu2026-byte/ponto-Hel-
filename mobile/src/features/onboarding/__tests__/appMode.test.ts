@@ -47,7 +47,7 @@ describe("primeiro acesso e modo do aparelho", () => {
     step = nextStep({ kind: "choice" }, "company");
     expect(step).toEqual({ kind: "slide", mode: "company", index: 0 });
     if (step === "finish") throw new Error("cedo demais");
-    expect(stepPosition(step)).toEqual({ index: 2, total: 2 + MODE_SLIDES.user.length });
+    expect(stepPosition(step)).toEqual({ index: 2, total: 2 + MODE_SLIDES.company.length });
     const last = { kind: "slide" as const, mode: "company" as const, index: MODE_SLIDES.company.length - 1 };
     expect(nextStep(last, "company")).toBe("finish");
     expect(previousStep({ kind: "slide", mode: "user", index: 0 })).toEqual({ kind: "choice" });

@@ -1,11 +1,12 @@
-import { ArrowLeft, Award, BellRing, Calculator, MapPin, Store, UserRound, Vibrate, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Award, BarChart3, BellRing, Calculator, ListChecks, MapPin, Store, UserRound, UsersRound, Vibrate, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { FINISH_LABEL, MODE_OPTIONS, MODE_SLIDES, nextStep, previousStep, stepPosition, WELCOME, type TourIcon, type TourProfile, type TourSlide, type TourStep } from "../domain/tour";
+import type { AppMode } from "../domain/appMode";
+import { FINISH_LABEL, MODE_OPTIONS, MODE_SLIDES, nextStep, previousStep, stepPosition, WELCOME, type TourIcon, type TourSlide, type TourStep } from "../domain/tour";
 
 const ICONS: Record<TourIcon, LucideIcon> = {
   map: MapPin,
@@ -15,6 +16,9 @@ const ICONS: Record<TourIcon, LucideIcon> = {
   award: Award,
   user: UserRound,
   store: Store,
+  list: ListChecks,
+  report: BarChart3,
+  users: UsersRound,
 };
 
 function Dots({ step }: { step: TourStep }) {
@@ -45,7 +49,7 @@ export function Slide({ slide }: { slide: TourSlide }) {
   );
 }
 
-function Choice({ chosen, onChoose }: { chosen: TourProfile | null; onChoose: (m: TourProfile) => void }) {
+function Choice({ chosen, onChoose }: { chosen: AppMode | null; onChoose: (m: AppMode) => void }) {
   const p = usePalette();
   return (
     <View style={styles.choice}>
@@ -85,10 +89,10 @@ function Choice({ chosen, onChoose }: { chosen: TourProfile | null; onChoose: (m
 }
 
 /** Tour do primeiro acesso, sem conta: apresenta o app e pergunta quem vai usar o celular. */
-export function FirstAccessTour({ onFinish }: { onFinish: (choice: TourProfile) => void }) {
+export function FirstAccessTour({ onFinish }: { onFinish: (choice: AppMode) => void }) {
   const p = usePalette();
   const [step, setStep] = useState<TourStep>({ kind: "welcome" });
-  const [chosen, setChosen] = useState<TourProfile | null>(null);
+  const [chosen, setChosen] = useState<AppMode | null>(null);
 
   const next = () => {
     const n = nextStep(step, chosen);

@@ -19,6 +19,11 @@
       /* Segurar um botão (o C da calculadora) não seleciona o texto nem abre o menu do navegador. */
       body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
       input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+      /* Retorno visual no computador e no teclado; no toque, o próprio botão responde. */
+      [role="button"], [role="tab"], [role="radio"], [role="checkbox"], a { transition: filter 160ms ease-out, transform 160ms ease-out, opacity 160ms ease-out; }
+      @media (hover: hover) { [role="button"]:hover, [role="tab"]:hover, [role="radio"]:hover, [role="checkbox"]:hover { filter: brightness(1.08); } }
+      :focus-visible { outline: 3px solid #C86BA6 !important; outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
   </head>

@@ -11,7 +11,7 @@ import { useInsights } from "../hooks/useInsights";
 const ALL = "__todos__";
 const DATASET_DETAILS: Record<ExportDataset, { description: string; icon: typeof Map }> = {
   pontos: { description: "Cadastro dos pontos de acolhimento.", icon: MapPinned },
-  comercios: { description: "Comércios registrados no mapeamento.", icon: Map },
+  comercios: { description: "Pontos registrados pela equipe.", icon: Map },
   alertas: { description: "Contagens de pedidos por área, sem dados pessoais.", icon: FileText },
 };
 

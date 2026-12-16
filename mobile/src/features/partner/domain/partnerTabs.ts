@@ -6,7 +6,7 @@ export const PARTNER_TABS: { id: PartnerTab; label: string }[] = [
   { id: "inicio", label: "Início" },
   { id: "solicitacoes", label: "Solicitações" },
   { id: "formacao", label: "Formação" },
-  { id: "conta", label: "Conta" },
+  { id: "conta", label: "Perfil" },
 ];
 
 export type RequestFilter = "abertas" | "andamento" | "concluidas";

@@ -1,5 +1,6 @@
-import { VisitFormScreen } from "@/features/fieldwork/components/VisitFormScreen";
+import { Redirect } from "expo-router";
 
-export default function NovaVisitaScreen() {
-  return <VisitFormScreen />;
+/** Endereço antigo: o cadastro de ponto agora é um só. */
+export default function OldRegistration() {
+  return <Redirect href="/pontos/novo" />;
 }

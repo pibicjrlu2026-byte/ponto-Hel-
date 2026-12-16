@@ -1,5 +1,6 @@
-import { FieldworkHome } from "@/features/fieldwork/components/FieldworkHome";
+import { Redirect } from "expo-router";
 
-export default function ColetaScreen() {
-  return <FieldworkHome />;
+/** Endereço antigo: tudo isso fica no painel da equipe. */
+export default function OldTeamScreen() {
+  return <Redirect href="/pesquisa" />;
 }

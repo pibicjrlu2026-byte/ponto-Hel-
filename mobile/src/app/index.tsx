@@ -249,7 +249,7 @@ export default function HomeScreen() {
       return (
         <SignInForm
           edges={["top", "bottom", "left", "right"]}
-          footer={<ActionButton testID="menu-refazer-tour" label="Não é um estabelecimento? Trocar" variant="link" onPress={() => void resetMode()} />}
+          footer={<ActionButton testID="menu-refazer-tour" label="Não é um ponto de acolhimento? Trocar" variant="link" onPress={() => void resetMode()} />}
         />
       );
     case "loading":

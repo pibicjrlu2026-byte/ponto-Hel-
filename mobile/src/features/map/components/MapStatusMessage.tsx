@@ -1,6 +1,7 @@
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { offlineListNotice } from "@/features/points/domain/pointsCache";
 import type { SafePointsState } from "@/features/points/hooks/useSafePoints";
+import { showAlert } from "@/shared/ui/appAlert";
 import { TextLink } from "@/shared/ui/TextLink";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import type { UserLocationState } from "../hooks/useUserLocation";
@@ -9,16 +10,25 @@ type Props = { location: UserLocationState; points: SafePointsState; onRetryLoca
 
 type Message = { text: string; action?: { label: string; onPress: () => void } };
 
+/** O navegador não deixa o site abrir as configurações: explica onde liberar. */
+function openLocationSettings(retry: () => void) {
+  if (Platform.OS !== "web") return void Linking.openSettings();
+  showAlert("Liberar a localização", "Toque no cadeado ao lado do endereço do site, abra Permissões e permita a Localização. No iPhone: Ajustes > Privacidade > Serviços de Localização > Safari. Depois toque em Tentar de novo.", [
+    { text: "Tentar de novo", onPress: retry },
+    { text: "Fechar", style: "cancel" },
+  ]);
+}
+
 function messageFor({ location, points, onRetryLocation, onRetryPoints }: Props): Message | null {
   if (location.status === "denied") {
     return {
       text: "Libere a localização para ver o ponto mais próximo.",
       action: location.canAskAgain
         ? { label: "Tentar de novo", onPress: onRetryLocation }
-        : { label: "Abrir configurações", onPress: () => void Linking.openSettings() },
+        : { label: Platform.OS === "web" ? "Como liberar" : "Abrir configurações", onPress: () => openLocationSettings(onRetryLocation) },
     };
   }
-  if (location.status === "unavailable") return { text: "Não foi possível obter a localização." };
+  if (location.status === "unavailable") return { text: "Não foi possível obter a localização.", action: { label: "Tentar de novo", onPress: onRetryLocation } };
   if (points.status === "error") {
     return { text: "Não foi possível carregar os pontos de acolhimento.", action: { label: "Tentar de novo", onPress: onRetryPoints } };
   }

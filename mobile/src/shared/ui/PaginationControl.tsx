@@ -11,4 +11,4 @@ export function PaginationControl({ page, pages, onChange }: { page: number; pag
     <Pressable accessibilityRole="button" accessibilityLabel="Próxima página" disabled={page >= pages} onPress={() => onChange(page + 1)} style={styles.button}><ChevronRight size={22} color={page >= pages ? p.muted : p.text} /></Pressable>
   </View>;
 }
-const styles = StyleSheet.create({ row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.lg, paddingVertical: spacing.sm }, button: { padding: spacing.sm }, label: { fontWeight: "700" } });
+const styles = StyleSheet.create({ row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.lg, paddingVertical: spacing.sm }, button: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }, label: { fontWeight: "700" } });

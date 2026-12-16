@@ -102,7 +102,7 @@ const BREAKDOWN_LABEL: Record<string, string> = {
   amostra: "amostra",
   avaliacoes: "avaliações",
   usuaria: "usuárias",
-  estabelecimento: "estabelecimentos",
+  estabelecimento: "pontos de acolhimento",
   estudante: "estudantes",
 };
 
@@ -117,6 +117,6 @@ export type ExportDataset = "pontos" | "comercios" | "alertas";
 export type ExportFormat = "csv" | "geojson";
 export const EXPORT_OPTIONS: readonly { dataset: ExportDataset; label: string }[] = [
   { dataset: "pontos", label: "Pontos de acolhimento" },
-  { dataset: "comercios", label: "Comércios mapeados" },
+  { dataset: "comercios", label: "Pontos registrados" },
   { dataset: "alertas", label: "Pedidos de ajuda por área (agregados)" },
 ];

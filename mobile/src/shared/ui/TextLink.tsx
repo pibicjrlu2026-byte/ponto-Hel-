@@ -8,6 +8,8 @@ type Props = {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
+  /** "danger": desativar, descartar. */
+  tone?: "primary" | "danger";
   align?: "left" | "right" | "center";
 };
 
@@ -15,7 +17,7 @@ type Props = {
  * Ação de apoio só com texto na cor da marca: tira peso visual da tela sem
  * perder a área de toque mínima (issue #72).
  */
-export function TextLink({ label, onPress, accessibilityLabel, accessibilityHint, testID, align = "left" }: Props) {
+export function TextLink({ label, onPress, accessibilityLabel, accessibilityHint, testID, align = "left", tone = "primary" }: Props) {
   const palette = usePalette();
   return (
     <Pressable
@@ -27,7 +29,7 @@ export function TextLink({ label, onPress, accessibilityLabel, accessibilityHint
       onPress={onPress}
       style={({ pressed }) => [styles.base, { alignSelf: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start", opacity: pressed ? 0.6 : 1 }]}
     >
-      <Text style={[styles.label, { color: palette.primary }]}>{label}</Text>
+      <Text style={[styles.label, { color: palette[tone] }]}>{label}</Text>
     </Pressable>
   );
 }

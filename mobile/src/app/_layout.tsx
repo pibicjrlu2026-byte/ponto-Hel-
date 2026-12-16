@@ -1,7 +1,10 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter } from "expo-router";
+import { ArrowLeft } from "lucide-react-native";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
+import { Pressable, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SessionSync } from "@/features/account/components/SessionSync";
 import { PendingHelpSync } from "@/features/alerts/components/PendingHelpSync";
 import { AuthProvider } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
@@ -11,9 +14,11 @@ import { UpdateNotice } from "@/features/updates/components/UpdateNotice";
 import { AppGate } from "@/features/onboarding/components/AppGate";
 import { AccountTour } from "@/features/onboarding/components/AccountTour";
 import { ModeSync } from "@/features/onboarding/components/ModeSync";
+import { StorageNotice } from "@/features/privacy/components/StorageNotice";
+import { AppAlertHost } from "@/shared/ui/AppAlertHost";
 import { installGlobalErrorReporting } from "@/shared/observability/errorReporter";
 import { ScreenTracker } from "@/shared/observability/ScreenTracker";
-import { useIsDark, usePalette } from "@/shared/ui/theme";
+import { MIN_TOUCH, useIsDark, usePalette } from "@/shared/ui/theme";
 
 installGlobalErrorReporting();
 
@@ -33,6 +38,19 @@ function useNavigationTheme() {
   };
 }
 
+/** Quem abre ou recarrega uma tela pelo endereço não tem para onde voltar: o botão leva ao início. */
+function HomeBack() {
+  const router = useRouter();
+  const palette = usePalette();
+  return (
+    <Pressable testID="voltar-inicio" accessibilityRole="button" accessibilityLabel="Voltar ao início" onPress={() => router.replace("/")} style={styles.back}>
+      <ArrowLeft size={24} color={palette.text} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({ back: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center" } });
+
 export default function RootLayout() {
   const navTheme = useNavigationTheme();
   return (
@@ -42,17 +60,25 @@ export default function RootLayout() {
       <AppGate setupFooter={<EmergencyButton />}>
         <ThemeProvider value={navTheme}>
           <AuthProvider onSignedIn={refreshPush}>
-            <Stack screenOptions={{ headerShown: true, headerTitle: "", headerBackTitle: "Voltar" }}>
+            <Stack screenOptions={({ navigation }) => ({
+                headerShown: true,
+                headerTitle: "",
+                headerBackTitle: "Voltar",
+                ...(navigation.canGoBack() ? {} : { headerLeft: () => <HomeBack /> }),
+              })}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
             </Stack>
             <NotificationRouter />
             <ModeSync />
+            <SessionSync />
             <AccountTour />
             <ScreenTracker />
             <UpdateNotice />
           </AuthProvider>
         </ThemeProvider>
       </AppGate>
+      <StorageNotice />
+      <AppAlertHost />
     </SafeAreaProvider>
   );
 }

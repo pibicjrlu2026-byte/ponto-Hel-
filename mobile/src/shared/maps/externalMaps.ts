@@ -14,6 +14,8 @@ export function walkingDirectionsUrl({ latitude, longitude }: Coordinates): stri
  */
 export function externalMapUrls(target: Coordinates): string[] {
   const { latitude: lat, longitude: lng } = target;
+  // No navegador, "geo:" abre uma aba vazia sem avisar que falhou.
+  if (Platform.OS === "web") return [walkingDirectionsUrl(target)];
   const native = Platform.OS === "ios" ? `maps:?daddr=${lat},${lng}&dirflg=w` : `geo:${lat},${lng}?q=${lat},${lng}`;
   return [native, walkingDirectionsUrl(target)];
 }

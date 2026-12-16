@@ -1,7 +1,5 @@
 import { act } from "react";
 import { createRoot } from "test-renderer";
-import { researchRepository } from "../data/researchRepository";
-import { useCompanies } from "../hooks/useCompanies";
 import { useOps } from "../hooks/useOps";
 import { ResearchPanel } from "../components/ResearchPanel";
 
@@ -17,18 +15,12 @@ jest.mock("@/shared/ui/BottomTabs", () => ({
     );
   },
 }));
-jest.mock("../hooks/useCompanies", () => ({ useCompanies: jest.fn() }));
 jest.mock("../hooks/useOps", () => ({ useOps: jest.fn() }));
-jest.mock("../data/researchRepository", () => ({ researchRepository: { protocols: jest.fn() } }));
 jest.mock("../components/OpsCard", () => ({
-  OpsAlert: ({ onOpen }: { onOpen: () => void }) => {
-    const React = jest.requireActual<typeof import("react")>("react");
-    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
-    return React.createElement(Pressable, { testID: "ops-open", onPress: onOpen });
-  },
+  OpsAlert: (props: object) => jest.requireActual<typeof import("react")>("react").createElement("TestOpsAlert", props),
 }));
-jest.mock("../components/CompaniesTab", () => ({
-  CompaniesTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestCompaniesTab"),
+jest.mock("@/features/registry/components/RegistryTab", () => ({
+  RegistryTab: (props: object) => jest.requireActual<typeof import("react")>("react").createElement("TestRegistryTab", props),
 }));
 jest.mock("../components/ProtocolsTab", () => ({
   ProtocolsTab: () => jest.requireActual<typeof import("react")>("react").createElement("TestProtocolsTab"),
@@ -46,22 +38,18 @@ jest.mock("@/features/userAdmin/components/UsersAdmin", () => ({
   },
 }));
 
-const companies = {
-  companies: [],
-  error: null,
-  dismissError: jest.fn(),
-  reload: jest.fn(async () => undefined),
-};
 const ops = {
   report: { errors24h: 1, completed24h: 0, events: [] },
   error: false,
   reload: jest.fn(async () => undefined),
   review: jest.fn(async () => undefined),
+  unseen: 1,
+  markViewed: jest.fn(),
 };
 
-async function render() {
+async function render(admin = true) {
   const root = createRoot({ textComponentTypes: ["Text"] });
-  await act(async () => root.render(<ResearchPanel admin />));
+  await act(async () => root.render(<ResearchPanel admin={admin} />));
   return root;
 }
 
@@ -72,26 +60,44 @@ async function press(tree: ReturnType<typeof createRoot>["container"], testID: s
   await act(async () => handler());
 }
 
+const all = (root: ReturnType<typeof createRoot>, type: string) => root.container.queryAll((node) => node.type === type);
+const tabs = (root: ReturnType<typeof createRoot>) => root.container.queryAll((node) => /^nav-/.test(String(node.props.testID ?? ""))).map((node) => node.props.testID);
+
 beforeEach(() => {
-  jest.mocked(useCompanies).mockReturnValue(companies as ReturnType<typeof useCompanies>);
-  jest.mocked(useOps).mockReturnValue(ops as ReturnType<typeof useOps>);
-  jest.mocked(researchRepository.protocols).mockResolvedValue([]);
+  jest.clearAllMocks();
+  jest.mocked(useOps).mockReturnValue(ops);
 });
 
 it("mantém pontos, usuárias e perfil separados, com subnavegação própria", async () => {
   const root = await render();
-  expect(root.container.queryAll((node) => node.type === "TestCompaniesTab")).toHaveLength(1);
-
-  expect(root.container.queryAll((node) => node.props.testID === "nav-pesquisa")).toHaveLength(1);
-  expect(root.container.queryAll((node) => node.props.testID === "nav-perfil")).toHaveLength(1);
+  expect(all(root, "TestRegistryTab")[0]?.props.admin).toBe(true);
+  expect(tabs(root)).toContain("nav-perfil");
 
   await press(root.container, "nav-usuarios");
-  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
-
+  expect(all(root, "TestUsersAdmin")[0]?.props.view).toBe("list");
   await press(root.container, "nav-permissoes");
-  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("permissions");
-
+  expect(all(root, "TestUsersAdmin")[0]?.props.view).toBe("permissions");
   await press(root.container, "nav-lista");
-  expect(root.container.queryAll((node) => node.type === "TestUsersAdmin")[0]?.props.view).toBe("list");
+  expect(all(root, "TestUsersAdmin")[0]?.props.view).toBe("list");
+  await act(async () => root.unmount());
+});
+
+it("pesquisadora só tem pontos e perfil e não carrega o registro de falhas", async () => {
+  const root = await render(false);
+  expect(tabs(root)).toEqual(["nav-pontos", "nav-perfil"]);
+  expect(all(root, "TestRegistryTab")[0]?.props.admin).toBe(false);
+  expect(all(root, "TestOpsAlert")).toHaveLength(0);
+  expect(useOps).toHaveBeenCalledWith(false);
+  await act(async () => root.unmount());
+});
+
+it("abrir as métricas marca a falha como vista e esconde o aviso", async () => {
+  const root = await render();
+  expect(all(root, "TestOpsAlert")[0]?.props.failures).toBe(1);
+  expect(ops.markViewed).not.toHaveBeenCalled();
+  await act(async () => (all(root, "TestOpsAlert")[0]!.props.onOpen as () => void)());
+  expect(all(root, "TestBaseTab")).toHaveLength(1);
+  expect(all(root, "TestOpsAlert")).toHaveLength(0);
+  expect(ops.markViewed).toHaveBeenCalled();
   await act(async () => root.unmount());
 });

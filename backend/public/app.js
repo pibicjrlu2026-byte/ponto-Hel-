@@ -4,8 +4,9 @@
  * login. Só usa `GET /api/points` (os mesmos campos públicos do app). Todo
  * texto vindo da API entra com textContent, nunca como HTML.
  */
+import { createGoogleMap, googleKey } from "./googleMap.js";
 import { darkMapStyle } from "./mapStyle.js";
-import { badgeText, directionsUrl, FALLBACK_VIEW, formatDistance, NEARBY_KM, nothingNearby, parsePoints, platformOf, sortPoints, telHref, territoryView } from "./lib.js";
+import { badgeText, directionsUrl, FALLBACK_VIEW, formatDistance, NEARBY_KM, nothingNearby, parsePoints, platformOf, searchPoints, sortPoints, telHref, territoryView } from "./lib.js";
 
 /** @typedef {import("./lib.js").Point & { distanceM?: number }} ListedPoint */
 
@@ -27,28 +28,11 @@ const els = {
   resumo: $("resumo"),
   lista: $("pontos"),
   tentar: $("tentar"),
+  busca: /** @type {HTMLInputElement} */ ($("busca")),
   localizar: /** @type {HTMLButtonElement} */ ($("localizar")),
-  privacidade: $("privacidade-localizacao"),
-  permitirLocalizacao: /** @type {HTMLButtonElement} */ ($("permitir-localizacao")),
-  fecharPrivacidade: /** @type {HTMLButtonElement} */ ($("fechar-privacidade")),
   mapaSecao: $("mapa-secao"),
   mapa: $("mapa"),
 };
-
-/**
- * Saída rápida (issue #141): troca a página por um site neutro sem deixar esta
- * no "voltar" do navegador. Também com a tecla Esc.
- * Sem JavaScript, o link ainda leva ao site neutro.
- */
-const sair = /** @type {HTMLAnchorElement} */ ($("sair-rapido"));
-function quickExit(/** @type {Event} */ event) {
-  event.preventDefault();
-  location.replace(sair.href);
-}
-sair.addEventListener("click", quickExit);
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") quickExit(event);
-});
 
 const platform = platformOf(navigator.userAgent);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -72,7 +56,7 @@ async function fetchPoints() {
 }
 
 /**
- * O site não guarda nada no navegador (issue #148): quem tem acesso ao
+ * A lista de pontos não fica no navegador (issue #148): quem tem acesso ao
  * aparelho não deve achar a lista de pontos depois. Apaga a cópia que
  * versões anteriores deixavam.
  */
@@ -154,7 +138,7 @@ function pointItem(point) {
     call.href = tel;
     actions.append(call);
   }
-  if (map) {
+  if (map || google) {
     const show = el("button", "botao secundario", "Ver no mapa");
     show.setAttribute("type", "button");
     show.setAttribute("aria-label", `Ver no mapa: ${point.name}`);
@@ -166,10 +150,12 @@ function pointItem(point) {
 }
 
 function render() {
-  const sorted = sortPoints(state.points, state.position);
+  const sorted = searchPoints(sortPoints(state.points, state.position), els.busca.value);
   els.lista.replaceChildren(...sorted.map(pointItem));
   if (!sorted.length && state.failed) {
     els.resumo.textContent = "Não foi possível carregar os pontos agora. Confira a internet e tente de novo.";
+  } else if (!sorted.length && state.points.length) {
+    els.resumo.textContent = "Nenhum ponto com esse nome ou bairro. Confira a busca.";
   } else if (!sorted.length) {
     els.resumo.textContent = "Sem pontos por perto: ainda não há pontos credenciados no mapa.";
   } else if (state.position && nothingNearby(sorted)) {
@@ -230,6 +216,8 @@ let maplibre = null;
 let map = null;
 /** @type {any} */
 let popup = null;
+/** Google Maps, quando o deploy tem a chave. @type {Awaited<ReturnType<typeof createGoogleMap>> | null} */
+let google = null;
 /** O estilo terminou de carregar ("style.load"); isStyleLoaded() fica falso enquanto houver imagem pendente. */
 let styleReady = false;
 
@@ -284,7 +272,41 @@ async function initialView() {
   }
 }
 
-async function initMap() {
+/** Google Maps com a chave do deploy; devolve false para cair no OpenStreetMap. */
+async function initGoogle() {
+  const key = await googleKey();
+  if (!key) return false;
+  const view = await initialView();
+  els.mapaSecao.hidden = false;
+  try {
+    google = await createGoogleMap({
+      key, container: els.mapa, center: view.center, zoom: view.zoom, dark: darkScheme, reducedMotion: reducedMotion.matches, color: cssVar, popup: popupBox,
+      onRefused: () => {
+        // Recusada depois de já ter aberto: troca pelo OpenStreetMap.
+        if (!google) return;
+        google = null;
+        els.mapa.replaceChildren();
+        void initMapLibre();
+      },
+    });
+    ready();
+    return true;
+  } catch {
+    google = null;
+    els.mapa.replaceChildren();
+    return false;
+  }
+}
+
+/** Mapa pronto: mostra os botões "Ver no mapa" e vai ao ponto pedido no endereço, se houver. */
+function ready() {
+  render();
+  const asked = state.points.find((p) => location.hash === `#ponto-${encodeURIComponent(p.id)}`);
+  if (asked) focusOnMap(asked);
+  else fitToPoints();
+}
+
+async function initMapLibre() {
   try {
     const view = await initialView();
     await loadCss(MAPLIBRE_CSS);
@@ -322,8 +344,7 @@ async function initMap() {
       styleReady = false;
       map.setStyle(await currentStyle());
     });
-    render(); // mostra os botões "Ver no mapa"
-    fitToPoints();
+    ready();
   } catch {
     // Sem WebGL, sem internet para os mapas ou navegador antigo: fica só a lista.
     els.mapaSecao.hidden = true;
@@ -333,6 +354,7 @@ async function initMap() {
 
 /** @param {ListedPoint[]} points */
 function updateMap(points) {
+  google?.update(points, state.position);
   if (!map || !styleReady) return;
   const data = {
     type: "FeatureCollection",
@@ -364,6 +386,7 @@ function updateMap(points) {
 }
 
 function fitToPoints() {
+  google?.fit(state.points, 48);
   if (!map || !state.points.length) return;
   const bounds = new maplibre.LngLatBounds();
   for (const p of state.points) bounds.extend([p.lng, p.lat]);
@@ -371,6 +394,10 @@ function fitToPoints() {
 }
 
 function fitToNearest() {
+  if (google && state.position) {
+    const near = sortPoints(state.points, state.position)[0];
+    google.fit(near && !nothingNearby([near]) ? [state.position, near] : [state.position], 64);
+  }
   if (!map || !state.position) return;
   const bounds = new maplibre.LngLatBounds([state.position.lng, state.position.lat], [state.position.lng, state.position.lat]);
   const nearest = sortPoints(state.points, state.position)[0];
@@ -381,33 +408,32 @@ function fitToNearest() {
 /** @param {ListedPoint} point */
 function focusOnMap(point) {
   els.mapaSecao.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" });
+  if (google) return google.focus(point);
   move({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), 15) });
   openPopup(point);
 }
 
 /** @param {ListedPoint} point */
-function openPopup(point) {
+function popupBox(point) {
   const box = el("div", "popup");
   box.append(el("p", "popup-nome", point.name), badge(point), directionsLink(point));
+  return box;
+}
+
+/** @param {ListedPoint} point */
+function openPopup(point) {
+  const box = popupBox(point);
   popup?.remove();
   popup = new maplibre.Popup({ offset: 14, maxWidth: "280px", focusAfterOpen: true }).setLngLat([point.lng, point.lat]).setDOMContent(box).addTo(map);
 }
 
 // ---------- início ----------
 
-function closePrivacyNotice() {
-  els.privacidade.hidden = true;
-}
-
+els.busca.addEventListener("input", render);
 els.localizar.addEventListener("click", locate);
-els.permitirLocalizacao.addEventListener("click", () => {
-  closePrivacyNotice();
-  locate();
-});
-els.fecharPrivacidade.addEventListener("click", closePrivacyNotice);
 els.tentar.addEventListener("click", () => void load());
 window.addEventListener("online", () => void load());
 
 forgetOldCache();
 await load();
-void initMap();
+if (!(await initGoogle())) void initMapLibre();

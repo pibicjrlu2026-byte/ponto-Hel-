@@ -60,7 +60,7 @@ const ACTIONS: [RegExp, string][] = [
   [/researcher-code/, "Código de pesquisadora usado"],
   [/password-reset/, "Recuperação de senha"],
   [/email-verification/, "Confirmação de e-mail"],
-  [/fieldwork|preparing/, "Coleta em campo"],
+  [/fieldwork|preparing/, "Cadastro de ponto"],
   [/\/api\/devices/, "Aparelho registrado"],
   [/\/api\/locations/, "Trajeto compartilhado"],
   [/delete-account/, "Conta excluída"],
@@ -86,3 +86,12 @@ export function filterOps(events: OpsEvent[], filter: OpsFilter): OpsEvent[] {
   if (filter === "concluidos") return events.filter((e) => e.level === "info");
   return events;
 }
+
+/** Falhas das últimas 24 h que aconteceram depois da última vez que a pessoa abriu ou dispensou o aviso. */
+export function unseenFailures(events: readonly OpsEvent[], viewedAt: string | null, now: number): number {
+  const since = Math.max(viewedAt ? Date.parse(viewedAt) || 0 : 0, now - 86_400_000);
+  return events.filter((e) => e.level === "error" && Date.parse(e.at) > since).length;
+}
+
+/** Momento da falha mais recente: é o que se guarda como "visto". */
+export const latestFailure = (events: readonly OpsEvent[]): string | null => events.filter((e) => e.level === "error").map((e) => e.at).sort().at(-1) ?? null;

@@ -1,11 +1,11 @@
-import { Alert } from "react-native";
+import { showAlert } from "./appAlert";
 
 type ConfirmOptions = { title: string; message: string; confirmLabel: string; cancelLabel?: string };
 
 /** Diálogo de confirmação do sistema como Promise; fechar o diálogo conta como cancelar. */
 export function confirmDialog({ title, message, confirmLabel, cancelLabel = "Cancelar" }: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
-    Alert.alert(
+    showAlert(
       title,
       message,
       [

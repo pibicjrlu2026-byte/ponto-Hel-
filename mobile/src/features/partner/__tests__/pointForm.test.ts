@@ -89,7 +89,7 @@ describe("mensagens de erro (issue #178)", () => {
     expect(pointErrorMessage(new Error("timeout"), "save")).toMatch(/Salvar de novo/);
     expect(pointErrorMessage(new Error("timeout"), "load")).toMatch(/tente de novo/);
     expect(pointErrorMessage({ code: "permission-denied" }, "save")).toMatch(/equipe já tenha analisado/);
-    expect(pointErrorMessage({ code: "permission-denied" }, "load")).toMatch(/conta do estabelecimento/);
+    expect(pointErrorMessage({ code: "permission-denied" }, "load")).toMatch(/conta do ponto/);
     expect(pointErrorMessage({ code: "unauthenticated" }, "save")).toMatch(/Entre de novo/);
     expect(pointErrorMessage(new Error("x"), "save")).toMatch(/Não foi possível salvar agora/);
     expect(pointErrorMessage(new Error("x"), "save")).not.toBe("Não foi possível salvar.");

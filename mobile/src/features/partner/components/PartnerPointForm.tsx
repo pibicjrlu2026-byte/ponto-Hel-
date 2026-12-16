@@ -2,6 +2,7 @@ import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
 import { CNPJ_MASK_LENGTH, maskCnpj } from "@/shared/format/cnpj";
 import { maskPhone, PHONE_MASK_LENGTH } from "@/shared/format/phone";
 import { normalizeSchedule, scheduleToHours } from "@/shared/schedule/weeklySchedule";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MaskedField } from "@/shared/ui/MaskedField";
 import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
@@ -19,7 +20,7 @@ export function PartnerPointForm() {
   if (load.status === "loading") {
     return (
       <Screen title={TITLE}>
-        <Body muted>Carregando…</Body>
+        <SkeletonList />
       </Screen>
     );
   }

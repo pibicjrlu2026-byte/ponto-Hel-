@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { firestoreContactsRepository } from "@/features/contacts/data/contactsRepository";
 import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { announce } from "@/shared/a11y/announce";
 import { withTimeout } from "@/shared/async/withTimeout";
 import type { Coordinates } from "@/shared/geo/geo";
+import { requestCurrentPosition } from "@/shared/location/currentPosition";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { showAlert } from "@/shared/ui/appAlert";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { activeHelpFrom, activeHelpStore } from "../domain/activeHelp";
 import {
@@ -21,14 +23,17 @@ import {
 } from "../domain/helpMessages";
 import { CONTACTS_TIMEOUT_MS, helpQueue } from "../useCases/helpService";
 
-const show = ({ title, message }: Notice) => Alert.alert(title, message);
+/** Quanto o alerta espera pela posição quando o mapa ainda não a tem. */
+const POSITION_TIMEOUT_MS = 6_000;
+
+const show = ({ title, message }: Notice) => showAlert(title, message);
 
 /**
  * Falhou: oferece tentar de novo ou ligar para o 190 na mesma caixa (issue #157).
  * O pedido já está guardado; "Tentar de novo" reenvia o mesmo, com a mesma chave (issue #75).
  */
 function showFailure(retry: () => void) {
-  Alert.alert(HELP_FAILED.title, HELP_FAILED.message, [
+  showAlert(HELP_FAILED.title, HELP_FAILED.message, [
     { text: "Fechar", style: "cancel" },
     { text: "Tentar de novo", onPress: retry },
     { text: `Ligar ${EMERGENCY_NUMBER}`, style: "destructive", onPress: () => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`) },
@@ -50,7 +55,9 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
   const deliver = async (uid: string, name: string) => {
     setSending(true);
     try {
-      const result = await helpQueue.send({ uid, name, coords, pointId: point?.id ?? null, role });
+      // Sem posição no mapa ainda: tenta uma leitura rápida, mas o alerta sai de qualquer jeito.
+      const here = coords ?? (await requestCurrentPosition(POSITION_TIMEOUT_MS).catch(() => null));
+      const result = await helpQueue.send({ uid, name, coords: here, pointId: point?.id ?? null, role });
       const active = activeHelpFrom(result, point, Date.now());
       if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
@@ -67,7 +74,8 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
   const { trigger } = useGuardedAction(async () => {
     // Logo depois do disfarce o perfil pode ainda estar chegando (issue #156): espera por ele.
     const sender = profile ?? (await ensureProfile());
-    if (!user || !sender) return;
+    if (!user) return;
+    if (!sender) return showAlert("Não foi possível abrir sua conta", "Confira a internet e toque em Gerar alerta de novo. Em perigo agora, ligue 190.");
     // Sem internet a lista pode não vir: a confirmação não espera por ela (issue #75).
     const contacts = await withTimeout(firestoreContactsRepository.list(user.uid), CONTACTS_TIMEOUT_MS).catch(() => null);
     if (!point && contacts?.length === 0) return show(NO_ONE_TO_NOTIFY);

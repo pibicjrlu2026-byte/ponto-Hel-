@@ -99,7 +99,7 @@ export class ManageProtocolLibrary {
     const seeded: LibraryEntry = {
       id: DEFAULT_PROTOCOL_ID,
       name: "Protocolo padrão",
-      description: "Protocolo de acolhimento publicado para os estabelecimentos.",
+      description: "Protocolo de acolhimento publicado para os pontos de acolhimento.",
       isDefault: true,
       draft: { graceDays: current.graceDays, reviewNote: current.reviewNote, modules: current.modules },
       publishedVersion: current.version,

@@ -19,6 +19,8 @@ import type { VisitSender } from "../useCases/syncVisits";
 import { currentTerritory } from "@/shared/config/territory";
 
 export type ResearcherStatus = "none" | "requested" | "researcher";
+/** O mínimo para gerar o convite de um ponto validado. */
+export type InviteShop = Pick<MappedShop, "id" | "shopName" | "shopType">;
 export type Person = { uid: string; name: string };
 
 const LIST_LIMIT = 100;
@@ -31,7 +33,7 @@ export interface FieldworkRepository extends VisitSender {
   list(): Promise<MappedShop[]>;
   validate(id: string, approved: boolean, by: Person): Promise<void>;
   /** Cria o convite e devolve o código para passar ao comércio. */
-  createInvite(shop: MappedShop, by: Person): Promise<string>;
+  createInvite(shop: InviteShop, by: Person): Promise<string>;
 }
 
 const db = () => getFirebase().db;

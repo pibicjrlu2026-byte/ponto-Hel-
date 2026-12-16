@@ -31,6 +31,23 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const shops = await requireServerServices().listPreparingShops.execute();
     return json({ shops }, { cache: PUBLIC_CACHE, request });
   },
+  /** GET /api/points?action=registry&page=&limit=&scope=mine|all&filter=&search=: lista única de pontos da equipe. */
+  async registry(request) {
+    const uid = await authorize(request, "pointRegistry");
+    const q = new URL(request.url).searchParams;
+    return json(await requireServerServices().listRegistry.execute(uid, { page: Number(q.get("page")), limit: Number(q.get("limit")), scope: q.get("scope"), filter: q.get("filter"), search: q.get("search") }), { cache: "no-store" });
+  },
+  /** GET /api/points?action=registry-item&id=: um ponto, com quem cadastrou. */
+  async "registry-item"(request) {
+    const uid = await authorize(request, "pointRegistry");
+    return json({ item: await requireServerServices().listRegistry.one(uid, new URL(request.url).searchParams.get("id") ?? "") }, { cache: "no-store" });
+  },
+  /** GET /api/points?action=registry-report&filter=&shopType=&women=: números dos gráficos (só admin). */
+  async "registry-report"(request) {
+    const uid = await authorize(request, "pointRegistry");
+    const q = new URL(request.url).searchParams;
+    return json(await requireServerServices().reportRegistry.execute(uid, { filter: q.get("filter"), shopType: q.get("shopType"), women: q.get("women") }), { cache: "no-store" });
+  },
   /** GET /api/fieldwork/stages: etapa de cada comércio mapeado, para a equipe de campo. */
   async "fieldwork-stages"(request) {
     const uid = await authorize(request, "fieldwork");
@@ -39,6 +56,19 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
 };
 
 const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
+  /** POST /api/points?action=register: cadastro único de ponto, idempotente pelo id. */
+  async register(request) {
+    const uid = await authorize(request, "fieldwork");
+    const result = await requireServerServices().registerPoint.execute(uid, await readJsonBody(request));
+    return json(result, { status: result.created ? 201 : 200 });
+  },
+  /** POST /api/points?action=decide-visit { id, approved }: validação do cadastro (só admin). */
+  async "decide-visit"(request) {
+    const uid = await authorize(request, "pointDecision");
+    const body = (await readJsonBody(request)) as { id?: unknown; approved?: unknown } | null;
+    await requireServerServices().decideVisit.execute(uid, body?.id, body?.approved);
+    return json({ updated: true });
+  },
   /** POST /api/fieldwork/geocode: tenta localizar o endereço manual da visita. */
   async "fieldwork-geocode"(request) {
     await authorize(request, "fieldwork");

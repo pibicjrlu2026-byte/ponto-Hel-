@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { useTeam } from "@/features/team/hooks/useTeam";
 import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import { accountTour, deviceTour } from "../data/tourStore";
-import { accountNeedsTour, accountSlides, tourVersion } from "../domain/tour";
+import { accountNeedsTour, accountSlides, tourProfileOf, tourVersion } from "../domain/tour";
 import { Slide } from "./FirstAccessTour";
 
 /**
@@ -17,11 +18,12 @@ import { Slide } from "./FirstAccessTour";
  */
 export function AccountTour() {
   const p = usePalette();
-  const { user, profile, profileChecked } = useAuth();
+  const { user, profile, profileChecked, admin } = useAuth();
+  const { team, known } = useTeam();
   const [show, setShow] = useState(false);
   const [index, setIndex] = useState(0);
   const uid = user?.uid ?? null;
-  const role = profileChecked && profile ? profile.role : null;
+  const role = profileChecked && known && profile ? tourProfileOf(profile.role, team, admin) : null;
 
   useEffect(() => {
     setShow(false);

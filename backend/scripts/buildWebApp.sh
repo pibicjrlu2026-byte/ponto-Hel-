@@ -24,6 +24,9 @@ for variable in \
   fi
 done
 
+# Na Vercel a chave do mapa pode estar salva como segredo, que não aceita o prefixo público.
+export EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY="${EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY:-${GOOGLE_MAPS_WEB_KEY:-}}"
+
 cd "$ROOT/mobile"
 [ -d node_modules ] || npm ci
 rm -rf "$OUT"
@@ -35,4 +38,10 @@ WEB_BASE_URL=/app EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://ponto-helo
   EXPO_PUBLIC_WEB_BUILD="$BUILD" GIT_COMMIT="$COMMIT" BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   npx expo export --platform web --output-dir "$OUT" --clear
 printf '{"build":"%s","commit":"%s"}\n' "$BUILD" "$COMMIT" > "$OUT/version.json"
+# A página do mapa (/mapa.html) usa a mesma chave web, restrita ao domínio.
+if [[ -n "${EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY:-}" ]]; then
+  printf '{"googleMapsKey":"%s"}\n' "$EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY" > "$OUT/maps.json"
+else
+  echo "Aviso: sem EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY; o mapa usará OpenStreetMap." >&2
+fi
 echo "App web gerado em $OUT (build $BUILD)"

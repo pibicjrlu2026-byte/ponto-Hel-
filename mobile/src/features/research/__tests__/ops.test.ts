@@ -1,4 +1,4 @@
-import { filterOps, opsCategory, opsLabel, type OpsEvent } from "../domain/ops";
+import { filterOps, latestFailure, opsCategory, opsLabel, unseenFailures, type OpsEvent } from "../domain/ops";
 
 const ev = (over: Partial<OpsEvent>): OpsEvent => ({ at: "2026-12-12T10:00:00Z", level: "info", source: "api", route: "/api/alerts", method: "POST", status: 201, durationMs: 10, requestId: "r", message: null, ...over });
 
@@ -19,5 +19,18 @@ describe("registro de operações no painel", () => {
     expect(opsCategory(ev({ status: 0, message: "Network request failed" }))).toBe("network");
     expect(opsCategory(ev({ status: 403 }))).toBe("security");
     expect(opsCategory(ev({ status: 503, message: "Tarefa agendada não configurada" }))).toBe("operational");
+  });
+});
+
+describe("aviso de falha já vista", () => {
+  const now = Date.parse("2026-12-16T12:00:00.000Z");
+  const at = (time: string, level = "error") => ev({ at: time, level: level as OpsEvent["level"] });
+  const events = [at("2026-12-16T10:00:00.000Z"), at("2026-12-16T11:00:00.000Z"), at("2026-12-16T11:30:00.000Z", "info"), at("2026-12-10T11:00:00.000Z")];
+  it("conta só falhas das últimas 24 h depois da última vista", () => {
+    expect(unseenFailures(events, null, now)).toBe(2);
+    expect(unseenFailures(events, "2026-12-16T10:00:00.000Z", now)).toBe(1);
+    expect(latestFailure(events)).toBe("2026-12-16T11:00:00.000Z");
+    expect(unseenFailures(events, latestFailure(events), now)).toBe(0);
+    expect(unseenFailures([...events, at("2026-12-16T11:59:00.000Z")], latestFailure(events), now)).toBe(1);
   });
 });

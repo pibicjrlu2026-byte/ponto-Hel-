@@ -53,7 +53,7 @@ export function AboutContent() {
 
       <SectionTitle>Seus dados e seus direitos</SectionTitle>
       <Body muted>
-        O que é guardado, por quanto tempo e como pedir cópia ou exclusão (LGPD). Para apagar tudo: Minha conta → Excluir minha conta.
+        O que é guardado, por quanto tempo e como pedir cópia ou exclusão (LGPD). Para apagar tudo: Perfil → Dados da conta → Excluir minha conta.
       </Body>
       <ActionButton testID="about-privacy" label="Política de privacidade" onPress={open(`${API_URL}/privacidade.html`)} />
       <ActionButton testID="about-terms" label="Termos de uso" onPress={open(`${API_URL}/termos.html`)} />

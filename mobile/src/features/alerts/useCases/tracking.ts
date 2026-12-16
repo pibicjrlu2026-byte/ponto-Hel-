@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import * as Location from "@/shared/location/device";
 import { subscribeLocation } from "@/shared/location/locationWatcher";
 import { sendLocations } from "../data/alertsApi";
 import { TRACKING_MINUTES } from "../domain/helpMessages";

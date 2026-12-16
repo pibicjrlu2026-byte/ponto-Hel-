@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { ErrorText } from "@/shared/ui/Screen";
@@ -106,7 +107,7 @@ export function TrainingFlow() {
   if (viewState.status === "loading") {
     return (
       <Message onClose={close}>
-        <Text style={{ color: p.muted }}>Carregando…</Text>
+        <SkeletonList />
       </Message>
     );
   }

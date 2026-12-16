@@ -10,7 +10,7 @@ export default function PesquisaScreen() {
   if (admin || status === "researcher") return <ResearchPanel admin={admin} />;
   return (
     <Screen title="Auditoria de pesquisa">
-      <Body muted>{status === "loading" ? "Carregando…" : "Acesso só para a equipe do projeto. Entre com o código em Minha conta → Outros acessos."}</Body>
+      <Body muted>{status === "loading" ? "Carregando…" : "Acesso só para a equipe do projeto. Entre com o código em Perfil."}</Body>
     </Screen>
   );
 }

@@ -45,7 +45,7 @@ export function useResearchersAdmin(repo: ResearchersAdminRepository = firestore
   const revoke = async (p: Researcher) => {
     const ok = await confirmDialog({
       title: "Retirar acesso?",
-      message: `${p.name} deixa de ver e registrar a coleta em campo. Os registros feitos continuam.`,
+      message: `${p.name} deixa de ver e cadastrar pontos de acolhimento. Os registros feitos continuam.`,
       confirmLabel: "Retirar",
     });
     if (ok) await run(() => repo.revoke(p.uid));

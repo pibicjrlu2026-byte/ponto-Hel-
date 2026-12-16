@@ -62,7 +62,7 @@ const PASSWORD_RESET_PROBLEMS: Record<PasswordResetRejection, ProblemSpec> = {
   weak_password: { status: 422, title: "A senha precisa ter pelo menos 8 caracteres, com letras e números" },
   invalid_email: { status: 422, title: "E-mail inválido" },
   stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
-  verification_required: { status: 409, title: "O e-mail do estabelecimento só muda depois de confirmar o código enviado para ele" },
+  verification_required: { status: 409, title: "O e-mail do ponto só muda depois de confirmar o código enviado para ele" },
 };
 
 /** Mesmo texto que o app mostra quando o envio não está configurado ou falha (issue #181). */
@@ -71,7 +71,7 @@ export const CODE_NOT_SENT_TITLE = "Não deu para enviar o código agora. Tente 
 const EMAIL_VERIFICATION_PROBLEMS: Record<EmailVerificationRejection, ProblemSpec> = {
   not_configured: { status: 503, title: CODE_NOT_SENT_TITLE },
   send_failed: { status: 503, title: CODE_NOT_SENT_TITLE },
-  not_company: { status: 403, title: "A confirmação de e-mail é para contas de estabelecimento" },
+  not_company: { status: 403, title: "A confirmação de e-mail é para contas de ponto de acolhimento" },
   invalid_email: { status: 422, title: "E-mail inválido" },
   stale_login: { status: 401, title: "Digite sua senha de novo para continuar" },
   too_soon: { status: 429, title: "Aguarde um pouco para pedir outro código" },
@@ -86,8 +86,8 @@ const FIELDWORK_PROBLEMS: Record<FieldworkRejection, ProblemSpec> = {
   not_field_team: { status: 403, title: "Acesso restrito à equipe de campo" },
   shop_not_found: { status: 404, title: "Registro não encontrado" },
   not_author: { status: 403, title: "Só quem registrou a visita envia o convite" },
-  no_email: { status: 422, title: "O registro não tem e-mail do comércio" },
-  already_joined: { status: 409, title: "O comércio já se cadastrou no app" },
+  no_email: { status: 422, title: "O registro não tem e-mail do ponto" },
+  already_joined: { status: 409, title: "O ponto já se cadastrou no app" },
   rejected: { status: 409, title: "Registro marcado como dados que não conferem" },
   too_soon: { status: 429, title: "O convite acabou de ser enviado. Aguarde alguns minutos para reenviar" },
   not_configured: { status: 503, title: "O envio de e-mail ainda não está configurado. Passe o código pessoalmente" },
@@ -124,7 +124,7 @@ const REGISTRATION_PROBLEMS: Record<RegistrationError, ProblemSpec> = {
 };
 
 const COMPANY_DOCUMENT_PROBLEMS: Record<"not_company" | "invalid_cnpj" | "document_locked", ProblemSpec> = {
-  not_company: { status: 403, title: "Apenas empresas podem alterar o CNPJ" },
+  not_company: { status: 403, title: "Apenas pontos de acolhimento podem alterar o CNPJ" },
   invalid_cnpj: { status: 422, title: "CNPJ inválido" },
   document_locked: { status: 409, title: "O CNPJ já cadastrado não pode ser alterado" },
 };

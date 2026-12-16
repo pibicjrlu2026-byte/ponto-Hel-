@@ -4,7 +4,6 @@ import type { DecisionRecord } from "@/features/admin/domain/decision";
 import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
 import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
-import type { Company } from "../domain/companies";
 import type { OpsReport, OpsReviewStatus } from "../domain/ops";
 import type { DraftModule, LibraryDraft, LibraryEntry, LibrarySummary, StaffProtocol } from "../domain/protocolDraft";
 

@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IncomingAlertCard } from "@/features/alerts/components/IncomingAlertCard";
 import { useIncomingAlerts } from "@/features/alerts/hooks/useIncomingAlerts";
 import { CallButton } from "@/features/emergency/components/CallButton";
 import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
-import { noSelect } from "@/shared/ui/noSelect";
+import { Chips } from "@/features/research/components/Chips";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Body, ErrorText } from "@/shared/ui/Screen";
-import { fontSize, MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import { countByFilter, REQUEST_FILTERS, requestsIn, type RequestFilter } from "../domain/partnerTabs";
 
 const EMPTY: Record<RequestFilter, string> = {
@@ -22,35 +24,19 @@ export function PartnerRequests() {
   const { alerts, error, repo } = useIncomingAlerts();
   const [filter, setFilter] = useState<RequestFilter>("abertas");
   const counts = countByFilter(alerts);
-  const shown = requestsIn(alerts, filter);
+  const shown = useMemo(() => requestsIn(alerts, filter), [alerts, filter]);
+  const paged = usePaged(shown, filter);
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.safe, { backgroundColor: p.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Solicitações</Text>
-        <View accessibilityRole="tablist" style={styles.chips}>
-          {REQUEST_FILTERS.map((f) => {
-            const on = f.id === filter;
-            return (
-              <Pressable
-                key={f.id}
-                testID={`filtro-${f.id}`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => setFilter(f.id)}
-                style={[styles.chip, noSelect, { backgroundColor: on ? p.primary : p.elevated, borderColor: on ? p.primary : p.primarySurface }]}
-              >
-                <Text selectable={false} style={[styles.chipText, { color: on ? p.onPrimary : p.text }]}>
-                  {f.label} ({counts[f.id]})
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Chips items={REQUEST_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={setFilter} />
         <ErrorText>{error}</ErrorText>
         {shown.length === 0 && !error ? <Body muted>{EMPTY[filter]}</Body> : null}
-        {shown.map((a) => (
+        {paged.items.map((a) => (
           <IncomingAlertCard key={a.id} alert={a} repo={repo} />
         ))}
+        <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
         <CallButton
           testID="solicitacoes-190"
           number={EMERGENCY_NUMBER}
@@ -67,7 +53,4 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   title: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  chip: { minHeight: MIN_TOUCH - 8, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
-  chipText: { fontSize: fontSize.small, fontWeight: "700" },
 });

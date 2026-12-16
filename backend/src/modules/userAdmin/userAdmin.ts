@@ -86,6 +86,15 @@ export class UserAdminRejectedError extends Error {
   }
 }
 
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export type UserListFilter = "todas" | "ativas" | "desativadas" | "equipe";
+const USER_LIST_FILTERS: Record<UserListFilter, (u: AdminUserRow) => boolean> = {
+  todas: () => true,
+  ativas: (u) => !u.disabled,
+  desativadas: (u) => u.disabled,
+  equipe: (u) => u.admin || u.researcher,
+};
+
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const LIMITS: Record<keyof PointFields, number> = { name: 80, activity: 80, address: 160, phone: 20, hours: 80 };
 
@@ -145,13 +154,18 @@ export class ManageUsers {
     return this.listAll(actor);
   }
 
-  async listPage(actor: string, page = 1, limit = 5): Promise<PaginatedResponse<AdminUserRow>> {
-    const all = await this.listAll(actor);
+  /** Busca e filtro rodam aqui, sobre todas as contas, e não só sobre a página carregada. */
+  async listPage(actor: string, page = 1, limit = 5, query: { role?: string | null; filter?: string | null; search?: string | null } = {}): Promise<PaginatedResponse<AdminUserRow> & { counts: Record<UserListFilter, number> }> {
+    const term = fold((query.search ?? "").trim());
+    const base = (await this.listAll(actor)).filter((u) => (!query.role || u.role === query.role) && (!term || fold(`${u.name} ${u.point?.name ?? ""}`).includes(term)));
+    const filter = query.filter && Object.hasOwn(USER_LIST_FILTERS, query.filter) ? (query.filter as UserListFilter) : "todas";
+    const all = base.filter(USER_LIST_FILTERS[filter]);
+    const counts = Object.fromEntries(Object.entries(USER_LIST_FILTERS).map(([id, match]) => [id, base.filter(match).length])) as Record<UserListFilter, number>;
     const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 5));
     const total = all.length;
     const pages = Math.max(1, Math.ceil(total / safeLimit));
     const safePage = Math.max(1, Math.min(pages, Math.trunc(page) || 1));
-    return { items: all.slice((safePage - 1) * safeLimit, safePage * safeLimit), page: safePage, limit: safeLimit, total, pages };
+    return { items: all.slice((safePage - 1) * safeLimit, safePage * safeLimit), page: safePage, limit: safeLimit, total, pages, counts };
   }
 
   /** Corrige dados e níveis de acesso. A administração não tira o próprio admin nem desativa a si mesma. */

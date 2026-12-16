@@ -1,8 +1,6 @@
-import { useAuth } from "@/features/auth/hooks/AuthProvider";
-import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
-import { Body, Screen } from "@/shared/ui/Screen";
+import { Redirect } from "expo-router";
 
-export default function IndicadoresScreen() {
-  const { admin } = useAuth();
-  return <Screen title="Indicadores e exportação">{admin ? <InsightsPanel /> : <Body>Acesso restrito.</Body>}</Screen>;
+/** Endereço antigo: tudo isso fica no painel da equipe. */
+export default function OldTeamScreen() {
+  return <Redirect href="/pesquisa" />;
 }

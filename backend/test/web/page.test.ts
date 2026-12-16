@@ -7,6 +7,8 @@ const publicUrl = new URL("../../public/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, publicUrl));
 const html = read("index.html").toString("utf8");
 const app = read("app.js").toString("utf8");
+const map = read("mapa.html").toString("utf8");
+const consent = read("consent.js").toString("utf8");
 
 /** MapLibre GL JS 6.21.0 do npm (licença BSD-3-Clause), sem alterações. */
 const MAPLIBRE_DIR = "vendor/maplibre-gl@6.21.0/";
@@ -20,38 +22,57 @@ const MAPLIBRE_SHA256: Record<string, string> = {
 describe("página pública (public/)", () => {
   it("está em português e explica o que é um Ponto Helô", () => {
     assert.match(html, /<html lang="pt-BR">/);
-    assert.match(html, /Um Ponto Helô é um comércio/);
+    assert.match(html, /Pontos de acolhimento preparados para receber mulheres/);
   });
 
   it("não tem script nem estilo inline (a CSP bloquearia)", () => {
     // O único bloco sem src é o JSON-LD, que o navegador não executa.
-    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>/);
-    assert.doesNotMatch(html, /<style\b/);
-    assert.doesNotMatch(html, /\sstyle=/);
-    assert.doesNotMatch(html, /\son[a-z]+=/i);
+    for (const page of [html, map]) {
+      assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>/);
+      assert.doesNotMatch(page, /<style\b/);
+      assert.doesNotMatch(page, /\sstyle=/);
+      assert.doesNotMatch(page, /\son[a-z]+=/i);
+    }
   });
 
   it("só carrega arquivos do próprio site (nada de CDN)", () => {
-    for (const m of html.matchAll(/<(?:script|link)\b(?![^>]*rel="canonical")[^>]*(?:src|href)="([^"]+)"/g)) assert.match(m[1]!, /^\//, m[1]);
+    for (const m of (html + map).matchAll(/<(?:script|link)\b(?![^>]*rel="canonical")[^>]*(?:src|href)="([^"]+)"/g)) assert.match(m[1]!, /^\//, m[1]);
     assert.doesNotMatch(app, /https:\/\/(?!tiles\.openfreemap\.org)[^"`]*\.(?:m?js|css)/);
   });
 
   it("tem o link do APK e a lista como alternativa ao mapa", () => {
     assert.match(html, /href="https:\/\/github\.com\/pibicjrlu2026-byte\/ponto-Hel-\/releases\/download\/apk-latest\/ponto-helo\.apk"/);
-    assert.match(html, /<ol id="pontos"/);
-    assert.match(html, /href="#lista"/);
+    assert.match(map, /<ol id="pontos"/);
+    assert.match(map, /href="#lista"/);
   });
 
-  it("destaca o download do APK logo depois do cabeçalho e antes do mapa", () => {
-    const header = html.indexOf("<header class=\"topo\">");
-    const download = html.indexOf("class=\"download-destaque\"");
-    const main = html.indexOf("<main>");
-    assert.ok(header >= 0 && download > header && main > download);
-    assert.match(html.slice(download, main), /Baixar APK para Android/);
+  it("a página inicial leva ao app no navegador, ao APK e ao mapa, que fica em outra página", () => {
+    assert.match(html, /href="\/app\/"/);
+    assert.match(html, /href="\/mapa\.html"/);
+    assert.doesNotMatch(html, /id="mapa"|\/app\.js/);
+  });
+
+  it("explica como instalar o APK: tamanho, permissão do Android e o que fazer se não instalar", () => {
+    const steps = /<details id="instalar"[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    assert.match(steps, /Permitir desta fonte/);
+    assert.match(steps, /App não instalado/);
+    assert.doesNotMatch(html, /calculadora|disfarce/i, "a página pública não entrega o disfarce");
+    assert.match(html, /87 MB/);
+  });
+
+  it("usa a marca oficial, mostra os pontos e oferece a forma de usar de cada aparelho", () => {
+    assert.match(html, /src="\/logo\.png" alt="Ponto Helô"/);
+    assert.match(html, /id="credenciados"(?![^>]*hidden)/);
+    assert.match(html, /href="\/mapa\.html#lista"/);
+    for (const name of ["para-android", "para-ios", "para-outro"]) assert.ok(html.includes(name), name);
+    assert.match(html, /Adicionar à Tela de Início/);
+    assert.match(html, /PIBIC Jr[\s\S]*FAPEAL/);
   });
 
   it("dados da API entram como texto, nunca como HTML", () => {
+    assert.doesNotMatch(read("googleMap.js").toString("utf8"), /innerHTML|insertAdjacentHTML|AIza/, "sem HTML montado nem chave no código");
     assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTML\(/);
+    assert.doesNotMatch(read("inicio.js").toString("utf8"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTML\(|localStorage/);
   });
 
   it("usa a MapLibre versionada da pasta vendor, sem alterações e com a licença", () => {
@@ -97,7 +118,17 @@ describe("página pública (public/)", () => {
     assert.match(robots, /Disallow: \/api\//);
     assert.match(robots, /Sitemap: https:\/\/ponto-helo-api\.vercel\.app\/sitemap\.xml/);
     const sitemap = read("sitemap.xml").toString("utf8");
-    for (const page of ["privacidade.html", "termos.html", "acessibilidade.html"]) assert.ok(sitemap.includes(`/${page}</loc>`), page);
+    for (const page of ["mapa.html", "privacidade.html", "termos.html", "acessibilidade.html"]) assert.ok(sitemap.includes(`/${page}</loc>`), page);
+  });
+
+  it("avisa sobre cookies e localização nas duas páginas e guarda só que o aviso foi lido (LGPD)", () => {
+    for (const page of [html, map]) {
+      assert.match(page, /id="aviso-privacidade"/);
+      assert.match(page, /src="\/consent\.js"/);
+      assert.match(page, /href="\/privacidade\.html"/);
+    }
+    assert.deepEqual(consent.match(/localStorage\.setItem\([^)]*\)/g), ["localStorage.setItem(NOTICE_KEY, new Date()"]);
+    assert.doesNotMatch(consent, /innerHTML|sessionStorage|indexedDB|document\.cookie/);
   });
 
   for (const [page, title] of [
@@ -119,7 +150,7 @@ describe("página pública (public/)", () => {
   }
 
   it("não deixa rastro no aparelho: títulos neutros, nada guardado no navegador e dica de aba anônima (issue #148)", () => {
-    for (const page of ["index.html", "privacidade.html", "termos.html", "acessibilidade.html", "404.html", "como-atender.html", "redefinir.html"]) {
+    for (const page of ["index.html", "mapa.html", "privacidade.html", "termos.html", "acessibilidade.html", "404.html", "como-atender.html", "redefinir.html"]) {
       const title = /<title>([^<]*)<\/title>/.exec(read(page).toString("utf8"))?.[1] ?? "";
       assert.ok(title.length > 0, page);
       assert.doesNotMatch(title, /Ponto Hel|mulher|violência/i, `${page}: título vai para o histórico`);
@@ -142,13 +173,14 @@ describe("página pública (public/)", () => {
     assert.match(read("styles.css").toString("utf8"), /@media print/);
   });
 
-  it("tem saída rápida para um site neutro, que funciona até sem JavaScript (issue #141)", () => {
-    const link = /<a id="sair-rapido"[^>]*href="(https:\/\/[^"]+)"[^>]*>Sair rápido<\/a>/.exec(html);
+  it("o mapa tem saída rápida para um site neutro, que funciona até sem JavaScript (issue #141)", () => {
+    const link = /<a id="sair-rapido"[^>]*href="(https:\/\/[^"]+)"[^>]*>Sair rápido<\/a>/.exec(map);
     assert.ok(link, "falta o link de saída rápida");
     assert.doesNotMatch(link[1]!, /ponto|helo|helô/i);
-    assert.ok(html.indexOf('id="sair-rapido"') < html.indexOf("<header"), "a saída rápida vem antes do conteúdo");
-    assert.match(app, /location\.replace\(sair\.href\)/);
-    assert.match(app, /"Escape"/);
+    assert.ok(map.indexOf('id="sair-rapido"') < map.indexOf("<header"), "a saída rápida vem antes do conteúdo");
+    assert.doesNotMatch(html, /sair-rapido/, "a página inicial não mostra o botão, por decisão do projeto");
+    assert.match(consent, /location\.replace\(sair\.href\)/);
+    assert.match(consent, /"Escape"/);
   });
 
   it("página do link de redefinição de senha: neutra, sem script inline e fora da busca (issue #154)", () => {

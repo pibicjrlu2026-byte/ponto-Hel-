@@ -1,0 +1,305 @@
+import type { Clock } from "../../shared/clock.js";
+import { HttpError } from "../../shared/http/httpError.js";
+import { isValidCnpj } from "../authentication/documentId.js";
+import { CompanyAdminError } from "../companyAdmin/companyUseCases.js";
+import type { CompanyAddress, Coordinates } from "../companyAdmin/contracts.js";
+
+/**
+ * Cadastro único de ponto de acolhimento: admin e pesquisadora usam o mesmo
+ * formulário e a mesma lista. Só admin valida; a pesquisadora só vê os dados de
+ * contato (CNPJ, telefone, e-mail) dos pontos que ela mesma cadastrou.
+ */
+export const SHOP_TYPES = { mercadinho: "Mercadinho", farmacia: "Farmácia", padaria: "Padaria", salao: "Salão de beleza", lanchonete: "Lanchonete ou bar", loja: "Loja", servico: "Serviço", outro: "Outro" } as const;
+export const HOURS = { comercial: "Horário comercial", estendido: "Até a noite", "24h": "24 horas", nao_sei: "Não sei" } as const;
+const STAFF = ["1", "2a5", "6mais"] as const;
+const WOMEN = ["sim", "nao", "nao_sei"] as const;
+
+export type ShopType = keyof typeof SHOP_TYPES;
+export type HoursType = keyof typeof HOURS;
+export type Staff = (typeof STAFF)[number];
+export type Women = (typeof WOMEN)[number];
+export type VisitStatus = "pending" | "validated" | "rejected";
+export type PointStatus = "pending" | "liberado" | "bloqueado";
+
+export type Registration = {
+  id: string;
+  name: string;
+  shopType: ShopType;
+  hours: HoursType;
+  staff: Staff;
+  womenOnStaff: Women;
+  adhesion: number;
+  address: string;
+  neighborhood: string | null;
+  phone: string | null;
+  email: string | null;
+  cnpj: string | null;
+  notes: string | null;
+  coordinates: Coordinates | null;
+  accuracy: number | null;
+  visitedAt: number;
+};
+export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; validatedByName: string | null; validatedAt: number | null; pointUid: string | null; inviteCode: string | null };
+export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; createdAt: number | null };
+
+export interface RegistryStore {
+  personName(uid: string): Promise<string | null>;
+  points(): Promise<PointRecord[]>;
+  visits(): Promise<VisitRecord[]>;
+  /** "exists" = mesma chave e mesma autora (reenvio); "conflict" = a chave é de outra pessoa. */
+  create(visit: Registration, by: { uid: string; name: string }, at: number, territory: string | null, pointUid: string | null): Promise<"created" | "exists" | "conflict">;
+  existing(id: string): Promise<{ createdBy: string } | null>;
+  decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number): Promise<"done" | "not_found" | "already_decided">;
+}
+export interface RegistryAccess {
+  isAdmin(uid: string): Promise<boolean>;
+  isStaff(uid: string): Promise<boolean>;
+}
+type OwnerPointCreator = { execute(raw: unknown): Promise<void> };
+type Locator = { execute(raw: unknown): Promise<Coordinates | null> };
+
+export type RegistryStatus = PointStatus | VisitStatus;
+export type RegistryItem = {
+  id: string;
+  kind: "point" | "visit";
+  visitId: string | null;
+  name: string;
+  status: RegistryStatus;
+  activity: string;
+  address: string;
+  hours: string;
+  coordinates: Coordinates | null;
+  createdAt: string | null;
+  registeredBy: string;
+  mine: boolean;
+  /** Dados de contato e observações: null quando quem pede não pode ver. */
+  contact: { cnpj: string | null; phone: string | null; email: string | null } | null;
+  profile: { shopType: ShopType; staff: Staff; womenOnStaff: Women; adhesion: number; notes: string | null } | null;
+  validatedBy: string | null;
+  inviteCode: string | null;
+};
+export type RegistryFilter = "todos" | "pendentes" | "aguardando" | "ativos" | "desativados";
+export type RegistryPage = { items: RegistryItem[]; page: number; limit: number; total: number; pages: number; counts: Record<RegistryFilter, number> };
+
+const FILTERS: Record<RegistryFilter, readonly RegistryStatus[] | null> = {
+  todos: null,
+  pendentes: ["pending"],
+  aguardando: ["validated"],
+  ativos: ["liberado"],
+  desativados: ["bloqueado", "rejected"],
+};
+const SELF_REGISTERED = "Cadastro feito pelo próprio ponto";
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const CPF_OR_PHONE = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}|(\d[\s().-]?){8,}/;
+const DAY = 86_400_000;
+
+const digits = (v: string) => v.replace(/\D/g, "");
+export const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const invalid = (message: string): never => {
+  throw new HttpError(422, message);
+};
+function text(v: unknown, max: number, label: string): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string" || v.trim().length > max) return invalid(`Confira: ${label}`);
+  return v.trim() || null;
+}
+function choice<T extends string>(v: unknown, options: readonly T[], label: string): T {
+  return typeof v === "string" && (options as readonly string[]).includes(v) ? (v as T) : invalid(`Escolha: ${label}`);
+}
+
+export function parseRegistration(raw: unknown, now: number): { data: Registration; address: CompanyAddress; ownerUid: string | null } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return invalid("Cadastro fora do formato esperado");
+  const v = raw as Record<string, unknown>;
+  if (typeof v.id !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(v.id)) return invalid("Chave do cadastro inválida");
+  const name = text(v.name, 80, "nome do ponto") ?? invalid("Informe o nome do ponto de acolhimento");
+  const a = (v.address && typeof v.address === "object" ? v.address : {}) as Record<string, unknown>;
+  const address: CompanyAddress = {
+    postalCode: text(a.postalCode, 9, "CEP") ?? "",
+    street: text(a.street, 70, "rua") ?? invalid("Informe a rua"),
+    number: text(a.number, 10, "número") ?? "",
+    district: text(a.district, 40, "bairro") ?? invalid("Informe o bairro"),
+    city: text(a.city, 40, "cidade") ?? invalid("Informe a cidade"),
+    state: (text(a.state, 2, "UF") ?? "").toUpperCase(),
+  };
+  if (!/^[A-Z]{2}$/.test(address.state)) invalid("Informe a UF com duas letras");
+  const email = text(v.email, 120, "e-mail")?.toLowerCase() ?? null;
+  if (email && !EMAIL.test(email)) invalid("Confira o e-mail");
+  const cnpj = digits(text(v.cnpj, 20, "CNPJ") ?? "") || null;
+  if (cnpj && !isValidCnpj(cnpj)) invalid("Confira o CNPJ");
+  const notes = text(v.notes, 500, "observações");
+  if (notes && CPF_OR_PHONE.test(notes)) invalid("Não anote CPF nem telefone pessoal nas observações");
+  const adhesion = Number(v.adhesion);
+  if (!Number.isInteger(adhesion) || adhesion < 1 || adhesion > 5) invalid("Escolha: potencial de adesão");
+  const c = v.coordinates as Record<string, unknown> | null | undefined;
+  const coordinates = c && typeof c === "object" ? { lat: Number(c.lat), lng: Number(c.lng) } : null;
+  if (coordinates && !(Math.abs(coordinates.lat) <= 90 && Math.abs(coordinates.lng) <= 180)) invalid("Confira a localização");
+  const accuracy = typeof v.accuracy === "number" && v.accuracy >= 0 && coordinates ? Math.round(v.accuracy) : null;
+  const visitedAt = typeof v.visitedAt === "number" && v.visitedAt <= now + 600_000 && v.visitedAt >= now - 90 * DAY ? v.visitedAt : now;
+  return {
+    address,
+    ownerUid: text(v.ownerUid, 128, "conta responsável"),
+    data: {
+      id: v.id,
+      name,
+      shopType: choice(v.shopType, Object.keys(SHOP_TYPES) as ShopType[], "tipo de comércio"),
+      hours: choice(v.hours, Object.keys(HOURS) as HoursType[], "horário de funcionamento"),
+      staff: choice(v.staff, STAFF, "quantas pessoas trabalham"),
+      womenOnStaff: choice(v.womenOnStaff, WOMEN, "mulheres na equipe"),
+      adhesion,
+      address: [address.street, address.number, address.city, address.state, address.postalCode].filter(Boolean).join(", "),
+      neighborhood: address.district,
+      phone: text(v.phone, 20, "telefone"),
+      email,
+      cnpj,
+      notes,
+      coordinates,
+      accuracy,
+      visitedAt,
+    },
+  };
+}
+
+const OWNER_ERRORS = { owner_missing: "A conta escolhida não é de um ponto de acolhimento", cnpj_locked: "O CNPJ já cadastrado não pode ser alterado", location_required: "Marque a posição no mapa para vincular a uma conta", invalid: "Confira os dados do ponto" } as const;
+
+export class RegisterPoint {
+  constructor(
+    private readonly access: RegistryAccess,
+    private readonly store: RegistryStore,
+    private readonly locator: Locator,
+    private readonly owners: OwnerPointCreator,
+    private readonly clock: Clock,
+    private readonly territory: string | null = null,
+  ) {}
+
+  /** Idempotente pelo id gerado no app: reenviar o mesmo cadastro não duplica. */
+  async execute(uid: string, raw: unknown): Promise<{ id: string; created: boolean }> {
+    const [staff, admin] = await Promise.all([this.access.isStaff(uid), this.access.isAdmin(uid)]);
+    if (!staff) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const now = this.clock.now();
+    const { data, address, ownerUid } = parseRegistration(raw, now);
+    if (ownerUid && !admin) throw new HttpError(403, "Só a administração vincula uma conta");
+    // Confere a chave antes de tocar no ponto da conta responsável.
+    const before = await this.store.existing(data.id);
+    if (before) {
+      if (before.createdBy !== uid) throw new HttpError(409, "Este cadastro já existe");
+      return { id: data.id, created: false };
+    }
+    const coordinates = data.coordinates ?? (await this.locator.execute({ address }));
+    if (ownerUid) {
+      try {
+        await this.owners.execute({ ownerUid, name: data.name, ...(data.cnpj ? { cnpj: data.cnpj } : {}), activity: SHOP_TYPES[data.shopType], address: { ...address, number: address.number || "s/n" }, phone: data.phone ?? "", hours: HOURS[data.hours], employeeCountRange: data.staff, ...(coordinates ? { coordinates } : {}) });
+      } catch (e) {
+        if (e instanceof CompanyAdminError) throw new HttpError(e.reason === "cnpj_locked" ? 409 : 422, OWNER_ERRORS[e.reason]);
+        throw e;
+      }
+    }
+    const name = (await this.store.personName(uid)) ?? "Equipe";
+    const result = await this.store.create({ ...data, coordinates }, { uid, name }, now, this.territory, ownerUid);
+    if (result === "conflict") throw new HttpError(409, "Este cadastro já existe");
+    return { id: data.id, created: result === "created" };
+  }
+}
+
+export class DecideVisit {
+  constructor(private readonly access: RegistryAccess, private readonly store: RegistryStore, private readonly clock: Clock) {}
+
+  async execute(uid: string, id: unknown, approved: unknown): Promise<void> {
+    if (!(await this.access.isAdmin(uid))) throw new HttpError(403, "Só a administração valida pontos");
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || typeof approved !== "boolean") throw new HttpError(422, "Decisão fora do formato esperado");
+    const result = await this.store.decideVisit(id, approved, { uid, name: (await this.store.personName(uid)) ?? "Administração" }, this.clock.now());
+    if (result === "not_found") throw new HttpError(404, "Cadastro não encontrado");
+    if (result === "already_decided") throw new HttpError(409, "Este cadastro já foi avaliado");
+  }
+}
+
+const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null);
+
+/** Junta pontos com conta e cadastros da equipe, sem repetir o mesmo lugar. */
+export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], viewer: { uid: string; admin: boolean }): RegistryItem[] {
+  const pointIds = new Set(points.map((p) => p.id));
+  const visitOf = new Map(visits.filter((v) => v.pointUid).map((v) => [v.pointUid!, v]));
+  const profileOf = (v: VisitRecord, full: boolean) => ({ shopType: v.shopType, staff: v.staff, womenOnStaff: v.womenOnStaff, adhesion: v.adhesion, notes: full ? v.notes : null });
+  const fromPoints = points.map((p): RegistryItem => {
+    const v = visitOf.get(p.id);
+    const mine = v?.createdBy === viewer.uid;
+    const full = viewer.admin || mine;
+    return {
+      id: p.id, kind: "point", visitId: v?.id ?? null, name: p.name || v?.name || "", status: p.status, activity: p.activity, address: p.address, hours: p.hours, coordinates: p.coordinates,
+      createdAt: iso(v?.createdAt ?? p.createdAt), registeredBy: v?.createdByName ?? SELF_REGISTERED, mine,
+      contact: full ? { cnpj: p.cnpj ?? v?.cnpj ?? null, phone: p.phone ?? v?.phone ?? null, email: v?.email ?? null } : null,
+      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null,
+    };
+  });
+  const fromVisits = visits.filter((v) => !v.pointUid || !pointIds.has(v.pointUid)).map((v): RegistryItem => {
+    const mine = v.createdBy === viewer.uid;
+    const full = viewer.admin || mine;
+    return {
+      id: v.id, kind: "visit", visitId: v.id, name: v.name || SHOP_TYPES[v.shopType], status: v.status, activity: SHOP_TYPES[v.shopType], address: [v.address, v.neighborhood].filter(Boolean).join(" · "), hours: HOURS[v.hours], coordinates: v.coordinates,
+      createdAt: iso(v.createdAt), registeredBy: v.createdByName, mine,
+      contact: full ? { cnpj: v.cnpj, phone: v.phone, email: v.email } : null,
+      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null,
+    };
+  });
+  return [...fromPoints, ...fromVisits].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.name.localeCompare(b.name, "pt-BR"));
+}
+
+export class ListRegistry {
+  constructor(private readonly access: RegistryAccess, private readonly store: RegistryStore) {}
+
+  async execute(uid: string, q: { page: number; limit: number; scope?: string | null; filter?: string | null; search?: string | null }): Promise<RegistryPage> {
+    const [staff, admin] = await Promise.all([this.access.isStaff(uid), this.access.isAdmin(uid)]);
+    if (!staff) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const [points, visits] = await Promise.all([this.store.points(), this.store.visits()]);
+    const term = fold((q.search ?? "").trim().slice(0, 80));
+    const termDigits = digits(term);
+    const base = mergeRegistry(points, visits, { uid, admin }).filter(
+      (i) => (q.scope !== "mine" || i.mine) && (!term || fold(`${i.name} ${i.address} ${i.registeredBy}`).includes(term) || (termDigits.length >= 3 && (i.contact?.cnpj ?? "").includes(termDigits))),
+    );
+    const filter = q.filter && Object.hasOwn(FILTERS, q.filter) ? (q.filter as RegistryFilter) : "todos";
+    const within = (f: RegistryFilter) => (FILTERS[f] ? base.filter((i) => FILTERS[f]!.includes(i.status)) : base);
+    const list = within(filter);
+    const limit = Math.max(1, Math.min(50, Math.trunc(q.limit) || 5));
+    const pages = Math.max(1, Math.ceil(list.length / limit));
+    const page = Math.max(1, Math.min(pages, Math.trunc(q.page) || 1));
+    const counts = Object.fromEntries((Object.keys(FILTERS) as RegistryFilter[]).map((f) => [f, within(f).length])) as Record<RegistryFilter, number>;
+    return { items: list.slice((page - 1) * limit, page * limit), page, limit, total: list.length, pages, counts };
+  }
+
+  async one(uid: string, id: string): Promise<RegistryItem> {
+    const [staff, admin] = await Promise.all([this.access.isStaff(uid), this.access.isAdmin(uid)]);
+    if (!staff) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    const [points, visits] = await Promise.all([this.store.points(), this.store.visits()]);
+    const item = mergeRegistry(points, visits, { uid, admin }).find((i) => i.id === id);
+    if (!item) throw new HttpError(404, "Ponto não encontrado");
+    return item;
+  }
+}
+
+export type Slice = { id: string; label: string; count: number };
+export type RegistryReport = { total: number; withoutProfile: number; types: Slice[]; hours: Slice[]; women: Slice[]; status: Slice[] };
+
+/** Números para os gráficos do relatório (só admin), sem dado pessoal. */
+export class ReportRegistry {
+  constructor(private readonly access: RegistryAccess, private readonly store: RegistryStore) {}
+
+  async execute(uid: string, q: { filter?: string | null; shopType?: string | null; women?: string | null }): Promise<RegistryReport> {
+    if (!(await this.access.isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
+    const [points, visits] = await Promise.all([this.store.points(), this.store.visits()]);
+    const statuses = q.filter && Object.hasOwn(FILTERS, q.filter) ? FILTERS[q.filter as RegistryFilter] : null;
+    const hoursOf = new Map(visits.map((v) => [v.id, v.hours]));
+    const items = mergeRegistry(points, visits, { uid, admin: true }).filter(
+      (i) => (!statuses || statuses.includes(i.status)) && (!q.shopType || i.profile?.shopType === q.shopType) && (!q.women || i.profile?.womenOnStaff === q.women),
+    );
+    const known = items.filter((i) => i.profile);
+    const tally = (labels: Record<string, string>, key: (i: RegistryItem) => string | undefined): Slice[] =>
+      Object.entries(labels).map(([id, label]) => ({ id, label, count: known.filter((i) => key(i) === id).length })).filter((s) => s.count > 0);
+    return {
+      total: items.length,
+      withoutProfile: items.length - known.length,
+      types: tally(SHOP_TYPES, (i) => i.profile?.shopType).sort((a, b) => b.count - a.count),
+      hours: tally(HOURS, (i) => hoursOf.get(i.visitId ?? "")),
+      women: tally({ sim: "Com mulheres", nao: "Sem mulheres", nao_sei: "Não informado" }, (i) => i.profile?.womenOnStaff),
+      status: (Object.keys(FILTERS) as RegistryFilter[]).filter((f) => FILTERS[f]).map((f) => ({ id: f, label: { todos: "", pendentes: "Pendentes", aguardando: "Aguardando conta", ativos: "Ativos", desativados: "Desativados" }[f], count: items.filter((i) => FILTERS[f]!.includes(i.status)).length })),
+    };
+  }
+}

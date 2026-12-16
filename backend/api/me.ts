@@ -29,6 +29,12 @@ export const GET = endpoint(async (request) => {
     const uid = await authorize(request, "recoveryEmail");
     return json(await requireServerServices().recoveryEmail.status(uid));
   }
+  if (action === "sessions") {
+    const uid = await authorize(request, "me");
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const sessions = (await requireServerServices().sessions.list(uid)).map((s) => ({ ...s, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) }));
+    return json({ sessions }, { cache: "no-store" });
+  }
   const uid = await authorize(request, "me");
   const profile = await requireServerServices().getProfile.execute(uid);
   return profile ? json(profile) : problem(404, "Perfil não encontrado");
@@ -65,6 +71,23 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
   async "researcher-code"(request, body) {
     const uid = await authorize(request, "researcherCode");
     return json(await requireServerServices().redeemInvite.execute(uid, body.code));
+  },
+  /** POST /api/me?action=session-touch { id, label }: registra o aparelho; active=false se foi encerrado. */
+  async "session-touch"(request, body) {
+    const uid = await authorize(request, "me");
+    return json(await requireServerServices().sessions.touch(uid, body.id, body.label));
+  },
+  /** POST /api/me?action=session-end { id }: encerra um aparelho. */
+  async "session-end"(request, body) {
+    const uid = await authorize(request, "me");
+    await requireServerServices().sessions.end(uid, body.id);
+    return json({ ended: true });
+  },
+  /** POST /api/me?action=session-end-all: encerra todos e invalida os logins abertos. */
+  async "session-end-all"(request) {
+    const uid = await authorize(request, "me");
+    await requireServerServices().sessions.endAll(uid);
+    return json({ ended: true });
   },
   /** POST /api/me?action=clear-history: anonimiza na hora os alertas que ela enviou (issue #147). */
   async "clear-history"(request) {

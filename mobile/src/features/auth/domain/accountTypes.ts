@@ -33,18 +33,18 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     fields: ["name", "document", "accessCode", "password"],
     consentText:
       "Guardamos só seu nome e um resumo do CPF. Sua localização vai apenas para quem recebe seu alerta. " +
-      "Você pode excluir a conta quando quiser, em Minha conta.",
+      "Você pode excluir a conta quando quiser, em Perfil → Dados da conta.",
   },
   company: {
     role: "company",
-    label: "Estabelecimento",
-    nameLabel: "Nome do estabelecimento",
+    label: "Ponto de acolhimento",
+    nameLabel: "Nome do ponto de acolhimento",
     documents: ["cnpj", "cpf"],
     requiresVerifiedEmail: true,
     fields: ["name", "document", "email", "password"],
     consentText:
-      "Guardamos o nome do estabelecimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
-      "Você pode excluir a conta quando quiser, em Minha conta.",
+      "Guardamos o nome do ponto de acolhimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
+      "Você pode excluir a conta quando quiser, em Perfil → Dados da conta.",
   },
 };
 
@@ -52,7 +52,7 @@ export const ACCOUNT_TYPE_LIST: readonly AccountType[] = Object.values(ACCOUNT_T
 
 /** Perfis que podem criar uma conta; pesquisadora e admin são acessos da conta pessoal. */
 export type SignUpProfile = Role;
-export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Estabelecimento" };
+export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Ponto de acolhimento" };
 
 /**
  * Opções do cadastro conforme o aparelho: o celular da usuária (com disfarce)
@@ -77,7 +77,7 @@ export const documentFieldLabel = (type: AccountType) => documentLabel(type.docu
 function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): string | null {
   switch (field) {
     case "name":
-      return hasValidName(form.name) ? null : type.role === "company" ? "Informe o nome do estabelecimento." : "Informe seu nome.";
+      return hasValidName(form.name) ? null : type.role === "company" ? "Informe o nome do ponto de acolhimento." : "Informe seu nome.";
     case "document":
       return DocumentId.parse(form.document, type.documents) ? null : `${documentFieldLabel(type)} inválido. Confira os números.`;
     case "email":

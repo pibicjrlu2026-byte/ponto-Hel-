@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import * as Location from "@/shared/location/device";
 import { withTimeout } from "@/shared/async/withTimeout";
 import { withSystemDialog } from "@/shared/system/systemDialog";
 import type { Coordinates } from "@/shared/geo/geo";

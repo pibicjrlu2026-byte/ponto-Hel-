@@ -8,7 +8,7 @@ const CHIP_HEIGHT = 44;
 const HIT_SLOP = (MIN_TOUCH - CHIP_HEIGHT) / 2;
 
 export function AccountChip({ signedIn, onPress }: Props) {
-  return <MapChip testID="account-chip" label={signedIn ? "Minha conta" : "Entrar"} onPress={onPress} />;
+  return <MapChip testID="account-chip" label={signedIn ? "Perfil" : "Entrar"} onPress={onPress} />;
 }
 
 type ChipProps = { label: string; onPress: () => void; testID?: string; accessibilityLabel?: string; accessibilityHint?: string };

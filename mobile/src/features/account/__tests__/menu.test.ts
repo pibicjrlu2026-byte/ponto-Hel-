@@ -5,15 +5,25 @@ const menu = (over: Partial<MenuInput> = {}) => accountMenu({ ...base, ...over }
 const ids = (groups: MenuGroup[], id?: string) => groups.filter((g) => !id || g.id === id).flatMap((g) => g.items.map((i) => i.id));
 const labels = (groups: MenuGroup[]) => groups.flatMap((g) => g.items.map((i) => i.label));
 
-describe("menu de Minha conta (issue #184)", () => {
-  it("usuária: três grupos claros e o pedido de pesquisadora escondido em Outros acessos", () => {
+describe("menu do perfil (issue #184)", () => {
+  it("todo perfil usa a mesma ordem: conta, app, privacidade e sessão", () => {
+    const team = menu({ research: "researcher", team: true });
+    const company = menu({ role: "company", mode: "company" });
+    expect(menu().map((g) => g.id)).toEqual(["account", "app", "security", "other", "exit"]);
+    expect(company.map((g) => g.id)).toEqual(["account", "app", "security", "exit"]);
+    expect(team.map((g) => g.id)).toEqual(["account", "security", "exit"]);
+    for (const m of [menu(), team, company]) {
+      expect(ids(m, "account")).toEqual(["dados", "sessoes"]);
+      expect(ids(m, "exit")).toEqual(["sair"]);
+    }
+  });
+
+  it("usuária: alertas, contatos e disfarce; o código da equipe fica fechado em Outros acessos", () => {
     const m = menu();
-    expect(m.map((g) => g.title)).toEqual(["Seu app", "Segurança e privacidade", "Conta", "Outros acessos"]);
     expect(ids(m, "app")).toEqual(["alertas", "contatos"]);
     expect(ids(m, "security")).toEqual(["codigoDisfarce", "limparHistorico", "sobre"]);
-    expect(ids(m, "account")).toEqual(["emailRecuperacao", "sair", "excluir"]);
     expect(ids(m, "other")).toEqual(["ativarPesquisadora"]);
-    expect(labels(m.filter((g) => g.id !== "other")).join(" ")).not.toMatch(/pesquisadora|equipe/i);
+    expect(labels(m).join(" ")).not.toMatch(/pesquisadora|equipe/i);
   });
 
   it('"Alertas recebidos" virou "Histórico de alertas" (issue #185)', () => {
@@ -26,23 +36,20 @@ describe("menu de Minha conta (issue #184)", () => {
     expect(labels(menu()).join(" ")).not.toMatch(/Avaliar o app|Equipe/);
   });
 
-  it("quem pediu o papel de pesquisadora vê o item direto", () => {
+  it("código de acesso só para conta pessoal fora da equipe, depois de saber o acesso dela", () => {
     expect(ids(menu({ research: "requested" }), "other")).toEqual(["ativarPesquisadora"]);
-    expect(labels(menu({ research: "none" })).join(" ")).toMatch(/Acessar como pesquisadora/);
-    const activate = menu({ research: "none" }).find((g) => g.id === "other")!.items[0]!;
-    expect(activate.id).toBe("ativarPesquisadora");
-    expect(activate).not.toHaveProperty("href");
-    expect(ids(menu({ research: "requested" }), "app")).not.toContain("painel");
+    expect(menu().find((g) => g.id === "other")!.items[0]).not.toHaveProperty("href");
     expect(menu({ research: "loading" }).some((g) => g.id === "other")).toBe(false);
   });
 
-  it("equipe do projeto: só os atalhos da equipe, nada da usuária comum", () => {
-    const researcher = menu({ research: "researcher", team: true, mode: "company" });
-    expect(researcher.map((g) => g.title)).toEqual(["Equipe do projeto", "Privacidade", "Conta"]);
-    expect(ids(researcher, "team")).toEqual(["coleta"]);
-    expect(ids(menu({ admin: true, research: "researcher", team: true }), "team")).toEqual(["coleta", "painel"]);
-    const all = ids(researcher);
+  it("equipe do projeto: nada da usuária comum", () => {
+    const all = ids(menu({ research: "researcher", team: true, mode: "company" }));
     for (const id of ["alertas", "contatos", "codigoDisfarce", "limparHistorico", "painel"]) expect(all).not.toContain(id);
+  });
+
+  it("ponto que também é da administração chega ao painel da equipe; os outros não", () => {
+    expect(ids(menu({ role: "company", mode: "company", admin: true }), "app")).toEqual(["estabelecimento", "painel"]);
+    expect(ids(menu({ role: "company", mode: "company" }), "app")).toEqual(["estabelecimento"]);
   });
 
   it("estabelecimento: só os dados do ponto (solicitações e formação já são abas do início)", () => {
@@ -62,8 +69,8 @@ describe("menu de Minha conta (issue #184)", () => {
 
   it("perfil não encontrado: só segurança e conta", () => {
     const m = menu({ verified: false });
-    expect(m.map((g) => g.id)).toEqual(["security", "account"]);
-    expect(ids(m, "account")).toEqual(["sair", "excluir"]);
+    expect(m.map((g) => g.id)).toEqual(["security", "exit"]);
+    expect(ids(m, "exit")).toEqual(["sair", "excluir"]);
   });
 
   it("sem login: entrar e sobre; trocar quem usa só no celular do estabelecimento", () => {
@@ -78,6 +85,6 @@ describe("menu de Minha conta (issue #184)", () => {
   });
 
   it("o título não é o nome da pessoa", () => {
-    expect(ACCOUNT_TITLE).toBe("Minha conta");
+    expect(ACCOUNT_TITLE).toBe("Perfil");
   });
 });

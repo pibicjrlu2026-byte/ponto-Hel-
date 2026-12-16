@@ -1,6 +1,8 @@
-import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { CircleAlert, CircleCheck, TriangleAlert, X } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { SkeletonList } from "@/shared/ui/LoadingState";
@@ -120,10 +122,10 @@ function OpsEventDetails({
   );
 }
 
-/** Aviso no topo do painel quando algo deu errado nas últimas 24 h. */
-export function OpsAlert({ report, onOpen }: { report: OpsReport | null; onOpen: () => void }) {
+/** Aviso no topo do painel para falhas que a pessoa ainda não viu. */
+export function OpsAlert({ failures, onOpen, onDismiss }: { failures: number; onOpen: () => void; onDismiss: () => void }) {
   const p = usePalette();
-  if (!report || report.errors24h === 0) return null;
+  if (failures === 0) return null;
   return (
     <View testID="ops-alerta" accessibilityRole="alert" style={[styles.alert, { backgroundColor: p.dangerSurface, borderColor: p.danger }]}>
       <View style={[styles.alertIcon, { backgroundColor: p.danger }]}>
@@ -131,11 +133,13 @@ export function OpsAlert({ report, onOpen }: { report: OpsReport | null; onOpen:
       </View>
       <View style={styles.grow}>
         <Text style={[styles.alertTitle, { color: p.danger }]}>
-          {report.errors24h === 1 ? "1 falha" : `${report.errors24h} falhas`} no sistema nas últimas 24 h
+          {failures === 1 ? "1 falha nova" : `${failures} falhas novas`}
         </Text>
-        <Text style={[styles.alertHint, { color: p.muted }]}>Abra o registro para consultar e classificar.</Text>
       </View>
-      <TextLink label="Ver detalhes" onPress={onOpen} />
+      <TextLink testID="ops-ver" label="Ver" accessibilityLabel="Ver falhas do sistema" onPress={onOpen} />
+      <Pressable testID="ops-dispensar" accessibilityRole="button" accessibilityLabel="Dispensar aviso" hitSlop={8} onPress={onDismiss} style={styles.dismiss}>
+        <X color={p.danger} size={20} />
+      </Pressable>
     </View>
   );
 }
@@ -156,7 +160,8 @@ export function OpsCard({
   const [filter, setFilter] = useState<OpsFilter>("erros");
   const [selected, setSelected] = useState<OpsEvent | null>(null);
   const [errorDismissed, setErrorDismissed] = useState(false);
-  const events = report ? filterOps(report.events, filter).slice(0, 30) : [];
+  const events = useMemo(() => (report ? filterOps(report.events, filter) : []), [report, filter]);
+  const paged = usePaged(events, filter);
   useEffect(() => setErrorDismissed(false), [error, report]);
   return (
     <>
@@ -178,7 +183,7 @@ export function OpsCard({
         ) : null}
         <Chips items={OPS_FILTERS} value={filter} onChange={setFilter} />
         {report && events.length === 0 ? <Body muted>{filter === "erros" ? "Nenhuma falha registrada nos últimos 30 dias." : "Nada registrado."}</Body> : null}
-        {events.map((e, i) => {
+        {paged.items.map((e, i) => {
           const Icon = e.level === "error" ? CircleAlert : e.level === "warn" ? TriangleAlert : CircleCheck;
           const color = e.level === "error" ? p.danger : e.level === "warn" ? p.warning : p.success;
           return (
@@ -205,6 +210,7 @@ export function OpsCard({
             </Pressable>
           );
         })}
+        <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
         <TextLink label="Atualizar" onPress={onReload} />
       </Card>
       <OpsEventDetails event={selected} onClose={() => setSelected(null)} onReview={onReview} />
@@ -216,7 +222,7 @@ const styles = StyleSheet.create({
   alert: { flexDirection: "row", gap: spacing.sm, alignItems: "center", borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
   alertIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   alertTitle: { fontSize: 16, lineHeight: 21, fontWeight: "800" },
-  alertHint: { fontSize: 13, lineHeight: 18 },
+  dismiss: { minWidth: 32, minHeight: 44, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, gap: 2 },
   stats: { flexDirection: "row" },
   stat: { flex: 1, alignItems: "center", gap: 2 },

@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import * as Location from "@/shared/location/device";
 import type { Coordinates } from "@/shared/geo/geo";
 import { restartLocation, subscribeLocation } from "@/shared/location/locationWatcher";
 import { withSystemDialog } from "@/shared/system/systemDialog";

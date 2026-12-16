@@ -21,25 +21,9 @@ export const USER_FILTERS: { id: UserFilter; label: string }[] = [
   { id: "equipe", label: "Equipe" },
 ];
 
-const MATCH: Record<UserFilter, (u: AdminUser) => boolean> = {
-  todas: (u) => u.role === "user",
-  ativas: (u) => u.role === "user" && !u.disabled,
-  equipe: (u) => u.admin || u.researcher,
-  desativadas: (u) => u.disabled,
-};
-
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-export function filterUsers(list: AdminUser[], filter: UserFilter, search: string): AdminUser[] {
-  const q = fold(search.trim());
-  return list.filter((u) => u.role === "user" && MATCH[filter](u) && (!q || fold(`${u.name} ${u.point?.name ?? ""}`).includes(q)));
-}
-
-export const countUsers = (list: AdminUser[]) => Object.fromEntries(USER_FILTERS.map((f) => [f.id, list.filter((u) => u.role === "user" && MATCH[f.id](u)).length])) as Record<UserFilter, number>;
-
 /** Nível de acesso em palavras, do maior para o menor. */
 export function accessLabel(u: AdminUser): string {
-  const parts = [u.admin && "Administração", u.researcher && "Pesquisadora", u.role === "company" ? "Estabelecimento" : !u.admin && !u.researcher && "Usuária"].filter(Boolean);
+  const parts = [u.admin && "Administração", u.researcher && "Pesquisadora", u.role === "company" ? "Ponto de acolhimento" : !u.admin && !u.researcher && "Usuária"].filter(Boolean);
   return parts.join(" · ");
 }
 

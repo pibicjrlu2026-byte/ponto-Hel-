@@ -28,7 +28,7 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
             style={({ pressed }) => [styles.tab, noSelect, pressed && !reduceMotion && styles.pressed]}
           >
             <View style={[styles.pill, on && { backgroundColor: p.primarySurface }]}>
-              <Icon color={color} size={22} strokeWidth={on ? 2.5 : 2} />
+              <Icon color={color} size={24} strokeWidth={on ? 2.5 : 2} />
               {badge > 0 ? (
                 <View style={[styles.badge, { backgroundColor: p.emergency }]}>
                   <Text selectable={false} style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text>
@@ -45,7 +45,7 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.xs },
-  tab: { flex: 1, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center", gap: 2 },
+  tab: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center", gap: 2 },
   pill: { paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16 },
   label: { fontSize: 12 },
   pressed: { opacity: 0.86, transform: [{ scale: 0.97 }] },

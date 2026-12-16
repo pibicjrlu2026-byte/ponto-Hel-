@@ -25,16 +25,16 @@ export function shopInviteEmail(to: string, shopName: string | null, code: strin
   const greeting = shopName ? `Olá, equipe do ${shopName}!` : "Olá!";
   const steps = [
     `Baixe o app Ponto Helô: ${appUrl}`,
-    'Na primeira tela, escolha "Estabelecimento" e toque em "Criar conta".',
+    'Na primeira tela, escolha "Meu ponto de acolhimento" e toque em "Criar conta".',
     "Confirme o e-mail com o código de 6 números que vai chegar nesta caixa de entrada.",
     `No cadastro do ponto, digite o código de convite ${code}.`,
     "Faça a formação no app (cerca de 15 minutos). Depois da aprovação da equipe, o ponto aparece no mapa.",
   ];
-  const subject = "Ponto Helô: complete o cadastro do seu comércio";
+  const subject = "Ponto Helô: complete o cadastro do seu ponto de acolhimento";
   const text = [
     greeting,
     "",
-    "A equipe do projeto Ponto Helô visitou o seu comércio e fez o pré-cadastro como ponto de acolhimento para mulheres.",
+    "A equipe do projeto Ponto Helô visitou o seu espaço e fez o pré-cadastro dele como ponto de acolhimento para mulheres.",
     "Para terminar:",
     "",
     ...steps.map((s, i) => `${i + 1}. ${s}`),
@@ -44,7 +44,7 @@ export function shopInviteEmail(to: string, shopName: string | null, code: strin
   ].join("\n");
   const html =
     `<p>${escapeHtml(greeting)}</p>` +
-    "<p>A equipe do projeto Ponto Helô visitou o seu comércio e fez o pré-cadastro como ponto de acolhimento para mulheres. Para terminar:</p>" +
+    "<p>A equipe do projeto Ponto Helô visitou o seu espaço e fez o pré-cadastro dele como ponto de acolhimento para mulheres. Para terminar:</p>" +
     `<ol>${steps.map((s) => `<li>${escapeHtml(s).replace(escapeHtml(appUrl), `<a href="${escapeHtml(appUrl)}">${escapeHtml(appUrl)}</a>`)}</li>`).join("")}</ol>` +
     `<p>Código de convite: <strong style="font-size:20px;letter-spacing:3px">${code}</strong> (vale por 29 dias).</p>` +
     "<p>Se você não reconhece este cadastro, ignore esta mensagem.</p>";

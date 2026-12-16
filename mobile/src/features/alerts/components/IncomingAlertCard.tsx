@@ -119,7 +119,7 @@ function PointCase({ alert, repo }: { alert: IncomingAlert; repo: AlertsReposito
       <Text style={[styles.meta, { color: p.muted }]}>{when} · {STATUS_LABEL[alert.status]}</Text>
 
       {stage === "novo" || stage === "acompanhando" ? <ApproachStatus alert={alert} repo={repo} /> : null}
-      {stage === "acolhendo" ? <Body>Ela chegou ao estabelecimento. Converse em um lugar reservado.</Body> : null}
+      {stage === "acolhendo" ? <Body>Ela chegou ao ponto. Converse em um lugar reservado.</Body> : null}
       {stage !== "encerrado" && alert.toUid ? <SafetyCodeCard pointId={alert.toUid} audience="ponto" /> : null}
 
       {stage === "novo" ? (

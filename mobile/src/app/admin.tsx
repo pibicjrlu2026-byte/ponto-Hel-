@@ -1,20 +1,6 @@
-import { AdminPointsPanel } from "@/features/admin/components/AdminPointsPanel";
-import { useAuth } from "@/features/auth/hooks/AuthProvider";
-import { ResearchersAdmin } from "@/features/fieldwork/components/ResearchersAdmin";
-import { Body, Screen } from "@/shared/ui/Screen";
+import { Redirect } from "expo-router";
 
-export default function AdminScreen() {
-  const { admin } = useAuth();
-  return (
-    <Screen title="Pontos de acolhimento">
-      {admin ? (
-        <>
-          <AdminPointsPanel />
-          <ResearchersAdmin />
-        </>
-      ) : (
-        <Body>Acesso restrito.</Body>
-      )}
-    </Screen>
-  );
+/** Endereço antigo: tudo isso fica no painel da equipe. */
+export default function OldTeamScreen() {
+  return <Redirect href="/pesquisa" />;
 }

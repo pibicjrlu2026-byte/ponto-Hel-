@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { forgetAlertReceiver } from "@/features/notifications/data/alertChannels";
 import { unregisterPush } from "@/features/notifications/data/push";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { sessionsRepository } from "../data/sessionsRepository";
 import { accountActionError, HISTORY_CLEARED } from "../domain/accountMessages";
 
 /**
@@ -29,6 +30,7 @@ export function useAccountActions() {
   const logout = useGuardedAction(async () => {
     await stopSharing();
     await unregisterPush();
+    await sessionsRepository.forget();
     await account.signOut();
     router.replace("/");
   });
@@ -38,6 +40,7 @@ export function useAccountActions() {
     try {
       await stopSharing();
       await account.deleteAccount();
+      await sessionsRepository.forget();
       await forgetAlertReceiver();
       router.replace("/");
     } catch (e) {

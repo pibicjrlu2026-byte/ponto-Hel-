@@ -20,7 +20,7 @@ export const STATUS_LABEL: Record<PointStatus, string> = { pending: "Pendentes",
 /** Mesma regra da API, para avisar antes de enviar. */
 export function decisionProblem(status: Decision, criteria: CriterionId[], reason: string): string | null {
   if (status === "liberado" && !ACCREDITATION_CRITERIA.every((c) => criteria.includes(c.id))) return "Para aprovar, marque todos os critérios.";
-  if (status === "bloqueado" && !reason.trim()) return "Para bloquear, escreva o motivo. O estabelecimento vai ver.";
+  if (status === "bloqueado" && !reason.trim()) return "Para bloquear, escreva o motivo. O ponto vai ver.";
   if (reason.trim().length > REASON_MAX_LENGTH) return `O motivo pode ter até ${REASON_MAX_LENGTH} letras.`;
   return null;
 }

@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import * as Location from "@/shared/location/device";
 import { withSystemDialog } from "@/shared/system/systemDialog";
 import type { Position } from "../domain/visit";
 

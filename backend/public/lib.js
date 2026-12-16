@@ -79,6 +79,14 @@ export function parsePoints(body) {
   });
 }
 
+const plain = (/** @type {string} */ v) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Busca por nome, bairro ou atividade, sem diferenciar acento. @template {Point} P @param {P[]} points @param {string} term @returns {P[]} */
+export function searchPoints(points, term) {
+  const words = plain(term).split(/\s+/).filter(Boolean);
+  return words.length ? points.filter((p) => { const text = plain(`${p.name} ${p.address ?? ""} ${p.activity ?? ""}`); return words.every((w) => text.includes(w)); }) : points;
+}
+
 /** Distância em metros (haversine). @param {Coords} a @param {Coords} b */
 export function distanceMeters(a, b) {
   const rad = (/** @type {number} */ deg) => (deg * Math.PI) / 180;

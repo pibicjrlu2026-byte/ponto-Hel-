@@ -1,10 +1,19 @@
-import { accountNeedsTour, accountSlides, MODE_SLIDES, tourVersion } from "../domain/tour";
+import { accountNeedsTour, accountSlides, MODE_SLIDES, tourProfileOf, tourVersion } from "../domain/tour";
 
 describe("tour por conta", () => {
   it("cada perfil tem a sua versão, tirada do conteúdo", () => {
     expect(tourVersion("user")).not.toBe(tourVersion("company"));
     expect(tourVersion("company")).toBe(tourVersion("company"));
     expect(tourVersion("company").length).toBeLessThanOrEqual(20);
+  });
+
+  it("equipe vê o tour da equipe, que avisa quem aprova os pontos", () => {
+    expect(tourProfileOf("user", false, false)).toBe("user");
+    expect(tourProfileOf("user", true, false)).toBe("researcher");
+    expect(tourProfileOf("user", true, true)).toBe("admin");
+    expect(tourProfileOf("company", true, true)).toBe("company");
+    expect(new Set((["user", "company", "researcher", "admin"] as const).map(tourVersion)).size).toBe(4);
+    for (const mode of ["company", "researcher", "admin"] as const) expect(JSON.stringify(MODE_SLIDES[mode])).toMatch(/aprov/);
   });
 
   it("passo novo no tour = versão nova (contas antigas veem de novo)", () => {

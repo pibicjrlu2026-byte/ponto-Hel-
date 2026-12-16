@@ -3,48 +3,13 @@ import type { Role } from "@/features/auth/domain/types";
 import { canResetMode, isDisguised, type AppMode } from "@/features/onboarding/domain/appMode";
 
 /** Ícone de cada item (o componente troca pelo desenho). */
-export type MenuIcon =
-  | "users"
-  | "history"
-  | "contacts"
-  | "store"
-  | "approve"
-  | "metrics"
-  | "fieldwork"
-  | "disguise"
-  | "clearHistory"
-  | "email"
-  | "about"
-  | "logout"
-  | "delete"
-  | "login"
-  | "switchMode"
-  | "training"
-  | "more";
+export type MenuIcon = "users" | "devices" | "history" | "contacts" | "store" | "key" | "email" | "disguise" | "clearHistory" | "about" | "logout" | "delete" | "login" | "switchMode" | "more";
 
-export type MenuItemId =
-  | "painel"
-  | "alertas"
-  | "contatos"
-  | "estabelecimento"
-  | "formacao"
-  | "admin"
-  | "usuarios"
-  | "indicadores"
-  | "coleta"
-  | "codigoDisfarce"
-  | "limparHistorico"
-  | "emailRecuperacao"
-  | "ativarPesquisadora"
-  | "sobre"
-  | "entrar"
-  | "trocarModo"
-  | "sair"
-  | "excluir";
+export type MenuItemId = "dados" | "sessoes" | "painel" | "alertas" | "contatos" | "estabelecimento" | "codigoDisfarce" | "limparHistorico" | "ativarPesquisadora" | "sobre" | "entrar" | "trocarModo" | "sair" | "excluir";
 
 /** Item com `href` abre outra tela; sem `href`, o componente faz a ação no lugar. */
-export type MenuItem = { id: MenuItemId; label: string; icon: MenuIcon; testID: string; href?: Href; danger?: boolean };
-export type MenuGroupId = "team" | "app" | "security" | "account" | "other";
+export type MenuItem = { id: MenuItemId; label: string; icon: MenuIcon; testID: string; href?: Href; hint?: string; danger?: boolean };
+export type MenuGroupId = "account" | "app" | "security" | "other" | "exit";
 export type MenuGroup = { id: MenuGroupId; title: string; items: MenuItem[] };
 
 export type MenuInput = {
@@ -64,77 +29,65 @@ export type MenuInput = {
 const item = (id: MenuItemId, label: string, icon: MenuIcon, extra: Partial<MenuItem> = {}): MenuItem => ({ id, label, icon, testID: `menu-${id}`, ...extra });
 
 export const ITEMS = {
+  dados: item("dados", "Dados da conta", "users", { href: "/conta/dados", hint: "Nome, senha e e-mail de recuperação" }),
+  sessoes: item("sessoes", "Aparelhos conectados", "devices", { href: "/conta/sessoes", hint: "Onde sua conta está aberta" }),
   alertas: item("alertas", "Histórico de alertas", "history", { href: "/alertas" }),
   contatos: item("contatos", "Contatos de confiança", "contacts", { href: "/contatos" }),
-  estabelecimento: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento" }),
-  formacao: item("formacao", "Formação", "training", { href: "/formacao" }),
-  admin: item("admin", "Aprovar estabelecimentos", "approve", { href: "/admin" }),
-  usuarios: item("usuarios", "Contas, acessos e códigos de pesquisadora", "users", { href: "/usuarios" }),
-  indicadores: item("indicadores", "Exportar base territorial", "metrics", { href: "/exportar" }),
-  painel: item("painel", "Painel da equipe (auditoria)", "metrics", { href: "/pesquisa" }),
-  coleta: item("coleta", "Coleta em campo", "fieldwork", { href: "/coleta" }),
-  pesquisadora: item("ativarPesquisadora", "Acessar como pesquisadora", "fieldwork"),
+  ponto: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento", hint: "Endereço, telefone e horário" }),
+  painel: item("painel", "Painel da equipe", "users", { href: "/pesquisa" }),
+  pesquisadora: item("ativarPesquisadora", "Usar código de acesso", "key"),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
   limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
-  emailRecuperacao: item("emailRecuperacao", "E-mail de recuperação", "email"),
   sobre: item("sobre", "Sobre e transparência", "about", { href: "/sobre" }),
   entrar: item("entrar", "Entrar", "login"),
   trocarModo: item("trocarModo", "Trocar quem usa este celular", "switchMode", { testID: "menu-refazer-tour" }),
-  sair: item("sair", "Sair", "logout", { testID: "logout" }),
+  sair: item("sair", "Sair da conta", "logout", { testID: "logout" }),
   excluir: item("excluir", "Excluir minha conta", "delete", { danger: true }),
 } satisfies Record<string, MenuItem>;
 
 const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items : []);
 
-/** Atalhos de pesquisa/admin, juntos no topo da Conta. */
-function teamItems({ verified, admin, research }: MenuInput): MenuItem[] {
-  if (!verified) return [];
-  return [...when(research === "researcher", ITEMS.coleta), ...when(admin, ITEMS.painel)];
-}
-
-function appItems({ verified, role, admin, research }: MenuInput): MenuItem[] {
-  if (!verified) return [];
-  // Estabelecimento: solicitações e formação já são abas do início; aqui só os dados do ponto.
-  if (role === "company") return [ITEMS.estabelecimento, ...when(admin, ITEMS.painel)];
-  return [
-    ITEMS.alertas,
-    ITEMS.contatos,
-  ];
+/** O que cada perfil faz no app, sem repetir o que já está nas abas de baixo. */
+function appItems({ verified, role, admin, team }: MenuInput): MenuItem[] {
+  if (!verified || team) return [];
+  // Ponto que também é da administração: único caminho dele até o painel da equipe.
+  return role === "company" ? [ITEMS.ponto, ...when(admin, ITEMS.painel)] : [ITEMS.alertas, ITEMS.contatos];
 }
 
 /**
- * Minha conta (issues #160 e #184): só o que vale para o tipo de conta, em três
- * grupos. O pedido de pesquisadora fica escondido em "Outros acessos" até ela
- * escolher esse papel, para o menu não revelar que o app é de uma rede de acolhimento.
+ * Perfil único para usuária, ponto de acolhimento, pesquisadora e admin
+ * (issues #160 e #184): mesma tela e mesma ordem; cada perfil só vê o que pode
+ * usar. O acesso de pesquisadora fica fechado em "Outros acessos", para o menu
+ * da usuária não revelar que o app é de uma rede de acolhimento.
  */
 export function accountMenu(input: MenuInput): MenuGroup[] {
   const { signedIn, verified, role, mode, research, team } = input;
-  if (signedIn && team) {
-    // Conta pessoal com acesso de equipe: só as funções da equipe, nada da usuária comum.
-    const groups: MenuGroup[] = [
-      { id: "team", title: "Equipe do projeto", items: teamItems(input) },
-      { id: "security", title: "Privacidade", items: [ITEMS.sobre] },
-      { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
-    ];
-    return groups.filter((g) => g.items.length > 0);
-  }
   const groups: MenuGroup[] = signedIn
     ? [
-        { id: "app", title: "Seu app", items: appItems(input) },
+        { id: "account", title: "Conta", items: when(verified, ITEMS.dados, ITEMS.sessoes) },
+        { id: "app", title: role === "company" ? "Meu ponto" : "Meu app", items: appItems(input) },
         {
           id: "security",
-          title: "Segurança e privacidade",
-          // Estabelecimento não tem disfarce nem código de coação, mesmo antes de o modo do aparelho acompanhar a conta.
-          items: [...when(isDisguised(mode) && role !== "company", ITEMS.codigoDisfarce), ...when(role === "user", ITEMS.limparHistorico), ITEMS.sobre],
+          title: "Privacidade",
+          // Ponto e equipe não têm disfarce, mesmo antes de o modo do aparelho acompanhar a conta.
+          items: [...when(isDisguised(mode) && role !== "company" && !team, ITEMS.codigoDisfarce), ...when(role === "user" && !team, ITEMS.limparHistorico), ITEMS.sobre],
         },
-        { id: "account", title: "Conta", items: [...when(verified, ITEMS.emailRecuperacao), ITEMS.sair, ITEMS.excluir] },
-        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && (research === "none" || research === "requested"), ITEMS.pesquisadora) },
+        { id: "other", title: "Outros acessos", items: when(verified && role === "user" && !team && (research === "none" || research === "requested"), ITEMS.pesquisadora) },
+        // Sem perfil não há tela de dados: excluir fica aqui para a pessoa não ficar presa.
+        { id: "exit", title: "Sessão", items: [ITEMS.sair, ...when(!verified, ITEMS.excluir)] },
       ]
     : [
         { id: "account", title: "Conta", items: [ITEMS.entrar, ...when(canResetMode(mode), ITEMS.trocarModo)] },
-        { id: "security", title: "Segurança e privacidade", items: [ITEMS.sobre] },
+        { id: "security", title: "Privacidade", items: [ITEMS.sobre] },
       ];
   return groups.filter((g) => g.items.length > 0);
+}
+
+/** Nome do perfil mostrado no alto da tela. */
+export function profileLabel({ role, admin, research }: Pick<MenuInput, "role" | "admin" | "research">): string {
+  if (role === "company") return "Ponto de acolhimento";
+  if (admin) return "Administradora";
+  return research === "researcher" ? "Pesquisadora" : "Usuária";
 }
 
 /**
@@ -146,5 +99,5 @@ export const showBrand = (mode: AppMode | null): boolean => mode === "company";
 /** Grupo "Outros acessos": fica fechado, atrás de uma linha só. */
 export const OTHER_ACCESS = { label: "Outros acessos", icon: "more" as MenuIcon, testID: "menu-outros" };
 
-/** Título de Minha conta: nunca o nome completo (pode aparecer numa gravação ou para quem olha a tela). */
-export const ACCOUNT_TITLE = "Minha conta";
+/** Título da tela, igual em todos os perfis. */
+export const ACCOUNT_TITLE = "Perfil";

@@ -1,8 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
-import { Alert } from "react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { announce } from "@/shared/a11y/announce";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { showAlert } from "@/shared/ui/appAlert";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { pendingHelpStore } from "../data/pendingHelpStore";
 import { activeHelpStore } from "../domain/activeHelp";
@@ -35,7 +35,7 @@ export function usePendingHelp() {
     const dropped = await helpQueue.discard();
     setNote(null);
     announce(PENDING_CANCELLED.title);
-    Alert.alert(PENDING_CANCELLED.title, PENDING_CANCELLED.message);
+    showAlert(PENDING_CANCELLED.title, PENDING_CANCELLED.message);
     if (!dropped) return;
     if (activeHelpStore.get()?.key === dropped.key) activeHelpStore.set(null);
     // A tentativa anterior pode ter ficado na memória do Firestore: encerra pelo mesmo pedido.

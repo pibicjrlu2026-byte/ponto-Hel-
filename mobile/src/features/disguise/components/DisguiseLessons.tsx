@@ -2,7 +2,7 @@ import { ArrowUpRight, Calculator } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { noSelect } from "@/shared/ui/noSelect";
+import { holdOnly } from "@/shared/ui/noSelect";
 import { calculatorPalette as c, MIN_TOUCH } from "@/shared/ui/theme";
 import { prettyCode } from "../domain/disguiseCode";
 import { DISGUISE_LESSONS, RESTART_HOLD_SECONDS, SETUP_PHASES } from "../domain/disguiseHelp";
@@ -79,7 +79,7 @@ function ForgotLesson({ done, onAct }: { done: boolean; onAct: () => void }) {
           onPressOut={stop}
           onLongPress={onAct}
           delayLongPress={HOLD_MS}
-          style={[styles.keyC, noSelect]}
+          style={[styles.keyC, holdOnly]}
         >
           <Animated.View pointerEvents="none" style={[styles.fill, { height: done ? "100%" : height }]} />
           {/* A mesma tecla C da calculadora, desenhada: nada para o navegador selecionar ao segurar. */}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { confirmDialog } from "@/shared/ui/confirm";
 import { noSelect } from "@/shared/ui/noSelect";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
@@ -27,6 +28,9 @@ import {
   type LibraryEntry,
   type LibrarySummary,
 } from "../domain/protocolDraft";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { SkeletonList } from "@/shared/ui/LoadingState";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { Chips } from "./Chips";
 
@@ -83,7 +87,11 @@ function QuestionEditor({ initial, onSave, onRemove, onCancel }: { initial: Draf
       {q.options.length < MAX_OPTIONS ? <TextLink label="+ Adicionar resposta" onPress={() => setQ({ ...q, options: [...q.options, ""] })} /> : null}
       {problem ? <Body muted>{problem}</Body> : null}
       <ActionButton label="Salvar pergunta" variant="primary" disabled={problem !== null} onPress={() => onSave({ ...q, prompt: q.prompt.trim(), options: q.options.map((o) => o.trim()) })} />
-      <ActionButton label="Remover pergunta" variant="danger" onPress={onRemove} />
+      <ActionButton
+        label="Remover pergunta"
+        variant="danger"
+        onPress={() => void confirmDialog({ title: "Remover esta pergunta?", message: "Ela sai do teste quando você salvar o protocolo.", confirmLabel: "Remover" }).then((yes) => yes && onRemove())}
+      />
       <TextLink label="Cancelar" onPress={onCancel} />
     </Card>
   );
@@ -104,6 +112,8 @@ function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "in
   );
 }
 
+const NO_PROTOCOLS: LibrarySummary[] = [];
+
 function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
   const p = usePalette();
   const [list, setList] = useState<LibrarySummary[] | null>(null);
@@ -111,6 +121,8 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [from, setFrom] = useState<string>("blank");
+
+  const paged = usePaged(list ?? NO_PROTOCOLS);
 
   const load = async () => {
     try {
@@ -136,14 +148,14 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
     }
   });
 
-  if (list === null) return <Body muted>Carregando…</Body>;
+  if (list === null) return <SkeletonList rows={3} testID="protocols-skeleton" />;
   const standard = list.find((e) => e.isDefault);
   return (
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Protocolos</Text>
-      <Body muted>O protocolo padrão é o que os estabelecimentos fazem. Os outros ficam guardados até virarem padrão.</Body>
+      <Body muted>O protocolo padrão é o que os pontos de acolhimento fazem. Os outros ficam guardados até virarem padrão.</Body>
       <ErrorText>{error}</ErrorText>
-      {list.map((e) => (
+      {paged.items.map((e) => (
         <Card key={e.id} raised highlighted={e.isDefault}>
           <View style={styles.row}>
             <Text style={[styles.cardTitle, { color: p.text }]}>{e.name}</Text>
@@ -164,6 +176,7 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
           <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" variant={e.isDefault ? "primary" : "secondary"} onPress={() => onOpen(e.id)} />
         </Card>
       ))}
+      <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
       {creating ? (
         <Card highlighted>
           <Field testID="protocolo-nome" label="Nome do novo protocolo" value={name} onChangeText={setName} maxLength={80} />
@@ -228,7 +241,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
       apply(await researchRepository.protocolEntry(id));
       setConfirm(null);
       setNote("");
-      setNotice(`Publicado como padrão: versão ${version}. Os estabelecimentos foram avisados.`);
+      setNotice(`Publicado como padrão: versão ${version}. Os pontos de acolhimento foram avisados.`);
       setError(null);
     } catch {
       setConfirm(null);
@@ -246,7 +259,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     }
   });
 
-  if (entry === undefined) return <Body muted>Carregando…</Body>;
+  if (entry === undefined) return <SkeletonList rows={3} />;
   if (entry === null)
     return (
       <>
@@ -336,14 +349,14 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
         testID="confirmar-publicar"
         visible={confirm === "publish"}
         title={entry.isDefault ? "Publicar nova versão?" : `Tornar "${name}" o padrão?`}
-        message={`Os estabelecimentos passam a fazer este protocolo e são avisados. Quem já tinha a formação ganha ${entry.draft.graceDays} dias para refazer.`}
+        message={`Os pontos de acolhimento passam a fazer este protocolo e são avisados. Quem já tinha a formação ganha ${entry.draft.graceDays} dias para refazer.`}
         confirmLabel="Publicar"
         busy={publish.isRunning}
         busyLabel="Publicando…"
         onConfirm={() => void publish.trigger()}
         onCancel={() => setConfirm(null)}
       >
-        <Field label="O que mudou (aparece para os estabelecimentos)" value={note} onChangeText={setNote} maxLength={300} multiline />
+        <Field label="O que mudou (aparece para os pontos)" value={note} onChangeText={setNote} maxLength={300} multiline />
       </ConfirmModal>
       <ConfirmModal
         testID="confirmar-apagar-protocolo"

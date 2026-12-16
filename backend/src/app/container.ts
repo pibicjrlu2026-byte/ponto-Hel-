@@ -1,3 +1,7 @@
+import { ManageSessions } from "../modules/account/sessions.js";
+import { FirestoreSessionStore } from "../modules/account/infra/firestoreSessionStore.js";
+import { DecideVisit, ListRegistry, RegisterPoint, ReportRegistry } from "../modules/pointRegistry/registry.js";
+import { FirestoreRegistryStore } from "../modules/pointRegistry/infra/firestoreRegistryStore.js";
 import type { App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
@@ -112,10 +116,10 @@ export function createServerServices(
   const protocols = new FirestoreProtocolRepository(db);
   const partners = new FirestorePartnerTrainingRepository(db);
   const trainingEvents = new FirestoreTrainingEventLog(db);
-  // Painel de auditoria: admins e pesquisadoras decidem pontos, protocolos e indicadores.
+  // Equipe (admins e pesquisadoras) consulta; decidir pontos e mexer em protocolos é só da administração.
   const admins = new FirestoreStaffDirectory(db);
   const accountAdmins = new FirestoreAdminDirectory(db);
-  const publishProtocol = new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock);
+  const publishProtocol = new PublishProtocolVersion(accountAdmins, protocols, partners, trainingEvents, notifier, clock);
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
   const recovery = new FirestoreRecoveryStore(db);
@@ -126,7 +130,16 @@ export function createServerServices(
   const identityFingerprint = new HmacIdentityFingerprint(serviceAccount()?.private_key ?? process.env.FIREBASE_SERVICE_ACCOUNT ?? "local-development-only");
   const companies = new FirestoreCompanyRepository(db, () => clock.now());
   const locationResolvers = [new CoordinateInputStrategy(), new ManualAddressGeocodingStrategy()] as const;
+  const registryStore = new FirestoreRegistryStore(db);
+  const registryAccess = { isStaff: (uid: string) => admins.isAdmin(uid), isAdmin: (uid: string) => accountAdmins.isAdmin(uid) };
+  const resolveLocation = new ResolveLocation(locationResolvers);
+  const createRemoteCompany = new CreateRemoteCompany(companies, locationResolvers);
   return {
+    sessions: new ManageSessions(new FirestoreSessionStore(db), auth, clock),
+    registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, createRemoteCompany, clock, territories.default.id),
+    decideVisit: new DecideVisit(registryAccess, registryStore, clock),
+    listRegistry: new ListRegistry(registryAccess, registryStore),
+    reportRegistry: new ReportRegistry(registryAccess, registryStore),
     getProfile: new GetProfile(profiles),
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
@@ -144,10 +157,10 @@ export function createServerServices(
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
-    getProtocolForStaff: new GetProtocolForStaff(admins, protocols),
+    getProtocolForStaff: new GetProtocolForStaff(accountAdmins, protocols),
     publishProtocol,
-    protocolLibrary: new ManageProtocolLibrary(admins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
-    decidePoint: new DecidePoint(admins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
+    protocolLibrary: new ManageProtocolLibrary(accountAdmins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
+    decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
     getMetrics: new GetMetrics(admins, insights, territories, clock),
@@ -167,8 +180,8 @@ export function createServerServices(
     // Administração (só admins/): contas, níveis de acesso e códigos de pesquisadora.
     manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, identityFingerprint),
     listCompanies: new ListCompanies(companies),
-    createRemoteCompany: new CreateRemoteCompany(companies, locationResolvers),
-    resolveLocation: new ResolveLocation(locationResolvers),
+    createRemoteCompany,
+    resolveLocation,
     redeemInvite: new RedeemInvite(new PrefixInviteRoleResolver(), new FirestoreInviteRepository(db), clock),
   };
 }

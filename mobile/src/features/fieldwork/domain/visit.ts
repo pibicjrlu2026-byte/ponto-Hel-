@@ -157,7 +157,7 @@ export function visitFormProblem(form: VisitForm, position: Position | null): st
   if (!form.staff) return "Informe quantas pessoas trabalham lá.";
   if (!form.womenOnStaff) return "Informe se há mulheres na equipe.";
   if (!form.adhesion) return "Marque o potencial de adesão.";
-  if (shopEmailOf(form.shopEmail) === undefined) return "Confira o e-mail do comércio.";
+  if (shopEmailOf(form.shopEmail) === undefined) return "Confira o e-mail do ponto.";
   // Só nas observações: no endereço, o CEP pareceria um telefone.
   if (hasPersonalData(form.notes)) return "Não anote CPF nem telefone pessoal.";
   return null;

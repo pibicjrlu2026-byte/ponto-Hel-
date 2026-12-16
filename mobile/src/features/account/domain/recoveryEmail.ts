@@ -11,7 +11,7 @@ export const RECOVERY_EXPLAIN =
  * o código vai para o e-mail novo, e o atual continua valendo até ela confirmar.
  */
 export const COMPANY_RECOVERY_EXPLAIN =
-  "E-mail do estabelecimento, usado para criar outra senha se você esquecer a atual. " +
+  "E-mail do ponto de acolhimento, usado para criar outra senha se você esquecer a atual. " +
   "Para trocar, enviamos um código de 6 números para o e-mail novo; o atual continua valendo até você confirmar.";
 
 export function recoveryStatusText(masked: string | null): string {

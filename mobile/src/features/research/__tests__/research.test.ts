@@ -1,21 +1,4 @@
-import type { Company } from "../domain/companies";
-import { countCompanies, filterCompanies, formatCnpj } from "../domain/companies";
 import { nextQuestionId, questionProblem, removeQuestion, replaceQuestion, type DraftModule } from "../domain/protocolDraft";
-
-const company = (id: string, name: string, status: Company["status"], cnpj: string | null = null) =>
-  ({ id, name, status, cnpj, activity: "", address: "", phone: "", hours: "", lat: 0, lng: 0, createdAt: null }) as Company;
-
-describe("painel de auditoria: empresas", () => {
-  const list = [company("a", "Farmácia Central", "liberado", "12345678000190"), company("b", "Drogaria São João", "pending"), company("c", "Loja Flor", "bloqueado", "23456789000133")];
-  it("filtra por situação e busca por nome sem acento ou por CNPJ", () => {
-    expect(filterCompanies(list, "pendentes", "").map((c) => c.id)).toEqual(["b"]);
-    expect(filterCompanies(list, "todos", "sao joao").map((c) => c.id)).toEqual(["b"]);
-    expect(filterCompanies(list, "todos", "12.345.678").map((c) => c.id)).toEqual(["a"]);
-    expect(filterCompanies(list, "ativos", "loja")).toEqual([]);
-    expect(countCompanies(list)).toEqual({ todos: 3, pendentes: 1, ativos: 1, bloqueados: 1 });
-    expect(formatCnpj("12345678000190")).toBe("12.345.678/0001-90");
-  });
-});
 
 describe("painel de auditoria: perguntas do protocolo", () => {
   const mod: DraftModule = { id: "m2", title: "Módulo 2", summary: "", content: [], questions: [{ id: "m2-q1", prompt: "P?", options: ["a", "b"], answer: 0 }] };

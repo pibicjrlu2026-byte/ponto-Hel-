@@ -107,7 +107,7 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     catch (error) {
       if (error instanceof CompanyAdminError) {
         if (error.reason === "cnpj_locked") throw new HttpError(409, "O CNPJ já cadastrado não pode ser alterado");
-        if (error.reason === "owner_missing") throw new HttpError(422, "A conta informada não é de uma empresa");
+        if (error.reason === "owner_missing") throw new HttpError(422, "A conta informada não é de um ponto de acolhimento");
         if (error.reason === "location_required") throw new HttpError(422, "Informe as coordenadas ou configure a geocodificação do endereço");
         throw new HttpError(422, "Cadastro fora do formato esperado");
       }
@@ -209,7 +209,7 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const params = new URL(request.url).searchParams;
     const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
     const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
-    const result = await requireServerServices().manageUsers.listPage(uid, page, limit);
+    const result = await requireServerServices().manageUsers.listPage(uid, page, limit, { role: params.get("role"), filter: params.get("filter"), search: params.get("search") });
     return json({ ...result, items: result.items.map((u) => ({ ...u, createdAt: u.createdAtMs ? iso(u.createdAtMs) : null, lastLogin: u.lastLoginMs ? iso(u.lastLoginMs) : null })) }, { cache: "no-store" });
   },
   /** GET ...?action=access-codes&page=1&limit=5: metadados paginados, sem hashes, códigos ou documentos. */
@@ -237,7 +237,9 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const page = Math.max(1, Math.min(100000, Number(params.get("page")) || 1));
     const limit = Math.max(1, Math.min(100, Number(params.get("limit")) || 5));
     const status = params.get("status") ?? undefined;
-    return json(await requireServerServices().listCompanies.execute({ page, limit, status }));
+    const result = await requireServerServices().listCompanies.execute({ page, limit, status });
+    // CNPJ e telefone só para a administração; a pesquisadora usa /api/points?action=registry.
+    return json((await requireServerServices().isAdmin(uid)) ? result : { ...result, items: result.items.map((c) => ({ ...c, cnpj: null, phone: "" })) }, { cache: "no-store" });
   },
   /** GET /api/admin/protocols: lista da biblioteca (o protocolo publicado entra como padrão). */
   async protocols(request) {

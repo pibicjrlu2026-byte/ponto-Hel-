@@ -13,10 +13,10 @@ export class FirestoreCompanyRepository implements ICompanyRepository {
     const total = count.data().count;
     return { items: snapshot.docs.map((d) => asCompany(d.id, d.data())), page, limit, total, pages: Math.ceil(total / limit), counts: { all: await this.db.collection("points").count().get().then((value) => value.data().count), pending: pending.data().count, liberado: active.data().count, bloqueado: disabled.data().count } };
   }
-  async create(input: CreateRemoteCompanyDTO & { resolvedAddress: string; coordinates: { lat: number; lng: number } }): Promise<void> {
+  async create(input: CreateRemoteCompanyDTO & { resolvedAddress: string; coordinates: { lat: number; lng: number } }): Promise<"owner_missing" | "cnpj_locked" | void> {
     const userRef = this.db.doc(`users/${input.ownerUid}`);
     const ref = this.db.doc(`points/${input.ownerUid}`);
-    await this.db.runTransaction(async (tx) => {
+    return this.db.runTransaction(async (tx) => {
       const [user, current] = await Promise.all([tx.get(userRef), tx.get(ref)]);
       if (!user.exists || user.get("role") !== "company") return "owner_missing";
       const savedCnpj = current.get("cnpj");

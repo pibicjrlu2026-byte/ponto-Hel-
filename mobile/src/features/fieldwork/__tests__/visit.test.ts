@@ -20,8 +20,8 @@ describe("formulário de visita", () => {
     expect(visitFormProblem(filled(), here)).toBeNull();
   });
 
-  it("e-mail do comércio é opcional, conferido e guardado em minúsculas", () => {
-    expect(visitFormProblem(filled({ shopEmail: "sem-arroba" }), here)).toMatch(/e-mail do comércio/);
+  it("e-mail do ponto é opcional, conferido e guardado em minúsculas", () => {
+    expect(visitFormProblem(filled({ shopEmail: "sem-arroba" }), here)).toMatch(/e-mail do ponto/);
     expect(visitFormProblem(filled({ shopEmail: "  " }), here)).toBeNull();
     expect(toVisitData(filled({ shopEmail: " Contato@Padaria.Test " }), here, ana, 1).shopEmail).toBe("contato@padaria.test");
     expect(toVisitData(filled(), here, ana, 1)).not.toHaveProperty("shopEmail");

@@ -1,6 +1,6 @@
-import { Alert } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Coordinates } from "@/shared/geo/geo";
+import { showAlert } from "@/shared/ui/appAlert";
 import { expoLocationProvider } from "../data/expoLocationProvider";
 import type { LocationProvider } from "../domain/location";
 
@@ -17,7 +17,7 @@ export const LOCATION_RATIONALE = {
 
 function explainLocation(): Promise<void> {
   return new Promise((resolve) => {
-    Alert.alert(LOCATION_RATIONALE.title, LOCATION_RATIONALE.message, [{ text: "Continuar", onPress: () => resolve() }], {
+    showAlert(LOCATION_RATIONALE.title, LOCATION_RATIONALE.message, [{ text: "Continuar", onPress: () => resolve() }], {
       cancelable: true,
       onDismiss: () => resolve(),
     });

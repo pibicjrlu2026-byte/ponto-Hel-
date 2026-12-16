@@ -18,7 +18,7 @@ export const HOW_TO_HELP_STEPS: readonly GuideStep[] = [
   {
     title: "Aborde com naturalidade",
     detail:
-      "Use uma frase comum do seu comércio e varie a frase e o gesto a cada vez. A mão com o polegar dobrado e os dedos fechados sobre ele também é um pedido de ajuda.",
+      "Use uma frase comum do seu ponto e varie a frase e o gesto a cada vez. A mão com o polegar dobrado e os dedos fechados sobre ele também é um pedido de ajuda.",
   },
   {
     title: "Leve a um local reservado",

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { useDebounced } from "@/shared/hooks/useDebounced";
+import { usePagedQuery } from "@/shared/hooks/usePagedQuery";
+import { registrationQueue, syncAll } from "../data/registrationQueue";
+import { registryApi } from "../data/registryApi";
+import { onRegistryChanged, registryChanged } from "../data/registryEvents";
+import type { QueuedRegistration, RegistryFilter, RegistryScope } from "../domain/registry";
+
+const RETRY_MS = 30_000;
+
+/** Lista de pontos: escopo, filtro e busca no servidor, com páginas de 5. */
+export function useRegistry(initialScope: RegistryScope) {
+  const [scope, setScope] = useState(initialScope);
+  const [filter, setFilter] = useState<RegistryFilter>("todos");
+  const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim());
+  const q = usePagedQuery(`${scope}|${filter}|${term}`, (page) => registryApi.list({ page, scope, filter, search: term }));
+  const { reload } = q;
+  useEffect(() => onRegistryChanged(() => void reload()), [reload]);
+  return { ...q, scope, setScope, filter, setFilter, search, setSearch };
+}
+
+/** Cadastros feitos sem internet: envia ao abrir, ao voltar para o app e de tempos em tempos. */
+export function usePendingRegistrations() {
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
+  const [queued, setQueued] = useState<QueuedRegistration[]>([]);
+  const alive = useRef(true);
+  const sync = useCallback(async () => {
+    if (!uid) return;
+    const result = await syncAll(uid).catch(() => null);
+    if (!result || !alive.current) return;
+    setQueued(result.left);
+    if (result.sent) registryChanged();
+  }, [uid]);
+  useEffect(() => {
+    alive.current = true;
+    void sync();
+    const state = AppState.addEventListener("change", (s) => s === "active" && void sync());
+    const refresh = onRegistryChanged(() => {
+      if (uid) void registrationQueue(uid).list().then((l) => alive.current && setQueued(l)).catch(() => undefined);
+    });
+    return () => {
+      alive.current = false;
+      state.remove();
+      refresh();
+    };
+  }, [sync, uid]);
+  const waiting = queued.some((i) => !i.problem);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void sync(), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, sync]);
+  const discard = async (id: string) => {
+    if (!uid) return;
+    await registrationQueue(uid).remove(id);
+    setQueued((l) => l.filter((i) => i.id !== id));
+  };
+  return { queued, discard };
+}

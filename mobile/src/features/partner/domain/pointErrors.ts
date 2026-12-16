@@ -27,8 +27,8 @@ export function pointErrorMessage(error: unknown, action: PointAction): string {
         : "A internet está lenta e os dados não chegaram. Confira a conexão e tente de novo.";
     case "permission-denied":
       return action === "save"
-        ? "O cadastro recusou a mudança. Pode ser que a equipe já tenha analisado o ponto ou que esta não seja a conta do estabelecimento. Volte e abra de novo."
-        : "Esta conta não tem acesso aos dados do ponto. Confira se entrou com a conta do estabelecimento.";
+        ? "O cadastro recusou a mudança. Pode ser que a equipe já tenha analisado o ponto ou que esta não seja a conta do ponto. Volte e abra de novo."
+        : "Esta conta não tem acesso aos dados do ponto. Confira se entrou com a conta do ponto.";
     case "unauthenticated":
       return "Sua sessão terminou. Entre de novo na conta.";
     case "invalid-argument":
@@ -46,5 +46,5 @@ export type LocationFailure = "denied" | "unavailable";
 export function locationErrorMessage(failure: LocationFailure): string {
   return failure === "denied"
     ? "Sem permissão de localização. Libere nas configurações do celular e toque em Tentar de novo."
-    : "Não deu para achar a localização. Ligue o GPS, fique perto de uma porta ou janela do estabelecimento e toque em Tentar de novo.";
+    : "Não deu para achar a localização. Ligue o GPS, fique perto de uma porta ou janela do local e toque em Tentar de novo.";
 }

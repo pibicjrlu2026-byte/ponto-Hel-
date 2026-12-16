@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { SkeletonList } from "@/shared/ui/LoadingState";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText } from "@/shared/ui/Screen";
 import { usePalette } from "@/shared/ui/theme";
@@ -7,6 +10,7 @@ import { REQUEST_STATE_LABEL, requestOutcome, requestRecipients, type AlertHisto
 import { useSentAlerts } from "../hooks/useSentAlerts";
 import { ServiceRatingForm } from "./ServiceRatingForm";
 
+const NONE: SentRequest[] = [];
 type Rate = (alertId: string, rating: number, comment: string) => Promise<void>;
 
 /** Nota dada: estrelas em texto e o comentário. */
@@ -44,7 +48,8 @@ function SentAlertCard({ request, rate }: { request: SentRequest; rate: Rate }) 
 /** Pedidos de ajuda que ela enviou (issue #185). */
 export function SentAlertsList({ repo }: { repo?: AlertHistoryRepository }) {
   const { state, reload, rate } = useSentAlerts(repo);
-  if (state.status === "loading") return <Body muted>Carregando…</Body>;
+  const paged = usePaged(state.status === "ready" ? state.requests : NONE);
+  if (state.status === "loading") return <SkeletonList />;
   if (state.status === "error")
     return (
       <>
@@ -53,7 +58,12 @@ export function SentAlertsList({ repo }: { repo?: AlertHistoryRepository }) {
       </>
     );
   if (state.requests.length === 0) return <Body muted>Nenhum alerta enviado.</Body>;
-  return state.requests.map((r) => <SentAlertCard key={r.key} request={r} rate={rate} />);
+  return (
+    <>
+      {paged.items.map((r) => <SentAlertCard key={r.key} request={r} rate={rate} />)}
+      <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

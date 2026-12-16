@@ -8,7 +8,7 @@ const css = readFileSync(new URL("../../public/styles.css", import.meta.url), "u
 function themes() {
   const darkStart = css.indexOf("@media (prefers-color-scheme: dark)");
   const read = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!]));
-  return { claro: read(css.slice(0, darkStart)), escuro: read(css.slice(darkStart, css.indexOf("}", css.indexOf("{", darkStart) + 1) + 1)) };
+  return { claro: read(css.slice(0, darkStart)), escuro: read(css.slice(darkStart, css.indexOf("}", css.indexOf("{", darkStart) + 1) + 1)), inicio: read(/\n\.inicio \{[^}]*\}/.exec(css)?.[0] ?? "") };
 }
 
 function luminance(hex: string) {
@@ -40,12 +40,19 @@ describe("página pública: contraste mínimo de 4,5:1", () => {
   for (const [name, vars] of Object.entries(themes())) {
     it(`tema ${name}`, () => {
       for (const [fg, bg] of PAIRS) {
+        // A página inicial não usa o selo com fundo verde.
+        if (name === "inicio" && bg === "superficie-sucesso") continue;
         assert.ok(vars[fg] && vars[bg], `falta --${fg} ou --${bg} no tema ${name}`);
         const ratio = contrast(vars[fg]!, vars[bg]!);
         assert.ok(ratio >= 4.5, `--${fg} sobre --${bg} (${name}): ${ratio.toFixed(2)}:1`);
       }
     });
   }
+});
+
+it("botões de emergência e textos de apoio da página inicial: 4,5:1", () => {
+  const { inicio } = themes();
+  for (const [fg, bg] of [["#ffffff", inicio["emergencia"]!], [inicio["sucesso"]!, inicio["superficie"]!], [inicio["suave"]!, inicio["elevada"]!]] as const) assert.ok(contrast(fg, bg) >= 4.5, `${fg} sobre ${bg}`);
 });
 
 describe("modo escuro em camadas, sem preto puro", () => {

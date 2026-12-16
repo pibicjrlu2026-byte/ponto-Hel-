@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import * as Location from "@/shared/location/device";
 
 export type Position = { latitude: number; longitude: number; accuracy: number; timestamp: number };
 type Listener = (p: Position) => void;

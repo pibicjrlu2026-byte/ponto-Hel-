@@ -442,7 +442,7 @@ describe("coleta em campo", () => {
     visitedAt: Timestamp.now(), status: "pending", createdAt: serverTimestamp(), ...over,
   });
   const seedVisita = (id, over = {}) => seed((d) => setDoc(doc(d, `mappedShops/${id}`), { ...visita(over), createdAt: Timestamp.now() }));
-  const conviteLoja = (over = {}) => ({ mappedShopId: "v1", shopName: "Mercadinho", activity: "Mercadinho", createdBy: "bia",
+  const conviteLoja = (over = {}) => ({ mappedShopId: "v1", shopName: "Mercadinho", activity: "Mercadinho", createdBy: "ana",
     createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400_000), ...over });
 
   beforeEach(async () => {
@@ -477,12 +477,14 @@ describe("coleta em campo", () => {
     await assertFails(deleteDoc(doc(db(chefe), "researchers/bia")));
     await assertFails(deleteDoc(doc(db(chefe), "researcherRequests/cris")));
   });
-  it("pesquisadora vê o registro unificado (incluindo CNPJ privado) e formação; usuária comum não", async () => {
-    await assertSucceeds(getDoc(doc(db(ana), "points/pendente")));
-    await assertSucceeds(getDocs(query(collection(db(ana), "points"), where("status", "==", "pending"))));
-    await assertSucceeds(getDoc(doc(db(ana), "points/loja")));
+  it("pesquisadora não lê o registro com CNPJ nem a formação (consulta pela API); a administração lê", async () => {
+    await assertFails(getDoc(doc(db(ana), "points/pendente")));
+    await assertFails(getDocs(query(collection(db(ana), "points"), where("status", "==", "pending"))));
+    await assertFails(getDoc(doc(db(ana), "points/loja")));
+    await assertSucceeds(getDoc(doc(db(chefe), "points/loja")));
     await assertFails(getDoc(doc(db(ana), "companies/loja")));
-    await assertSucceeds(getDocs(collection(db(ana), "points/loja/trainees")));
+    await assertFails(getDocs(collection(db(ana), "points/loja/trainees")));
+    await assertSucceeds(getDocs(collection(db(chefe), "points/loja/trainees")));
     await assertFails(getDoc(doc(db(cris), "points/pendente")));
     await assertFails(getDoc(doc(db(cris), "companies/loja")));
   });
@@ -515,18 +517,23 @@ describe("coleta em campo", () => {
     await assertFails(getDoc(doc(db(null), "mappedShops/v1")));
     await assertFails(getDoc(doc(db(cris), "mappedShops/v1")));
     await assertFails(getDoc(doc(db(loja), "mappedShops/v1")));
-    await assertSucceeds(getDocs(collection(db(bia), "mappedShops")));
+    await assertFails(getDoc(doc(db(bia), "mappedShops/v1")));
+    await assertFails(getDocs(collection(db(bia), "mappedShops")));
+    await assertSucceeds(getDoc(doc(db(ana), "mappedShops/v1")));
+    await seed((d) => setDoc(doc(d, "mappedShops/v1/private/contact"), { cnpj: "12345678000190" }));
+    await assertFails(getDoc(doc(db(ana), "mappedShops/v1/private/contact")));
+    await assertFails(getDoc(doc(db(chefe), "mappedShops/v1/private/contact")));
     await assertSucceeds(getDocs(collection(db(chefe), "mappedShops")));
   });
-  it("validação cruzada: outra pesquisadora ou admin, nunca a autora", async () => {
+  it("só a administração valida; pesquisadora, nunca", async () => {
     await seedVisita("v1");
     await seedVisita("v2");
     const ok = (who, name, status = "validated") => ({ status, validatedBy: who, validatedByName: name, validatedAt: serverTimestamp() });
     await assertFails(updateDoc(doc(db(ana), "mappedShops/v1"), ok("ana", "Ana")));
     await assertFails(updateDoc(doc(db(cris), "mappedShops/v1"), ok("cris", "Cris")));
-    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), ok("ana", "Ana")));
-    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { ...ok("bia", "Bia"), adhesion: 5 }));
-    await assertSucceeds(updateDoc(doc(db(bia), "mappedShops/v1"), ok("bia", "Bia")));
+    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), ok("bia", "Bia")));
+    await assertFails(updateDoc(doc(db(chefe), "mappedShops/v1"), { ...ok("chefe", "Admin"), adhesion: 5 }));
+    await assertSucceeds(updateDoc(doc(db(chefe), "mappedShops/v1"), ok("chefe", "Admin")));
     await assertFails(updateDoc(doc(db(chefe), "mappedShops/v1"), ok("chefe", "Admin", "rejected")));
     await assertSucceeds(updateDoc(doc(db(chefe), "mappedShops/v2"), ok("chefe", "Admin", "rejected")));
   });
@@ -539,14 +546,14 @@ describe("coleta em campo", () => {
   });
   it("convite só para comércio validado e ligado ao registro", async () => {
     await seedVisita("v1");
-    await assertFails(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja()));
+    await assertFails(setDoc(doc(db(ana), "shopInvites/ABCDEFGH"), conviteLoja()));
     await seed((d) => updateDoc(doc(d, "mappedShops/v1"), { status: "validated" }));
     await assertFails(setDoc(doc(db(cris), "shopInvites/ABCDEFGH"), conviteLoja({ createdBy: "cris" })));
-    await assertFails(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja({ expiresAt: Timestamp.fromMillis(Date.now() + 40 * 86400_000) })));
-    await assertSucceeds(setDoc(doc(db(bia), "shopInvites/ABCDEFGH"), conviteLoja()));
-    await assertFails(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ZZZZZZZZ" }));
-    await assertSucceeds(updateDoc(doc(db(bia), "mappedShops/v1"), { inviteCode: "ABCDEFGH" }));
-    await assertFails(getDocs(collection(db(bia), "shopInvites")));
+    await assertFails(setDoc(doc(db(ana), "shopInvites/ABCDEFGH"), conviteLoja({ expiresAt: Timestamp.fromMillis(Date.now() + 40 * 86400_000) })));
+    await assertSucceeds(setDoc(doc(db(ana), "shopInvites/ABCDEFGH"), conviteLoja()));
+    await assertFails(updateDoc(doc(db(ana), "mappedShops/v1"), { inviteCode: "ZZZZZZZZ" }));
+    await assertSucceeds(updateDoc(doc(db(ana), "mappedShops/v1"), { inviteCode: "ABCDEFGH" }));
+    await assertFails(getDocs(collection(db(ana), "shopInvites")));
   });
   it("estabelecimento usa o convite uma vez e liga o ponto ao registro", async () => {
     await seedVisita("v1", { status: "validated", inviteCode: "ABCDEFGH" });

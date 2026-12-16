@@ -12,6 +12,7 @@ import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard"
 import { useTrainingStatus } from "@/features/training/hooks/useTrainingStatus";
 import { needsEmailVerification } from "@/features/auth/domain/emailVerification";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
@@ -33,14 +34,14 @@ const formatCnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2}
 /** Cartão vinho do alto: situação do ponto, nome e CNPJ. */
 function Hero({ point }: { point: MyPoint | null }) {
   const p = usePalette();
-  const name = point?.name || "Meu estabelecimento";
+  const name = point?.name || "Meu ponto de acolhimento";
   return (
     <View testID="partner-hero" style={[styles.hero, depth, { backgroundColor: p.primary }]}>
       <View style={[styles.badge, { backgroundColor: "rgba(255,255,255,0.18)" }]}>
         <ShieldCheck color={p.onPrimary} size={16} />
         <Text style={[styles.badgeText, { color: p.onPrimary }]}>{point ? BADGE[point.status] : "Cadastro não enviado"}</Text>
       </View>
-      <Text style={[styles.heroEyebrow, { color: p.onPrimary }]}>MEU ESTABELECIMENTO</Text>
+      <Text style={[styles.heroEyebrow, { color: p.onPrimary }]}>MEU PONTO DE ACOLHIMENTO</Text>
       <Text accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: p.onPrimary }]}>{name}</Text>
       {point?.cnpj ? (
         <View style={[styles.documentPill, { backgroundColor: "rgba(255,255,255,0.14)" }]}>
@@ -74,8 +75,8 @@ function NoPoint({ go }: { go: Go }) {
   return (
     <>
       <Card highlighted>
-        <Body>Cadastre o seu estabelecimento. A equipe do projeto confere antes de mostrar no mapa.</Body>
-        {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do estabelecimento. Toque em Cadastrar o ponto para receber o código.</Body> : null}
+        <Body>Cadastre o seu ponto de acolhimento. A administração confere antes de mostrar no mapa.</Body>
+        {confirmFirst ? <Body muted>Para enviar o cadastro, falta confirmar o e-mail do ponto. Toque em Cadastrar o ponto para receber o código.</Body> : null}
         <ActionButton testID="home-cadastrar" label="Cadastrar o ponto" variant="primary" onPress={() => router.push("/estabelecimento")} />
       </Card>
       <HowToHelpLink />
@@ -155,7 +156,7 @@ export function PartnerHome() {
   return (
     <View testID="partner-home" style={styles.safe}>
       <View style={styles.safe}>
-        {tab === "inicio" ? <Inicio go={setTab} /> : tab === "solicitacoes" ? <PartnerRequests /> : tab === "formacao" ? <TrainingFlow /> : <AccountMenu />}
+        {tab === "inicio" ? <Inicio go={setTab} /> : tab === "solicitacoes" ? <PartnerRequests /> : tab === "formacao" ? <TrainingFlow /> : <AccountMenu embedded />}
       </View>
       <PartnerTabBar tab={tab} onChange={setTab} waiting={waiting} />
     </View>
@@ -171,7 +172,7 @@ function Inicio({ go }: { go: Go }) {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Hero point={point} />
         {state.status === "loading" || !uid ? (
-          <Body muted>Carregando…</Body>
+          <SkeletonList />
         ) : state.status === "error" ? (
           <>
             <ErrorText>{state.message}</ErrorText>

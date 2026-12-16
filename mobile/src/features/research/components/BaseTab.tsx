@@ -1,12 +1,18 @@
-import { Building2, CircleCheck, Clock, Ban, type LucideIcon } from "lucide-react-native";
+import { Ban, CircleCheck, Clock, Store, UserCheck, UsersRound, type LucideIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
+import { registryApi } from "@/features/registry/data/registryApi";
+import { userAdminRepository } from "@/features/userAdmin/data/userAdminRepository";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { fontSize, depth, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { countCompanies, type Company } from "../domain/companies";
-import type { OpsReport, OpsReviewStatus } from "../domain/ops";
+import { SkeletonList } from "@/shared/ui/LoadingState";
+import { ErrorText, SectionTitle } from "@/shared/ui/Screen";
+import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
+import type { useOps } from "../hooks/useOps";
 import { OpsCard } from "./OpsCard";
+
+type Totals = { points: number; active: number; pending: number; off: number; users: number; team: number };
 
 function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: number; label: string; tone: "info" | "success" | "warning" | "danger" }) {
   const p = usePalette();
@@ -19,21 +25,46 @@ function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: num
   );
 }
 
-/** 04. Análise coletiva: totais da base e os indicadores do projeto (com exportação). */
-export function BaseTab({ companies, ops }: { companies: Company[] | null; ops: { report: OpsReport | null; error: boolean; reload: () => Promise<void>; review: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void> } }) {
+/** Métricas da plataforma: totais de toda a base (não só da página aberta), saúde do sistema e indicadores. */
+export function BaseTab({ ops }: { ops: ReturnType<typeof useOps> }) {
   const p = usePalette();
   const router = useRouter();
-  const c = countCompanies(companies ?? []);
+  const [totals, setTotals] = useState<Totals | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const [points, users] = await Promise.all([registryApi.list({ page: 1, scope: "all", filter: "todos", search: "" }), userAdminRepository.list({ page: 1, role: "user" })]);
+      setTotals({ points: points.counts.todos, active: points.counts.ativos, pending: points.counts.pendentes, off: points.counts.desativados, users: users.counts.todas, team: users.counts.equipe });
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
   return (
     <>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da base</Text>
-      <View style={styles.grid}>
-        <Tile icon={Building2} value={c.todos} label="Pontos cadastrados" tone="info" />
-        <Tile icon={CircleCheck} value={c.ativos} label="Ativas (selo)" tone="success" />
-        <Tile icon={Clock} value={c.pendentes} label="Pendentes" tone="warning" />
-        <Tile icon={Ban} value={c.bloqueados} label="Bloqueadas" tone="danger" />
-      </View>
+      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da plataforma</Text>
+      {failed ? (
+        <>
+          <ErrorText>Não foi possível carregar os totais.</ErrorText>
+          <ActionButton label="Tentar de novo" onPress={() => void load()} />
+        </>
+      ) : null}
+      {!totals && !failed ? <SkeletonList rows={2} testID="metrics-skeleton" /> : null}
+      {totals && !failed ? (
+        <View style={styles.grid}>
+          <Tile icon={Store} value={totals.points} label="Pontos cadastrados" tone="info" />
+          <Tile icon={CircleCheck} value={totals.active} label="Pontos ativos" tone="success" />
+          <Tile icon={Clock} value={totals.pending} label="Pontos pendentes" tone="warning" />
+          <Tile icon={Ban} value={totals.off} label="Pontos desativados" tone="danger" />
+          <Tile icon={UsersRound} value={totals.users} label="Contas pessoais" tone="info" />
+          <Tile icon={UserCheck} value={totals.team} label="Pessoas na equipe" tone="success" />
+        </View>
+      ) : null}
       <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} onReview={ops.review} />
+      <SectionTitle>Uso do app</SectionTitle>
       <InsightsPanel />
       <ActionButton label="Exportar base territorial" onPress={() => router.push("/exportar")} />
     </>

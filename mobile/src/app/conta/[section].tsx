@@ -1,9 +1,6 @@
-import { useLocalSearchParams } from "expo-router";
-import { AccountMenu, type AccountSection } from "@/features/account/components/AccountMenu";
-import { Body } from "@/shared/ui/Screen";
+import { Redirect } from "expo-router";
 
-const sections: AccountSection[] = ["perfil", "empresas", "convites", "historico", "seguranca"];
-export default function AccountSectionScreen() {
-  const { section } = useLocalSearchParams<{ section: string }>();
-  return sections.includes(section as AccountSection) ? <AccountMenu section={section as AccountSection} /> : <Body>Página não encontrada.</Body>;
+/** Endereços antigos (/conta/perfil, /conta/seguranca…): tudo virou uma tela só. */
+export default function OldAccountSection() {
+  return <Redirect href="/conta" />;
 }

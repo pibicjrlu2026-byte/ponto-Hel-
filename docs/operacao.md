@@ -26,7 +26,7 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 | `GOOGLE_MAPS_WEB_KEY` | Chave da Maps JavaScript API para o app web em `/app` (opcional; vai no código do navegador, então é pública por natureza e quem protege é a restrição) | Google Cloud → Credenciais → criar chave com **restrição de sites** `https://ponto-helo-api.vercel.app/*` e **só a Maps JavaScript API**; atualizar o secret, gerar o app web com `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` e publicar; apagar a antiga. Não reaproveitar a chave do Android: ela é restrita ao app e não funciona no navegador. |
 | `GOOGLE_SERVICES_JSON` | `google-services.json` em base64 (push FCM) | Firebase → Configurações do projeto → app Android → baixar de novo; `base64 -i google-services.json` e atualizar o secret. Muda só se o app Android for recriado. |
 | `DEMO_CPF`, `DEMO_PASSWORD`, `DEMO_PARTNER_CPF`, `DEMO_PARTNER_PASSWORD` | Contas de teste da gravação no emulador | Trocar a senha da conta no Firebase Authentication e atualizar o secret. Nunca usar CPF ou senha de pessoa real. |
-| `VERCEL_PRODUCTION_DEPLOY_HOOK` | URL secreta do Deploy Hook de produção, acionado pelo GitHub Actions em cada push/merge na `main` | O proprietário do projeto precisa conectar o repositório Git à Vercel e criar o hook para `main`; alguém com permissão de administrador no GitHub salva a URL como secret do repositório. Se vazar, revogar o hook e criar outro; atualizar o secret. |
+| `VERCEL_TOKEN` | Token da CLI da Vercel, usado pelo GitHub Actions para publicar a cada push na `main` (**acesso à conta da Vercel**) | Vercel → Account Settings → Tokens: criar outro, atualizar o secret e apagar o antigo. Renovar antes do vencimento. |
 
 ### Vercel (projeto `ponto-helo-api` → Settings → Environment Variables) **[dona]**
 
@@ -40,14 +40,13 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 
 ## Publicação automática na Vercel
 
-O workflow `.github/workflows/vercel-production-deploy.yml` dispara a cada push em `main`, incluindo cada merge de PR, e pode ser executado manualmente nessa branch. **Ele ainda não consegue publicar sozinho:** o projeto `ponto-helo-api` está sem repositório Git conectado. Para habilitar:
+O workflow `.github/workflows/vercel-production-deploy.yml` publica a cada push em `main` (incluindo merges) e pode ser executado manualmente nessa branch. O projeto `ponto-helo-api` não é ligado ao Git na Vercel: o workflow gera a API e o app web com a CLI, envia o resultado e confere que `/app/version.json` mostra o commit publicado.
 
-1. O proprietário do projeto conecta o repositório GitHub `pibicjrlu2026-byte/ponto-Hel-` ao projeto Vercel `ponto-helo-api` e confirma `main` como branch de produção.
-2. O proprietário cria em **Settings → Git → Deploy Hooks** um hook ligado à branch `main`.
-3. Uma pessoa com permissão de administrador do repositório salva a URL como secret `VERCEL_PRODUCTION_DEPLOY_HOOK` em **Settings → Secrets and variables → Actions**.
-4. Execute manualmente **Publicar web na Vercel** na branch `main` para publicar o código já integrado; depois, cada novo merge aciona o deploy.
+1. O proprietário do projeto cria um token em **Vercel → Account Settings → Tokens**, com escopo no time dono do projeto e validade definida.
+2. Alguém com acesso de escrita salva o token como secret: `gh secret set VERCEL_TOKEN --repo pibicjrlu2026-byte/ponto-Hel-`.
+3. Execute **Publicar web na Vercel** na branch `main`, ou faça um push.
 
-O hook é uma credencial de deploy: não a coloque no repositório nem em logs. O workflow valida a resposta da Vercel e falha explicitamente se o secret estiver ausente ou o hook não aceitar a requisição. Sem acesso de proprietário/admin, mantenha a publicação manual: com `backend/` como diretório atual, execute `npx vercel link --project ponto-helo-api` uma vez, depois `npx vercel build --prod` e `npx vercel deploy --prebuilt --prod`. O build precisa das variáveis públicas `EXPO_PUBLIC_FIREBASE_*` listadas acima; a API em si continua usando `FIREBASE_API_KEY` e `FIREBASE_PROJECT_ID`.
+As chaves públicas do Firebase e a chave web do Google Maps vêm dos secrets do GitHub. O token dá acesso à conta da Vercel: não o coloque no repositório nem em logs. Publicação manual, dentro de `backend/`: `npx vercel link --project ponto-helo-api` uma vez, depois `npx vercel build --prod` e `npx vercel deploy --prebuilt --prod`.
 
 ### Firebase / Google Cloud **[dona]**
 

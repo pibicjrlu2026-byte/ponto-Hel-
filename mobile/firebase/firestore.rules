@@ -10,9 +10,6 @@ service cloud.firestore {
     function verified() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function isUid(uid) { return signedIn() && request.auth.uid == uid; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    // Equipe do projeto: admins e pesquisadoras (painel de auditoria). Liberar ou
-    // retirar pesquisadoras continua só com admin.
-    function isStaff() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/researchers/$(request.auth.uid))); }
     function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
     function isCompany() { return verified() && userDoc(request.auth.uid).data.role == 'company'; }
     // E-mail do estabelecimento confirmado (issue #181). emailVerifiedAt só é gravado pela API.
@@ -40,8 +37,8 @@ service cloud.firestore {
     // emailVerifiedAt (issue #181) e os dados de perfil só são gravados pelo servidor.
     match /users/{uid} {
       allow read: if isUid(uid);
-      // A equipe do projeto vê o nome de quem cadastrou o ponto (issue #112).
-      allow get: if isStaff();
+      // A administração vê o nome de quem cadastrou o ponto (issue #112).
+      allow get: if isAdmin();
       allow create: if false;
       allow update: if isUid(uid)
         && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
@@ -115,7 +112,8 @@ service cloud.firestore {
           && groupAt(data.schedule, 0) && groupAt(data.schedule, 1) && groupAt(data.schedule, 2) && groupAt(data.schedule, 3)
           && groupAt(data.schedule, 4) && groupAt(data.schedule, 5) && groupAt(data.schedule, 6));
       }
-      allow read: if isUid(uid) || isStaff();
+      // CNPJ e telefone: só a dona e a administração. A pesquisadora consulta pela API.
+      allow read: if isUid(uid) || isAdmin();
       allow create: if isUid(uid) && isCompany() && companyVerified()
         && request.resource.data.keys().hasOnly(['name', 'activity', 'address', 'phone', 'hours', 'schedule', 'employeeCountRange', 'lat', 'lng', 'territory', 'status', 'createdAt'])
         && optTerritory(request.resource.data)
@@ -160,7 +158,7 @@ service cloud.firestore {
       // só de usuária com conta e só para ponto aprovado. Não são públicas: quem
       // avaliou um ponto de acolhimento não deve ficar exposto.
       match /reviews/{authorUid} {
-        allow read: if isUid(authorUid) || isUid(uid) || isStaff();
+        allow read: if isUid(authorUid) || isUid(uid) || isAdmin();
         allow create, update: if isUid(authorUid) && verified()
           && userDoc(authorUid).data.role == 'user'
           && get(/databases/$(database)/documents/points/$(uid)).data.status == 'liberado'
@@ -174,19 +172,19 @@ service cloud.firestore {
 
       // Trilha da formação do ponto: gravada só pela API, lida pela dona e por admins.
       match /trainingEvents/{eventId} {
-        allow read: if isUid(uid) || isStaff();
+        allow read: if isUid(uid) || isAdmin();
         allow write: if false;
       }
 
       // Formação de cada pessoa do ponto (dona ou equipe): gravada só pela API.
       match /trainees/{personUid} {
-        allow read: if isUid(uid) || isUid(personUid) || isStaff();
+        allow read: if isUid(uid) || isUid(personUid) || isAdmin();
         allow write: if false;
       }
 
       // Decisões de credenciamento (quem, quando, critérios, motivo): só inclusão, pela API.
       match /decisions/{decisionId} {
-        allow read: if isUid(uid) || isStaff();
+        allow read: if isUid(uid) || isAdmin();
         allow write: if false;
       }
     }
@@ -404,19 +402,19 @@ service cloud.firestore {
 
     // Comércios mapeados. Só a equipe de campo e admins leem; nada daqui é público.
     match /mappedShops/{shopId} {
-      allow read: if fieldTeam();
+      // Cada pesquisadora lê só o que cadastrou; a lista geral, sem contatos, vem da API.
+      allow read: if isAdmin() || (isResearcher() && resource.data.createdBy == request.auth.uid);
       allow create: if isResearcher() && shopId.size() <= 64 && validVisit(request.resource.data);
       allow update: if
-        // Validação cruzada: outra pesquisadora ou admin confirma ou recusa.
-        (fieldTeam() && resource.data.status == 'pending'
+        // Só a administração confirma ou recusa.
+        (isAdmin() && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'validatedBy', 'validatedByName', 'validatedAt'])
           && request.resource.data.status in ['validated', 'rejected']
           && request.resource.data.validatedBy == request.auth.uid
-          && resource.data.createdBy != request.auth.uid
           && shortText(request.resource.data.validatedByName, 80)
           && request.resource.data.validatedAt == request.time)
         // Convite: o código precisa existir e apontar para este comércio.
-        || (fieldTeam() && resource.data.status == 'validated' && !('pointUid' in resource.data)
+        || ((isAdmin() || (isResearcher() && resource.data.createdBy == request.auth.uid)) && resource.data.status == 'validated' && !('pointUid' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
           && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.mappedShopId == shopId)
         // Estabelecimento que usou o convite liga o próprio ponto ao registro.
@@ -424,6 +422,10 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pointUid'])
           && request.resource.data.pointUid == request.auth.uid
           && get(/databases/$(database)/documents/shopInvites/$(resource.data.inviteCode)).data.usedBy == request.auth.uid);
+      // CNPJ e telefone do cadastro: só o servidor.
+      match /private/{doc} {
+        allow read, write: if false;
+      }
       allow delete: if isAdmin()
         || (isResearcher() && resource.data.createdBy == request.auth.uid && resource.data.status == 'pending');
     }

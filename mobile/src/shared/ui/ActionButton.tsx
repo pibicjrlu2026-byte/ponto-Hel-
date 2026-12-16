@@ -63,7 +63,7 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
           backgroundColor: colors.background,
           borderColor: choice ? colors.border : "transparent",
           borderWidth: choice ? (selected ? 2 : 1) : 0,
-          borderRadius: choice ? radius.pill : undefined,
+          ...(choice ? { borderRadius: radius.pill } : {}),
           opacity: pressed && !inactive ? PRESSED_OPACITY : 1,
           transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }],
         },

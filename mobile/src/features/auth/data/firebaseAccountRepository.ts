@@ -5,8 +5,9 @@ import {
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { apiRequest } from "@/shared/api/client";
 import { sha256Hex } from "@/shared/crypto";
 import { firebaseConfigured, getFirebase } from "@/shared/firebase/client";
@@ -104,6 +105,17 @@ export const firebaseAccountRepository: AccountRepository = {
     // O login (e-mail interno derivado do CPF ou CNPJ) já está na sessão; ela só digita a senha.
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
     await user.getIdToken(true);
+  },
+
+  async updateName(name) {
+    const user = getFirebase().auth.currentUser;
+    if (!user) throw Object.assign(new Error("Sem login"), { code: "auth/requires-recent-login" });
+    await updateDoc(userRef(user.uid), { name });
+  },
+
+  async changePassword(currentPassword, newPassword) {
+    await firebaseAccountRepository.confirmPassword(currentPassword);
+    await updatePassword(getFirebase().auth.currentUser!, newPassword);
   },
 
   async setRecoveryEmail(currentPassword, email) {

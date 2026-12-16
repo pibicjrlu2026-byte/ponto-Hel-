@@ -1,8 +1,6 @@
-import { useAuth } from "@/features/auth/hooks/AuthProvider";
-import { UsersAdmin } from "@/features/userAdmin/components/UsersAdmin";
-import { Body, Screen } from "@/shared/ui/Screen";
+import { Redirect } from "expo-router";
 
-export default function UsersScreen() {
-  const { admin } = useAuth();
-  return <Screen title="Contas e acessos">{admin ? <UsersAdmin /> : <Body>Acesso restrito.</Body>}</Screen>;
+/** Endereço antigo: tudo isso fica no painel da equipe. */
+export default function OldTeamScreen() {
+  return <Redirect href="/pesquisa" />;
 }

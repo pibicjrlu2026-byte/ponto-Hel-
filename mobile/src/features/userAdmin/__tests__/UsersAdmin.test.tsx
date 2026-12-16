@@ -2,10 +2,14 @@ import * as Clipboard from "expo-clipboard";
 import { act } from "react";
 import { createRoot } from "test-renderer";
 import { userAdminRepository, type AccessCodeRecord } from "../data/userAdminRepository";
+import type { AdminUser } from "../domain/users";
 import { UsersAdmin } from "../components/UsersAdmin";
 
+jest.mock("react-native-safe-area-context", () => jest.requireActual<{ default: object }>("react-native-safe-area-context/jest/mock").default);
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "request-idempotency-key-1234" }));
+jest.mock("@/features/auth/hooks/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "eu" } }) }));
+jest.mock("@/features/fieldwork/components/ResearcherRequests", () => ({ ResearcherRequests: () => null }));
 jest.mock("../data/userAdminRepository", () => ({
   userAdminRepository: {
     list: jest.fn(),
@@ -34,21 +38,31 @@ const activeCode: AccessCodeRecord = {
   redeemedByName: null,
 };
 
+const codes = (items: AccessCodeRecord[]) => ({ items, page: 1, limit: 5, total: items.length, pages: 1 });
+const users = (items: AdminUser[], pages = 1) => ({ items, page: 1, limit: 5, total: items.length, pages, counts: { todas: items.length, ativas: items.length, desativadas: 0, equipe: 0 } });
 const repo = jest.mocked(userAdminRepository);
 const button = (tree: ReturnType<typeof createRoot>["container"], id: string) =>
   tree.queryAll((node) => node.type === "TestButton" && node.props.testID === id)[0];
 
-async function render(view: "all" | "list" | "permissions" = "all", onNew?: () => void) {
+/** Toca num link ou linha, que não são o botão simulado. */
+const tap = (tree: ReturnType<typeof createRoot>["container"], id: string) => {
+  const node = tree.queryAll((n) => n.props.testID === id)[0];
+  const press = node?.props.onPress ?? node?.props.onClick;
+  if (typeof press !== "function") throw new Error(`Ação não encontrada: ${id}`);
+  press();
+};
+
+async function render(view: "list" | "permissions") {
   const root = createRoot({ textComponentTypes: ["Text"] });
-  await act(async () => root.render(<UsersAdmin view={view} onNew={onNew} />));
+  await act(async () => root.render(<UsersAdmin view={view} />));
   return root;
 }
 
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  repo.list.mockResolvedValue([]);
-  repo.accessCodes.mockResolvedValue([]);
+  repo.list.mockResolvedValue(users([]));
+  repo.accessCodes.mockResolvedValue(codes([]));
   repo.issueResearcherCode.mockResolvedValue({
     id: "b".repeat(64),
     code: "PH-2345-6789-ABCD",
@@ -67,8 +81,7 @@ afterEach(() => jest.useRealTimers());
 describe("gerenciamento de códigos de acesso", () => {
   it("emite convite vinculado a CPF válido e permite copiar o código recém-gerado", async () => {
     const root = await render("permissions");
-    const adminType = button(root.container, "tipo-codigo-acesso-admin");
-    await act(async () => adminType!.props.onPress());
+    await act(async () => tap(root.container, "tipo-codigo-acesso-admin"));
 
     const cpf = root.container.queryAll((node) => node.props.testID === "cpf-convite-admin" && typeof node.props.onChangeText === "function")[0]!;
     await act(async () => cpf.props.onChangeText("529.982.247-25"));
@@ -76,21 +89,23 @@ describe("gerenciamento de códigos de acesso", () => {
     await act(async () => button(root.container, "confirm-issue-access-code-confirmar")!.props.onPress());
 
     expect(repo.issueAdminInvite).toHaveBeenCalledWith("52998224725", expect.any(String));
-    expect(root.container.queryAll((node) => node.props.testID === "copiar-codigo-acesso")).toHaveLength(1);
-    await act(async () => button(root.container, "copiar-codigo-acesso")!.props.onPress());
+    const copy = `copiar-${"c".repeat(64)}`;
+    expect(root.container.queryAll((node) => node.props.testID === copy)).toHaveLength(1);
+    await act(async () => button(root.container, copy)!.props.onPress());
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("AD-2345-6789-ABCD", { android: { isSensitive: true } });
+    expect(JSON.stringify(root.container.toJSON())).toContain("Código copiado.");
     await act(async () => jest.runOnlyPendingTimers());
     await act(async () => root.unmount());
   });
 
   it("lista metadados e cancela um código ainda ativo após confirmação", async () => {
     repo.accessCodes
-      .mockResolvedValueOnce([activeCode])
-      .mockResolvedValueOnce([{ ...activeCode, state: "revoked" }]);
+      .mockResolvedValueOnce(codes([activeCode]))
+      .mockResolvedValueOnce(codes([{ ...activeCode, state: "revoked" }]));
     const root = await render("permissions");
     expect(root.container.queryAll((node) => node.props.testID === `cancelar-codigo-${activeCode.id}`)).toHaveLength(1);
 
-    await act(async () => button(root.container, `cancelar-codigo-${activeCode.id}`)!.props.onPress());
+    await act(async () => tap(root.container, `cancelar-codigo-${activeCode.id}`));
     await act(async () => button(root.container, "confirm-revoke-access-code-confirmar")!.props.onPress());
 
     expect(repo.revokeAccessCode).toHaveBeenCalledWith("researcher", activeCode.id);
@@ -100,37 +115,43 @@ describe("gerenciamento de códigos de acesso", () => {
   });
 });
 
+const mariana: AdminUser = { uid: "u1", name: "Mariana Silva", role: "user", admin: false, researcher: false, disabled: false, hasRecoveryEmail: false, point: null, createdAt: "2026-12-01T10:00:00.000Z", lastLogin: null };
+
 describe("lista de usuárias", () => {
-  it("mostra situação e acesso, permite detalhes sem expor documentos e abre novo acesso", async () => {
-    repo.list.mockResolvedValue([{
-      uid: "u1",
-      name: "Mariana Silva",
-      role: "user",
-      admin: true,
-      researcher: false,
-      disabled: false,
-      hasRecoveryEmail: true,
-      point: null,
-      createdAt: "2026-12-01T10:00:00.000Z",
-      lastLogin: "2026-12-13T10:00:00.000Z",
-    }]);
-    const onNew = jest.fn();
-    const root = await render("list", onNew);
-    const rendered = JSON.stringify(root.container.toJSON());
+  it("mostra acesso e situação, sem documento nem contagem, e abre a edição", async () => {
+    repo.list.mockResolvedValue(users([mariana]));
+    const root = await render("list");
+    const text = JSON.stringify(root.container.toJSON());
+    expect(text).toContain("Mariana Silva");
+    expect(text).toContain("Usuária • Ativa");
+    expect(text).not.toMatch(/CPF|Nova/);
 
-    expect(rendered).toContain("Lista de Usuárias");
-    expect(rendered).toContain("Mariana Silva");
-    expect(rendered).toContain("Ativa · Administração");
-    expect(rendered).toContain("E-mail de recuperação configurado");
-    expect(rendered).not.toContain("CPF");
+    await act(async () => tap(root.container, "editar-u1"));
+    const open = JSON.stringify(root.container.toJSON());
+    expect(open).toContain("Editar usuária");
+    expect(open).toContain("Sem e-mail cadastrado");
+    expect(button(root.container, "salvar-u1")!.props.disabled).toBe(true);
+    await act(async () => root.unmount());
+  });
 
-    const details = root.container.queryAll((node) => node.props.testID === "detalhes-u1")[0]!;
-    const press = details.props.onPress ?? details.props.onClick;
-    await act(async () => (press as () => void)());
-    expect(JSON.stringify(root.container.toJSON())).toContain("Conta criada em");
+  it("desativa depois de confirmar e avisa que deu certo", async () => {
+    repo.list.mockResolvedValue(users([mariana]));
+    repo.update.mockResolvedValue(["disabled"]);
+    const root = await render("list");
+    await act(async () => tap(root.container, "editar-u1"));
+    await act(async () => tap(root.container, "desativar-u1"));
+    expect(repo.update).not.toHaveBeenCalled();
+    await act(async () => button(root.container, "confirmar-desativar-u1-confirmar")!.props.onPress());
+    expect(repo.update).toHaveBeenCalledWith("u1", { disabled: true });
+    expect(JSON.stringify(root.container.toJSON())).toContain("Conta desativada.");
+    await act(async () => jest.runOnlyPendingTimers());
+    await act(async () => root.unmount());
+  });
 
-    expect(root.container.queryAll((node) => node.props.testID === "nova-usuaria")).toHaveLength(0);
-    expect(onNew).not.toHaveBeenCalled();
+  it("já deixa a próxima página carregada", async () => {
+    repo.list.mockResolvedValue(users([mariana], 3));
+    const root = await render("list");
+    expect(repo.list.mock.calls.map(([query]) => query.page)).toEqual([1, 2]);
     await act(async () => root.unmount());
   });
 });

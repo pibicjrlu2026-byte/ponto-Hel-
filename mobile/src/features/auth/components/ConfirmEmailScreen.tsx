@@ -33,7 +33,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = 
   if (v.askingEmail) {
     return (
       <Screen title="Confirme seu e-mail" edges={edges}>
-        <Body>Para cadastrar o ponto, confirme o e-mail do estabelecimento. Ele também serve para recuperar a senha.</Body>
+        <Body>Para cadastrar o ponto, confirme o e-mail do ponto de acolhimento. Ele também serve para recuperar a senha.</Body>
         <Field label="E-mail" testID="confirmar-email" value={v.email} onChangeText={v.setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
         <ErrorText>{v.error}</ErrorText>
         <ActionButton testID="enviar-codigo" label="Enviar código" busyLabel="Enviando…" busy={v.send.isRunning} variant="primary" onPress={() => void v.send.trigger()} />

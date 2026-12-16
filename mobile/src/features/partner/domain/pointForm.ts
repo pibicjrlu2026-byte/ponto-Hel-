@@ -104,7 +104,7 @@ const cnpjProblem = (cnpj: string): string | null => (!onlyDigits(cnpj) || isVal
 /** Primeiro problema a corrigir, dizendo qual campo. */
 export function pointFormProblem(form: PointForm, coords: Coordinates | null, editable = true): string | null {
   if (!editable) return onlyDigits(form.cnpj) ? cnpjProblem(form.cnpj) : "Informe o CNPJ para salvar.";
-  if (!hasValidName(form.name)) return "Informe o nome do estabelecimento.";
+  if (!hasValidName(form.name)) return "Informe o nome do ponto de acolhimento.";
   const long =
     tooLong("Nome", form.name, FIELD_LIMITS.name) ??
     tooLong("Atividade", form.activity, FIELD_LIMITS.activity) ??

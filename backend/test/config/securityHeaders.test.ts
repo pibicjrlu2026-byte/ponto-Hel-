@@ -16,7 +16,7 @@ const EXPECTED: Record<string, string> = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "cross-origin",
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
 };
 
 const TILES = "https://tiles.openfreemap.org";
@@ -44,7 +44,10 @@ const PAGE_EXPECTED: Record<string, string> = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-const PAGE_PATHS = ["/", "/index.html", "/app.js", "/lib.js", "/styles.css", "/icon.svg", "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs", "/nao-existe"];
+/** Páginas com Google Maps: a chave é restrita ao site, então o Google precisa receber a origem (nunca o caminho). */
+const MAP_EXPECTED = { ...PAGE_EXPECTED, "Referrer-Policy": "strict-origin" };
+
+const PAGE_PATHS = ["/", "/index.html", "/consent.js", "/inicio.js", "/logo.png", "/googleMap.js", "/app.js", "/lib.js", "/styles.css", "/icon.svg", "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs", "/nao-existe"];
 const API_PATHS = ["/api/health", "/api/points", "/api/points/abc", "/api/training/submit"];
 
 function parseCsp(value: string): Record<string, string[]> {
@@ -78,6 +81,17 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
     }
   });
 
+  it("a página do mapa aceita só o Google Maps e o OpenFreeMap além do próprio site", () => {
+    const headers = headersFor(vercel.headers, "/mapa.html");
+    const csp = parseCsp(headers["Content-Security-Policy"] ?? "");
+    assert.deepEqual(csp["script-src"], ["'self'", "https://maps.googleapis.com", "https://maps.gstatic.com"]);
+    assert.deepEqual(csp["connect-src"], ["'self'", TILES, "https://maps.googleapis.com", "https://*.gstatic.com"]);
+    assert.deepEqual(csp["default-src"], ["'none'"]);
+    assert.deepEqual(csp["frame-ancestors"], ["'none'"]);
+    assert.ok(!(headers["Content-Security-Policy"] ?? "").includes("unsafe-eval"));
+    for (const [key, value] of Object.entries(MAP_EXPECTED)) assert.equal(headers[key], value, key);
+  });
+
   it("o app web em /app (iPhone) só fala com o próprio site, os mapas e o Firebase; não recebe a CSP da página", () => {
     const firebase = ["https://firestore.googleapis.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com"];
     // Google Maps JavaScript API (quando o build tem a chave web): script e dados só dos hosts do Google Maps.
@@ -89,7 +103,7 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
       assert.deepEqual(csp["connect-src"], ["'self'", TILES, ...firebase, ...googleMaps], path);
       assert.ok(!csp["script-src"]!.some((s) => s.includes("*")), `${path}: script-src sem curinga`);
       assert.deepEqual(csp["frame-ancestors"], ["'none'"], path);
-      for (const [key, value] of Object.entries(PAGE_EXPECTED)) assert.equal(headers[key], value, `${path}: ${key}`);
+      for (const [key, value] of Object.entries(MAP_EXPECTED)) assert.equal(headers[key], value, `${path}: ${key}`);
       assert.ok(!(headers["Content-Security-Policy"] ?? "").includes("unsafe-eval"), path);
     }
   });
