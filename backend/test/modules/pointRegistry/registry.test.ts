@@ -15,8 +15,8 @@ class MemoryStore implements RegistryStore {
   async points() { return this.pointList; }
   async visits() { return this.visitList; }
   async existing(id: string) { const v = this.visitList.find((x) => x.id === id); return v ? { createdBy: v.createdBy } : null; }
-  async create(...[v, by, at, , pointUid]: Parameters<RegistryStore["create"]>) {
-    this.visitList.push({ ...v, createdBy: by.uid, createdByName: by.name, createdAt: at, status: "pending", validatedByName: null, validatedAt: null, pointUid, inviteCode: null });
+  async create(...[v, by, at]: Parameters<RegistryStore["create"]>) {
+    this.visitList.push({ ...v, createdBy: by.uid, createdByName: by.name, createdAt: at, status: "pending", validatedByName: null, validatedAt: null, pointUid: null, inviteCode: null });
     return "created" as const;
   }
   async decideVisit(id: string, approved: boolean, by: { name: string }, _at: number, reason: string | null) {
@@ -29,9 +29,8 @@ class MemoryStore implements RegistryStore {
 }
 const setup = () => {
   const store = new MemoryStore();
-  const owners: unknown[] = [];
-  const register = new RegisterPoint(access, store, { execute: async () => ({ lat: -9.6, lng: -35.7 }) }, { execute: async (raw) => void owners.push(raw) }, clock);
-  return { store, owners, register, list: new ListRegistry(access, store), decide: new DecideVisit(access, store, clock), report: new ReportRegistry(access, store, clock) };
+  const register = new RegisterPoint(access, store, { execute: async () => ({ lat: -9.6, lng: -35.7 }) }, clock);
+  return { store, register, list: new ListRegistry(access, store), decide: new DecideVisit(access, store, clock), report: new ReportRegistry(access, store, clock) };
 };
 const status = (n: number) => (e: unknown) => e instanceof HttpError && e.status === n;
 const page = { page: 1, limit: 5 };
@@ -66,11 +65,11 @@ describe("cadastro único de ponto de acolhimento", () => {
     assert.equal(hoursTypeOf([{ days: [0], open: "00:00", close: "24:00" }]), "24h");
     assert.equal(hoursTypeOf([{ days: [0], open: "08:00", close: "18:00" }]), "comercial");
   });
-  it("só a administração vincula uma conta existente", async () => {
+  it("não liga o cadastro a uma conta existente, mesmo que um app antigo peça", async () => {
     const s = setup();
-    await assert.rejects(s.register.execute("ana", form({ ownerUid: "loja" })), status(403));
     await s.register.execute("adm", form({ ownerUid: "loja" }));
-    assert.equal(s.owners.length, 1);
+    assert.equal(s.store.visitList[0]?.pointUid, null);
+    assert.ok(!("ownerUid" in s.store.visitList[0]!));
   });
   it("contatos só para a administração e para quem cadastrou; todas veem a lista", async () => {
     const s = setup();

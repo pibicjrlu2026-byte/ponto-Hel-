@@ -32,6 +32,9 @@ API em **Vercel Functions** (Node 22, TypeScript) usada pelo app. Endereço: **h
 | `POST /api/devices` | sim | Registra o token de push do aparelho: `{ deviceId, platform, token }`. |
 | `DELETE /api/devices?deviceId=` | sim | Remove o aparelho (logout). |
 | `POST /api/alerts` | sim | Pedido de ajuda: `{ key, fix: { lat, lng, accuracy, recordedAt }, destinationPointId? }`. O servidor valida a localização, escolhe o ponto (o destino do modo GPS, se estiver no mapa e a até 5 km, senão o aprovado mais próximo) e os contatos, grava os alertas e envia o push depois da resposta. O estabelecimento não recebe o nome da vítima e o push dele só vibra (canal `alertas-ponto`). |
+| `POST /api/alerts?action=cancel` | sim | `{ key, askReason? }`: encerra os próprios alertas. Com `askReason`, registra o cancelamento para a justificativa e tira a avaliação. |
+| `POST /api/alerts?action=justify` | sim | `{ key, text }`: motivo do cancelamento; `text: null` quando a pessoa não quer dizer. |
+| `GET /api/admin/training/publish?action=cancellations` | admin | Alertas cancelados sem justificativa, com o endereço, sem dizer quem pediu. `POST ...?action=cancellation-review` `{ id, status: "forwarded" \| "dismissed" }` registra o que foi feito. |
 | `GET /api/safety-code?point=` | sim | Código de segurança do ponto (4 dígitos, troca a cada 30 min; o anterior vale mais 5 min). Só para a dona do ponto e para quem tem alerta aberto para ele. |
 | `POST /api/locations` | sim | Lote de até 50 leituras de GPS: `{ fixes: [...] }`. Leituras do futuro, antigas, imprecisas ou com salto impossível (> 250 km/h) são descartadas. |
 | `GET /api/training` | sim | Protocolos no ar (sem gabarito) em `protocols`, com `pending` e a última conclusão; a situação do ponto (selo) em `status`; e tudo o que já foi concluído em `history`. `protocol` é o principal, para os apps antigos. |
@@ -131,6 +134,7 @@ npx tsx scripts/serve.ts  # rotas públicas e a página de public/ sem a CLI da 
 | `FIREBASE_PROJECT_ID` | ID do projeto Firebase |
 | `FIREBASE_API_KEY` | Chave web do Firebase (pública, a mesma do app) |
 | `OSRM_URL` | Opcional: servidor de rotas próprio (padrão: routing.openstreetmap.de, perfil a pé) |
+| `REVERSE_GEOCODING_ENDPOINT` | Opcional: endereço de alerta cancelado sem justificativa (padrão: nominatim.openstreetmap.org) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON da conta de serviço **em base64**. Sem ela, só as rotas públicas funcionam. |
 | `SMTP_URL` | **Necessária para estabelecimentos** (confirmação do e-mail, issue #181) e para a recuperação de senha (issue #154): servidor SMTP em formato de URL, ex.: `smtps://conta%40gmail.com:SENHA_DE_APP@smtp.gmail.com:465`. Sem ela, "Esqueceu a senha?" responde normalmente mas nenhum e-mail sai, e o código de confirmação do estabelecimento não é enviado (ele fica sem poder cadastrar o ponto). |
 | `MAIL_FROM` | Opcional. Padrão: `"Não responda" <naoresponda@pontohelo.com>`. O domínio precisa estar registrado e verificado no provedor SMTP (SPF e DKIM); sem isso o provedor recusa o envio. O nome mostrado deve ser neutro. **Atenção:** o domínio aparece na caixa de e-mail da usuária e revela o projeto a quem tiver acesso a ela. |

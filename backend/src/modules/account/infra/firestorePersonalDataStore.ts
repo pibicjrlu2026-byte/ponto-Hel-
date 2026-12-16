@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore, type QuerySnapshot } from "firebase-admin/firestore";
 import { RATING_DOC } from "../../alerts/infra/firestoreAlertRepository.js";
+import { CANCELLATIONS } from "../../alerts/infra/firestoreCancellationStore.js";
 import { sentAlertDocs } from "../../alerts/infra/sentAlerts.js";
 import { FirestoreRetentionStore, toAlertRecord } from "../../retention/infra/firestoreRetentionStore.js";
 import type { AlertRecord, AnonymizedAlert } from "../../retention/retention.js";
@@ -31,6 +32,13 @@ export class FirestorePersonalDataStore implements PersonalDataStore {
 
   async deleteLastLocation(uid: string): Promise<void> {
     await this.retention.deleteLastLocation(uid);
+  }
+
+  async releaseCancellations(uid: string): Promise<void> {
+    const snap = await this.db.collection(CANCELLATIONS).where("fromUid", "==", uid).limit(MAX_DOCS).get();
+    const justified = snap.docs.filter((d) => typeof d.get("justification") === "string");
+    await this.deleteDocs({ docs: justified });
+    for (const d of snap.docs) if (!justified.includes(d)) await d.ref.update({ fromUid: null });
   }
 
   async deleteContacts(uid: string): Promise<number> {

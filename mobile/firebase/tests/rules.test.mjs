@@ -297,6 +297,15 @@ describe("avaliar o atendimento (issue #185)", () => {
     await assertSucceeds(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota()));
     await assertSucceeds(setDoc(doc(db(ana), "alerts/expirado/ratings/sender"), { rating: 3, createdAt: serverTimestamp() }), "sem comentário");
   });
+  it("alerta cancelado por ela não é avaliado, e o registro do cancelamento é só do servidor", async () => {
+    await seed(async (d) => {
+      await updateDoc(doc(d, "alerts/fechado"), { cancelled: true });
+      await setDoc(doc(d, "alertCancellations/pedido"), { fromUid: "ana" });
+    });
+    await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota()));
+    await assertFails(getDoc(doc(db(ana), "alertCancellations/pedido")));
+    await assertFails(getDoc(doc(db(chefe), "alertCancellations/pedido")));
+  });
   it("campos validados e uma avaliação por alerta", async () => {
     await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ rating: 6 })));
     await assertFails(setDoc(doc(db(ana), "alerts/fechado/ratings/sender"), nota({ rating: 4.5 })));

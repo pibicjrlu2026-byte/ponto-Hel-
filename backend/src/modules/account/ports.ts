@@ -21,6 +21,11 @@ export interface PersonalDataStore {
   /** Apaga o trajeto e troca o alerta pelo resumo sem dados pessoais. */
   anonymizeAlert(alertId: string, summary: AnonymizedAlert): Promise<void>;
   deleteLastLocation(uid: string): Promise<void>;
+  /**
+   * Cancelamentos de alerta: apaga os justificados e tira a pessoa dos que não
+   * foram. O lugar destes fica: quem força o cancelamento também pode limpar o histórico.
+   */
+  releaseCancellations(uid: string): Promise<void>;
   /** Contatos de confiança (users/{uid}/contacts). Devolve quantos apagou. */
   deleteContacts(uid: string): Promise<number>;
   /** Convites de contato criados pela pessoa. */

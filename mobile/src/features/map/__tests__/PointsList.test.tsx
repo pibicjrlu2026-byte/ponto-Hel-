@@ -52,6 +52,26 @@ describe("lista de pontos no mapa (issue #114)", () => {
   });
 });
 
+describe("filtros da lista", () => {
+  it("\"Todos\" nunca fica marcado junto com outro filtro, e dá para somar tipos", async () => {
+    const { root, texts, press } = await render(jest.fn());
+    const on = (id: string) => root.container.queryAll((n) => n.props.testID === `filter-${id}`)[0]!.props.accessibilityState?.checked ?? root.container.queryAll((n) => n.props.testID === `filter-${id}`)[0]!.props["aria-checked"];
+    const tap = (id: string) => press((n) => n.props.testID === `filter-${id}`);
+    expect(on("all")).toBe(true);
+    await tap("farmacia");
+    expect([on("all"), on("farmacia")]).toEqual([false, true]);
+    expect(texts()).not.toContain(perto.name);
+    // Todos os tipos marcados é o mesmo que "Todos".
+    await tap("padaria");
+    expect([on("all"), on("farmacia"), on("padaria")]).toEqual([true, false, false]);
+    await tap("open-now");
+    expect(on("all")).toBe(false);
+    await tap("all");
+    expect([on("all"), on("open-now")]).toEqual([true, false]);
+    act(() => root.unmount());
+  });
+});
+
 describe("lista abre os detalhes do ponto (issue #186)", () => {
   it("Me leve até lá na folha vai para a rota", async () => {
     const onGuide = jest.fn();

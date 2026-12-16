@@ -13,5 +13,9 @@ export const sendLocations = (fixes: Fix[]) =>
   apiRequest<{ accepted: number; alerts: number }>("/api/locations", { method: "POST", auth: true, body: { fixes } });
 
 /** Ela encerra os alertas do pedido (issue #146): o servidor tira a posição e apaga o trajeto. */
-export const cancelAlertsViaApi = (key: string) =>
-  apiRequest<{ closed: number }>("/api/alerts?action=cancel", { method: "POST", auth: true, body: { key } });
+export const cancelAlertsViaApi = (key: string, askReason: boolean) =>
+  apiRequest<{ closed: number; reasonAsked?: boolean }>("/api/alerts?action=cancel", { method: "POST", auth: true, body: { key, askReason } });
+
+/** Por que ela cancelou; null quando não quer dizer. */
+export const justifyCancellation = (key: string, text: string | null) =>
+  apiRequest<{ justified: boolean }>("/api/alerts?action=justify", { method: "POST", auth: true, body: { key, text } });

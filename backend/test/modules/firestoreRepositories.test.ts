@@ -63,7 +63,7 @@ describe("repositórios do Firestore", () => {
     const repo = new FirestoreAlertRepository(fake.asFirestore());
     await repo.createIfAbsent(alert);
     await repo.appendLocations(alert.id, [fix()]);
-    await repo.closeBySender(alert.id);
+    await repo.closeBySender(alert.id, false);
     const doc = fake.store.get(`alerts/${alert.id}`)!;
     assert.equal(doc.status, "closed");
     assert.equal(doc.closedBy, "sender");
@@ -77,7 +77,7 @@ describe("repositórios do Firestore", () => {
     const repo = new FirestoreAlertRepository(fake.asFirestore());
     await repo.createIfAbsent(alert);
     await repo.createIfAbsent({ ...alert, id: "pedido-0001_bia", toType: "contact", toUid: "bia" });
-    await repo.closeBySender(alert.id);
+    await repo.closeBySender(alert.id, false);
     fake.store.set(`alerts/${alert.id}/ratings/sender`, { rating: 4, comment: "Me ajudaram.", createdAt: 1 });
     fake.store.set("alerts/velho_loja", { fromUid: "ana", anonymized: true, status: "closed" });
     const sent = (await repo.sentAlerts("ana")).sort((a, b) => a.id.localeCompare(b.id));

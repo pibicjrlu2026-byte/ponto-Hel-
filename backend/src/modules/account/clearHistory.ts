@@ -16,6 +16,7 @@ export class ClearHistory {
     const alerts = await this.store.sentAlerts(uid);
     for (const alert of alerts) await this.store.anonymizeAlert(alert.id, anonymizeAlert(alert));
     await this.store.deleteLastLocation(uid);
+    await this.store.releaseCancellations(uid);
     return { alertsAnonymized: alerts.length };
   }
 }

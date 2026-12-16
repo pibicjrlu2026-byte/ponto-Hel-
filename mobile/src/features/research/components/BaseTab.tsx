@@ -10,7 +10,9 @@ import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ErrorState } from "@/shared/ui/StatePanel";
 import { fontSize, radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import type { useOps } from "../hooks/useOps";
+import type { useCancellations } from "../hooks/useCancellations";
 import { OpsCard } from "./OpsCard";
+import { SuspiciousCard } from "./SuspiciousCard";
 
 type Totals = { points: number; active: number; pending: number; waiting: number; off: number; users: number; team: number };
 
@@ -27,7 +29,7 @@ function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: num
 }
 
 /** Métricas da plataforma: totais de toda a base (não só da página aberta), saúde do sistema e indicadores. */
-export function BaseTab({ ops }: { ops: ReturnType<typeof useOps> }) {
+export function BaseTab({ ops, suspicious }: { ops: ReturnType<typeof useOps>; suspicious: ReturnType<typeof useCancellations> }) {
   const p = usePalette();
   const router = useRouter();
   const [totals, setTotals] = useState<Totals | null>(null);
@@ -46,6 +48,7 @@ export function BaseTab({ ops }: { ops: ReturnType<typeof useOps> }) {
   }, [load]);
   return (
     <>
+      <SuspiciousCard items={suspicious.items} error={suspicious.error} onReview={suspicious.review} />
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da plataforma</Text>
       {failed ? (
         <ErrorState title="Não foi possível carregar os totais." onRetry={() => void load()} />

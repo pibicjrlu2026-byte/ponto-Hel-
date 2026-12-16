@@ -17,7 +17,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { useEffect, useId, useSyncExternalStore, type ReactNode } from "react";
+import { createMemoryStore } from "@/shared/state/memoryStore";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card, SectionTitle } from "@/shared/ui/Screen";
 import { Enter, webTransition } from "@/shared/ui/motion";
@@ -84,12 +85,19 @@ export function MenuRow({ icon, label, hint, onPress, testID, danger = false, bu
   );
 }
 
+/** Só um bloco aberto por vez: abrir outro fecha o que estava aberto. */
+const openDisclosure = createMemoryStore<string>();
+
 /** Linha que mostra e esconde um bloco (código de coação, e-mail de recuperação). */
 export function MenuDisclosure({ children, ...row }: Omit<RowProps, "onPress" | "expanded"> & { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const id = useId();
+  const open = useSyncExternalStore(openDisclosure.subscribe, openDisclosure.get, openDisclosure.get) === id;
+  useEffect(() => () => {
+    if (openDisclosure.get() === id) openDisclosure.set(null);
+  }, [id]);
   return (
     <>
-      <MenuRow {...row} expanded={open} onPress={() => setOpen((o) => !o)} />
+      <MenuRow {...row} expanded={open} onPress={() => openDisclosure.set(open ? null : id)} />
       {open ? <Enter style={styles.panel}>{children}</Enter> : null}
     </>
   );

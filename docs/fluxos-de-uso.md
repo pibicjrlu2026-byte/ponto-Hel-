@@ -26,7 +26,8 @@ O app tem dois perfis com histórias diferentes. A tela inicial tem Entrar, Cria
 2. O app abre como calculadora. Com o código, mostra o mapa. Na primeira vez: no navegador do celular, como pôr o app na tela inicial; depois, um tour de 3 cartões ("Pular" encerra).
 3. Início: **Gerar alerta de ajuda**, **Emergência: ligar 190** e **Ver pontos**. Sem login, o botão leva ao Entrar.
 4. Alerta confirmado: vai ao ponto **aberto mais perto** (sem nenhum aberto, o mais perto sem horário informado; por último, o mais perto) e aos contatos. Em seguida a rota a pé até esse ponto começa.
-5. Ponto escolhido (marcador ou lista): cartão com **Me leve até lá** e o alerta passa a ir para ele. **‹ Voltar** desmarca.
+5. **Cancelar alerta:** antes de confirmar, ela lê que sem justificativa o endereço poderá ser enviado à polícia. Depois, escolhe ou escreve o motivo, ou toca em "Não justificar". Cancelamento não tem avaliação. Sem justificativa (na hora ou após 15 minutos), a administração vê o caso em Métricas → **Atividades suspeitas**, com o endereço, e marca "enviado à polícia" ou "descartado".
+6. Ponto escolhido (marcador ou lista): cartão com **Me leve até lá** e o alerta passa a ir para ele. **‹ Voltar** desmarca.
 
 ## Estabelecimento
 

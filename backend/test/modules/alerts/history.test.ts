@@ -72,7 +72,7 @@ describe("histórico de alertas enviados (issue #185)", () => {
   it("ListSentAlerts devolve só os pedidos da própria pessoa", async () => {
     const db = seededDb();
     await new CreateAlerts(db, db, db, db, fixedClock).execute({ uid: "ana", key: "pedido-0001", fix: fix(), includeContacts: true, includeNearestPoint: true });
-    await new CancelAlerts(db).execute("ana", "pedido-0001");
+    await new CancelAlerts(db, {} as never, fixedClock).execute("ana", "pedido-0001");
     const list = new ListSentAlerts(db, fixedClock);
     const [request] = await list.execute("ana");
     assert.equal(request?.state, "closed");

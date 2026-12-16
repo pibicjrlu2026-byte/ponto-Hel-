@@ -51,6 +51,7 @@ export const OPS_CATEGORY_LABELS: Record<OpsCategory, string> = {
 const ACTIONS: [RegExp, string][] = [
   [/client-error|^APP/, "Falha no app"],
   [/\/api\/alerts\?action=cancel/, "Alerta encerrado"],
+  [/\/api\/alerts\?action=justify/, "Cancelamento justificado"],
   [/\/api\/alerts/, "Alerta enviado"],
   [/decide-point/, "Decisão sobre ponto"],
   [/training\/publish$|action=publish/, "Protocolo publicado"],

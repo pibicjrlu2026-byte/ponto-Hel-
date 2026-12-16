@@ -15,11 +15,13 @@ import { fontSize, MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import {
   activityOptions,
   filterPoints,
+  isFiltered,
   listByDistance,
   listSummary,
   NO_FILTER,
   OPEN_STATUS_TEXT,
   openStatus,
+  toggleActivity,
   type ListedPoint,
   type PointFilter,
 } from "../domain/pointFilters";
@@ -27,7 +29,6 @@ import { PointDetailsModal } from "./PointDetailsModal";
 
 /** "Aberto agora" muda com o relógio; um minuto basta. */
 const CLOCK_TICK_MS = 60_000;
-const ALL_TYPES = "__todos__";
 
 type Props = {
   visible: boolean;
@@ -68,12 +69,12 @@ function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDe
 }
 
 /** Filtro compacto: pílula com contorno; a escolhida fica preenchida. */
-function FilterChip({ label, selected, role, onPress, testID }: { label: string; selected: boolean; role: "switch" | "radio"; onPress: () => void; testID?: string }) {
+function FilterChip({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID?: string }) {
   const palette = usePalette();
   return (
     <Pressable
       testID={testID}
-      accessibilityRole={role}
+      accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
@@ -94,12 +95,14 @@ function FilterChip({ label, selected, role, onPress, testID }: { label: string;
 export function PointsList({ visible, points, me, onClose, onChoose, onGuide, onReview, preparing = [] }: Props) {
   const palette = usePalette();
   const reduceMotion = useReduceMotion();
-  const [filter, setFilter] = useState<PointFilter>(NO_FILTER);
+  const [chosen, setChosen] = useState<PointFilter>(NO_FILTER);
   const nowMs = useNow(CLOCK_TICK_MS, visible);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
-  const types = useMemo(() => [{ value: ALL_TYPES, label: "Todos" }, ...activityOptions(points)], [points]);
+  const types = useMemo(() => activityOptions(points), [points]);
+  // Um tipo que saiu da lista não pode continuar filtrando sem aparecer.
+  const filter = useMemo(() => ({ ...chosen, activities: chosen.activities.filter((a) => types.some((t) => t.value === a)) }), [chosen, types]);
   const listed = useMemo(() => listByDistance(filterPoints(points, filter, now), me), [points, filter, now, me]);
-  const filtered = filter.activity !== null || filter.openNow;
+  const filtered = isFiltered(filter);
   const paged = usePaged(listed, filter);
   const soon = usePaged(preparing);
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -124,22 +127,11 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <FilterChip
-              testID="filter-open-now"
-              label="Abertos agora"
-              role="switch"
-              selected={filter.openNow}
-              onPress={() => setFilter((f) => ({ ...f, openNow: !f.openNow }))}
-            />
+            <FilterChip testID="filter-all" label="Todos" selected={!filtered} onPress={() => setChosen(NO_FILTER)} />
+            <FilterChip testID="filter-open-now" label="Abertos agora" selected={filter.openNow} onPress={() => setChosen({ ...filter, openNow: !filter.openNow })} />
             {types.length > 1
               ? types.map((t) => (
-                  <FilterChip
-                    key={t.value}
-                    label={t.label}
-                    role="radio"
-                    selected={(filter.activity ?? ALL_TYPES) === t.value}
-                    onPress={() => setFilter((f) => ({ ...f, activity: t.value === ALL_TYPES ? null : t.value }))}
-                  />
+                  <FilterChip key={t.value} testID={`filter-${t.value}`} label={t.label} selected={filter.activities.includes(t.value)} onPress={() => setChosen(toggleActivity(filter, t.value, types.map((x) => x.value)))} />
                 ))
               : null}
           </ScrollView>

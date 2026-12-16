@@ -15,7 +15,7 @@ export type Outcome = { kind: "sent" | "saved"; name: string; note: string | nul
 const CITY = "Maceió";
 const STATE = "AL";
 
-type Draft = { uid: string; id: string; form: RegistrationForm; position: Position | null; owner: { uid: string; name: string } | null };
+type Draft = { uid: string; id: string; form: RegistrationForm; position: Position | null };
 /** Cadastro começado e não enviado: sair da tela e voltar continua de onde parou. Só na memória. */
 let unfinished: Draft | null = null;
 
@@ -28,7 +28,6 @@ export function useRegistrationForm(draftId: string | null) {
   const [resumed, setResumed] = useState(kept !== null);
   const [form, setForm] = useState<RegistrationForm>(() => kept?.form ?? blank());
   const [position, setPosition] = useState<Position | null>(kept?.position ?? null);
-  const [owner, setOwner] = useState<{ uid: string; name: string } | null>(kept?.owner ?? null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Uma chave por formulário: tocar duas vezes ou reenviar não cria dois pontos.
@@ -36,9 +35,9 @@ export function useRegistrationForm(draftId: string | null) {
 
   useEffect(() => {
     if (draftId || !uid) return;
-    const started = !outcome && (position !== null || owner !== null || JSON.stringify(form) !== JSON.stringify(emptyRegistration(CITY, STATE)));
-    unfinished = started ? { uid, id: id.current, form, position, owner } : null;
-  }, [draftId, uid, form, position, owner, outcome]);
+    const started = !outcome && (position !== null || JSON.stringify(form) !== JSON.stringify(emptyRegistration(CITY, STATE)));
+    unfinished = started ? { uid, id: id.current, form, position } : null;
+  }, [draftId, uid, form, position, outcome]);
 
   useEffect(() => {
     if (!uid || !draftId) return;
@@ -73,13 +72,13 @@ export function useRegistrationForm(draftId: string | null) {
 
   const save = useGuardedAction(async () => {
     if (!uid) return;
-    const data = toRegistration(id.current, form, position, Date.now(), owner?.uid);
+    const data = toRegistration(id.current, form, position, Date.now());
     const queue = registrationQueue(uid);
     let result: Outcome;
     try {
       await registryApi.register(data);
       await queue.remove(data.id).catch(() => undefined);
-      const invite = data.email && !data.ownerUid
+      const invite = data.email
         ? await fieldworkApi.sendInvite(data.id).then((r) => `Convite enviado para ${r.email}.`, () => "O convite por e-mail não saiu agora. Depois da validação, abra o ponto na lista para enviar de novo.")
         : null;
       result = { kind: "sent", name: data.name, note: invite };
@@ -101,11 +100,10 @@ export function useRegistrationForm(draftId: string | null) {
     id.current = randomId();
     setForm(blank());
     setPosition(null);
-    setOwner(null);
     setError(null);
     setOutcome(null);
     setResumed(false);
   };
 
-  return { resumed, form, setField, position, owner, setOwner, error, outcome, locate, check, save, restart };
+  return { resumed, form, setField, position, error, outcome, locate, check, save, restart };
 }

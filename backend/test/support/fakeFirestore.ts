@@ -115,18 +115,20 @@ export class FakeFirestore {
     }
   }
 
-  private query(path: string, filters: Filter[], max: number, inScope: (key: string) => boolean = directChild(path)) {
+  private query(path: string, filters: Filter[], max: number, inScope: (key: string) => boolean = directChild(path), order: string | null = null) {
     const db = this;
     return {
       doc: (id = `auto-${db.nextId++}`) => db.doc(`${path}/${id}`),
       add: async (data: Data) => db.doc(`${path}/auto-${db.nextId++}`).set(data),
-      where: (field: string, op: "==" | "<" | ">", value: unknown) => db.query(path, [...filters, { field, op, value }], max, inScope),
-      limit: (n: number) => db.query(path, filters, n, inScope),
+      where: (field: string, op: "==" | "<" | ">", value: unknown) => db.query(path, [...filters, { field, op, value }], max, inScope, order),
+      limit: (n: number) => db.query(path, filters, n, inScope, order),
+      orderBy: (field: string, _direction: "asc") => db.query(path, filters, max, inScope, field),
       async get() {
         const docs = [...db.store.keys()]
           .filter(inScope)
           .map((key) => db.snapshot(key))
           .filter((snap) => filters.every((f) => matches(snap.get(f.field), f)))
+          .sort((a, b) => (order ? Number(comparable(a.get(order))) - Number(comparable(b.get(order))) : 0))
           .slice(0, max);
         return { docs };
       },

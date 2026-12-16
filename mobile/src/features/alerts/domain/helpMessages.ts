@@ -116,10 +116,18 @@ export function helpResultAnnouncement(result: SendResult): string {
   return `Alerta enviado para ${plural(result.sent, "destinatário", "destinatários")}.`;
 }
 
+/**
+ * O que acontece se ela não justificar. "Poderá": o servidor guarda o endereço e
+ * recomenda o envio; quem envia é a equipe.
+ */
+export const NO_REASON_WARNING = "Se você não justificar, o endereço de onde o alerta saiu fica guardado e poderá ser enviado à polícia.";
+export const CANCEL_REASON_MAX = 500;
+export const CANCEL_REASONS = ["Toquei sem querer", "Já estou segura", "Consegui ajuda de outra forma", "Estava testando o app"] as const;
+
 /** Confirmação antes de cancelar (issue #146). */
 export const CANCEL_CONFIRM = {
   title: "Cancelar o alerta?",
-  message: "O ponto e os contatos verão que você cancelou, e ninguém mais verá onde você está.",
+  message: `O ponto e os contatos verão que você cancelou e deixarão de ver onde você está.\n\nDepois você pode dizer o motivo. ${NO_REASON_WARNING}`,
   confirmLabel: "Cancelar alerta",
   cancelLabel: "Voltar",
 } as const;

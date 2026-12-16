@@ -11,7 +11,6 @@ import { parseProtocolDraft } from "../../../src/modules/training/protocol.js";
 import { publishResultJson } from "../../../src/modules/training/trainingJson.js";
 import type { LibraryEntry, LibrarySummary } from "../../../src/modules/training/library.js";
 import { HttpError } from "../../../src/shared/http/httpError.js";
-import { CompanyAdminError } from "../../../src/modules/companyAdmin/companyUseCases.js";
 import { summarize } from "../../../src/shared/observability/opsLog.js";
 import { ReviewOpsEvent } from "../../../src/shared/observability/reviewOpsEvent.js";
 import { opsReviewStore, opsSink } from "../../../src/shared/observability/tracer.js";
@@ -54,6 +53,13 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     if (!store) throw new HttpError(503, "Serviço não configurado", { configured: false });
     const body = await libraryBody(request);
     await new ReviewOpsEvent(store, systemClock).execute(uid, body.eventId, body.status);
+    return json({ updated: true });
+  },
+  /** POST ...?action=cancellation-review { id, status: "forwarded" | "dismissed" }: o que a administração fez com a atividade suspeita. */
+  async "cancellation-review"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const body = await libraryBody(request);
+    await requireServerServices().suspiciousCancellations.review(uid, body.id, body.status);
     return json({ updated: true });
   },
   /** POST /api/admin/training/publish { reviewNote?, modules: [...] } */
@@ -114,23 +120,6 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const fields = point === undefined ? [] : (await pointAdmin.update(uid, idParam(request), point)).map((k) => `point.${k}`);
     const changed = point !== undefined && Object.keys(account).length === 0 ? [] : await manageUsers.update(uid, idParam(request), account);
     return json({ changed: [...changed, ...fields] });
-  },
-  /** POST ...?action=company-create: cadastro remoto associado a uma conta de estabelecimento existente. */
-  async "company-create"(request) {
-    const uid = await authorize(request, "userAdmin");
-    if (!(await requireServerServices().isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
-    const body = await libraryBody(request);
-    try { await requireServerServices().createRemoteCompany.execute(body); }
-    catch (error) {
-      if (error instanceof CompanyAdminError) {
-        if (error.reason === "cnpj_locked") throw new HttpError(409, "O CNPJ já cadastrado não pode ser alterado");
-        if (error.reason === "owner_missing") throw new HttpError(422, "A conta informada não é de um ponto de acolhimento");
-        if (error.reason === "location_required") throw new HttpError(422, "Informe as coordenadas ou configure a geocodificação do endereço");
-        throw new HttpError(422, "Cadastro fora do formato esperado");
-      }
-      throw error;
-    }
-    return json({ created: true }, { status: 201 });
   },
   /** POST ...?action=researcher-code-issue: emite um código individual, de uso único, válido por sete dias. */
   async "researcher-code-issue"(request) {
@@ -213,6 +202,14 @@ const GET_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
         reviewedAt: e.reviewedAt ? new Date(e.reviewedAt).toISOString() : null,
       })),
     });
+  },
+  /** GET ...?action=cancellations: alertas cancelados sem justificativa, com o lugar de onde saíram (só admins; sem dizer quem pediu). */
+  async cancellations(request) {
+    const uid = await authorize(request, "userAdmin");
+    const found = await requireServerServices().suspiciousCancellations.list(uid);
+    return json({
+      cancellations: found.map((c) => ({ id: c.id, pointName: c.pointName, alertAt: c.alertAt === null ? null : iso(c.alertAt), cancelledAt: iso(c.cancelledAt), place: c.place, address: c.address, review: c.review })),
+    }, { cache: "no-store" });
   },
   /** GET /api/admin/training?action=protocol: protocolo atual com o gabarito (só a equipe). */
   async protocol(request) {
