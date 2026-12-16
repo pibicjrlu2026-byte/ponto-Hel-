@@ -17,6 +17,7 @@ import { ModeSync } from "@/features/onboarding/components/ModeSync";
 import { StorageNotice } from "@/features/privacy/components/StorageNotice";
 import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { AppAlertHost } from "@/shared/ui/AppAlertHost";
+import { ThemeFade } from "@/shared/ui/ThemeFade";
 import { ToastHost } from "@/shared/ui/ToastHost";
 import { installGlobalErrorReporting } from "@/shared/observability/errorReporter";
 import { ScreenTracker } from "@/shared/observability/ScreenTracker";
@@ -84,6 +85,7 @@ export default function RootLayout() {
       </AppGate>
       <StorageNotice />
       <AppAlertHost />
+      <ThemeFade />
     </SafeAreaProvider>
   );
 }

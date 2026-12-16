@@ -3,11 +3,12 @@ import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native
 import { useReduceMotion } from "../hooks/useReduceMotion";
 import { ActionButton } from "./ActionButton";
 import { appAlertStore } from "./appAlert";
-import { depth, radius, spacing, usePalette } from "./theme";
+import { radius, spacing, useDepth, usePalette } from "./theme";
 
 /** Mostra os avisos do app no navegador (no celular, o sistema já mostra). */
 export function AppAlertHost() {
   const p = usePalette();
+  const depth = useDepth();
   const reduceMotion = useReduceMotion();
   const alert = useSyncExternalStore(appAlertStore.subscribe, appAlertStore.current, appAlertStore.current);
   if (Platform.OS !== "web" || !alert) return null;

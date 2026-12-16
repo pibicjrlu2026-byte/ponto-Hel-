@@ -12,6 +12,8 @@ type Props = {
   coords: Coordinates | null;
   /** Depois do alerta enviado: na tela inicial, leva até o ponto avisado. */
   onSent?: () => void;
+  /** Já há um alerta ativo: vira uma ação de apoio, para não parecer que ele não saiu. */
+  again?: boolean;
 };
 
 const HINT: Record<PointRole, string> = {
@@ -25,7 +27,7 @@ const HINT: Record<PointRole, string> = {
  * aceitaram o convite. Sem login, o botão leva ao Entrar em vez de sumir: o
  * tour promete "ajuda em um toque" e ela precisa saber o que falta.
  */
-export function HelpButton({ point, role, coords, onSent }: Props) {
+export function HelpButton({ point, role, coords, onSent, again = false }: Props) {
   const router = useRouter();
   const { user } = useAuth();
   const { available, send, sending } = useHelpRequest(point, role, coords, onSent);
@@ -44,8 +46,8 @@ export function HelpButton({ point, role, coords, onSent }: Props) {
   return (
     <ActionButton
       testID="help-button"
-      variant="primary"
-      label="Gerar alerta de ajuda"
+      variant={again ? "link" : "primary"}
+      label={again ? "Enviar outro alerta" : "Gerar alerta de ajuda"}
       busyLabel="Enviando alerta…"
       busy={sending}
       accessibilityHint={HINT[role]}

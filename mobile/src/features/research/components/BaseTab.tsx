@@ -8,7 +8,7 @@ import { userAdminRepository } from "@/features/userAdmin/data/userAdminReposito
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ErrorState } from "@/shared/ui/StatePanel";
-import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { fontSize, radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import type { useOps } from "../hooks/useOps";
 import { OpsCard } from "./OpsCard";
 
@@ -16,6 +16,7 @@ type Totals = { points: number; active: number; pending: number; waiting: number
 
 function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: number; label: string; tone: "info" | "success" | "warning" | "danger" }) {
   const p = usePalette();
+  const depth = useDepth();
   return (
     <View style={[styles.tile, depth, { backgroundColor: p.elevated }]} accessible accessibilityLabel={`${value} ${label}`}>
       <Icon color={p[tone]} size={22} />

@@ -9,7 +9,7 @@ import { RatingStars } from "./RatingStars";
 function Thanks({ onFinish }: { onFinish: () => void }) {
   const p = usePalette();
   return (
-    <View testID="review-saved" accessibilityLiveRegion="polite" style={[styles.thanks, { backgroundColor: p.successSurface, borderColor: p.success }]}>
+    <View testID="review-saved" accessibilityLiveRegion="polite" style={[styles.thanks, { backgroundColor: p.successSurface, borderColor: p.successBorder }]}>
       <View style={[styles.check, { backgroundColor: p.success }]}>
         <Text style={[styles.checkText, { color: p.onSuccess }]}>✓</Text>
       </View>

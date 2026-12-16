@@ -31,7 +31,7 @@ export function BottomSheet({ visible, title, children, footer, onClose, busy = 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
         <View testID={testID} accessibilityViewIsModal style={[styles.sheet, { backgroundColor: p.surface3 }]}>
-          <View style={[styles.handle, { backgroundColor: p.border }]} />
+          <View style={[styles.handle, { backgroundColor: p.controlOutline }]} />
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>{title}</Text>
             <Pressable testID={testID ? `${testID}-fechar` : undefined} accessibilityRole="button" accessibilityLabel="Fechar" disabled={busy} onPress={close} hitSlop={8} style={({ pressed }) => [styles.close, noSelect, { backgroundColor: p.surface2, opacity: pressed ? 0.7 : 1 }]}>
@@ -39,7 +39,7 @@ export function BottomSheet({ visible, title, children, footer, onClose, busy = 
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-          <View style={[styles.footer, footer ? { borderTopColor: p.border, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md } : null, { paddingBottom: Math.max(bottom, spacing.md) }]}>{footer}</View>
+          <View style={[styles.footer, footer ? { borderTopColor: p.divider, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md } : null, { paddingBottom: Math.max(bottom, spacing.md) }]}>{footer}</View>
         </View>
       </KeyboardAvoidingView>
     </Modal>

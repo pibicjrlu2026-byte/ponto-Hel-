@@ -18,7 +18,7 @@ export function Checkbox({ label, checked, onChange, testID }: Props) {
       onPress={() => onChange(!checked)}
       style={styles.row}
     >
-      <View style={[styles.box, checked ? { backgroundColor: palette.primary, borderColor: palette.primary } : { borderColor: palette.border }]}>
+      <View style={[styles.box, checked ? { backgroundColor: palette.primary, borderColor: palette.primary } : { borderColor: palette.controlOutline }]}>
         {checked ? <Check size={16} strokeWidth={3} color={palette.onPrimary} /> : null}
       </View>
       <Text style={[styles.label, { color: palette.text }]}>{label}</Text>

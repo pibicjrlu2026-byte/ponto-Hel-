@@ -35,7 +35,8 @@ export function useActiveHelp() {
     endedHere(current, result.closed);
     const notice = cancelNotice(result);
     announce(notice.title);
-    showAlert(notice.title, notice.message);
+    // Com ponto avisado, o cartão "Alerta encerrado" já diz isso, sem uma janela por cima.
+    if (!result.closed || !current.pointId) showAlert(notice.title, notice.message);
   });
 
   // "Estou em segurança" no ponto: encerra sem perguntar de novo e abre a avaliação.

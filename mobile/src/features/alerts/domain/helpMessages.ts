@@ -103,10 +103,11 @@ export function helpResultNotice({ sent, failed }: SendResult): Notice {
   };
 }
 
-/** Situação do alerta em uma linha: quem foi avisado, se o ponto respondeu e se o trajeto está saindo. */
-export function activeHelpStatus(help: { pointId: string | null; acknowledged?: boolean }, tracking: boolean): string {
-  const who = !help.pointId ? "contatos avisados" : help.acknowledged ? "o ponto confirmou e espera você" : "aguardando o ponto confirmar";
-  return `Alerta ativo · ${who}${tracking ? " · trajeto compartilhado" : ""}`;
+/** Situação do alerta: a notícia em destaque e, embaixo, quem foi avisado e se o trajeto está saindo. */
+export function activeHelpStatus(help: { pointId: string | null; pointName?: string | null; acknowledged?: boolean }, tracking: boolean): { title: string; detail: string } {
+  const name = help.pointName?.trim() || "O ponto";
+  const who = !help.pointId ? "Seus contatos foram avisados" : help.acknowledged ? `${name} espera você` : `${name} ainda não confirmou`;
+  return { title: help.acknowledged ? "O ponto confirmou" : "Alerta enviado", detail: `${who}${tracking ? " · trajeto compartilhado" : ""}` };
 }
 
 /** Frase curta para o leitor de tela (issue #73). */

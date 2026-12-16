@@ -4,7 +4,7 @@ import { Lock } from "lucide-react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
 import { Enter } from "./motion";
-import { depth, fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
+import { fontSize, MIN_TOUCH, radius, spacing, useDepth, useFocusGlow, usePalette } from "./theme";
 
 /** Campo focado pede para a tela rolar até ele ficar acima do teclado. */
 const RevealContext = createContext<() => void>(() => undefined);
@@ -117,6 +117,7 @@ export function ErrorText({ children, onDismiss }: { children: ReactNode; onDism
  */
 export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omit<TextInputProps, "accessibilityLabel"> & { label: string }) {
   const palette = usePalette();
+  const glow = useFocusGlow();
   const reveal = useContext(RevealContext);
   const [focused, setFocused] = useState(false);
   const locked = editable === false;
@@ -151,7 +152,7 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
           multiline && styles.multiline,
           locked
             ? [styles.lockedInput, { color: palette.lockedText, borderColor: palette.border, backgroundColor: palette.lockedBackground }]
-            : { color: palette.text, borderColor: focused ? palette.focusBorder : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground },
+            : { color: palette.text, borderColor: focused ? palette.focusBorder : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground, ...(focused ? glow : null) },
         ]}
         onFocus={(e) => {
           setFocused(true);
@@ -171,12 +172,13 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
 /** Cartão neutro para agrupar um item de lista. */
 export function Card({ children, highlighted = false, raised = false, testID }: { children: ReactNode; highlighted?: boolean; raised?: boolean; testID?: string }) {
   const palette = usePalette();
+  const depth = useDepth();
   return (
     <View
       testID={testID}
       style={[
         styles.card,
-        { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primary : palette.border },
+        { backgroundColor: highlighted ? palette.primarySurface : palette.surface, borderColor: highlighted ? palette.primaryBorder : palette.border },
         // Em relevo (menus e painéis): fundo elevado, sem borda dura e com sombra vinho.
         raised && !highlighted && [depth, styles.raised, { backgroundColor: palette.surface2, borderColor: palette.primarySurface }],
       ]}

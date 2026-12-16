@@ -15,5 +15,14 @@ export function contrastRatio(foreground: string, background: string): number {
   return (a + 0.05) / (b + 0.05);
 }
 
+/** Cor final de `color` (#RRGGBB ou rgba) sobre um fundo opaco. */
+export function flatten(color: string, background: string): string {
+  const m = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(color);
+  if (!m) return color;
+  const alpha = Number(m[4]);
+  const mix = [1, 2, 3].map((i) => Math.round(Number(m[i]) * alpha + parseInt(background.slice(i * 2 - 1, i * 2 + 1), 16) * (1 - alpha)));
+  return `#${mix.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Mínimo da WCAG 2.1 AA para texto normal. */
 export const AA_TEXT_CONTRAST = 4.5;

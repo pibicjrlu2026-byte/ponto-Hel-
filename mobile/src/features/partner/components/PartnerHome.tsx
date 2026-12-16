@@ -17,7 +17,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
-import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { fontSize, radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import { decisionNote, EDIT_PENDING_TEXT, pointSituation, type MyPoint } from "../domain/pointForm";
 import { useMyPoint } from "../hooks/useMyPoint";
 import { helpMetrics, shouldOpenTraining, waitingAlerts } from "../domain/helpMetrics";
@@ -38,21 +38,22 @@ const formatCnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2}
 function Hero({ point, loaded, training }: { point: MyPoint | null; loaded: boolean; training: string | null }) {
   const { profile } = useAuth();
   const p = usePalette();
+  const depth = useDepth();
   const name = point?.name || profile?.name || "Meu ponto de acolhimento";
   return (
-    <View testID="partner-hero" style={[styles.hero, depth, { backgroundColor: p.primary }]}>
+    <View testID="partner-hero" style={[styles.hero, depth, { backgroundColor: p.hero }]}>
       {loaded ? (
         <View style={[styles.badge, { backgroundColor: "rgba(255,255,255,0.18)" }]}>
-          <ShieldCheck color={p.onPrimary} size={16} />
-          <Text style={[styles.badgeText, { color: p.onPrimary }]}>{pointSituation(point?.status ?? null, training).badge}</Text>
+          <ShieldCheck color={p.onHero} size={16} />
+          <Text style={[styles.badgeText, { color: p.onHero }]}>{pointSituation(point?.status ?? null, training).badge}</Text>
         </View>
       ) : null}
-      <Text style={[styles.heroEyebrow, { color: p.onPrimary }]}>MEU PONTO DE ACOLHIMENTO</Text>
-      <Text accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: p.onPrimary }]}>{name}</Text>
+      <Text style={[styles.heroEyebrow, { color: p.onHero }]}>MEU PONTO DE ACOLHIMENTO</Text>
+      <Text accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: p.onHero }]}>{name}</Text>
       {point?.cnpj ? (
         <View style={[styles.documentPill, { backgroundColor: "rgba(255,255,255,0.14)" }]}>
-          <Text style={[styles.documentLabel, { color: p.onPrimary }]}>CNPJ</Text>
-          <Text style={[styles.heroSub, { color: p.onPrimary }]}>{formatCnpj(point.cnpj)}</Text>
+          <Text style={[styles.documentLabel, { color: p.onHero }]}>CNPJ</Text>
+          <Text style={[styles.heroSub, { color: p.onHero }]}>{formatCnpj(point.cnpj)}</Text>
         </View>
       ) : null}
     </View>
@@ -110,6 +111,7 @@ type Tone = "info" | "teal" | "warning";
 
 function Metric({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: string; label: string; tone: Tone }) {
   const p = usePalette();
+  const depth = useDepth();
   return (
     <View style={[styles.metric, depth, { backgroundColor: p.elevated }]} accessible accessibilityLabel={`${value} ${label}`}>
       <View style={[styles.metricIcon, { backgroundColor: p[`${tone}Surface`] }]}>
@@ -160,7 +162,7 @@ function PointHome({ uid, point, go, training }: { uid: string; point: MyPoint; 
       ))}
       <TextLink testID="home-historico" label="Ver todas as solicitações" onPress={() => go("solicitacoes")} />
 
-      {situation.live ? <SafetyCodeCard pointId={uid} audience="ponto" /> : null}
+      {situation.live ? <SafetyCodeCard pointId={uid} /> : null}
 
       <SectionTitle>Guia rápido</SectionTitle>
       <HowToHelpLink />

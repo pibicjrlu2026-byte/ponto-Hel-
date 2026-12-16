@@ -36,7 +36,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   const p = usePalette();
   if (!value) return null;
   return (
-    <View style={[styles.row, { borderBottomColor: p.border }]}>
+    <View style={[styles.row, { borderBottomColor: p.divider }]}>
       <Text style={[styles.label, { color: p.muted }]}>{label}</Text>
       <Text selectable style={[styles.value, { color: p.text }]}>{value}</Text>
     </View>

@@ -8,7 +8,7 @@ import { radius, spacing, usePalette } from "./theme";
 export function ListRow({ title, subtitle, action, onPress, testID, badge }: { title: string; subtitle: string; action: string; onPress: () => void; testID?: string; badge?: ReactNode }) {
   const p = usePalette();
   return (
-    <View style={[styles.row, { borderBottomColor: p.border }]}>
+    <View style={[styles.row, { borderBottomColor: p.divider }]}>
       <View style={styles.copy}>
         <Text numberOfLines={1} style={[styles.title, { color: p.text }]}>{title}</Text>
         <Text numberOfLines={2} style={[styles.subtitle, { color: p.muted }]}>{subtitle}</Text>

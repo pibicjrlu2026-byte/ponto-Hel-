@@ -2,7 +2,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import type { ReactNode } from "react";
 import { Enter, Pulse } from "./motion";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
-import { depth, fontSize, radius, spacing, usePalette } from "./theme";
+import { fontSize, radius, spacing, useDepth, usePalette } from "./theme";
 
 type LoadingProps = {
   message?: string;
@@ -15,6 +15,7 @@ type LoadingProps = {
 /** Estado de carregamento de tela inteira, sempre com contexto para a pessoa. */
 export function LoadingScreen({ message = "Carregando sua conta…", detail, action, testID = "loading-screen", edges = ["top", "bottom", "left", "right"] }: LoadingProps) {
   const p = usePalette();
+  const depth = useDepth();
   return (
     <SafeAreaView testID={testID} edges={edges} style={[styles.screen, { backgroundColor: p.background }]}>
       <Enter style={styles.enter}>

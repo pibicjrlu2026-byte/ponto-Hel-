@@ -62,12 +62,12 @@ function ContextTabs({ value, options, onChange }: { value: ContextNav; options:
               if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
               onChange(id);
             }}
-            style={({ pressed }) => [styles.contextTab, webTransition("flex-grow, background-color, transform"), noSelect, selected && [styles.contextTabOpen, { backgroundColor: p.primary }], pressed && !reduceMotion && styles.contextTabPressed]}
+            style={({ pressed }) => [styles.contextTab, webTransition("flex-grow, background-color, transform"), noSelect, selected && [styles.contextTabOpen, { backgroundColor: p.selected }], pressed && !reduceMotion && styles.contextTabPressed]}
           >
-            <Icon color={selected ? p.onPrimary : p.muted} size={22} strokeWidth={selected ? 2.5 : 2} />
+            <Icon color={selected ? p.onSelected : p.muted} size={22} strokeWidth={selected ? 2.5 : 2} />
             {selected ? (
               <Enter from="none">
-                <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: p.onPrimary }]}>{label}</Text>
+                <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: p.onSelected }]}>{label}</Text>
               </Enter>
             ) : null}
           </Pressable>

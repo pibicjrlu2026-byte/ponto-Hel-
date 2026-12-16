@@ -70,7 +70,7 @@ export function AccountTour() {
           )}
           <View accessible accessibilityLabel={`Passo ${index + 1} de ${slides.length}`} style={styles.dots}>
             {slides.map((_, i) => (
-              <View key={i} style={[styles.dot, { backgroundColor: i === index ? p.primary : p.border, width: i === index ? 22 : 8 }]} />
+              <View key={i} style={[styles.dot, { backgroundColor: i === index ? p.primary : p.dotIdle, width: i === index ? 22 : 8 }]} />
             ))}
           </View>
           <View style={styles.back} />

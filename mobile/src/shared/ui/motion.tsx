@@ -67,14 +67,14 @@ export function usePressMotion(disabled = false) {
   return { style: { transform: [{ scale }] }, onPressIn: () => to(PRESSED_SCALE), onPressOut: () => to(1) };
 }
 
-/** Brilho que vai e volta nos blocos de carregamento. */
+/** Blocos de carregamento: vão e voltam devagar entre dois tons próximos, sem clarão. */
 export function Pulse({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduce = useReduceMotion();
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (reduce) return opacity.setValue(1);
-    const step = (toValue: number) => Animated.timing(opacity, { toValue, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER });
-    const loop = Animated.loop(Animated.sequence([step(0.45), step(1)]));
+    const step = (toValue: number) => Animated.timing(opacity, { toValue, duration: 1200, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER });
+    const loop = Animated.loop(Animated.sequence([step(0.6), step(1)]));
     loop.start();
     return () => loop.stop();
   }, [opacity, reduce]);

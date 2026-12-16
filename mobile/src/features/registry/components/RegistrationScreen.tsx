@@ -98,7 +98,7 @@ function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
       >
         <View style={styles.summary}>
           {registrationSummary(form, f.position, f.owner?.name ?? null).map((r) => (
-            <View key={r.label} style={[styles.summaryRow, { borderBottomColor: p.border }]}>
+            <View key={r.label} style={[styles.summaryRow, { borderBottomColor: p.divider }]}>
               <Text style={[styles.summaryLabel, { color: p.muted }]}>{r.label}</Text>
               <Text style={[styles.summaryValue, { color: p.text }]}>{r.value}</Text>
             </View>

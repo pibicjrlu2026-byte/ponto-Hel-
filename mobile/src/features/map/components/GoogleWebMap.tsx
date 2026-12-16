@@ -57,6 +57,14 @@ export function loadGoogleMaps(key: string): Promise<Gm> {
 
 const toLatLng = (c: { latitude: number; longitude: number }) => ({ lat: c.latitude, lng: c.longitude });
 
+/** Centro do mapa que deixa `at` no meio da parte visível, acima do painel (`shift` em pixels). */
+export function centerAbove(maps: Gm, map: Gm, at: { lat: number; lng: number }, shift: number) {
+  const projection = map.getProjection?.();
+  if (!projection) return at;
+  const point = projection.fromLatLngToPoint(new maps.LatLng(at.lat, at.lng));
+  return projection.fromPointToLatLng(new maps.Point(point.x, point.y + shift / 2 ** map.getZoom()));
+}
+
 type Props = MapCanvasProps & { apiKey: string; onFail: () => void };
 
 /** Mapa web com Google Maps (chave web restrita ao domínio). Mesmo contrato do nativo. */
@@ -93,7 +101,9 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
           center: toLatLng(INITIAL_CENTER),
           zoom: ZOOM.city,
           disableDefaultUI: true,
-          zoomControl: true,
+          // No toque, a pinça resolve; os botões ficavam presos atrás do painel.
+          zoomControl: !(globalThis as Win).matchMedia?.("(pointer: coarse)").matches,
+          zoomControlOptions: { position: maps.ControlPosition?.RIGHT_CENTER },
           clickableIcons: false,
           gestureHandling: "greedy",
           styles: dark ? DARK_GOOGLE_STYLE : null,
@@ -167,9 +177,10 @@ export function GoogleWebMap({ me, points, nearest, padding, route, follow = fal
     if (!maps || !m || !ready || !me) return;
     if (follow) {
       framed.current = null;
-      if (reduceMotion) m.setCenter(toLatLng(me));
-      else m.panTo(toLatLng(me));
       m.setZoom(ZOOM.following);
+      const center = centerAbove(maps, m, toLatLng(me), (padding.bottom - padding.top) / 2);
+      if (reduceMotion) m.setCenter(center);
+      else m.panTo(center);
       return;
     }
     const targets = nearest ? framingTargets(me, nearest, points) : null;

@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "./ActionButton";
 import { useReduceMotion } from "../hooks/useReduceMotion";
-import { depth, radius, spacing, usePalette } from "./theme";
+import { radius, spacing, useDepth, usePalette } from "./theme";
 
 type Props = {
   visible: boolean;
@@ -29,6 +29,7 @@ type Props = {
  */
 export function ConfirmModal({ visible, title, message, children, confirmLabel, tone = "primary", busy, busyLabel, confirmDisabled, onConfirm, onCancel, testID }: Props) {
   const p = usePalette();
+  const depth = useDepth();
   const reduceMotion = useReduceMotion();
   const close = () => {
     if (!busy) onCancel();
@@ -38,7 +39,7 @@ export function ConfirmModal({ visible, title, message, children, confirmLabel, 
       <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.safe}>
         <View style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fechar" disabled={busy} onPress={close} />
-          <View testID={testID} accessibilityViewIsModal style={[styles.card, depth, { backgroundColor: p.surface3, borderColor: tone === "danger" ? p.danger : p.border }]}>
+          <View testID={testID} accessibilityViewIsModal style={[styles.card, depth, { backgroundColor: p.surface3, borderColor: tone === "danger" ? p.dangerBorder : p.border }]}>
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.title, { color: tone === "danger" ? p.danger : p.text }]}>
                 {title}
@@ -48,7 +49,7 @@ export function ConfirmModal({ visible, title, message, children, confirmLabel, 
               <ActionButton
                 testID={testID ? `${testID}-confirmar` : undefined}
                 label={confirmLabel}
-                variant={tone === "danger" ? "emergency" : "primary"}
+                variant={tone === "danger" ? "destructive" : "primary"}
                 busy={busy}
                 busyLabel={busyLabel}
                 disabled={confirmDisabled}

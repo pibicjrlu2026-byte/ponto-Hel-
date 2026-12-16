@@ -45,7 +45,7 @@
     --sucesso: #98e0b6;
     --superficie-sucesso: #183424;
     /* No escuro a profundidade vem da superfície mais clara e de um brilho na borda de cima. */
-    --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px rgb(0 0 0 / 0.25);
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 12px rgb(255 255 255 / 0.05);
     --brilho: inset 0 1px 0 color-mix(in oklch, white 7%, transparent);
   }
 }
@@ -72,6 +72,8 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 1rem;
   line-height: 1.5;
+  /* Troca de tema do aparelho sem clarão. */
+  transition: background-color 250ms ease, color 250ms ease;
 }
 
 main,
@@ -140,7 +142,7 @@ a {
   --borda: #433b46;
   --sucesso: #7fd8a2;
   --emergencia: #c9265a;
-  --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px rgb(0 0 0 / 0.25);
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 12px rgb(255 255 255 / 0.05);
   min-height: 100dvh;
   background:
     radial-gradient(40rem 32rem at 95% 8rem, rgb(120 60 95 / 0.35), transparent 70%),

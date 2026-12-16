@@ -1,6 +1,6 @@
 import type { StyleSpecification } from "@maplibre/maplibre-react-native";
 import { useEffect, useState } from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme, type ViewStyle } from "react-native";
 import { darkMapStyle } from "@/shared/map/darkMapStyle";
 
 /**
@@ -10,7 +10,8 @@ import { darkMapStyle } from "@/shared/map/darkMapStyle";
  * concluído, azul = informação e pedidos, âmbar = pendente/atenção, verde-água
  * = acolhimento. Cada par texto/fundo passa de 4,5:1 (teste em shared/ui/__tests__).
  * Modo escuro em camadas, sem preto puro: background < surface < elevated
- * (cartões sobre o mapa), com um leve tom de ameixa.
+ * (cartões sobre o mapa), com um leve tom de ameixa. Nele, bordas e avisos são
+ * transparentes (cor a 12%, borda a 30%), para acompanhar a camada em que estão.
  */
 const light = {
   background: "#FBF8F7",
@@ -52,6 +53,23 @@ const light = {
   inputBorder: "#9C8F98",
   lockedBackground: "#ECE8E8",
   lockedText: "#4F474F",
+  /** Contorno de controle vazio (caixa de marcar, estrela, alça da folha): precisa ser visto. */
+  controlOutline: "#DDD5D6",
+  /** Item ativo de abas, filtros e páginas. No escuro é uma superfície elevada, não a cor cheia. */
+  unselected: "#FFFFFF",
+  selected: "#86366A",
+  onSelected: "#FFFFFF",
+  selectedBorder: "#86366A",
+  dotIdle: "#DDD5D6",
+  /** Cartão grande de destaque. */
+  hero: "#86366A",
+  onHero: "#FFFFFF",
+  /** Confirmar algo que desativa ou apaga. O vermelho de emergência é só do pedido de ajuda. */
+  destructive: "#B3261E",
+  onDestructive: "#FFFFFF",
+  primaryBorder: "#86366A",
+  successBorder: "#1B6B3F",
+  dangerBorder: "#9C2A22",
 };
 
 const dark: typeof light = {
@@ -68,8 +86,8 @@ const dark: typeof light = {
   emergency: "#B3261E",
   onEmergency: "#FFFFFF",
   danger: "#F2B8B5",
-  border: "#433B46",
-  divider: "#433B46",
+  border: "rgba(244, 239, 242, 0.12)",
+  divider: "rgba(244, 239, 242, 0.06)",
   focusBorder: "#EAB4D3",
   placeholder: "#C2B8C0",
   disabledSurface: "#38313A",
@@ -78,18 +96,31 @@ const dark: typeof light = {
   primarySurface: "#45293D",
   success: "#8FD6A8",
   onSuccess: "#0B2A17",
-  successSurface: "#17311F",
-  dangerSurface: "#43221F",
+  successSurface: "rgba(143, 214, 168, 0.12)",
+  dangerSurface: "rgba(242, 184, 181, 0.12)",
   info: "#A4C6F2",
-  infoSurface: "#1B2A3D",
+  infoSurface: "rgba(164, 198, 242, 0.12)",
   warning: "#F0C470",
-  warningSurface: "#3A2B12",
+  warningSurface: "rgba(240, 196, 112, 0.12)",
   teal: "#82D3C9",
-  tealSurface: "#142F2C",
+  tealSurface: "rgba(130, 211, 201, 0.12)",
   inputBackground: "#332D36",
   inputBorder: "#8C8090",
   lockedBackground: "#241F26",
   lockedText: "#B8AEB6",
+  controlOutline: "#8C8090",
+  unselected: "#28232A",
+  selected: "#403942",
+  onSelected: "#F4EFF2",
+  selectedBorder: "rgba(234, 180, 211, 0.6)",
+  dotIdle: "rgba(244, 239, 242, 0.2)",
+  hero: "#45293D",
+  onHero: "#F4EFF2",
+  destructive: "#F2B8B5",
+  onDestructive: "#3B1210",
+  primaryBorder: "rgba(234, 180, 211, 0.3)",
+  successBorder: "rgba(143, 214, 168, 0.3)",
+  dangerBorder: "rgba(242, 184, 181, 0.3)",
 };
 
 export type Palette = typeof light;
@@ -156,9 +187,6 @@ export function usePalette(): Palette {
   return useIsDark() ? dark : light;
 }
 
-/** Sombra dos cartões sobre o mapa; no escuro a profundidade vem da cor `elevated`. */
-export const elevation = { card: 6 } as const;
-
 const OPENFREEMAP_LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
 
 type MapStyle = string | StyleSpecification;
@@ -199,14 +227,12 @@ export function useMapStyle(): MapStyle {
 
 export const __test = { loadDarkStyle, reset: () => (darkStyle = null) };
 
-/**
- * Profundidade dos cartões e menus: sombra em tom de vinho, suave, no claro e
- * no escuro (no escuro o cartão também fica mais claro que o fundo).
- */
-export const depth = {
-  shadowColor: "#4A1937",
-  shadowOpacity: 0.12,
-  shadowRadius: 14,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 4,
-} as const;
+/** Cartões e menus em relevo no claro: sombra suave em tom de vinho. */
+const lightDepth: ViewStyle = { shadowColor: "#4A1937", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 };
+/** No escuro a sombra some no fundo: um brilho leve em volta e um fio de luz na borda de cima. */
+const darkDepth: ViewStyle = { boxShadow: "0 0 12px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.07)" };
+const darkFocus: ViewStyle = { boxShadow: "0 0 12px rgba(234, 180, 211, 0.16)" };
+
+export const useDepth = (): ViewStyle => (useIsDark() ? darkDepth : lightDepth);
+/** Brilho do campo em foco, só no escuro. */
+export const useFocusGlow = (): ViewStyle | null => (useIsDark() ? darkFocus : null);

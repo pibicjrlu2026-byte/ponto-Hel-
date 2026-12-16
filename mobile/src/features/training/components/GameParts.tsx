@@ -103,8 +103,8 @@ export function QuestionView({
   const colors: Record<OptionTone, { bg: string; border: string; text: string; chip: string; chipText: string }> = {
     idle: { bg: p.background, border: p.border, text: p.text, chip: p.surface, chipText: p.muted },
     selected: { bg: p.primarySurface, border: p.primary, text: p.text, chip: p.primary, chipText: p.onPrimary },
-    right: { bg: p.successSurface, border: p.success, text: p.text, chip: p.success, chipText: p.onSuccess },
-    wrong: { bg: p.dangerSurface, border: p.danger, text: p.text, chip: p.danger, chipText: p.background },
+    right: { bg: p.successSurface, border: p.successBorder, text: p.text, chip: p.success, chipText: p.onSuccess },
+    wrong: { bg: p.dangerSurface, border: p.dangerBorder, text: p.text, chip: p.danger, chipText: p.background },
     dim: { bg: p.background, border: p.border, text: p.muted, chip: p.surface, chipText: p.muted },
   };
   return (

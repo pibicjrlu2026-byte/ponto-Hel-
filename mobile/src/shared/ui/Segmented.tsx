@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { noSelect } from "./noSelect";
+import { webTransition } from "./motion";
 import { radius, usePalette } from "./theme";
 
 /** Escolha única em partes iguais, numa linha só. */
@@ -10,8 +11,8 @@ export function Segmented<T extends string>({ options, value, onChange, testID }
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} testID={testID ? `${testID}-${o.value}` : undefined} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => onChange(o.value)} style={[styles.part, noSelect, on && { backgroundColor: p.primary }]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit selectable={false} style={[styles.text, { color: on ? p.onPrimary : p.text }]}>{o.label}</Text>
+          <Pressable key={o.value} testID={testID ? `${testID}-${o.value}` : undefined} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => onChange(o.value)} style={[styles.part, noSelect, webTransition("background-color"), on && { backgroundColor: p.selected }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit selectable={false} style={[styles.text, { color: on ? p.onSelected : p.text }]}>{o.label}</Text>
           </Pressable>
         );
       })}

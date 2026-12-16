@@ -1,6 +1,7 @@
 import { act } from "react";
 import { Alert } from "react-native";
 import { createRoot, type TestInstance } from "test-renderer";
+import { activeHelpStore } from "../domain/activeHelp";
 import { HelpButton } from "../components/HelpButton";
 import { helpQueue } from "../useCases/helpService";
 
@@ -70,7 +71,12 @@ describe("HelpButton (issue #157)", () => {
     press(root);
     await flush();
     await flush();
-    expect(alert.mock.calls[0]![0]).toBe("Alerta enviado");
+    // O cartão do alerta ativo já conta o resultado: nenhuma janela para fechar.
+    expect(alert).not.toHaveBeenCalled();
+    expect(activeHelpStore.get()).toMatchObject({ pointId: "p1", pointName: "Padaria" });
+    act(() => root.render(<HelpButton point={{ id: "p1", name: "Padaria" }} role="nearest" coords={null} again />));
+    expect(JSON.stringify(root.container.toJSON())).toContain("Enviar outro alerta");
+    act(() => activeHelpStore.set(null));
   });
 
   it("sem ponto na tela nem contatos, o alerta sai com a posição: o servidor acha o ponto, a qualquer distância", async () => {

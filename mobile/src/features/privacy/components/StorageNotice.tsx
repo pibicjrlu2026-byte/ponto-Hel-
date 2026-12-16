@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_URL } from "@/shared/config/env";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { TextLink } from "@/shared/ui/TextLink";
-import { depth, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import { storageNotice } from "../data/storageNotice";
 
 /**
@@ -14,6 +14,7 @@ import { storageNotice } from "../data/storageNotice";
  */
 export function StorageNotice() {
   const p = usePalette();
+  const depth = useDepth();
   const { bottom } = useSafeAreaInsets();
   const [visible, setVisible] = useState(() => Platform.OS === "web" && !storageNotice.seen());
   if (!visible) return null;

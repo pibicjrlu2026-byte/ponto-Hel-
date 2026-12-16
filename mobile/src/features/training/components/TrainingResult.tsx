@@ -124,7 +124,7 @@ function Failed({ protocol, result, earned, onRetry, onDone }: Omit<Props, "xp" 
   const review = modulesToReview(protocol, result);
   return (
     <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
-      <View style={[styles.ring, { borderColor: p.danger, backgroundColor: p.dangerSurface }]}>
+      <View style={[styles.ring, { borderColor: p.dangerBorder, backgroundColor: p.dangerSurface }]}>
         <Text style={[styles.ringValue, { color: p.danger }]}>{result.score}%</Text>
         <Text style={[styles.statLabel, { color: p.text }]}>meta {result.threshold}%</Text>
       </View>

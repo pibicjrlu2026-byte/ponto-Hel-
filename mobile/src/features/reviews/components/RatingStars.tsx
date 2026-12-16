@@ -25,7 +25,7 @@ export function RatingStars({ value, onChange, testIDPrefix = "review-star" }: P
               onPress={() => onChange(r)}
               style={({ pressed }) => [styles.star, { opacity: pressed ? 0.7 : 1 }]}
             >
-              <Text style={[styles.starText, { color: on ? p.primary : p.border }]}>★</Text>
+              <Text style={[styles.starText, { color: on ? p.primary : p.controlOutline }]}>★</Text>
             </Pressable>
           );
         })}

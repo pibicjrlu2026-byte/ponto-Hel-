@@ -3,8 +3,8 @@ import { usePressMotion } from "./motion";
 import { noSelect } from "./noSelect";
 import { fontSize, MIN_TOUCH, radius, usePalette, type Palette } from "./theme";
 
-/** "link": só o texto, para ações de apoio (Esqueceu a senha?, Criar conta). */
-export type ButtonVariant = "primary" | "secondary" | "danger" | "emergency" | "link";
+/** "destructive": confirma algo que desativa ou apaga. "link": só o texto, para ações de apoio (Esqueceu a senha?, Criar conta). */
+export type ButtonVariant = "primary" | "secondary" | "danger" | "destructive" | "emergency" | "link";
 
 type Props = Omit<PressableProps, "children" | "style" | "accessibilityLabel"> & {
   label: string;
@@ -26,6 +26,7 @@ function colorsFor(variant: ButtonVariant, selected: boolean, choice: boolean, p
     };
   }
   if (selected || variant === "primary") return { background: p.primary, text: p.onPrimary, border: "transparent" };
+  if (variant === "destructive") return { background: p.destructive, text: p.onDestructive, border: "transparent" };
   if (variant === "emergency") return { background: p.emergency, text: p.onEmergency, border: "transparent" };
   if (variant === "link") return { background: "transparent", text: p.muted, border: "transparent" };
   return { background: p.surface, text: variant === "danger" ? p.danger : p.text, border: "transparent" };

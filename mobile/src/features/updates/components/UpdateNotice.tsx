@@ -4,7 +4,7 @@ import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { buildInfo } from "@/shared/config/buildInfo";
 import { noSelect } from "@/shared/ui/noSelect";
-import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import { latestApk, reloadWithFreshCache, serverWebBuild } from "../data/updateSource";
 import { apkUpdate, AUTO_RELOAD_WINDOW_MS, webUpdate, type UpdateState } from "../domain/updates";
 
@@ -26,6 +26,7 @@ async function check(): Promise<UpdateState> {
  */
 export function UpdateNotice() {
   const p = usePalette();
+  const depth = useDepth();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<UpdateState>({ kind: "none" });
   const [hidden, setHidden] = useState(false);
@@ -59,7 +60,7 @@ export function UpdateNotice() {
   const Icon = apk ? Download : RefreshCw;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 72 }]}>
-      <View testID="aviso-atualizacao" accessibilityRole="alert" style={[styles.card, { backgroundColor: p.elevated, borderColor: p.primary }]}>
+      <View testID="aviso-atualizacao" accessibilityRole="alert" style={[styles.card, depth, { backgroundColor: p.elevated, borderColor: p.primaryBorder }]}>
         <Icon color={p.primary} size={22} />
         <View style={styles.grow}>
           <Text style={[styles.title, { color: p.text }]}>Atualização pendente</Text>
@@ -85,7 +86,7 @@ export function UpdateNotice() {
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: spacing.md, right: spacing.md },
-  card: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, elevation: 6, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  card: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
   grow: { flex: 1, gap: 4 },
   title: { fontSize: 16, fontWeight: "800" },
   text: { fontSize: 14 },

@@ -53,7 +53,7 @@ function PointRow({ item, now, onDetails }: { item: ListedPoint; now: Date; onDe
       accessibilityLabel={`${point.name}. ${meta}`}
       accessibilityHint="Abre os detalhes"
       onPress={onDetails}
-      style={({ pressed }) => [styles.row, { borderColor: palette.border, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.row, { borderColor: palette.divider, opacity: pressed ? 0.6 : 1 }]}
     >
       <View style={styles.rowInfo}>
         <Text style={[styles.name, { color: palette.text }]}>{point.name}</Text>
@@ -79,10 +79,10 @@ function FilterChip({ label, selected, role, onPress, testID }: { label: string;
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: selected ? palette.primary : "transparent", borderColor: selected ? palette.primary : palette.border, opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: selected ? palette.selected : "transparent", borderColor: selected ? palette.selectedBorder : palette.border, opacity: pressed ? 0.7 : 1 },
       ]}
     >
-      <Text style={[styles.chipText, { color: selected ? palette.onPrimary : palette.text }]}>{label}</Text>
+      <Text style={[styles.chipText, { color: selected ? palette.onSelected : palette.text }]}>{label}</Text>
     </Pressable>
   );
 }

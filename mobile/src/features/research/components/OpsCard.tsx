@@ -7,7 +7,7 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { TextLink } from "@/shared/ui/TextLink";
-import { depth, radius, spacing, usePalette } from "@/shared/ui/theme";
+import { radius, spacing, useDepth, usePalette } from "@/shared/ui/theme";
 import {
   filterOps,
   opsCategory,
@@ -46,6 +46,7 @@ function OpsEventDetails({
   onReview: (eventId: string, status: Exclude<OpsReviewStatus, "open">) => Promise<void>;
 }) {
   const p = usePalette();
+  const depth = useDepth();
   const [saving, setSaving] = useState(false);
   const [savingStatus, setSavingStatus] = useState<Exclude<OpsReviewStatus, "open"> | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -127,7 +128,7 @@ export function OpsAlert({ failures, onOpen, onDismiss }: { failures: number; on
   const p = usePalette();
   if (failures === 0) return null;
   return (
-    <View testID="ops-alerta" accessibilityRole="alert" style={[styles.alert, { backgroundColor: p.dangerSurface, borderColor: p.danger }]}>
+    <View testID="ops-alerta" accessibilityRole="alert" style={[styles.alert, { backgroundColor: p.dangerSurface, borderColor: p.dangerBorder }]}>
       <View style={[styles.alertIcon, { backgroundColor: p.danger }]}>
         <TriangleAlert color={p.onEmergency} size={20} />
       </View>
@@ -193,7 +194,7 @@ export function OpsCard({
               accessibilityRole="button"
               accessibilityLabel={`Abrir detalhes: ${opsLabel(e)}, status ${e.status || "sem resposta"}`}
               onPress={() => setSelected(e)}
-              style={[styles.row, { borderTopColor: p.border }]}
+              style={[styles.row, { borderTopColor: p.divider }]}
             >
               <Icon color={color} size={18} />
               <View style={styles.grow}>

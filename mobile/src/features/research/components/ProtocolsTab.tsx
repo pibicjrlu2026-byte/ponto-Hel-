@@ -50,7 +50,7 @@ function QuestionView({ q, onEdit }: { q: DraftQuestion; onEdit: () => void }) {
       {q.options.map((o, i) => {
         const right = i === q.answer;
         return (
-          <View key={i} style={[styles.option, { backgroundColor: right ? p.successSurface : p.dangerSurface, borderColor: right ? p.success : p.danger }]}>
+          <View key={i} style={[styles.option, { backgroundColor: right ? p.successSurface : p.dangerSurface, borderColor: right ? p.successBorder : p.dangerBorder }]}>
             {right ? <Check color={p.success} size={18} /> : <X color={p.danger} size={18} />}
             <View style={styles.grow}>
               <Text style={[styles.optionText, { color: p.text }]}>{o}</Text>

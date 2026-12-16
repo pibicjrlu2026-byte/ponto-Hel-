@@ -4,13 +4,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pop, webTransition } from "./motion";
 import { noSelect } from "./noSelect";
 import { useReduceMotion } from "../hooks/useReduceMotion";
-import { depth, MIN_TOUCH, spacing, usePalette } from "./theme";
+import { MIN_TOUCH, spacing, useDepth, usePalette } from "./theme";
 
 export type BottomTab<T extends string> = { id: T; label: string; icon: LucideIcon; badge?: number };
 
 /** Barra de abas embaixo, com sombra vinho e um número opcional em cada aba. */
 export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: BottomTab<T>[]; value: T; onChange: (t: T) => void }) {
   const p = usePalette();
+  const depth = useDepth();
   const reduceMotion = useReduceMotion();
   const { bottom } = useSafeAreaInsets();
   return (

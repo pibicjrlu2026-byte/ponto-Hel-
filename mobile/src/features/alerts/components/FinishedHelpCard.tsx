@@ -2,7 +2,6 @@ import { ShieldCheck } from "lucide-react-native";
 import { useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body } from "@/shared/ui/Screen";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { apiAlertHistoryRepository } from "../data/alertHistoryRepository";
 import { finishedHelpStore } from "../domain/activeHelp";
@@ -25,7 +24,7 @@ export function FinishedHelpCard({ onDone }: { onDone: () => void }) {
         <ShieldCheck color={p.primary} size={30} />
       </View>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Alerta encerrado</Text>
-      <Body muted>{finished.closedByPoint ? "O ponto encerrou o atendimento." : "Que bom que você está segura."} Ninguém mais vê onde você está.</Body>
+      <Text style={[styles.text, { color: p.muted }]}>{finished.closedByPoint ? "O ponto encerrou o atendimento." : "Que bom que você está segura."} Ninguém mais vê onde você está.</Text>
       {finished.attended ? (
         <>
       <Text style={[styles.question, { color: p.text }]}>Como foi o atendimento{finished.pointName ? ` em ${finished.pointName}` : ""}? (opcional)</Text>
@@ -41,5 +40,6 @@ const styles = StyleSheet.create({
   box: { gap: spacing.sm, alignItems: "stretch" },
   icon: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center", alignSelf: "center" },
   title: { fontSize: 22, fontWeight: "800", textAlign: "center" },
+  text: { fontSize: 16, lineHeight: 22, textAlign: "center" },
   question: { fontSize: 16, fontWeight: "700" },
 });

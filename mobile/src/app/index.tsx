@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActiveHelpCard } from "@/features/alerts/components/ActiveHelpCard";
+import { ActiveHelpCard, CancelHelpButton } from "@/features/alerts/components/ActiveHelpCard";
 import { FinishedHelpCard } from "@/features/alerts/components/FinishedHelpCard";
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
+import { finishedHelpStore } from "@/features/alerts/domain/activeHelp";
+import { useActiveHelp } from "@/features/alerts/hooks/useActiveHelp";
 import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
@@ -41,7 +43,7 @@ import { TextLink } from "@/shared/ui/TextLink";
 import { Body, Screen } from "@/shared/ui/Screen";
 import { LoadingScreen } from "@/shared/ui/LoadingState";
 import { ErrorState } from "@/shared/ui/StatePanel";
-import { usePalette } from "@/shared/ui/theme";
+import { spacing, usePalette } from "@/shared/ui/theme";
 
 const MAP_EDGE = { top: 96, side: 48, aboveSheet: 24 };
 const INITIAL_SHEET_HEIGHT = 220;
@@ -96,6 +98,22 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
   // A confirmação do alerta diz a que distância o ponto está (issue #162).
   const helpDistance = destination ? (location.coords ? distanceInMeters(location.coords, destination) : null) : (target?.distance ?? null);
 
+  const { help } = useActiveHelp();
+  const finished = useSyncExternalStore(finishedHelpStore.subscribe, finishedHelpStore.get) !== null;
+  // No ponto avisado quem encerra é "Estou em segurança", no cartão da chegada.
+  const arrivedAtHelp = Boolean(help && active?.progress.arrived && help.pointId === active.to.id);
+  // App reaberto ou rota encerrada com o alerta ativo: o caminho até o ponto avisado continua a um toque.
+  const helpTarget = help?.pointId && guidance.state.status === "idle" && chosen?.item.id !== help.pointId ? (readyPoints.find((p) => p.id === help.pointId) ?? null) : null;
+  const helpButton = (
+    <HelpButton
+      point={helpPoint ? { id: helpPoint.id, name: helpPoint.name, distance: helpDistance } : null}
+      role={destination ? "destination" : chosen ? "chosen" : "nearest"}
+      coords={location.coords}
+      onSent={destination || !target ? undefined : () => guidance.start(target.item)}
+      again={help !== null || finished}
+    />
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <MapCanvas
@@ -120,17 +138,27 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
       ) : null}
 
       <MapSheet
+        active={help !== null || finished}
         onHeightChange={setSheetHeight}
         footer={
           <>
-            <HelpButton
-              point={helpPoint ? { id: helpPoint.id, name: helpPoint.name, distance: helpDistance } : null}
-              role={destination ? "destination" : chosen ? "chosen" : "nearest"}
-              coords={location.coords}
-              onSent={destination || !target ? undefined : () => guidance.start(target.item)}
-            />
-            <EmergencyButton />
-            {guidance.state.status === "idle" && readyPoints.length > 0 ? (
+            {help ? (
+              <View style={styles.actions}>
+                {arrivedAtHelp ? null : <View style={styles.cancel}><CancelHelpButton /></View>}
+                <View style={styles.action}><EmergencyButton short={!arrivedAtHelp} /></View>
+              </View>
+            ) : finished ? (
+              <View style={styles.actions}>
+                <View style={styles.cancel}>{helpButton}</View>
+                <View style={styles.action}><EmergencyButton short /></View>
+              </View>
+            ) : (
+              <>
+                {helpButton}
+                <EmergencyButton />
+              </>
+            )}
+            {guidance.state.status === "idle" && !finished && readyPoints.length > 0 ? (
               <TextLink
                 testID="points-list-open"
                 label="Ver pontos"
@@ -145,8 +173,9 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
       >
         <PendingHelpCard />
         <ActiveHelpCard />
+        {helpTarget ? <ActionButton testID="como-chegar-alerta" label="Como chegar" variant="primary" onPress={() => guidance.start(helpTarget)} /> : null}
         <FinishedHelpCard onDone={guidance.stop} />
-        {guidance.state.status !== "idle" ? (
+        {finished ? null : guidance.state.status !== "idle" ? (
           <GuidanceCard guidance={guidance.state} onStop={guidance.stop} onRetry={guidance.retry} />
         ) : (
           <>
@@ -162,6 +191,7 @@ function MapScreen({ onExit }: { onExit?: () => void } = {}) {
             ) : null}
           </>
         )}
+        {help && !arrivedAtHelp ? helpButton : null}
       </MapSheet>
 
       <PointsList
@@ -270,5 +300,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   top: { position: "absolute", top: 0, right: 0 },
+  actions: { flexDirection: "row", gap: spacing.sm },
+  action: { flex: 1 },
+  cancel: { flex: 1.5 },
   topLeft: { position: "absolute", top: 0, left: 0 },
 });

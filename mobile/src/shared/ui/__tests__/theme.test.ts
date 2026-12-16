@@ -1,4 +1,4 @@
-import { AA_TEXT_CONTRAST, contrastRatio } from "@/shared/a11y/contrast";
+import { AA_TEXT_CONTRAST, contrastRatio, flatten } from "@/shared/a11y/contrast";
 import { badgePalettes, calculatorPalette, palettes, type Palette } from "../theme";
 
 type Pair = [keyof Palette, keyof Palette];
@@ -35,6 +35,13 @@ const TEXT_PAIRS: Pair[] = [
   ["muted", "elevated"],
   ["primary", "elevated"],
   ["danger", "elevated"],
+  ["text", "surface3"],
+  ["muted", "surface3"],
+  ["danger", "surface3"],
+  ["onSelected", "selected"],
+  ["text", "unselected"],
+  ["onHero", "hero"],
+  ["onDestructive", "destructive"],
 ];
 
 describe("contraste das cores (issues #54 e #73)", () => {
@@ -46,7 +53,10 @@ describe("contraste das cores (issues #54 e #73)", () => {
 
   for (const [name, palette] of Object.entries(palettes)) {
     it.each(TEXT_PAIRS)(`tema ${name}: %s sobre %s passa de 4,5:1`, (fg, bg) => {
-      expect(contrastRatio(palette[fg], palette[bg])).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
+      // Fundo translúcido: vale sobre qualquer camada em que ele pode cair.
+      for (const layer of ["background", "surface", "surface2", "elevated", "surface3"] as const) {
+        expect(contrastRatio(palette[fg], flatten(palette[bg], palette[layer]))).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
+      }
     });
   }
 
@@ -84,6 +94,13 @@ describe("modo escuro em camadas, sem preto puro", () => {
     expect(luminance(d.background)).toBeLessThan(luminance(d.surface));
     expect(luminance(d.surface)).toBeLessThan(luminance(d.elevated));
     expect(luminance(d.background)).toBeGreaterThan(0.008);
+  });
+
+  it("avisos são translúcidos, com borda a 30%, e o item ativo não usa a cor cheia", () => {
+    const d = palettes.dark;
+    for (const tone of ["success", "danger", "info", "warning", "teal"] as const) expect(d[`${tone}Surface`]).toMatch(/, 0\.12\)$/);
+    for (const border of [d.successBorder, d.dangerBorder, d.primaryBorder]) expect(border).toMatch(/, 0\.3\)$/);
+    expect(d.selected).toBe(d.surface3);
   });
 
   it("emblemas no escuro também saem do preto", () => {

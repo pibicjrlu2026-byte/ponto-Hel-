@@ -61,7 +61,8 @@ export function useHelpRequest(point: HelpPoint | null, role: PointRole, coords:
       const active = activeHelpFrom(result, point, Date.now());
       if (active) activeHelpStore.set(active);
       announce(helpResultAnnouncement(result));
-      show(helpResultNotice(result));
+      // Saiu para todos: o cartão do alerta já diz tudo, sem uma janela para ela fechar.
+      if (!active || result.failed > 0) show(helpResultNotice(result));
       onSent?.();
     } catch {
       announce(HELP_FAILED_ANNOUNCEMENT);
