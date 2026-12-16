@@ -4,6 +4,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { AccreditationRejectedError } from "../../../src/modules/accreditation/accreditationError.js";
 import { ACCREDITATION_CRITERIA } from "../../../src/modules/accreditation/criteria.js";
 import { DecidePoint } from "../../../src/modules/accreditation/decidePoint.js";
+import { ResubmitPoint } from "../../../src/modules/accreditation/resubmitPoint.js";
 import { parseDecision } from "../../../src/modules/accreditation/decision.js";
 import { decideResultJson } from "../../../src/modules/accreditation/decisionJson.js";
 import { FirestoreAccreditationRepository } from "../../../src/modules/accreditation/infra/firestoreAccreditationRepository.js";
@@ -86,5 +87,14 @@ describe("credenciamento (issue #112)", () => {
     assert.equal(parseDecision({ pointId: "../x", status: "liberado", criteria: [] }), null);
     assert.equal(parseDecision({ pointId: "p1", status: "bloqueado", criteria: [], reason: "x".repeat(501) }), null);
     assert.equal(parseDecision({ pointId: "p1", status: "liberado", criteria: [], reason: "   " })?.reason, null);
+  });
+
+  it("ponto bloqueado volta para a análise ao corrigir os dados, e nunca se libera sozinho", async () => {
+    const resubmit = new ResubmitPoint(new FirestoreAccreditationRepository(fake.asFirestore()), fixedClock);
+    assert.deepEqual(await resubmit.execute("padaria"), { resubmitted: false });
+    await decide().execute("chefe", { pointId: "padaria", status: "bloqueado", criteria: [], reason: "Telefone errado" });
+    assert.deepEqual(await resubmit.execute("padaria"), { resubmitted: true });
+    assert.equal(fake.store.get("points/padaria")?.status, "pending");
+    await assert.rejects(resubmit.execute("nao-existe"), rejectedWith("point_not_found"));
   });
 });

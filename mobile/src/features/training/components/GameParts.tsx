@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MIN_TOUCH, radius, spacing, usePalette } from "@/shared/ui/theme";
-import { FEEDBACK_TEXT, phaseBadge, type BadgeIcon } from "../domain/badges";
+import { DEFAULT_TEXTS, phaseBadge, type BadgeIcon, type ProtocolTexts } from "../domain/badges";
 import type { Feedback } from "../domain/flow";
 import type { TrainingModule, TrainingQuestion } from "../domain/types";
 import { HeloBadge } from "./HeloBadge";
@@ -150,6 +150,7 @@ export function BottomBar({
   busy,
   last,
   earned,
+  texts = DEFAULT_TEXTS,
   onCheck,
   onNext,
 }: {
@@ -162,6 +163,8 @@ export function BottomBar({
   last: boolean;
   /** Medalha que esta resposta acabou de liberar (fim da lição). */
   earned?: { icon: BadgeIcon; title: string } | null;
+  /** Textos da correção, do protocolo. */
+  texts?: ProtocolTexts;
   onCheck: () => void;
   onNext: () => void;
 }) {
@@ -190,7 +193,7 @@ export function BottomBar({
   const tone = feedback.correct === true ? "right" : feedback.correct === false ? "wrong" : "neutral";
   const bg = tone === "right" ? p.successSurface : tone === "wrong" ? p.dangerSurface : p.surface;
   const ink = tone === "right" ? p.success : tone === "wrong" ? p.danger : p.text;
-  const title = tone === "right" ? `${FEEDBACK_TEXT.right} +10 ★` : tone === "wrong" ? FEEDBACK_TEXT.wrong : "Resposta registrada";
+  const title = tone === "right" ? `${texts.right} +10 ★` : tone === "wrong" ? texts.wrong : "Resposta registrada";
   return (
     <Animated.View
       accessibilityLiveRegion="polite"
@@ -201,11 +204,11 @@ export function BottomBar({
       </Text>
       {tone === "right" ? (
         <Text style={[styles.feedbackText, { color: p.text }]}>
-          {FEEDBACK_TEXT.rightDetail}
+          {texts.rightDetail}
           {streak >= 2 ? ` ${streak} seguidas 🔥` : ""}
         </Text>
       ) : null}
-      {tone === "wrong" ? <Text style={[styles.feedbackText, { color: p.text }]}>{FEEDBACK_TEXT.wrongDetail}</Text> : null}
+      {tone === "wrong" ? <Text style={[styles.feedbackText, { color: p.text }]}>{texts.wrongDetail}</Text> : null}
       {tone === "wrong" && rightAnswer ? <Text style={[styles.feedbackText, { color: p.text }]}>Certa: {rightAnswer}</Text> : null}
       {earned && tone !== "wrong" ? (
         <View testID="training-badge-earned" accessible accessibilityLabel={`Emblema conquistado: ${earned.title}`} style={styles.earned}>

@@ -15,7 +15,9 @@ import { AppGate } from "@/features/onboarding/components/AppGate";
 import { AccountTour } from "@/features/onboarding/components/AccountTour";
 import { ModeSync } from "@/features/onboarding/components/ModeSync";
 import { StorageNotice } from "@/features/privacy/components/StorageNotice";
+import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { AppAlertHost } from "@/shared/ui/AppAlertHost";
+import { ToastHost } from "@/shared/ui/ToastHost";
 import { installGlobalErrorReporting } from "@/shared/observability/errorReporter";
 import { ScreenTracker } from "@/shared/observability/ScreenTracker";
 import { MIN_TOUCH, useIsDark, usePalette } from "@/shared/ui/theme";
@@ -38,12 +40,12 @@ function useNavigationTheme() {
   };
 }
 
-/** Quem abre ou recarrega uma tela pelo endereço não tem para onde voltar: o botão leva ao início. */
+/** Quem abre ou recarrega uma tela pelo endereço não tem para onde voltar: o botão leva ao início. Com histórico, volta de verdade (sem abrir outra cópia do início). */
 function HomeBack() {
   const router = useRouter();
   const palette = usePalette();
   return (
-    <Pressable testID="voltar-inicio" accessibilityRole="button" accessibilityLabel="Voltar ao início" onPress={() => router.replace("/")} style={styles.back}>
+    <Pressable testID="voltar-inicio" accessibilityRole="button" accessibilityLabel="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.back}>
       <ArrowLeft size={24} color={palette.text} />
     </Pressable>
   );
@@ -53,6 +55,7 @@ const styles = StyleSheet.create({ back: { minWidth: MIN_TOUCH, minHeight: MIN_T
 
 export default function RootLayout() {
   const navTheme = useNavigationTheme();
+  const reduceMotion = useReduceMotion();
   return (
     <SafeAreaProvider>
       {/* Fora do disfarce: o alerta guardado sai mesmo com a calculadora na tela (issue #75). */}
@@ -64,6 +67,7 @@ export default function RootLayout() {
                 headerShown: true,
                 headerTitle: "",
                 headerBackTitle: "Voltar",
+                animation: reduceMotion ? "none" : "slide_from_right",
                 ...(navigation.canGoBack() ? {} : { headerLeft: () => <HomeBack /> }),
               })}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -74,6 +78,7 @@ export default function RootLayout() {
             <AccountTour />
             <ScreenTracker />
             <UpdateNotice />
+            <ToastHost />
           </AuthProvider>
         </ThemeProvider>
       </AppGate>

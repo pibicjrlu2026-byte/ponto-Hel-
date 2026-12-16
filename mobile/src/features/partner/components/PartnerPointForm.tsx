@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { ShopInviteCard } from "@/features/fieldwork/components/ShopInviteCard";
 import { CNPJ_MASK_LENGTH, maskCnpj } from "@/shared/format/cnpj";
 import { maskPhone, PHONE_MASK_LENGTH } from "@/shared/format/phone";
 import { normalizeSchedule, scheduleToHours } from "@/shared/schedule/weeklySchedule";
+import { ErrorState } from "@/shared/ui/StatePanel";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { MaskedField } from "@/shared/ui/MaskedField";
@@ -9,18 +11,20 @@ import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen
 import { OptionGroup } from "@/shared/ui/OptionGroup";
 import { decisionNote, describeLocation, DRAFT_STATUS_TEXT, FIELD_LIMITS, LOCKED_NOTE, STATUS_TEXT } from "../domain/pointForm";
 import { usePartnerPoint } from "../hooks/usePartnerPoint";
-import { SchedulePicker } from "./SchedulePicker";
+import { SchedulePicker } from "@/shared/ui/SchedulePicker";
 
-/** Dados cadastrais do ponto; alertas, código, formação e equipe ficam no início (issue #150). */
+/** Dados do ponto, que são também os da conta: um nome só, editado aqui. */
 const TITLE = "Dados do ponto";
 
-export function PartnerPointForm() {
+/** `footer`: acesso e encerramento da conta, na mesma tela (conta e ponto são uma coisa só). */
+export function PartnerPointForm({ footer }: { footer?: ReactNode } = {}) {
   const { load, retryLoad, point, editable, form, setField, setSchedule, coords, manualLatitude, manualLongitude, setManualCoordinate, error, message, locate, locationFailure, save } = usePartnerPoint();
 
   if (load.status === "loading") {
     return (
       <Screen title={TITLE}>
         <SkeletonList />
+        {footer}
       </Screen>
     );
   }
@@ -28,8 +32,8 @@ export function PartnerPointForm() {
   if (load.status === "error") {
     return (
       <Screen title={TITLE}>
-        <ErrorText>{load.message}</ErrorText>
-        <ActionButton testID="point-retry" label="Tentar de novo" variant="primary" onPress={retryLoad} />
+        <ErrorState testID="point" title={load.message} onRetry={retryLoad} />
+        {footer}
       </Screen>
     );
   }
@@ -102,12 +106,13 @@ export function PartnerPointForm() {
       {message ? <Body muted>{message}</Body> : null}
       <ActionButton
         testID="point-save"
-        label="Salvar dados"
+        label={point?.status === "bloqueado" ? "Salvar e pedir nova análise" : "Salvar dados"}
         busy={save.isRunning}
         busyLabel="Salvando…"
         variant="primary"
         onPress={() => void save.trigger()}
       />
+      {footer}
     </Screen>
   );
 }

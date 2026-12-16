@@ -4,13 +4,14 @@ import type { MyPoint, PointInput, SaveMode } from "../domain/pointForm";
 
 const mockLoad = jest.fn(async (_uid: string): Promise<MyPoint | null> => null);
 const mockSave = jest.fn(async (_uid: string, _input: PointInput): Promise<SaveMode> => "create");
+const mockResubmit = jest.fn(async () => undefined);
 const mockPosition = jest.fn(async () => ({ latitude: -9.5, longitude: -35.7 }) as { latitude: number; longitude: number } | null);
 
 jest.mock("../data/partnerRepository", () => ({
-  firestorePartnerRepository: { load: (uid: string) => mockLoad(uid), save: (uid: string, input: PointInput) => mockSave(uid, input) },
+  firestorePartnerRepository: { load: (uid: string) => mockLoad(uid), save: (uid: string, input: PointInput) => mockSave(uid, input), resubmit: () => mockResubmit() },
 }));
 jest.mock("@/features/auth/hooks/AuthProvider", () => {
-  const value = { user: { uid: "loja" }, profile: { name: "Padaria" } };
+  const value = { user: { uid: "loja" }, profile: { name: "Padaria" }, reload: async () => undefined };
   return { useAuth: () => value };
 });
 jest.mock("@/shared/location/currentPosition", () => ({ requestCurrentPosition: (_ms?: number) => mockPosition() }));
@@ -102,5 +103,18 @@ describe("Dados do ponto (issues #178 e #179)", () => {
     expect(texts(tree).join(" ")).toMatch(/fale com a equipe do projeto/);
     await press(tree, "point-save");
     expect(texts(tree).join(" ")).toMatch(/Dados atualizados com sucesso/);
+  });
+
+  it("ponto bloqueado: salvar a correção pede nova análise; se o pedido falhar, avisa", async () => {
+    mockLoad.mockResolvedValue({ ...pending, status: "bloqueado" });
+    mockSave.mockResolvedValue("update");
+    const tree = await render();
+    expect(labels(tree)).toContain("Salvar e pedir nova análise");
+    await press(tree, "point-save");
+    expect(mockResubmit).toHaveBeenCalledTimes(1);
+    expect(texts(tree).join(" ")).toMatch(/vai analisar de novo/);
+    mockResubmit.mockRejectedValueOnce(new Error("sem rede"));
+    await press(tree, "point-save");
+    expect(texts(tree).join(" ")).toMatch(/nova análise não saiu/);
   });
 });

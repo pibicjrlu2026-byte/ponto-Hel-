@@ -5,7 +5,13 @@ import type { TrainingModule } from "./types";
  * Emblemas da formação, do guia "Sistema de Badges e Formação — Protocolo Ponto Helô".
  * Cada lição vira uma fase com a sua medalha; concluir tudo dá o emblema mestre.
  */
-export type BadgeIcon = "eye" | "hands" | "message" | "shield" | "ban" | "master" | "step" | "final";
+export type BadgeIcon = "eye" | "hands" | "message" | "shield" | "ban" | "phone" | "heart" | "pin" | "key" | "scale" | "users" | "book" | "bell" | "ear" | "master" | "step" | "final";
+
+/** Emblema de um módulo, escolhido pela administração no editor de protocolos. */
+export type ModuleBadge = { icon: BadgeIcon; motto: string };
+
+/** Textos da formação que a administração edita em cada protocolo. */
+export type ProtocolTexts = { sealTitle: string; sealMotto: string; right: string; rightDetail: string; wrong: string; wrongDetail: string; passed: string; failed: string };
 
 export type PhaseBadge = { icon: BadgeIcon; motto: string; slug: string };
 
@@ -20,23 +26,27 @@ const BY_MODULE: Record<string, PhaseBadge> = {
 /** Lição nova (versão futura do protocolo) ganha o escudo, sem frase. */
 const FALLBACK: PhaseBadge = { icon: "shield", motto: "", slug: "helo.badge.phase" };
 
-export const MASTER_BADGE = {
-  title: "Ponto de Apoio Certificado",
-  motto: "Você é um porto seguro.",
-  slug: "helo.badge.master.certified",
-} as const;
-
-export const FEEDBACK_TEXT = {
+/** Textos recomendados; valem também para protocolo publicado antes de haver edição. */
+export const DEFAULT_TEXTS: ProtocolTexts = {
+  sealTitle: "Ponto de Apoio Certificado",
+  sealMotto: "Você é um porto seguro.",
   right: "Excelente decisão.",
   rightDetail: "Você agiu com discrição e preservou a segurança.",
   wrong: "Cuidado.",
   wrongDetail: "Essa ação colocaria a mulher ou a equipe em risco.",
   passed: "Formação concluída. O selo aparece no mapa quando a equipe do projeto aprovar o ponto.",
   failed: "Faltaram alguns acertos. Releia as lições e tente de novo.",
-} as const;
+};
 
-export function phaseBadge(module: Pick<TrainingModule, "id">): PhaseBadge {
-  return BY_MODULE[module.id] ?? FALLBACK;
+export const protocolTexts = (protocol: { texts?: ProtocolTexts }): ProtocolTexts => ({ ...DEFAULT_TEXTS, ...protocol.texts });
+
+const ICONS: ReadonlySet<string> = new Set<BadgeIcon>(["eye", "hands", "message", "shield", "ban", "phone", "heart", "pin", "key", "scale", "users", "book", "bell", "ear"]);
+
+/** O que a administração escolheu; sem escolha (ou com desenho que este app não conhece), o do guia. */
+export function phaseBadge(module: Pick<TrainingModule, "id" | "badge">): PhaseBadge {
+  const base = BY_MODULE[module.id] ?? FALLBACK;
+  if (!module.badge) return base;
+  return { ...base, motto: module.badge.motto, icon: ICONS.has(module.badge.icon) ? module.badge.icon : base.icon };
 }
 
 /** Lições já concluídas: todos os passos dela (inclusive as repetições) ficaram para trás. */

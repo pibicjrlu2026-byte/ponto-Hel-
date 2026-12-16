@@ -1,71 +1,83 @@
 import { useState } from "react";
-import { useAppMode } from "@/features/onboarding/hooks/AppModeContext";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
+import { showAlert } from "@/shared/ui/appAlert";
 import { apiEmailVerifier, signupEmailMemory } from "../data/apiEmailVerifier";
-import { ACCOUNT_TYPES, emptySignUp, signUpProblem, signUpProfiles, type SignUpForm, type SignUpProfile } from "../domain/accountTypes";
+import { ACCOUNT_TYPES, emptySignUp, signUpProblem, type SignUpForm } from "../domain/accountTypes";
 import { authErrorMessage } from "../domain/authErrors";
 import { DocumentId, formatDocument } from "../domain/documentId";
 import { normalizeEmail } from "../domain/email";
 import type { EmailVerifier } from "../domain/emailVerification";
+import type { Role } from "../domain/types";
 import { useAuth } from "./AuthProvider";
 
+/** O documento já tinha conta: entra nela e diz, em vez de fingir que criou outra. */
+export const EXISTING_ACCOUNT = {
+  title: "Você já tinha uma conta",
+  message: "Esse documento já tem cadastro com essa senha. Entramos na sua conta; os dados digitados agora não foram usados.",
+  withCode: "Esse documento já tem cadastro com essa senha. Entramos na sua conta, mas o código não foi usado: digite-o em Perfil, em Outros acessos.",
+} as const;
+
 /**
- * Criar uma conta pessoal ou de estabelecimento. Acesso de pesquisadora é
- * concedido depois, em Minha conta, sem criar um terceiro perfil.
+ * Criar conta: primeiro o tipo, depois os dados. Um código só, e o servidor
+ * reconhece se ele é de pesquisadora ou da administração.
  */
-export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier) {
+export function useSignUpForm(verifier: EmailVerifier = apiEmailVerifier, onDone?: () => void) {
   const { account, reload } = useAuth();
-  const { mode } = useAppMode();
-  const profiles = signUpProfiles(mode);
-  const [profile, setProfile] = useState<SignUpProfile>(() => {
-    const wanted = mode ?? "user";
-    return profiles.includes(wanted) ? wanted : profiles[0]!;
-  });
-  const [form, setForm] = useState<SignUpForm>(() => emptySignUp(profile === "company" ? "company" : "user"));
+  // Primeiro passo: nenhum tipo vem marcado.
+  const [chosen, setChosen] = useState(false);
+  const [form, setForm] = useState<SignUpForm>(() => emptySignUp());
   const [error, setError] = useState<string | null>(null);
   const type = ACCOUNT_TYPES[form.role];
 
   const update = <K extends keyof SignUpForm>(key: K, value: SignUpForm[K]) =>
     setForm((f) => ({ ...f, [key]: key === "document" ? formatDocument(String(value), ACCOUNT_TYPES[f.role].documents) : value }));
 
-  const chooseProfile = (p: SignUpProfile) => {
+  const chooseType = (role: Role) => {
     setError(null);
-    setProfile(p);
-    setForm((f) => ({ ...f, role: p, document: formatDocument(f.document, ACCOUNT_TYPES[p].documents) }));
+    setChosen(true);
+    setForm((f) => ({ ...f, role, document: formatDocument(f.document, ACCOUNT_TYPES[role].documents) }));
+  };
+  const changeType = () => {
+    setError(null);
+    setChosen(false);
   };
 
   const submit = useGuardedAction(async () => {
     const problem = signUpProblem(form);
     setError(problem);
     if (problem) return;
+    const accessCode = form.role === "user" && form.hasCode ? form.accessCode.trim() : "";
+    let outcome: "created" | "existing";
     try {
-      await account.signUp({
+      outcome = await account.signUp({
         name: form.name,
         role: form.role,
         password: form.password,
         document: DocumentId.parse(form.document, type.documents)!,
         consent: form.consent,
-        ...(form.role === "user" && form.accessCode.trim() ? { accessCode: form.accessCode.trim() } : {}),
+        ...(accessCode ? { accessCode } : {}),
       });
     } catch (e) {
       setError(authErrorMessage(e));
       return;
     }
-    if (type.requiresVerifiedEmail) {
+    if (outcome === "existing") showAlert(EXISTING_ACCOUNT.title, accessCode ? EXISTING_ACCOUNT.withCode : EXISTING_ACCOUNT.message);
+    else if (type.requiresVerifiedEmail) {
       const email = normalizeEmail(form.email);
       signupEmailMemory.set(email);
       await verifier.send(email).catch(() => undefined);
     }
     await reload();
+    onDone?.();
   });
 
   return {
     form,
     type,
-    profile,
-    profiles,
+    chosen,
     update,
-    chooseProfile,
+    chooseType,
+    changeType,
     error,
     submit: submit.trigger,
     submitting: submit.isRunning,

@@ -6,10 +6,11 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useTeam } from "@/features/team/hooks/useTeam";
 import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { ActionButton } from "@/shared/ui/ActionButton";
+import { Enter } from "@/shared/ui/motion";
 import { MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import { accountTour, deviceTour } from "../data/tourStore";
 import { accountNeedsTour, accountSlides, tourProfileOf, tourVersion } from "../domain/tour";
-import { Slide } from "./FirstAccessTour";
+import { Slide } from "./TourSlide";
 
 /**
  * Tour da conta: toda conta que ainda não viu a versão atual do tour do seu
@@ -75,7 +76,7 @@ export function AccountTour() {
           <View style={styles.back} />
         </View>
         <ScrollView contentContainerStyle={styles.content}>
-          <Slide slide={slides[index]!} />
+          <Enter key={index} from="right"><Slide slide={slides[index]!} /></Enter>
         </ScrollView>
         <View style={[styles.bar, { borderTopColor: p.border }]}>
           <ActionButton testID="tour-next" label={last ? "Começar" : "Continuar"} variant="primary" onPress={() => (last ? finish() : setIndex(index + 1))} />

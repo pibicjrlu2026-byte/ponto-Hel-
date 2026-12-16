@@ -27,6 +27,7 @@ function fakeRepo() {
     cancelOwn: jest.fn(),
     watchIncoming: jest.fn(() => () => undefined),
     acknowledge: jest.fn(),
+    watchStatus: jest.fn(() => () => undefined),
     markArrived: jest.fn(),
     close: jest.fn(),
     watchLatestFix: jest.fn((_id, onChange) => {

@@ -173,11 +173,11 @@ export function OpsCard({
           <View style={styles.stats}>
             <View style={styles.stat}>
               <Text style={[styles.value, { color: report.errors24h ? p.danger : p.text }]}>{report.errors24h}</Text>
-              <Text style={[styles.statLabel, { color: p.muted }]}>falhas em 24 h</Text>
+              <Text style={[styles.statLabel, { color: p.muted }]}>falhas em 24 h</Text>
             </View>
             <View style={styles.stat}>
               <Text style={[styles.value, { color: p.text }]}>{report.completed24h}</Text>
-              <Text style={[styles.statLabel, { color: p.muted }]}>ações concluídas em 24 h</Text>
+              <Text style={[styles.statLabel, { color: p.muted }]}>ações concluídas em 24 h</Text>
             </View>
           </View>
         ) : null}

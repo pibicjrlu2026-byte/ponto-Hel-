@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react-native";
+import { Enter, Pop } from "./motion";
 import { Card } from "./Screen";
 import { spacing, usePalette } from "./theme";
 import { StyleSheet, Text, View } from "react-native";
@@ -15,18 +16,20 @@ type Props = {
 export function ConfirmationPanel({ title, message, children, testID }: Props) {
   const p = usePalette();
   return (
+    <Enter>
     <Card testID={testID} highlighted raised>
       <View style={styles.header}>
         <View style={[styles.icon, { backgroundColor: p.successSurface }]}>
-          <CheckCircle2 size={22} color={p.success} strokeWidth={2.5} />
+          <Pop><CheckCircle2 size={22} color={p.success} strokeWidth={2.5} /></Pop>
         </View>
-        <View style={styles.copy}>
+        <View accessibilityLiveRegion="polite" style={styles.copy}>
           <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>{title}</Text>
           <Text style={[styles.message, { color: p.muted }]}>{message}</Text>
         </View>
       </View>
       {children ? <View style={styles.actions}>{children}</View> : null}
     </Card>
+    </Enter>
   );
 }
 

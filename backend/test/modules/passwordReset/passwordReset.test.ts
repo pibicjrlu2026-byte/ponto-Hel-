@@ -4,7 +4,7 @@ import { ConfirmPasswordReset } from "../../../src/modules/passwordReset/confirm
 import { FirestoreProfileRepository } from "../../../src/modules/account/infra/firestoreProfileRepository.js";
 import { FirebaseLoginAccounts } from "../../../src/modules/passwordReset/infra/firebaseLoginAccounts.js";
 import { FirestoreRecoveryStore } from "../../../src/modules/passwordReset/infra/firestoreRecoveryStore.js";
-import { disabledEmailSender, emailSenderFromEnv, SmtpEmailSender } from "../../../src/modules/passwordReset/infra/smtpEmailSender.js";
+import { disabledEmailSender, emailSenderFromEnv, SmtpEmailSender, DEFAULT_MAIL_FROM } from "../../../src/modules/passwordReset/infra/smtpEmailSender.js";
 import { ManageRecoveryEmail } from "../../../src/modules/passwordReset/manageRecoveryEmail.js";
 import { PasswordResetRejectedError, type PasswordResetRejection } from "../../../src/modules/passwordReset/passwordResetError.js";
 import type { EmailSender, LoginAccounts } from "../../../src/modules/passwordReset/ports.js";
@@ -247,9 +247,11 @@ describe("adaptadores", () => {
     await assert.rejects(accounts.uidForLogin("erro@x.invalid"));
   });
 
-  it("SMTP só liga com SMTP_URL e MAIL_FROM, e usa o remetente configurado", async () => {
+  it("SMTP só liga com SMTP_URL; o remetente padrão é o não responda do projeto, com nome neutro", async () => {
     assert.equal(emailSenderFromEnv({}).configured, false);
-    assert.equal(emailSenderFromEnv({ SMTP_URL: "smtps://u:p@smtp.exemplo.test" }).configured, false);
+    assert.equal(emailSenderFromEnv({ MAIL_FROM: "x@exemplo.test" }).configured, false);
+    assert.equal(emailSenderFromEnv({ SMTP_URL: "smtps://u:p@smtp.exemplo.test" }).configured, true);
+    assert.equal(DEFAULT_MAIL_FROM, '"Não responda" <naoresponda@pontohelo.com>');
     assert.equal(emailSenderFromEnv({ SMTP_URL: "smtps://u:p@smtp.exemplo.test", MAIL_FROM: "x@exemplo.test" }).configured, true);
     await assert.rejects(disabledEmailSender.send({ to: "a@b.co", subject: "", text: "", html: "" }));
     const mails: unknown[] = [];

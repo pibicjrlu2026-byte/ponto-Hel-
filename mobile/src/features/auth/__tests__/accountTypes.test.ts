@@ -1,8 +1,8 @@
-import { ACCOUNT_TYPES, documentFieldLabel, emptySignUp, signInProblem, signUpProblem, signUpProfiles } from "../domain/accountTypes";
+import { ACCOUNT_TYPES, documentFieldLabel, emptySignUp, SIGN_UP_CHOICES, signInProblem, signUpProblem } from "../domain/accountTypes";
 import { DocumentId } from "../domain/documentId";
 import { emailProblem } from "../domain/email";
 
-const user = { ...emptySignUp("user"), name: "Ana", document: "529.982.247-25", password: "senhaboa123", consent: true };
+const user = { ...emptySignUp("user"), name: "Ana", document: "529.982.247-25", hasCode: false, password: "senhaboa123", consent: true };
 const company = { ...emptySignUp("company"), name: "Padaria", document: "11.222.333/0001-81", email: "contato@padaria.com.br", password: "senhaboa123", consent: true };
 
 describe("tipos de conta (issues #181, #183 e #187)", () => {
@@ -21,7 +21,7 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     expect(signUpProblem({ ...user, document: "11.222.333/0001-81" })).toMatch(/CPF inválido/);
     expect(signUpProblem({ ...user, password: "fraca" })).toMatch(/pelo menos 8/);
     expect(signUpProblem({ ...user, consent: false })).toMatch(/concorda/);
-    expect(signUpProblem({ ...user, accessCode: "x".repeat(41) })).toMatch(/até 40/);
+    expect(signUpProblem({ ...user, hasCode: true, accessCode: "x".repeat(41) })).toMatch(/até 40/);
   });
 
   it("estabelecimento: CNPJ ou CPF e e-mail obrigatório", () => {
@@ -51,10 +51,12 @@ describe("tipos de conta (issues #181, #183 e #187)", () => {
     expect(signUpProblem({ ...user, document: "11111111111" })).toMatch(/CPF inválido/);
   });
 
-  it("cadastro unificado deixa pesquisadora/admin como acessos posteriores da conta pessoal", () => {
-    expect(signUpProfiles("user")).toEqual(["user"]);
-    expect(signUpProfiles("company")).toEqual(["company"]);
-    expect(signUpProfiles(null)).toEqual(["user", "company"]);
+  it("só dois tipos de conta; pesquisadora e administração entram com código na conta de usuária", () => {
+    expect(SIGN_UP_CHOICES.map((c) => c.role)).toEqual(["company", "user"]);
+    expect(signUpProblem({ ...user, hasCode: null })).toMatch(/código de acesso/);
+    expect(signUpProblem({ ...user, hasCode: true })).toMatch(/Digite o código/);
+    expect(signUpProblem({ ...user, hasCode: true, accessCode: "AD222222" })).toBeNull();
+    expect(signUpProblem({ ...company, hasCode: null })).toBeNull();
   });
 
   it("e-mail: forma simples, sem espaços", () => {

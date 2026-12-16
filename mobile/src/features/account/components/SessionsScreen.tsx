@@ -7,6 +7,8 @@ import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Body, Card, ErrorText, Screen } from "@/shared/ui/Screen";
+import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
+import { showToast } from "@/shared/ui/toast";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { sessionsRepository, type AccountSession } from "../data/sessionsRepository";
 import { useAccountActions } from "../hooks/useAccountActions";
@@ -35,7 +37,10 @@ export function SessionsScreen() {
     try {
       await (target === "all" ? sessionsRepository.endAll() : sessionsRepository.end(target.id));
       if (target === "all" || target.current) await actions.logout.trigger();
-      else await load();
+      else {
+        await load();
+        showToast("Acesso encerrado.");
+      }
     } catch {
       setError("Não foi possível encerrar agora. Tente de novo.");
     } finally {
@@ -45,10 +50,9 @@ export function SessionsScreen() {
   return (
     <Screen title="Aparelhos conectados">
       <Body muted>Não reconhece algum? Encerre o acesso e troque a senha.</Body>
-      <ErrorText>{error}</ErrorText>
-      {error && !sessions ? <ActionButton label="Tentar de novo" onPress={() => void load()} /> : null}
+      {error && !sessions ? <ErrorState title={error} onRetry={() => void load()} /> : <ErrorText>{error}</ErrorText>}
       {!sessions && !error ? <SkeletonList rows={2} /> : null}
-      {sessions?.length === 0 ? <Body muted>Nenhum aparelho registrado ainda.</Body> : null}
+      {sessions?.length === 0 ? <EmptyState title="Nenhum aparelho registrado ainda" /> : null}
       {paged.items.map((s) => (
         <Card key={s.id} raised>
           <View style={styles.row}>

@@ -21,6 +21,12 @@ describe("rotas com login", () => {
       assert.equal(res.headers.get("content-type"), "application/problem+json; charset=utf-8");
     });
   }
+  it("ações sem parâmetros aceitam o POST sem corpo: param no login, não em 400", async () => {
+    for (const action of ["delete-account", "clear-history", "recovery-email-remove", "company-resubmit"]) {
+      const res = await meAction(new Request(`http://x/api/me?action=${action}`, { method: "POST", headers: { authorization: "Bearer token-falso" } }));
+      assert.equal(res.status, 401, action);
+    }
+  });
   for (const action of trainingActions) {
     it(`training ${action} sem token responde 401`, async () => {
       const res = await trainingAction(new Request(`http://x/api/training?action=${action}`, { method: "POST", body: "{}", headers: { authorization: "Bearer token-falso" } }));

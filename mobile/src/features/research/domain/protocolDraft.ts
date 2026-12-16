@@ -1,6 +1,8 @@
+import type { ModuleBadge, ProtocolTexts } from "@/features/training/domain/badges";
+
 /** Protocolo como a equipe edita (com gabarito), no formato do POST /api/admin/training/publish. */
 export type DraftQuestion = { id: string; prompt: string; options: string[]; answer: number };
-export type DraftModule = { id: string; title: string; summary: string; content: string[]; questions: DraftQuestion[] };
+export type DraftModule = { id: string; title: string; summary: string; content: string[]; questions: DraftQuestion[]; badge?: ModuleBadge };
 export type StaffProtocol = { version: number; publishedAt: string; graceDays: number; reviewNote: string | null; modules: DraftModule[] };
 
 export const MIN_OPTIONS = 2;
@@ -48,7 +50,7 @@ export type LibrarySummary = {
   complete: boolean;
   updatedAt: string;
 };
-export type LibraryDraft = { graceDays: number; reviewNote: string | null; modules: DraftModule[] };
+export type LibraryDraft = { graceDays: number; reviewNote: string | null; modules: DraftModule[]; texts?: ProtocolTexts };
 export type LibraryEntry = Omit<LibrarySummary, "modules" | "questions" | "complete"> & { draft: LibraryDraft };
 
 /** ID do módulo novo: m1, m2… sem repetir. */

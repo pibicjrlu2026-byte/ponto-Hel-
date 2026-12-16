@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { LoadingScreen } from "@/shared/ui/LoadingState";
 import { Body, ErrorText, Field, Screen } from "@/shared/ui/Screen";
@@ -14,6 +15,7 @@ type Props = {
   onLater?: () => void;
   /** No lugar do início, sem cabeçalho. */
   fullScreen?: boolean;
+  footer?: ReactNode;
 };
 
 /**
@@ -21,7 +23,7 @@ type Props = {
  * ponto depois de digitar o código que chegou no e-mail. Se o envio falhar,
  * ele não fica preso: pode deixar para depois e entrar.
  */
-export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = false }: Props) {
+export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = false, footer }: Props) {
   const v = useEmailVerification(verifier);
   const edges = fullScreen ? [...TOP_EDGES] : undefined;
   const later = onLater ? <ActionButton testID="email-depois" label="Fazer isso depois" variant="link" onPress={onLater} /> : null;
@@ -40,6 +42,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = 
         {v.sentTo ? <ActionButton label="Voltar" onPress={v.cancelEdit} /> : null}
         {later}
         {onSignOut ? <ActionButton label="Sair" variant="link" onPress={onSignOut} /> : null}
+      {footer}
       </Screen>
     );
   }
@@ -62,6 +65,7 @@ export function ConfirmEmailScreen({ verifier, onSignOut, onLater, fullScreen = 
       <ActionButton testID="trocar-email" label="Trocar e-mail" onPress={v.changeEmail} />
       {later}
       {onSignOut ? <ActionButton label="Sair" variant="link" onPress={onSignOut} /> : null}
+      {footer}
     </Screen>
   );
 }

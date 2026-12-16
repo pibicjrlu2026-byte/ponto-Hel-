@@ -1,15 +1,13 @@
 import { StyleSheet, Text, View } from "react-native";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { STATUS_TEXT, type RegistryStatus } from "../domain/registry";
+import { statusOf, type RegistryItem } from "../domain/registry";
 
-const TONE = { pending: "warning", validated: "info", rejected: "danger", liberado: "success", bloqueado: "danger" } as const;
-
-export function RegistryBadge({ status }: { status: RegistryStatus }) {
+export function RegistryBadge({ item }: { item: RegistryItem }) {
   const p = usePalette();
-  const tone = TONE[status];
+  const { text, tone } = statusOf(item);
   return (
     <View style={[styles.badge, { backgroundColor: p[`${tone}Surface`] }]}>
-      <Text style={[styles.text, { color: p[tone] }]}>{STATUS_TEXT[status]}</Text>
+      <Text style={[styles.text, { color: p[tone] }]}>{text}</Text>
     </View>
   );
 }

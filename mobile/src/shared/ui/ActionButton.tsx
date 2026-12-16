@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, type PressableProps } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, type PressableProps } from "react-native";
+import { usePressMotion } from "./motion";
+import { noSelect } from "./noSelect";
 import { fontSize, MIN_TOUCH, radius, usePalette, type Palette } from "./theme";
 
 /** "link": só o texto, para ações de apoio (Esqueceu a senha?, Criar conta). */
@@ -30,14 +32,12 @@ function colorsFor(variant: ButtonVariant, selected: boolean, choice: boolean, p
 }
 
 const PRESSED_OPACITY = 0.9;
-/** Retorno imediato ao tocar: encolhe um pouco, sem esperar animação. */
-const PRESSED_SCALE = 0.97;
 
 /**
  * Botão com altura mínima (nunca altura fixa), texto que quebra linha em vez de
  * cortar e nome acessível igual ao texto visível (issues #72 e #73).
  */
-export function ActionButton({ label, busyLabel, busy = false, variant = "secondary", selected = false, pill = false, disabled, accessibilityState, ...rest }: Props) {
+export function ActionButton({ label, busyLabel, busy = false, variant = "secondary", selected = false, pill = false, disabled, accessibilityState, onPressIn, onPressOut, ...rest }: Props) {
   const palette = usePalette();
   const text = busy && busyLabel ? busyLabel : label;
   const inactive = Boolean(disabled) || busy;
@@ -45,7 +45,9 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
   const colors = inactive
     ? { background: palette.disabledSurface, text: palette.disabledText, border: palette.border }
     : colorsFor(variant, selected, choice, palette);
+  const motion = usePressMotion(inactive);
   return (
+    <Animated.View style={motion.style}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={text}
@@ -56,8 +58,17 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
         ...accessibilityState,
       }}
       disabled={inactive}
+      onPressIn={(e) => {
+        motion.onPressIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        motion.onPressOut();
+        onPressOut?.(e);
+      }}
       style={({ pressed }) => [
         styles.base,
+        noSelect,
         pill && { borderRadius: radius.pill },
         {
           backgroundColor: colors.background,
@@ -65,13 +76,13 @@ export function ActionButton({ label, busyLabel, busy = false, variant = "second
           borderWidth: choice ? (selected ? 2 : 1) : 0,
           ...(choice ? { borderRadius: radius.pill } : {}),
           opacity: pressed && !inactive ? PRESSED_OPACITY : 1,
-          transform: [{ scale: pressed && !inactive ? PRESSED_SCALE : 1 }],
         },
       ]}
       {...rest}
     >
       <Text style={[styles.label, variant === "link" && styles.link, { color: colors.text }]}>{text}</Text>
     </Pressable>
+    </Animated.View>
   );
 }
 

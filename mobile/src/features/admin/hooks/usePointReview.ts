@@ -10,14 +10,18 @@ export function usePointReview(point: AdminPoint, onDecided: () => void, repo: A
   const [details, setDetails] = useState<AdminPointDetails | null>(null);
   const [criteria, setCriteria] = useState<CriterionId[]>([]);
   const [reason, setReason] = useState("");
+  const [incomplete, setIncomplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     void repo
       .details(point.id)
-      .catch((): AdminPointDetails => ({ cnpj: null, ownerName: null, decisions: [] }))
+      .catch((): AdminPointDetails => {
+        setIncomplete(true);
+        return { cnpj: point.cnpj, ownerName: null, decisions: [] };
+      })
       .then(setDetails);
-  }, [repo, point.id]);
+  }, [repo, point.id, point.cnpj]);
 
   const toggle = (id: CriterionId) => setCriteria((list) => toggleCriterion(list, id));
 
@@ -33,5 +37,5 @@ export function usePointReview(point: AdminPoint, onDecided: () => void, repo: A
     }
   });
 
-  return { details, criteria, toggle, reason, setReason, error, decide };
+  return { details, incomplete, criteria, toggle, reason, setReason, error, decide };
 }

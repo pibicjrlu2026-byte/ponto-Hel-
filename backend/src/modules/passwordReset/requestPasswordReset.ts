@@ -27,7 +27,7 @@ export class RequestPasswordReset {
 
   async execute(document: string): Promise<ResetRequestOutcome> {
     if (!this.mailer.configured || !this.resetPageUrl) {
-      this.log("[senha] pedido de redefinição ignorado: envio de e-mail não configurado (SMTP_URL, MAIL_FROM)");
+      this.log("[senha] pedido de redefinição ignorado: envio de e-mail não configurado (SMTP_URL)");
       return "not_configured";
     }
     if (!documentKind(document)) return "no_account";

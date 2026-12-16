@@ -8,8 +8,10 @@ import type { RegistryItem } from "@/features/registry/domain/registry";
 import { UsersAdmin } from "@/features/userAdmin/components/UsersAdmin";
 import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { BottomTabs, type BottomTab } from "@/shared/ui/BottomTabs";
+import { Enter, webTransition } from "@/shared/ui/motion";
 import { noSelect } from "@/shared/ui/noSelect";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { canLeave } from "../domain/unsaved";
 import { useOps } from "../hooks/useOps";
 import { BaseTab } from "./BaseTab";
 import { OpsAlert } from "./OpsCard";
@@ -39,6 +41,7 @@ const RESEARCHER_PRIMARY_TABS: BottomTab<PrimaryNav>[] = [
   { id: "perfil", label: "Perfil", icon: UserRound },
 ];
 
+/** Menu do alto: só ícones; o nome aparece apenas no item aberto. */
 function ContextTabs({ value, options, onChange }: { value: ContextNav; options: BottomTab<ContextNav>[]; onChange: (value: ContextNav) => void }) {
   const p = usePalette();
   const reduceMotion = useReduceMotion();
@@ -58,10 +61,14 @@ function ContextTabs({ value, options, onChange }: { value: ContextNav; options:
               if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
               onChange(id);
             }}
-            style={({ pressed }) => [styles.contextTab, noSelect, selected && { backgroundColor: p.primary }, pressed && !reduceMotion && styles.contextTabPressed]}
+            style={({ pressed }) => [styles.contextTab, webTransition("flex-grow, background-color, transform"), noSelect, selected && [styles.contextTabOpen, { backgroundColor: p.primary }], pressed && !reduceMotion && styles.contextTabPressed]}
           >
-            <Icon color={selected ? p.onPrimary : p.muted} size={20} strokeWidth={selected ? 2.5 : 2} />
-            <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: selected ? p.onPrimary : p.muted, fontWeight: selected ? "800" : "600" }]}>{label}</Text>
+            <Icon color={selected ? p.onPrimary : p.muted} size={22} strokeWidth={selected ? 2.5 : 2} />
+            {selected ? (
+              <Enter from="none">
+                <Text numberOfLines={1} selectable={false} style={[styles.contextLabel, { color: p.onPrimary }]}>{label}</Text>
+              </Enter>
+            ) : null}
           </Pressable>
         );
       })}
@@ -81,7 +88,8 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const ops = useOps(admin);
   const tabs = admin ? ADMIN_PRIMARY_TABS : RESEARCHER_PRIMARY_TABS;
   const options = !admin ? [] : primary === "usuarios" ? USER_CONTEXT_TABS : POINT_CONTEXT_TABS;
-  const go = (nextPrimary: PrimaryNav, nextContext: ContextNav) => {
+  const go = async (nextPrimary: PrimaryNav, nextContext: ContextNav) => {
+    if (!(await canLeave())) return;
     setPrimary(nextPrimary);
     setContext(nextContext);
     setSelected(null);
@@ -92,25 +100,25 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   useEffect(() => {
     if (watching && unseen > 0) markViewed();
   }, [watching, unseen, markViewed]);
-  const changePrimary = (next: PrimaryNav) => go(next, next === "usuarios" ? "lista" : "pesquisa");
+  const changePrimary = (next: PrimaryNav) => void go(next, next === "usuarios" ? "lista" : "pesquisa");
   const body = () => {
     if (primary === "usuarios") return <UsersAdmin view={context === "permissoes" ? "permissions" : "list"} />;
     if (!admin || context === "pesquisa") return <RegistryTab admin={admin} onReport={(item) => { setSelected(item); setContext("relatorios"); }} />;
     if (context === "protocolos") return <ProtocolsTab />;
-    if (context === "relatorios") return <ReportTab selected={selected} onBack={() => go("pontos", "pesquisa")} />;
+    if (context === "relatorios") return <ReportTab selected={selected} onBack={() => void go("pontos", "pesquisa")} />;
     return <BaseTab ops={ops} />;
   };
   return (
     <View testID="painel-pesquisa" style={[styles.flex, { backgroundColor: p.background }]}>
       {primary === "perfil" ? (
-        <AccountMenu embedded />
+        <Enter style={styles.flex}><AccountMenu embedded /></Enter>
       ) : (
         <SafeAreaView edges={home ? ["top", "left", "right"] : ["left", "right"]} style={styles.flex}>
           {/* A chave volta a rolagem para o topo ao trocar de aba. */}
           <ScrollView key={`${primary}-${context}`} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {admin && primary === "pontos" && context !== "base" ? <OpsAlert failures={ops.unseen} onOpen={() => go("pontos", "base")} onDismiss={ops.markViewed} /> : null}
-            {options.length ? <ContextTabs value={context} options={options} onChange={(next) => go(primary, next)} /> : null}
-            {body()}
+            {admin && primary === "pontos" && context !== "base" ? <OpsAlert failures={ops.unseen} onOpen={() => void go("pontos", "base")} onDismiss={ops.markViewed} /> : null}
+            {options.length ? <ContextTabs value={context} options={options} onChange={(next) => void go(primary, next)} /> : null}
+            <Enter style={styles.body}>{body()}</Enter>
           </ScrollView>
         </SafeAreaView>
       )}
@@ -123,7 +131,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   contextTabs: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: radius.md, gap: 4 },
-  contextTab: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 3, borderRadius: radius.md },
-  contextLabel: { fontSize: 12 },
+  contextTab: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, overflow: "hidden", borderRadius: radius.md },
+  contextTabOpen: { flexGrow: 2.4 },
+  contextLabel: { fontSize: 14, fontWeight: "800" },
+  body: { gap: spacing.md },
   contextTabPressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
 });

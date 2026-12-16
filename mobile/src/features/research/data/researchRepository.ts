@@ -8,7 +8,8 @@ import type { OpsReport, OpsReviewStatus } from "../domain/ops";
 import type { DraftModule, LibraryDraft, LibraryEntry, LibrarySummary, StaffProtocol } from "../domain/protocolDraft";
 
 export type Trainee = { uid: string; version: number; score: number; completedAt: Date | null };
-export type CompanyReport = { trainees: Trainee[]; reviews: { count: number; average: number | null } | null; decisions: DecisionRecord[] };
+/** `failed`: alguma parte não carregou; zero e "não carregou" são coisas diferentes. */
+export type CompanyReport = { failed: boolean; trainees: Trainee[] | null; reviews: { count: number; average: number | null } | null; decisions: DecisionRecord[] };
 
 const LIBRARY = "/api/admin/training/publish";
 
@@ -23,6 +24,11 @@ export const researchRepository = {
   },
   async report(pointId: string): Promise<CompanyReport> {
     const { db } = getFirebase();
+    let failed = false;
+    const lost = <T,>(value: T) => () => {
+      failed = true;
+      return value;
+    };
     const [trainees, reviews, decisions] = await Promise.all([
       getDocs(collection(db, "points", pointId, "trainees"))
         .then((s) =>
@@ -31,11 +37,11 @@ export const researchRepository = {
             return { uid: d.id, version: Number(t.version ?? 0), score: Number(t.score ?? 0), completedAt: t.completedAt instanceof Timestamp ? t.completedAt.toDate() : null };
           }),
         )
-        .catch(() => []),
-      reviewSummary(pointId).catch(() => null),
-      loadDecisions(pointId, 10).catch(() => []),
+        .catch(lost(null)),
+      reviewSummary(pointId).catch(lost(null)),
+      loadDecisions(pointId, 10).catch(lost([])),
     ]);
-    return { trainees, reviews, decisions };
+    return { failed, trainees, reviews, decisions };
   },
 
   async protocol(): Promise<StaffProtocol | null> {

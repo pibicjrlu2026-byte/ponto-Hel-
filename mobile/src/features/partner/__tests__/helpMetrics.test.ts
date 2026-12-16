@@ -20,8 +20,8 @@ const alert = (over: Partial<IncomingAlert>): IncomingAlert => ({
 
 describe("métricas de auxílio do ponto", () => {
   const alerts = [
-    alert({ status: "open" }),
-    alert({ status: "acknowledged" }),
+    alert({ status: "open", createdAt: day(0.1) }),
+    alert({ status: "acknowledged", createdAt: day(0.1) }),
     alert({ status: "closed", outcomeType: "acolhida", createdAt: day(10) }),
     alert({ status: "closed", outcomeType: "policia", createdAt: day(40) }),
     alert({ status: "closed", outcomeType: "sem_contato" }),
@@ -33,7 +33,12 @@ describe("métricas de auxílio do ponto", () => {
     expect(helpMetrics(alerts, NOW)).toEqual({ waiting: 2, helped: 2, recent: 5, total: 6 });
   });
   it("só os do ponto que ainda não foram encerrados aparecem no início", () => {
-    expect(waitingAlerts(alerts).map((a) => a.status)).toEqual(["open", "acknowledged"]);
+    expect(waitingAlerts(alerts, NOW).map((a) => a.status)).toEqual(["open", "acknowledged"]);
+  });
+  it("pedido com mais de um dia não fica esperando para sempre", () => {
+    const old = [alert({ createdAt: day(2) }), alert({ createdAt: day(2), status: "acknowledged" }), alert({ createdAt: day(0.5) })];
+    expect(waitingAlerts(old, NOW)).toEqual([old[2]]);
+    expect(helpMetrics(old, NOW).waiting).toBe(1);
   });
   it("sem alertas, tudo zero", () => {
     expect(helpMetrics([], NOW)).toEqual({ waiting: 0, helped: 0, recent: 0, total: 0 });

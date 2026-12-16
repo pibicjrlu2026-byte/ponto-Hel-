@@ -10,10 +10,10 @@ describe("menu do perfil (issue #184)", () => {
     const team = menu({ research: "researcher", team: true });
     const company = menu({ role: "company", mode: "company" });
     expect(menu().map((g) => g.id)).toEqual(["account", "app", "security", "other", "exit"]);
-    expect(company.map((g) => g.id)).toEqual(["account", "app", "security", "exit"]);
-    expect(team.map((g) => g.id)).toEqual(["account", "security", "exit"]);
+    expect(company.map((g) => g.id)).toEqual(["account", "security", "exit"]);
+    expect(team.map((g) => g.id)).toEqual(["account", "app", "security", "exit"]);
     for (const m of [menu(), team, company]) {
-      expect(ids(m, "account")).toEqual(["dados", "sessoes"]);
+      expect(ids(m, "account")).toEqual([m === company ? "estabelecimento" : "dados", "sessoes"]);
       expect(ids(m, "exit")).toEqual(["sair"]);
     }
   });
@@ -42,19 +42,20 @@ describe("menu do perfil (issue #184)", () => {
     expect(menu({ research: "loading" }).some((g) => g.id === "other")).toBe(false);
   });
 
-  it("equipe do projeto: nada da usuária comum", () => {
+  it("equipe do projeto: só vê os alertas que recebe; nada da usuária comum", () => {
     const all = ids(menu({ research: "researcher", team: true, mode: "company" }));
-    for (const id of ["alertas", "contatos", "codigoDisfarce", "limparHistorico", "painel"]) expect(all).not.toContain(id);
+    expect(ids(menu({ research: "researcher", team: true }), "app")).toEqual(["alertas"]);
+    for (const id of ["contatos", "codigoDisfarce", "limparHistorico", "painel"]) expect(all).not.toContain(id);
   });
 
   it("ponto que também é da administração chega ao painel da equipe; os outros não", () => {
-    expect(ids(menu({ role: "company", mode: "company", admin: true }), "app")).toEqual(["estabelecimento", "painel"]);
-    expect(ids(menu({ role: "company", mode: "company" }), "app")).toEqual(["estabelecimento"]);
+    expect(ids(menu({ role: "company", mode: "company", admin: true }), "app")).toEqual(["painel"]);
+    expect(ids(menu({ role: "company", mode: "company" }), "app")).toEqual([]);
   });
 
-  it("estabelecimento: só os dados do ponto (solicitações e formação já são abas do início)", () => {
+  it("estabelecimento: dados da conta e do ponto são um item só (solicitações e formação já são abas do início)", () => {
     const m = menu({ role: "company", mode: "company" });
-    expect(ids(m, "app")).toEqual(["estabelecimento"]);
+    expect(ids(m)).toEqual(["estabelecimento", "sessoes", "sobre", "sair"]);
     expect(ids(m, "security")).toEqual(["sobre"]);
     expect(m.some((g) => g.id === "other")).toBe(false);
     expect(ids(m)).not.toContain("ativarPesquisadora");
@@ -73,9 +74,9 @@ describe("menu do perfil (issue #184)", () => {
     expect(ids(m, "exit")).toEqual(["sair", "excluir"]);
   });
 
-  it("sem login: entrar e sobre; trocar quem usa só no celular do estabelecimento", () => {
+  it("sem login: entrar e sobre, em qualquer aparelho", () => {
     expect(ids(menu({ signedIn: false, verified: false, role: null }))).toEqual(["entrar", "sobre"]);
-    expect(ids(menu({ signedIn: false, verified: false, role: null, mode: "company" }))).toEqual(["entrar", "trocarModo", "sobre"]);
+    expect(ids(menu({ signedIn: false, verified: false, role: null, mode: "company" }))).toEqual(["entrar", "sobre"]);
   });
 
   it("a marca só aparece fora do disfarce", () => {

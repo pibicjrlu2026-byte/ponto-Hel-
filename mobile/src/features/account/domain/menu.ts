@@ -1,11 +1,11 @@
 import type { Href } from "expo-router";
 import type { Role } from "@/features/auth/domain/types";
-import { canResetMode, isDisguised, type AppMode } from "@/features/onboarding/domain/appMode";
+import { isDisguised, type AppMode } from "@/features/onboarding/domain/appMode";
 
 /** Ícone de cada item (o componente troca pelo desenho). */
-export type MenuIcon = "users" | "devices" | "history" | "contacts" | "store" | "key" | "email" | "disguise" | "clearHistory" | "about" | "logout" | "delete" | "login" | "switchMode" | "more";
+export type MenuIcon = "users" | "devices" | "history" | "contacts" | "store" | "key" | "email" | "disguise" | "clearHistory" | "about" | "logout" | "delete" | "login" | "more";
 
-export type MenuItemId = "dados" | "sessoes" | "painel" | "alertas" | "contatos" | "estabelecimento" | "codigoDisfarce" | "limparHistorico" | "ativarPesquisadora" | "sobre" | "entrar" | "trocarModo" | "sair" | "excluir";
+export type MenuItemId = "dados" | "sessoes" | "painel" | "alertas" | "contatos" | "estabelecimento" | "codigoDisfarce" | "limparHistorico" | "ativarPesquisadora" | "sobre" | "entrar" | "sair" | "excluir";
 
 /** Item com `href` abre outra tela; sem `href`, o componente faz a ação no lugar. */
 export type MenuItem = { id: MenuItemId; label: string; icon: MenuIcon; testID: string; href?: Href; hint?: string; danger?: boolean };
@@ -33,14 +33,13 @@ export const ITEMS = {
   sessoes: item("sessoes", "Aparelhos conectados", "devices", { href: "/conta/sessoes", hint: "Onde sua conta está aberta" }),
   alertas: item("alertas", "Histórico de alertas", "history", { href: "/alertas" }),
   contatos: item("contatos", "Contatos de confiança", "contacts", { href: "/contatos" }),
-  ponto: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento", hint: "Endereço, telefone e horário" }),
+  ponto: item("estabelecimento", "Dados do ponto", "store", { href: "/estabelecimento", hint: "Nome, endereço, horário, senha e e-mail" }),
   painel: item("painel", "Painel da equipe", "users", { href: "/pesquisa" }),
   pesquisadora: item("ativarPesquisadora", "Usar código de acesso", "key"),
   codigoDisfarce: item("codigoDisfarce", "Trocar código do disfarce", "disguise"),
   limparHistorico: item("limparHistorico", "Limpar meu histórico", "clearHistory", { testID: "clear-history" }),
   sobre: item("sobre", "Sobre e transparência", "about", { href: "/sobre" }),
   entrar: item("entrar", "Entrar", "login"),
-  trocarModo: item("trocarModo", "Trocar quem usa este celular", "switchMode", { testID: "menu-refazer-tour" }),
   sair: item("sair", "Sair da conta", "logout", { testID: "logout" }),
   excluir: item("excluir", "Excluir minha conta", "delete", { danger: true }),
 } satisfies Record<string, MenuItem>;
@@ -49,9 +48,11 @@ const when = (cond: boolean, ...items: MenuItem[]): MenuItem[] => (cond ? items 
 
 /** O que cada perfil faz no app, sem repetir o que já está nas abas de baixo. */
 function appItems({ verified, role, admin, team }: MenuInput): MenuItem[] {
-  if (!verified || team) return [];
+  if (!verified) return [];
+  // A equipe não pede ajuda pelo app, mas pode ser contato de confiança de alguém.
+  if (team) return [{ ...ITEMS.alertas, label: "Alertas recebidos", hint: "De quem tem você como contato de confiança" }];
   // Ponto que também é da administração: único caminho dele até o painel da equipe.
-  return role === "company" ? [ITEMS.ponto, ...when(admin, ITEMS.painel)] : [ITEMS.alertas, ITEMS.contatos];
+  return role === "company" ? when(admin, ITEMS.painel) : [ITEMS.alertas, ITEMS.contatos];
 }
 
 /**
@@ -64,8 +65,8 @@ export function accountMenu(input: MenuInput): MenuGroup[] {
   const { signedIn, verified, role, mode, research, team } = input;
   const groups: MenuGroup[] = signedIn
     ? [
-        { id: "account", title: "Conta", items: when(verified, ITEMS.dados, ITEMS.sessoes) },
-        { id: "app", title: role === "company" ? "Meu ponto" : "Meu app", items: appItems(input) },
+        { id: "account", title: "Conta", items: when(verified, role === "company" ? ITEMS.ponto : ITEMS.dados, ITEMS.sessoes) },
+        { id: "app", title: role === "company" ? "Equipe" : "Meu app", items: appItems(input) },
         {
           id: "security",
           title: "Privacidade",
@@ -77,7 +78,7 @@ export function accountMenu(input: MenuInput): MenuGroup[] {
         { id: "exit", title: "Sessão", items: [ITEMS.sair, ...when(!verified, ITEMS.excluir)] },
       ]
     : [
-        { id: "account", title: "Conta", items: [ITEMS.entrar, ...when(canResetMode(mode), ITEMS.trocarModo)] },
+        { id: "account", title: "Conta", items: [ITEMS.entrar] },
         { id: "security", title: "Privacidade", items: [ITEMS.sobre] },
       ];
   return groups.filter((g) => g.items.length > 0);

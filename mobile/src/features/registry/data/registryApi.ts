@@ -18,5 +18,6 @@ export const registryApi = {
   one: (id: string) => apiRequest<RegistryItem>(query("registry-item", { id }), { auth: true }),
   report: (q: ReportQuery) => apiRequest<RegistryReport>(query("registry-report", q), { auth: true }),
   register: ({ id, ...rest }: Registration) => apiRequest<{ id: string; created: boolean }>(query("register", {}), { method: "POST", auth: true, body: { id, ...rest }, timeoutMs: SEND_TIMEOUT_MS }),
-  decideVisit: (id: string, approved: boolean) => apiRequest<unknown>(query("decide-visit", {}), { method: "POST", auth: true, body: { id, approved } }),
+  /** `reason`: obrigatório para recusar; quem cadastrou lê. */
+  decideVisit: (id: string, approved: boolean, reason: string) => apiRequest<unknown>(query("decide-visit", {}), { method: "POST", auth: true, body: approved ? { id, approved } : { id, approved, reason } }),
 };

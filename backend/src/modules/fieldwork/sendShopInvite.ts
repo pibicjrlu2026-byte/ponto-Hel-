@@ -35,7 +35,9 @@ export class SendShopInvite {
     const now = this.clock.now();
     if (shop.inviteEmailSentAt !== null && now - shop.inviteEmailSentAt < RESEND_COOLDOWN_MS) throw new FieldworkRejectedError("too_soon");
 
-    const code = shop.inviteCode ?? (await this.newInvite(shop, uid, now));
+    // Código vencido ou já usado não serve para ninguém: sai um novo no lugar.
+    const reusable = shop.inviteCode !== null && (await this.store.inviteUsable(shop.inviteCode, now));
+    const code = reusable ? shop.inviteCode! : await this.newInvite(shop, uid, now);
     try {
       await this.mailer.send(shopInviteEmail(shop.shopEmail, shop.shopName, code, this.appUrl));
     } catch {

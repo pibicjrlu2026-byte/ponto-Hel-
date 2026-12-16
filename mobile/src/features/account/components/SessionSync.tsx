@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { sessionsRepository } from "../data/sessionsRepository";
 import { useAccountActions } from "../hooks/useAccountActions";
@@ -12,7 +13,13 @@ export function SessionSync() {
   useEffect(() => {
     if (!uid) return;
     // Sem internet ou API fora do ar nunca derruba a sessão.
-    void sessionsRepository.touch().then((active) => (active ? undefined : trigger()), () => undefined);
+    const check = () => void sessionsRepository.touch().then((active) => (active ? undefined : trigger()), () => undefined);
+    check();
+    // Também ao voltar para o app: ele pode ficar dias aberto em segundo plano.
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") check();
+    });
+    return () => sub.remove();
   }, [uid, trigger]);
   return null;
 }

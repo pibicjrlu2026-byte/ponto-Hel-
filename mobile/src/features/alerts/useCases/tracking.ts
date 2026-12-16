@@ -1,6 +1,7 @@
 import * as Location from "@/shared/location/device";
 import { subscribeLocation } from "@/shared/location/locationWatcher";
 import { sendLocations } from "../data/alertsApi";
+import { trackingStore } from "../domain/activeHelp";
 import { TRACKING_MINUTES } from "../domain/helpMessages";
 import { LocationBatcher, type Fix } from "../domain/locationBatch";
 
@@ -27,12 +28,14 @@ export async function startTracking(): Promise<void> {
   unsubscribe = subscribeLocation((p) => {
     void send(batcher.add({ lat: p.latitude, lng: p.longitude, accuracy: p.accuracy, recordedAt: p.timestamp }));
   });
+  trackingStore.set(true);
   stopTimer = setTimeout(() => void stopTracking(), TRACKING_MINUTES * MS_PER_MINUTE);
 }
 
 export async function stopTracking(): Promise<void> {
   unsubscribe?.();
   unsubscribe = null;
+  trackingStore.set(null);
   if (stopTimer) clearTimeout(stopTimer);
   stopTimer = null;
   await send(batcher.flush());

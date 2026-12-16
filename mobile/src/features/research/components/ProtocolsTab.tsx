@@ -28,11 +28,17 @@ import {
   type LibraryEntry,
   type LibrarySummary,
 } from "../domain/protocolDraft";
+import { canLeave, setUnsaved } from "../domain/unsaved";
 import { usePaged } from "@/shared/hooks/usePaged";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
+import { DEFAULT_TEXTS, protocolTexts, type ProtocolTexts } from "@/features/training/domain/badges";
+import { fillBadges, TEXT_FIELDS, textsProblem } from "@/features/training/domain/suggestions";
+import { Enter } from "@/shared/ui/motion";
+import { showToast } from "@/shared/ui/toast";
 import { Chips } from "./Chips";
+import { BadgeEditor, TextsEditor } from "./ProtocolLook";
 
 function QuestionView({ q, onEdit }: { q: DraftQuestion; onEdit: () => void }) {
   const p = usePalette();
@@ -200,18 +206,19 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [modules, setModules] = useState<DraftModule[]>([]);
+  const [texts, setTexts] = useState<ProtocolTexts>(DEFAULT_TEXTS);
   const [moduleId, setModuleId] = useState("");
   const [editing, setEditing] = useState<DraftQuestion | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const apply = (e: LibraryEntry) => {
     setEntry(e);
     setName(e.name);
     setDescription(e.description);
     setModules(e.draft.modules);
+    setTexts(protocolTexts(e.draft));
     setModuleId((cur) => (e.draft.modules.some((m) => m.id === cur) ? cur : (e.draft.modules[0]?.id ?? "")));
   };
   useEffect(() => {
@@ -221,13 +228,36 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     });
   }, [id]);
 
-  const dirty = entry ? name !== entry.name || description !== entry.description || JSON.stringify(modules) !== JSON.stringify(entry.draft.modules) : false;
-  const draft = (): LibraryDraft => ({ graceDays: entry?.draft.graceDays ?? 30, reviewNote: null, modules });
+  // Módulo sem emblema ganha o recomendado ao salvar: o que aparece na tela é o que vai para o servidor.
+  const complete = fillBadges(modules);
+  const saved = entry?.draft;
+  const recommended = saved ? saved.modules.some((m) => !m.badge) || !saved.texts : false;
+  const dirty =
+    entry && saved
+      ? name !== entry.name || description !== entry.description || JSON.stringify(complete) !== JSON.stringify(saved.modules) || TEXT_FIELDS.some((f) => texts[f.key] !== saved.texts?.[f.key])
+      : false;
+  const draft = (): LibraryDraft => ({ graceDays: saved?.graceDays ?? 30, reviewNote: null, modules: complete, texts });
+
+  const unsaved = dirty || editing !== null;
+  useEffect(() => {
+    setUnsaved(unsaved);
+    return () => setUnsaved(false);
+  }, [unsaved]);
+  const back = async () => {
+    if (await canLeave()) onBack();
+  };
+  /** Trocar de módulo fecha a pergunta aberta: pergunta antes de jogar fora. */
+  const closeQuestion = async () => {
+    if (!editing) return true;
+    const ok = await confirmDialog({ title: "Fechar a pergunta?", message: "O que você escreveu nela e não salvou será perdido.", confirmLabel: "Fechar", cancelLabel: "Continuar editando" });
+    if (ok) setEditing(null);
+    return ok;
+  };
 
   const save = useGuardedAction(async () => {
     try {
       apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
-      setNotice("Rascunho salvo.");
+      showToast("Rascunho salvo.");
       setError(null);
     } catch {
       setError("Não foi possível salvar. Confira os campos e tente de novo.");
@@ -241,7 +271,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
       apply(await researchRepository.protocolEntry(id));
       setConfirm(null);
       setNote("");
-      setNotice(`Publicado como padrão: versão ${version}. Os pontos de acolhimento foram avisados.`);
+      showToast(`Versão ${version} publicada. Os pontos de acolhimento foram avisados.`);
       setError(null);
     } catch {
       setConfirm(null);
@@ -269,31 +299,31 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     );
 
   const module = modules.find((m) => m.id === moduleId);
-  const blocking = protocolProblem(modules);
+  const textGap = textsProblem(texts);
+  const blocking = protocolProblem(modules) ?? textGap;
   const setModule = (m: DraftModule) => setModules(replaceModule(modules, m));
   return (
     <>
-      <TextLink testID="protocolo-voltar" label="‹ Protocolos" onPress={onBack} />
+      <TextLink testID="protocolo-voltar" label="‹ Protocolos" onPress={() => void back()} />
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[styles.title, styles.grow, { color: p.text }]}>{entry.name}</Text>
         {entry.isDefault ? <Tag label={`PADRÃO${entry.publishedVersion ? ` · v${entry.publishedVersion}` : ""}`} tone="success" /> : null}
       </View>
       <ErrorText>{error}</ErrorText>
-      {notice ? <Body>{notice}</Body> : null}
       <Field label="Nome do protocolo" value={name} onChangeText={setName} maxLength={80} />
       <Field label="Descrição (só a equipe vê)" value={description} onChangeText={setDescription} maxLength={300} multiline />
 
       <SectionTitle>Módulos</SectionTitle>
-      <Chips items={modules.map((m, i) => ({ id: m.id, label: `${i + 1}. ${m.title}` }))} value={moduleId} onChange={(mid) => { setModuleId(mid); setEditing(null); }} />
+      <Chips items={modules.map((m, i) => ({ id: m.id, label: `${i + 1}. ${m.title}` }))} value={moduleId} onChange={(mid) => void closeQuestion().then((ok) => ok && setModuleId(mid))} />
       <ActionButton
         testID="modulo-novo"
         label="+ Novo módulo"
-        onPress={() => {
+        onPress={() => void closeQuestion().then((ok) => {
+          if (!ok) return;
           const m = newModule(modules);
           setModules([...modules, m]);
           setModuleId(m.id);
-          setEditing(null);
-        }}
+        })}
       />
       {module ? (
         <>
@@ -310,6 +340,9 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
             {moduleProblem(module) ? <Tag label={moduleProblem(module)!} tone="warning" /> : null}
             <ActionButton testID="modulo-apagar" label="Apagar este módulo" variant="danger" onPress={() => setConfirm("delete-module")} />
           </Card>
+          <Enter key={module.id}>
+            <BadgeEditor module={complete.find((m) => m.id === module.id)!} others={complete.filter((m) => m.id !== module.id)} onChange={(badge) => setModule({ ...module, badge })} />
+          </Enter>
           <SectionTitle>{`Perguntas do módulo (${module.questions.length})`}</SectionTitle>
           {module.questions.map((q) =>
             editing?.id === q.id ? (
@@ -333,14 +366,20 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
         <Body muted>Nenhum módulo ainda. Toque em "+ Novo módulo".</Body>
       )}
 
+      <SectionTitle>Textos e selo</SectionTitle>
+      <Body muted>O que o ponto lê durante a formação e ao terminar.</Body>
+      <TextsEditor texts={texts} defaults={DEFAULT_TEXTS} onChange={setTexts} />
+
       <SectionTitle>Salvar e publicar</SectionTitle>
-      {dirty ? <ActionButton testID="protocolo-salvar" label="Salvar rascunho" variant="primary" busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} /> : <Body muted>Tudo salvo.</Body>}
+      {recommended ? <Body muted>O sistema já recomendou os emblemas e os textos que faltavam. Confira e salve.</Body> : null}
+      {dirty ? <ActionButton testID="protocolo-salvar" label="Salvar rascunho" variant="primary" disabled={textGap !== null || editing !== null} busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} /> : editing ? null : <Body muted>Tudo salvo.</Body>}
+      {editing ? <Body muted>Há uma pergunta aberta. Salve ou cancele a pergunta antes de salvar o protocolo.</Body> : null}
       {blocking ? <Body muted>{`Para publicar: ${blocking}`}</Body> : null}
       <ActionButton
         testID="protocolo-publicar"
         label={entry.isDefault ? `Publicar versão ${(entry.publishedVersion ?? 0) + 1}` : "Tornar padrão e publicar"}
         variant={entry.isDefault ? "primary" : "secondary"}
-        disabled={blocking !== null}
+        disabled={blocking !== null || editing !== null}
         onPress={() => setConfirm("publish")}
       />
       {!entry.isDefault ? <ActionButton testID="protocolo-apagar" label="Apagar protocolo" variant="danger" onPress={() => setConfirm("delete-protocol")} /> : null}

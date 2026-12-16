@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafetyCodeCard } from "@/features/safetyCode/components/SafetyCodeCard";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { spacing, usePalette } from "@/shared/ui/theme";
+import { trackingStore } from "../domain/activeHelp";
+import { activeHelpStatus } from "../domain/helpMessages";
 import { useActiveHelp } from "../hooks/useActiveHelp";
+import { useHelpStatus } from "../hooks/useHelpStatus";
 
 /**
  * Depois do pedido: para qual ponto foi, o código de segurança dele (issue #106)
@@ -12,6 +15,8 @@ import { useActiveHelp } from "../hooks/useActiveHelp";
 export function ActiveHelpCard() {
   const palette = usePalette();
   const { help, cancel, cancelling } = useActiveHelp();
+  useHelpStatus();
+  const tracking = useSyncExternalStore(trackingStore.subscribe, trackingStore.get) !== null;
   // Fechar o código não esconde o cartão: o botão de cancelar continua à mão.
   const [codeHidden, setCodeHidden] = useState(false);
   if (!help) return null;
@@ -19,7 +24,7 @@ export function ActiveHelpCard() {
     <View style={styles.box}>
       <View style={[styles.status, { backgroundColor: palette.primarySurface }]}>
         <View style={[styles.dot, { backgroundColor: palette.primary }]} />
-        <Text style={[styles.statusText, { color: palette.text }]}>Alerta ativo · {help.pointId ? "ponto avisado" : "contatos avisados"} · trajeto compartilhado</Text>
+        <Text testID="help-status" accessibilityLiveRegion="polite" style={[styles.statusText, { color: palette.text }]}>{activeHelpStatus(help, tracking)}</Text>
       </View>
       <Text style={[styles.title, { color: palette.text }]} accessibilityRole="header">
         {help.pointId ? `Alerta enviado ${help.pointName ? `para ${help.pointName}` : "ao ponto"}` : "Alerta enviado aos contatos"}

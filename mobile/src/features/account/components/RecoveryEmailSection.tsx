@@ -26,7 +26,7 @@ type Mode = "set" | "remove" | "code" | null;
  * código certo ele vira o e-mail da conta (o servidor recusa a troca direta).
  */
 export function RecoveryEmailSection({ verifier = apiEmailVerifier }: { verifier?: EmailVerifier }) {
-  const { account, profile } = useAuth();
+  const { account, profile, reload } = useAuth();
   const company = profile?.role === "company";
   const [masked, setMasked] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -78,6 +78,8 @@ export function RecoveryEmailSection({ verifier = apiEmailVerifier }: { verifier
       open(null);
       refresh();
       setNotice("E-mail confirmado e salvo.");
+      // O aviso "confirme seu e-mail" some na hora, sem reabrir o app.
+      void reload();
     } catch (e) {
       setError(confirmErrorMessage(e));
     }
@@ -118,7 +120,7 @@ export function RecoveryEmailSection({ verifier = apiEmailVerifier }: { verifier
         <>
           {mode === "set" ? (
             <Field
-              label={masked ? "Novo e-mail de recuperação" : "E-mail de recuperação"}
+              label={company ? (masked ? "Novo e-mail do ponto" : "E-mail do ponto") : masked ? "Novo e-mail de recuperação" : "E-mail de recuperação"}
               testID="recovery-email"
               value={email}
               onChangeText={setEmail}
@@ -143,7 +145,7 @@ export function RecoveryEmailSection({ verifier = apiEmailVerifier }: { verifier
         <>
           <ActionButton
             testID="recovery-open"
-            label={masked ? "Trocar e-mail de recuperação" : "Cadastrar e-mail de recuperação"}
+            label={`${masked ? "Trocar" : "Cadastrar"} e-mail ${company ? "do ponto" : "de recuperação"}`}
             onPress={() => open("set")}
           />
           {masked && !company ? <ActionButton testID="recovery-remove" label="Remover e-mail de recuperação" onPress={() => open("remove")} /> : null}

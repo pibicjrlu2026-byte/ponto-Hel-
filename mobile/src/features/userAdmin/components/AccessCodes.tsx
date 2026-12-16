@@ -14,6 +14,8 @@ import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Body, Card, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { Segmented } from "@/shared/ui/Segmented";
 import { shareText } from "@/shared/ui/shareText";
+import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
+import { showToast } from "@/shared/ui/toast";
 import { TextLink } from "@/shared/ui/TextLink";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { userAdminRepository, type AccessCodeRecord, type AccessCodeType } from "../data/userAdminRepository";
@@ -93,6 +95,7 @@ export function AccessCodes() {
     try {
       await userAdminRepository.revokeAccessCode(canceling.type, canceling.id);
       if (current?.id === canceling.id) setCurrent(null);
+      showToast("Código cancelado.");
       setError(null);
       await q.reload();
     } catch (e) {
@@ -118,12 +121,9 @@ export function AccessCodes() {
       <SectionTitle>Códigos gerados</SectionTitle>
       {!q.data && !q.error ? <SkeletonList rows={3} testID="access-codes-skeleton" /> : null}
       {q.error ? (
-        <>
-          <ErrorText>Não foi possível carregar os códigos.</ErrorText>
-          <ActionButton label="Tentar de novo" onPress={() => void q.reload()} />
-        </>
+        <ErrorState title="Não foi possível carregar os códigos." onRetry={() => void q.reload()} />
       ) : null}
-      {q.data?.items.length === 0 ? <Body muted>Nenhum código gerado.</Body> : null}
+      {q.data?.items.length === 0 ? <EmptyState title="Nenhum código gerado" message="Os códigos que você gerar aparecem aqui." /> : null}
       {q.error ? null : q.data?.items.map((c) => (
         <Card key={`${c.type}-${c.id}`} raised>
           <Text style={[styles.name, { color: p.text }]}>{`${TYPE_LABEL[c.type]} · ${STATE_LABEL[c.state]}`}</Text>

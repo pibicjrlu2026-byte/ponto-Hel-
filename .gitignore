@@ -29,3 +29,6 @@ dist-ssr
 !.env.example
 google-services.json
 *service-account*.json
+
+# Planilha com logins de teste: fica só no computador.
+contas-de-teste*.xlsx

@@ -16,14 +16,23 @@ export function useInsights(repo: InsightsRepository = apiInsightsRepository, op
   const clock = useRef(now);
   const period = useMemo(() => periodFor(preset, clock.current(), currentTerritory().timeZone), [preset]);
 
+  const request = useRef(0);
+  const [loading, setLoading] = useState(true);
+
+  // Trocar o filtro mantém os gráficos na tela até os novos chegarem; só a última busca vale.
   const load = useCallback(async () => {
-    setReport(null);
+    const id = ++request.current;
+    setLoading(true);
     setError(null);
     try {
-      setReport(await repo.metrics(period, territory));
+      const next = await repo.metrics(period, territory);
+      if (id === request.current) setReport(next);
     } catch {
+      if (id !== request.current) return;
+      setReport(null);
       setError("Não foi possível carregar os indicadores.");
     }
+    if (id === request.current) setLoading(false);
   }, [repo, period, territory]);
 
   useEffect(() => {
@@ -39,5 +48,5 @@ export function useInsights(repo: InsightsRepository = apiInsightsRepository, op
     }
   });
 
-  return { preset, setPreset, territory, setTerritory, period, report, error, reload: load, download };
+  return { preset, setPreset, territory, setTerritory, period, report, loading, error, reload: load, download };
 }

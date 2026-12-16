@@ -1,5 +1,7 @@
 import type { Clock } from "../../shared/clock.js";
+import { monthKey } from "../../shared/territory/zonedTime.js";
 import { HttpError } from "../../shared/http/httpError.js";
+import { parseSchedule, type ScheduleGroup } from "../points/point.js";
 import { isValidCnpj } from "../authentication/documentId.js";
 import { CompanyAdminError } from "../companyAdmin/companyUseCases.js";
 import type { CompanyAddress, Coordinates } from "../companyAdmin/contracts.js";
@@ -25,7 +27,11 @@ export type Registration = {
   id: string;
   name: string;
   shopType: ShopType;
+  /** Faixa usada nos relatórios; com `schedule`, sai dele. */
   hours: HoursType;
+  schedule: ScheduleGroup[] | null;
+  /** "Seg a Sex 8h às 18h", gerado pelo app a partir de `schedule`. */
+  hoursText: string | null;
   staff: Staff;
   womenOnStaff: Women;
   adhesion: number;
@@ -39,8 +45,8 @@ export type Registration = {
   accuracy: number | null;
   visitedAt: number;
 };
-export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; validatedByName: string | null; validatedAt: number | null; pointUid: string | null; inviteCode: string | null };
-export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; createdAt: number | null };
+export type VisitRecord = Registration & { createdBy: string; createdByName: string; createdAt: number; status: VisitStatus; /** Por que os dados não conferem (só em recusados). */ rejectReason?: string | null; validatedByName: string | null; validatedAt: number | null; pointUid: string | null; inviteCode: string | null };
+export type PointRecord = { id: string; name: string; activity: string; address: string; phone: string | null; hours: string; schedule: ScheduleGroup[] | null; cnpj: string | null; coordinates: Coordinates | null; status: PointStatus; /** Aprovado e com a formação valendo: só assim aparece no mapa. */ onMap?: boolean; employeeCountRange?: Staff | null; /** Bloqueado que corrigiu os dados e pediu nova análise. */ resubmitted?: boolean; createdAt: number | null };
 
 export interface RegistryStore {
   personName(uid: string): Promise<string | null>;
@@ -49,7 +55,8 @@ export interface RegistryStore {
   /** "exists" = mesma chave e mesma autora (reenvio); "conflict" = a chave é de outra pessoa. */
   create(visit: Registration, by: { uid: string; name: string }, at: number, territory: string | null, pointUid: string | null): Promise<"created" | "exists" | "conflict">;
   existing(id: string): Promise<{ createdBy: string } | null>;
-  decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number): Promise<"done" | "not_found" | "already_decided">;
+  /** Recusado por engano ainda pode ser validado depois; o resto só se decide uma vez. */
+  decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number, reason: string | null): Promise<"done" | "not_found" | "already_decided">;
 }
 export interface RegistryAccess {
   isAdmin(uid: string): Promise<boolean>;
@@ -68,6 +75,7 @@ export type RegistryItem = {
   activity: string;
   address: string;
   hours: string;
+  schedule: ScheduleGroup[] | null;
   coordinates: Coordinates | null;
   createdAt: string | null;
   registeredBy: string;
@@ -77,6 +85,10 @@ export type RegistryItem = {
   profile: { shopType: ShopType; staff: Staff; womenOnStaff: Women; adhesion: number; notes: string | null } | null;
   validatedBy: string | null;
   inviteCode: string | null;
+  /** Ponto aprovado sem formação válida não aparece no mapa nem recebe alertas. */
+  onMap: boolean;
+  rejectReason: string | null;
+  resubmitted: boolean;
 };
 export type RegistryFilter = "todos" | "pendentes" | "aguardando" | "ativos" | "desativados";
 export type RegistryPage = { items: RegistryItem[]; page: number; limit: number; total: number; pages: number; counts: Record<RegistryFilter, number> };
@@ -88,7 +100,7 @@ const FILTERS: Record<RegistryFilter, readonly RegistryStatus[] | null> = {
   ativos: ["liberado"],
   desativados: ["bloqueado", "rejected"],
 };
-const SELF_REGISTERED = "Cadastro feito pelo próprio ponto";
+const SELF_REGISTERED = "O próprio ponto";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CPF_OR_PHONE = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}|(\d[\s().-]?){8,}/;
 const DAY = 86_400_000;
@@ -105,6 +117,29 @@ function text(v: unknown, max: number, label: string): string | null {
 }
 function choice<T extends string>(v: unknown, options: readonly T[], label: string): T {
   return typeof v === "string" && (options as readonly string[]).includes(v) ? (v as T) : invalid(`Escolha: ${label}`);
+}
+
+const NIGHT = "20:00";
+/** Faixa do relatório: o dia todo, até a noite (fecha às 20h ou depois) ou comercial. */
+export function hoursTypeOf(schedule: readonly ScheduleGroup[]): HoursType {
+  if (schedule.every((g) => g.open === "00:00" && g.close === "24:00")) return "24h";
+  return schedule.some((g) => g.close >= NIGHT || g.close <= g.open) ? "estendido" : "comercial";
+}
+
+/** Dois períodos no mesmo dia só valem separados (fecha para o almoço). */
+function hasOverlap(schedule: readonly ScheduleGroup[]): boolean {
+  return [0, 1, 2, 3, 4, 5, 6].some((day) => {
+    const ranges = schedule.filter((g) => g.days.includes(day)).map((g) => ({ open: g.open, close: g.close > g.open ? g.close : "24:00" })).sort((a, b) => a.open.localeCompare(b.open));
+    return ranges.some((r, i) => i > 0 && r.open < ranges[i - 1]!.close);
+  });
+}
+
+/** Sem dias escolhidos, o horário fica como "não sei"; fora do formato é recusado. */
+function parseHours(v: Record<string, unknown>): Pick<Registration, "hours" | "schedule" | "hoursText"> {
+  if (v.schedule === undefined || v.schedule === null) return { hours: choice(v.hours, Object.keys(HOURS) as HoursType[], "horário de funcionamento"), schedule: null, hoursText: null };
+  const schedule = parseSchedule(v.schedule);
+  if (!schedule || hasOverlap(schedule)) return invalid("Confira o horário de funcionamento");
+  return { hours: hoursTypeOf(schedule), schedule, hoursText: text(v.hoursText, 80, "horário de funcionamento") };
 }
 
 export function parseRegistration(raw: unknown, now: number): { data: Registration; address: CompanyAddress; ownerUid: string | null } {
@@ -142,7 +177,7 @@ export function parseRegistration(raw: unknown, now: number): { data: Registrati
       id: v.id,
       name,
       shopType: choice(v.shopType, Object.keys(SHOP_TYPES) as ShopType[], "tipo de comércio"),
-      hours: choice(v.hours, Object.keys(HOURS) as HoursType[], "horário de funcionamento"),
+      ...parseHours(v),
       staff: choice(v.staff, STAFF, "quantas pessoas trabalham"),
       womenOnStaff: choice(v.womenOnStaff, WOMEN, "mulheres na equipe"),
       adhesion,
@@ -187,7 +222,7 @@ export class RegisterPoint {
     const coordinates = data.coordinates ?? (await this.locator.execute({ address }));
     if (ownerUid) {
       try {
-        await this.owners.execute({ ownerUid, name: data.name, ...(data.cnpj ? { cnpj: data.cnpj } : {}), activity: SHOP_TYPES[data.shopType], address: { ...address, number: address.number || "s/n" }, phone: data.phone ?? "", hours: HOURS[data.hours], employeeCountRange: data.staff, ...(coordinates ? { coordinates } : {}) });
+        await this.owners.execute({ ownerUid, name: data.name, ...(data.cnpj ? { cnpj: data.cnpj } : {}), activity: SHOP_TYPES[data.shopType], address: { ...address, number: address.number || "s/n" }, phone: data.phone ?? "", hours: data.hoursText ?? (data.hours === "nao_sei" ? "" : HOURS[data.hours]), ...(data.schedule ? { schedule: data.schedule } : {}), employeeCountRange: data.staff, ...(coordinates ? { coordinates } : {}) });
       } catch (e) {
         if (e instanceof CompanyAdminError) throw new HttpError(e.reason === "cnpj_locked" ? 409 : 422, OWNER_ERRORS[e.reason]);
         throw e;
@@ -200,13 +235,17 @@ export class RegisterPoint {
   }
 }
 
+const REASON_MAX = 300;
+
 export class DecideVisit {
   constructor(private readonly access: RegistryAccess, private readonly store: RegistryStore, private readonly clock: Clock) {}
 
-  async execute(uid: string, id: unknown, approved: unknown): Promise<void> {
+  async execute(uid: string, id: unknown, approved: unknown, rawReason?: unknown): Promise<void> {
     if (!(await this.access.isAdmin(uid))) throw new HttpError(403, "Só a administração valida pontos");
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || typeof approved !== "boolean") throw new HttpError(422, "Decisão fora do formato esperado");
-    const result = await this.store.decideVisit(id, approved, { uid, name: (await this.store.personName(uid)) ?? "Administração" }, this.clock.now());
+    // Quem cadastrou precisa saber o que corrigir (só o app antigo ainda não manda o motivo).
+    const reason = approved || rawReason === undefined ? null : (text(rawReason, REASON_MAX, "motivo") ?? invalid("Escreva o que não confere"));
+    const result = await this.store.decideVisit(id, approved, { uid, name: (await this.store.personName(uid)) ?? "Administração" }, this.clock.now(), reason);
     if (result === "not_found") throw new HttpError(404, "Cadastro não encontrado");
     if (result === "already_decided") throw new HttpError(409, "Este cadastro já foi avaliado");
   }
@@ -224,20 +263,20 @@ export function mergeRegistry(points: PointRecord[], visits: VisitRecord[], view
     const mine = v?.createdBy === viewer.uid;
     const full = viewer.admin || mine;
     return {
-      id: p.id, kind: "point", visitId: v?.id ?? null, name: p.name || v?.name || "", status: p.status, activity: p.activity, address: p.address, hours: p.hours, coordinates: p.coordinates,
+      id: p.id, kind: "point", visitId: v?.id ?? null, name: p.name || v?.name || "", status: p.status, activity: p.activity, address: p.address, hours: p.hours, schedule: p.schedule, coordinates: p.coordinates,
       createdAt: iso(v?.createdAt ?? p.createdAt), registeredBy: v?.createdByName ?? SELF_REGISTERED, mine,
       contact: full ? { cnpj: p.cnpj ?? v?.cnpj ?? null, phone: p.phone ?? v?.phone ?? null, email: v?.email ?? null } : null,
-      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null,
+      profile: v ? profileOf(v, full) : null, validatedBy: v?.validatedByName ?? null, inviteCode: null, onMap: p.status === "liberado" && p.onMap === true, rejectReason: null, resubmitted: p.status === "pending" && p.resubmitted === true,
     };
   });
   const fromVisits = visits.filter((v) => !v.pointUid || !pointIds.has(v.pointUid)).map((v): RegistryItem => {
     const mine = v.createdBy === viewer.uid;
     const full = viewer.admin || mine;
     return {
-      id: v.id, kind: "visit", visitId: v.id, name: v.name || SHOP_TYPES[v.shopType], status: v.status, activity: SHOP_TYPES[v.shopType], address: [v.address, v.neighborhood].filter(Boolean).join(" · "), hours: HOURS[v.hours], coordinates: v.coordinates,
+      id: v.id, kind: "visit", visitId: v.id, name: v.name || SHOP_TYPES[v.shopType], status: v.status, activity: SHOP_TYPES[v.shopType], address: [v.address, v.neighborhood].filter(Boolean).join(" · "), hours: v.hoursText ?? HOURS[v.hours], schedule: v.schedule, coordinates: v.coordinates,
       createdAt: iso(v.createdAt), registeredBy: v.createdByName, mine,
       contact: full ? { cnpj: v.cnpj, phone: v.phone, email: v.email } : null,
-      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null,
+      profile: profileOf(v, full), validatedBy: v.validatedByName, inviteCode: full ? v.inviteCode : null, onMap: false, rejectReason: full && v.status === "rejected" ? (v.rejectReason ?? null) : null, resubmitted: false,
     };
   });
   return [...fromPoints, ...fromVisits].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.name.localeCompare(b.name, "pt-BR"));
@@ -276,30 +315,98 @@ export class ListRegistry {
 }
 
 export type Slice = { id: string; label: string; count: number };
-export type RegistryReport = { total: number; withoutProfile: number; types: Slice[]; hours: Slice[]; women: Slice[]; status: Slice[] };
+export type RegistryReport = {
+  total: number;
+  withoutProfile: number;
+  types: Slice[];
+  hours: Slice[];
+  women: Slice[];
+  status: Slice[];
+  staff: Slice[];
+  adhesion: Slice[];
+  /** Quem cadastrou: a equipe ou o próprio ponto. */
+  origin: Slice[];
+  /** Os bairros com mais pontos; o resto soma em "Outros bairros". */
+  neighborhoods: Slice[];
+  /** Cadastros por mês nos últimos 12 meses, com os meses vazios em zero. id "AAAA-MM". */
+  timeline: Slice[];
+};
+
+const MAX_NEIGHBORHOODS = 8;
+const TIMELINE_MONTHS = 12;
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
+
+/** Últimos 12 meses até `now`, do mais antigo para o atual. */
+export function monthlyTimeline(createdAt: readonly (string | null)[], now: number, timeZone: string): Slice[] {
+  const current = monthKey(now, timeZone);
+  const [year, month] = current.split("-").map(Number) as [number, number];
+  const ids = Array.from({ length: TIMELINE_MONTHS }, (_, i) => {
+    const index = year * 12 + (month - 1) - (TIMELINE_MONTHS - 1 - i);
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+  });
+  const counts = new Map<string, number>();
+  for (const at of createdAt) if (at) counts.set(monthKey(Date.parse(at), timeZone), (counts.get(monthKey(Date.parse(at), timeZone)) ?? 0) + 1);
+  return ids.map((id) => ({ id, label: `${MONTHS[Number(id.slice(5)) - 1]}/${id.slice(2, 4)}`, count: counts.get(id) ?? 0 }));
+}
+
+/** Junta grafias iguais ("Centro", "centro ") e deixa só os maiores. */
+export function topNeighborhoods(names: readonly (string | null | undefined)[]): Slice[] {
+  const groups = new Map<string, Slice>();
+  for (const raw of names) {
+    const label = raw?.trim();
+    if (!label) continue;
+    const id = fold(label);
+    const group = groups.get(id);
+    if (group) group.count++;
+    else groups.set(id, { id, label, count: 1 });
+  }
+  const sorted = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
+  if (sorted.length <= MAX_NEIGHBORHOODS) return sorted;
+  const rest = sorted.slice(MAX_NEIGHBORHOODS - 1).reduce((sum, s) => sum + s.count, 0);
+  return [...sorted.slice(0, MAX_NEIGHBORHOODS - 1), { id: "outros-bairros", label: "Outros bairros", count: rest }];
+}
 
 /** Números para os gráficos do relatório (só admin), sem dado pessoal. */
 export class ReportRegistry {
-  constructor(private readonly access: RegistryAccess, private readonly store: RegistryStore) {}
+  constructor(
+    private readonly access: RegistryAccess,
+    private readonly store: RegistryStore,
+    private readonly clock: Clock,
+    private readonly timeZone: string = "America/Maceio",
+  ) {}
 
   async execute(uid: string, q: { filter?: string | null; shopType?: string | null; women?: string | null }): Promise<RegistryReport> {
     if (!(await this.access.isAdmin(uid))) throw new HttpError(403, "Acesso restrito à administração");
     const [points, visits] = await Promise.all([this.store.points(), this.store.visits()]);
     const statuses = q.filter && Object.hasOwn(FILTERS, q.filter) ? FILTERS[q.filter as RegistryFilter] : null;
     const hoursOf = new Map(visits.map((v) => [v.id, v.hours]));
+    const ownOf = new Map(points.map((p) => [p.id, p]));
+    const districtOf = new Map(visits.map((v) => [v.id, v.neighborhood]));
     const items = mergeRegistry(points, visits, { uid, admin: true }).filter(
       (i) => (!statuses || statuses.includes(i.status)) && (!q.shopType || i.profile?.shopType === q.shopType) && (!q.women || i.profile?.womenOnStaff === q.women),
     );
     const known = items.filter((i) => i.profile);
-    const tally = (labels: Record<string, string>, key: (i: RegistryItem) => string | undefined): Slice[] =>
-      Object.entries(labels).map(([id, label]) => ({ id, label, count: known.filter((i) => key(i) === id).length })).filter((s) => s.count > 0);
+    const tally = (labels: Record<string, string>, key: (i: RegistryItem) => string | null | undefined): Slice[] =>
+      Object.entries(labels).map(([id, label]) => ({ id, label, count: items.filter((i) => key(i) === id).length })).filter((s) => s.count > 0);
+    // Horário e equipe o próprio ponto também informa; o dado dele, mais novo, vale antes do da visita.
+    const own = (i: RegistryItem) => (i.kind === "point" ? ownOf.get(i.id) : undefined);
+    const hoursKey = (i: RegistryItem) => (own(i)?.schedule?.length ? hoursTypeOf(own(i)!.schedule!) : hoursOf.get(i.visitId ?? ""));
+    const staffKey = (i: RegistryItem) => own(i)?.employeeCountRange ?? i.profile?.staff;
     return {
       total: items.length,
       withoutProfile: items.length - known.length,
       types: tally(SHOP_TYPES, (i) => i.profile?.shopType).sort((a, b) => b.count - a.count),
-      hours: tally(HOURS, (i) => hoursOf.get(i.visitId ?? "")),
+      hours: tally(HOURS, hoursKey),
+      staff: tally({ "1": "1 pessoa", "2a5": "2 a 5 pessoas", "6mais": "6 ou mais" }, staffKey),
+      adhesion: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n), count: known.filter((i) => i.profile?.adhesion === n).length })),
+      origin: [
+        { id: "equipe", label: "Pela equipe", count: known.length },
+        { id: "ponto", label: "Pelo próprio ponto", count: items.length - known.length },
+      ].filter((s) => s.count > 0),
+      neighborhoods: topNeighborhoods(items.map((i) => districtOf.get(i.visitId ?? ""))),
+      timeline: monthlyTimeline(items.map((i) => i.createdAt), this.clock.now(), this.timeZone),
       women: tally({ sim: "Com mulheres", nao: "Sem mulheres", nao_sei: "Não informado" }, (i) => i.profile?.womenOnStaff),
-      status: (Object.keys(FILTERS) as RegistryFilter[]).filter((f) => FILTERS[f]).map((f) => ({ id: f, label: { todos: "", pendentes: "Pendentes", aguardando: "Aguardando conta", ativos: "Ativos", desativados: "Desativados" }[f], count: items.filter((i) => FILTERS[f]!.includes(i.status)).length })),
+      status: (Object.keys(FILTERS) as RegistryFilter[]).filter((f) => FILTERS[f]).map((f) => ({ id: f, label: { todos: "", pendentes: "Pendentes", aguardando: "Aguardando conta", ativos: "Aprovados", desativados: "Desativados" }[f], count: items.filter((i) => FILTERS[f]!.includes(i.status)).length })),
     };
   }
 }

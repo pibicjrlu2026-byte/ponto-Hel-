@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { Lock } from "lucide-react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { scrollToReveal } from "./keyboardReveal";
+import { Enter } from "./motion";
 import { depth, fontSize, MIN_TOUCH, radius, spacing, usePalette } from "./theme";
 
 /** Campo focado pede para a tela rolar até ele ficar acima do teclado. */
@@ -70,7 +71,8 @@ export function Screen({ title, children, edges = ["bottom", "left", "right"] }:
           <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
             {title}
           </Text>
-          {children}
+          {/* No celular quem anima a troca de tela é a navegação; na web ela não anima. */}
+          {Platform.OS === "web" ? <Enter style={styles.enter}>{children}</Enter> : children}
         </ScrollView>
       </RevealContext.Provider>
     </SafeAreaView>
@@ -118,6 +120,15 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
   const reveal = useContext(RevealContext);
   const [focused, setFocused] = useState(false);
   const locked = editable === false;
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const { multiline, value } = props;
+  // No celular o campo cresce com o texto; no navegador, o textarea fica com duas linhas e corta o resto.
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web" || !multiline || !input.current) return;
+    const node = input.current as unknown as HTMLTextAreaElement;
+    node.style.height = "auto";
+    if (node.scrollHeight > 0) node.style.height = `${Math.min(node.scrollHeight + INPUT_BORDERS, MAX_MULTILINE_HEIGHT)}px`;
+  }, [multiline, value]);
   return (
     <View style={styles.field}>
       <View style={styles.labelRow}>
@@ -134,8 +145,10 @@ export function Field({ label, onFocus, onBlur, editable = true, ...props }: Omi
         accessibilityState={{ disabled: locked }}
         placeholderTextColor={palette.placeholder}
         editable={editable}
+        ref={input}
         style={[
           styles.input,
+          multiline && styles.multiline,
           locked
             ? [styles.lockedInput, { color: palette.lockedText, borderColor: palette.border, backgroundColor: palette.lockedBackground }]
             : { color: palette.text, borderColor: focused ? palette.focusBorder : palette.inputBorder, borderWidth: focused ? 2 : 1.5, backgroundColor: palette.inputBackground },
@@ -173,9 +186,14 @@ export function Card({ children, highlighted = false, raised = false, testID }: 
   );
 }
 
+/** Acima disso o campo de texto longo rola por dentro. */
+const MAX_MULTILINE_HEIGHT = 320;
+const INPUT_BORDERS = 4;
+
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
+  enter: { gap: spacing.md },
   title: { fontSize: fontSize.title, fontWeight: "800", letterSpacing: -0.3, marginBottom: spacing.xs },
   section: { fontSize: 13, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", marginTop: spacing.md },
   body: { fontSize: fontSize.body, lineHeight: 23 },
@@ -183,12 +201,13 @@ const styles = StyleSheet.create({
   errorBody: { flex: 1 },
   dismissError: { minHeight: MIN_TOUCH, justifyContent: "center", paddingHorizontal: spacing.xs },
   field: { gap: spacing.xs },
-  label: { fontSize: 14, fontWeight: "700" },
+  label: { flexShrink: 1, fontSize: 14, fontWeight: "700" },
   labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
   lockedTag: { flexDirection: "row", alignItems: "center", gap: 4 },
   lockedTagText: { fontSize: 12, fontWeight: "700" },
   lockedInput: { borderStyle: "dashed", borderWidth: 1.5 },
   input: { minHeight: MIN_TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, fontSize: fontSize.input },
+  multiline: { paddingVertical: 12, lineHeight: 22, textAlignVertical: "top", maxHeight: MAX_MULTILINE_HEIGHT },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, overflow: "hidden" },
   // Sombra precisa de overflow visível para aparecer.
   raised: { overflow: "visible" },

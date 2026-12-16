@@ -102,7 +102,7 @@ describe("administração de contas", () => {
     await rejects(t.users.list("ana"), "not_admin");
     await rejects(t.users.update("ana", "loja", { name: "X" }), "not_admin");
     const list = await t.users.list("adm");
-    assert.deepEqual(list.map((u) => u.name), ["Ana", "Coordenação", "Dona Maria"]);
+    assert.deepEqual(list.map((u) => u.name), ["Ana", "Coordenação", "Mercadinho"]);
     assert.equal(list.find((u) => u.uid === "loja")!.point!.name, "Mercadinho");
     assert.equal(list.find((u) => u.uid === "ana")!.researcher, true);
   });
@@ -114,13 +114,13 @@ describe("administração de contas", () => {
     assert.equal(page.limit, 2);
     assert.equal(page.total, 3);
     assert.equal(page.pages, 2);
-    assert.deepEqual(page.items.map((u) => u.name), ["Dona Maria"]);
+    assert.deepEqual(page.items.map((u) => u.name), ["Mercadinho"]);
   });
 
   it("corrige nome, tipo, ponto, níveis pessoais e e-mail, e registra tudo", async () => {
     const t = setup();
     const changed = await t.users.update("adm", "loja", { name: "Maria S.", point: { address: "Rua B, 10" }, recoveryEmail: "Maria@Ex.com" });
-    assert.deepEqual(changed.sort(), ["name", "point.address", "recoveryEmail"]);
+    assert.deepEqual(changed.sort(), ["name", "point.address", "point.name", "recoveryEmail"]);
     assert.equal(t.profiles.get("loja")!.name, "Maria S.");
     assert.equal(t.points.get("loja")!.address, "Rua B, 10");
     assert.equal(t.emails.get("loja"), "maria@ex.com");
@@ -215,5 +215,22 @@ describe("administração de contas", () => {
     await t.users.resolveResearcherRequest("adm", "bia", "grant");
     assert.equal(t.audit.at(-1)!.action, "researcher-request-granted");
     assert.equal(t.audit.at(-1)!.targetUid, "bia");
+  });
+
+  it("conta e ponto têm um nome só; horário por dias é aceito junto com o texto", async () => {
+    const t = setup();
+    assert.equal((await t.users.list("adm")).find((u) => u.uid === "loja")!.name, "Mercadinho");
+    await t.users.update("adm", "loja", { point: { name: "Padaria Nova" } });
+    const named = async () => { const u = (await t.users.list("adm")).find((x) => x.uid === "loja")!; return [u.name, u.point!.name]; };
+    assert.deepEqual(await named(), ["Padaria Nova", "Padaria Nova"]);
+    await t.users.update("adm", "loja", { name: "Padaria da Praça" });
+    assert.deepEqual(await named(), ["Padaria da Praça", "Padaria da Praça"]);
+    const schedule = [{ days: [1, 2], open: "08:00", close: "18:00" }];
+    assert.deepEqual(await t.users.update("adm", "loja", { point: { hours: "Seg e Ter, 8h às 18h", schedule } }), ["point.hours", "point.schedule"]);
+    await rejects(t.users.update("adm", "loja", { point: { schedule } }), "invalid");
+    assert.deepEqual(await t.users.update("adm", "loja", { point: { lat: -9.65, lng: -35.7 } }), ["point.lat", "point.lng"]);
+    await rejects(t.users.update("adm", "loja", { point: { lat: -9.65 } }), "invalid");
+    await rejects(t.users.update("adm", "loja", { point: { lat: 95, lng: 0 } }), "invalid");
+    await rejects(t.users.update("adm", "loja", { point: { hours: "x", schedule: [{ days: [], open: "08:00", close: "18:00" }] } }), "invalid");
   });
 });

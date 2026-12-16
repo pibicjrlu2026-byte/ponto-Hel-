@@ -20,7 +20,7 @@ async function render(mode: AppMode | null, s: DisguiseCodeStore, access = creat
   const root = createRoot({ textComponentTypes: ["Text"] });
   await act(async () =>
     root.render(
-      <AppModeContext.Provider value={{ mode, chooseMode: async () => undefined, resetMode: async () => undefined, lockForNewCode: () => undefined }}>
+      <AppModeContext.Provider value={{ mode, chooseMode: async () => undefined, lockForNewCode: () => undefined }}>
         <LockServiceContext.Provider value={createLockService(s, access)}>
           <SensitiveGate>
             <Text>Contatos da Ana</Text>

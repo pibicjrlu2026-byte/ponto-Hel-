@@ -1,14 +1,14 @@
 import { StyleSheet, Text, View } from "react-native";
 import { radius, spacing, useBadgePalette } from "@/shared/ui/theme";
-import { MASTER_BADGE } from "../domain/badges";
+import { DEFAULT_TEXTS } from "../domain/badges";
 import { HeloBadge } from "./HeloBadge";
 
-type Props = { size?: number; caption?: string; locked?: boolean };
+type Props = { size?: number; caption?: string; locked?: boolean; title?: string };
 
 /** Emblema mestre "Ponto de Apoio Certificado", com a faixa da versão embaixo. Cinza com cadeado até concluir. */
-export function TrainingSeal({ size = 168, caption, locked = false }: Props) {
+export function TrainingSeal({ size = 168, caption, locked = false, title = DEFAULT_TEXTS.sealTitle }: Props) {
   const b = useBadgePalette();
-  const label = locked ? "Emblema bloqueado até concluir a formação" : `Emblema ${MASTER_BADGE.title}${caption ? `, ${caption}` : ""}`;
+  const label = locked ? "Emblema bloqueado até concluir a formação" : `Emblema ${title}${caption ? `, ${caption}` : ""}`;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.wrap}>
       <HeloBadge icon="master" size={size} locked={locked} />

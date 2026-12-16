@@ -1,5 +1,6 @@
+import { is24h, normalizeSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import type { AdminPoint } from "@/features/admin/data/adminRepository";
-import { ADHESION, hasPersonalData, HOURS, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF, type Adhesion, type Hours, type Position, type ShopType, type Staff, type WomenOnStaff } from "@/features/fieldwork/domain/visit";
+import { ADHESION, hasPersonalData, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF, type Adhesion, type Hours, type Position, type ShopType, type Staff, type WomenOnStaff } from "@/features/fieldwork/domain/visit";
 import { DocumentId } from "@/features/auth/domain/documentId";
 
 // Cadastro único de ponto de acolhimento: administração e pesquisadora usam o
@@ -10,7 +11,7 @@ export const REGISTRY_FILTERS: { id: RegistryFilter; label: string }[] = [
   { id: "todos", label: "Todos" },
   { id: "pendentes", label: "Pendentes" },
   { id: "aguardando", label: "Aguardando conta" },
-  { id: "ativos", label: "Ativos" },
+  { id: "ativos", label: "Aprovados" },
   { id: "desativados", label: "Desativados" },
 ];
 export type RegistryScope = "mine" | "all";
@@ -25,6 +26,7 @@ export type RegistryItem = {
   activity: string;
   address: string;
   hours: string;
+  schedule: WeeklySchedule | null;
   coordinates: { lat: number; lng: number } | null;
   createdAt: string | null;
   registeredBy: string;
@@ -34,11 +36,17 @@ export type RegistryItem = {
   profile: { shopType: ShopType; staff: Staff; womenOnStaff: WomenOnStaff; adhesion: number; notes: string | null } | null;
   validatedBy: string | null;
   inviteCode: string | null;
+  /** Aprovado sem formação válida não aparece no mapa nem recebe alertas. */
+  onMap: boolean;
+  /** Por que a administração recusou os dados; só quem cadastrou e a administração veem. */
+  rejectReason: string | null;
+  /** Estava bloqueado, corrigiu os dados e pediu nova análise. */
+  resubmitted: boolean;
 };
 export type RegistryPage = { items: RegistryItem[]; page: number; limit: number; total: number; pages: number; counts: Record<RegistryFilter, number> };
 
 export type Slice = { id: string; label: string; count: number };
-export type RegistryReport = { total: number; withoutProfile: number; types: Slice[]; hours: Slice[]; women: Slice[]; status: Slice[] };
+export type RegistryReport = { total: number; withoutProfile: number; types: Slice[]; hours: Slice[]; women: Slice[]; status: Slice[]; staff: Slice[]; adhesion: Slice[]; origin: Slice[]; neighborhoods: Slice[]; timeline: Slice[] };
 
 export const STATUS_TEXT: Record<RegistryStatus, string> = {
   pending: "Pendente",
@@ -47,6 +55,19 @@ export const STATUS_TEXT: Record<RegistryStatus, string> = {
   liberado: "Ativo",
   bloqueado: "Desativado",
 };
+
+/** A situação de verdade: aprovado sem formação ainda não é um ponto ativo. */
+export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted">): { text: string; tone: "warning" | "info" | "danger" | "success" } {
+  if (i.status === "liberado") return i.onMap ? { text: "Ativo no mapa", tone: "success" } : { text: "Aprovado, falta a formação", tone: "warning" };
+  if (i.status === "pending") return { text: i.resubmitted ? "Corrigido, analisar de novo" : STATUS_TEXT.pending, tone: "warning" };
+  return { text: STATUS_TEXT[i.status], tone: i.status === "validated" ? "info" : "danger" };
+}
+
+/** Aceita vírgula ou ponto; null se uma das duas faltar ou estiver fora do globo. */
+export function parseCoordinates(latitude: string, longitude: string): { lat: number; lng: number } | null {
+  const [lat, lng] = [latitude, longitude].map((v) => (v.trim() ? Number(v.trim().replace(",", ".")) : NaN)) as [number, number];
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
 
 /** Ponto com conta própria, no formato da conferência e da decisão. */
 export const toAdminPoint = (i: RegistryItem): AdminPoint => ({
@@ -57,8 +78,8 @@ export const toAdminPoint = (i: RegistryItem): AdminPoint => ({
   address: i.address,
   phone: i.contact?.phone ?? "",
   hours: i.hours,
-  lat: i.coordinates?.lat ?? 0,
-  lng: i.coordinates?.lng ?? 0,
+  lat: i.coordinates?.lat ?? null,
+  lng: i.coordinates?.lng ?? null,
   status: i.status === "liberado" || i.status === "bloqueado" ? i.status : "pending",
   createdAt: i.createdAt ? new Date(i.createdAt) : null,
 });
@@ -66,7 +87,7 @@ export const toAdminPoint = (i: RegistryItem): AdminPoint => ({
 export type RegistrationForm = {
   name: string;
   shopType: ShopType | null;
-  hours: Hours | null;
+  schedule: WeeklySchedule;
   staff: Staff | null;
   womenOnStaff: WomenOnStaff | null;
   adhesion: Adhesion | null;
@@ -88,6 +109,9 @@ export type Registration = {
   name: string;
   shopType: ShopType;
   hours: Hours;
+  /** Ausente quando ninguém informou os dias (e nos cadastros guardados por versões antigas). */
+  schedule?: WeeklySchedule;
+  hoursText?: string;
   staff: Staff;
   womenOnStaff: WomenOnStaff;
   adhesion: Adhesion;
@@ -105,7 +129,7 @@ export type Registration = {
 export type QueuedRegistration = Registration & { problem?: string };
 
 export const emptyRegistration = (city: string, state: string): RegistrationForm => ({
-  name: "", shopType: null, hours: null, staff: null, womenOnStaff: null, adhesion: null, postalCode: "", street: "", number: "", district: "", city, state, phone: "", email: "", cnpj: "", notes: "",
+  name: "", shopType: null, schedule: [], staff: null, womenOnStaff: null, adhesion: null, postalCode: "", street: "", number: "", district: "", city, state, phone: "", email: "", cnpj: "", notes: "",
 });
 
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -123,7 +147,8 @@ export function registrationProblem(f: RegistrationForm): string | null {
   if (f.phone.trim() && ![10, 11].includes(digits(f.phone).length)) return "Confira o telefone com DDD.";
   if (f.email.trim() && !EMAIL.test(f.email.trim())) return "Confira o e-mail.";
   if (f.cnpj.trim() && !DocumentId.parse(f.cnpj, ["cnpj"])) return "Confira o CNPJ.";
-  if (!f.hours) return "Escolha o horário de funcionamento.";
+  const schedule = scheduleProblem(f.schedule);
+  if (schedule) return schedule;
   if (!f.staff) return "Escolha quantas pessoas trabalham lá.";
   if (!f.womenOnStaff) return "Informe se há mulheres na equipe.";
   if (!f.adhesion) return "Escolha o potencial de adesão.";
@@ -131,14 +156,22 @@ export function registrationProblem(f: RegistrationForm): string | null {
   return null;
 }
 
+/** Faixa dos relatórios, a mesma conta da API. */
+function hoursOf(schedule: WeeklySchedule): Hours {
+  if (schedule.every(is24h)) return "24h";
+  return schedule.some((g) => g.close >= "20:00" || g.close <= g.open) ? "estendido" : "comercial";
+}
+
 /** Monta o envio. Chame depois de registrationProblem. */
 export function toRegistration(id: string, f: RegistrationForm, position: Position | null, now: number, ownerUid?: string): Registration {
-  if (!f.shopType || !f.hours || !f.staff || !f.womenOnStaff || !f.adhesion) throw new Error("Formulário incompleto");
+  if (!f.shopType || !f.staff || !f.womenOnStaff || !f.adhesion) throw new Error("Formulário incompleto");
+  const schedule = normalizeSchedule(f.schedule);
   return {
     id,
     name: f.name.trim(),
     shopType: f.shopType,
-    hours: f.hours,
+    hours: schedule.length ? hoursOf(schedule) : "nao_sei",
+    ...(schedule.length ? { schedule, hoursText: scheduleToHours(schedule) } : {}),
     staff: f.staff,
     womenOnStaff: f.womenOnStaff,
     adhesion: f.adhesion,
@@ -156,7 +189,7 @@ export function toRegistration(id: string, f: RegistrationForm, position: Positi
 
 /** Volta um cadastro recusado para o formulário, para corrigir. */
 export const fromRegistration = (r: Registration): RegistrationForm => ({
-  name: r.name, shopType: r.shopType, hours: r.hours, staff: r.staff, womenOnStaff: r.womenOnStaff, adhesion: r.adhesion, ...r.address, phone: r.phone, email: r.email, cnpj: r.cnpj, notes: r.notes,
+  name: r.name, shopType: r.shopType, schedule: r.schedule ?? [], staff: r.staff, womenOnStaff: r.womenOnStaff, adhesion: r.adhesion, ...r.address, phone: r.phone, email: r.email, cnpj: r.cnpj, notes: r.notes,
 });
 
 export type SummaryRow = { label: string; value: string };
@@ -171,7 +204,7 @@ export function registrationSummary(f: RegistrationForm, position: Position | nu
     ["Telefone", f.phone.trim()],
     ["E-mail", f.email.trim()],
     ["CNPJ", f.cnpj.trim()],
-    ["Horário", f.hours ? labelOf(HOURS, f.hours) : ""],
+    ["Horário", scheduleToHours(normalizeSchedule(f.schedule)) || "Não informado"],
     ["Pessoas na equipe", f.staff ? labelOf(STAFF, f.staff) : ""],
     ["Mulheres na equipe", f.womenOnStaff ? labelOf(WOMEN_ON_STAFF, f.womenOnStaff) : ""],
     ["Potencial de adesão", f.adhesion ? labelOf(ADHESION, f.adhesion) : ""],

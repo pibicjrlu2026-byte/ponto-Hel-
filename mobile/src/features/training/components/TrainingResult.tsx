@@ -3,7 +3,7 @@ import { Animated, Dimensions, Easing, StyleSheet, Text, View } from "react-nati
 import { useReduceMotion } from "@/shared/hooks/useReduceMotion";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { FEEDBACK_TEXT, MASTER_BADGE } from "../domain/badges";
+import { protocolTexts } from "../domain/badges";
 import { modulesToReview, type FirstTry } from "../domain/flow";
 import { formatDayMonth } from "../domain/statusText";
 import type { SubmitResult, TrainingProtocol } from "../domain/types";
@@ -90,17 +90,18 @@ function Passed({ protocol, result, xp, bestStreak, firstTry, onDone }: Omit<Pro
   useEffect(() => {
     if (!reduce) Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }).start();
   }, [pop, reduce]);
+  const texts = protocolTexts(protocol);
   const date = result.training ? formatDayMonth(result.training.completedAt) : null;
   return (
     <View testID="training-result" style={styles.center} accessibilityLiveRegion="polite">
       {reduce ? null : <Confetti />}
       <Animated.View style={{ transform: [{ scale: pop }] }}>
-        <TrainingSeal size={184} caption={`v${protocol.version}${date ? ` · ${date}` : ""}`} />
+        <TrainingSeal size={184} title={texts.sealTitle} caption={`v${protocol.version}${date ? ` · ${date}` : ""}`} />
       </Animated.View>
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
-        {MASTER_BADGE.motto}
+        {texts.sealMotto}
       </Text>
-      <Text style={[styles.sub, { color: p.muted }]}>{FEEDBACK_TEXT.passed}</Text>
+      <Text style={[styles.sub, { color: p.muted }]}>{texts.passed}</Text>
       {result.alreadyCompleted ? (
         <Text style={[styles.sub, { color: p.muted }]}>Você já tinha concluído esta versão. A nota registrada continua a mesma.</Text>
       ) : null}
@@ -129,7 +130,7 @@ function Failed({ protocol, result, earned, onRetry, onDone }: Omit<Props, "xp" 
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
         Quase lá!
       </Text>
-      <Text style={[styles.sub, { color: p.muted }]}>{FEEDBACK_TEXT.failed}</Text>
+      <Text style={[styles.sub, { color: p.muted }]}>{protocolTexts(protocol).failed}</Text>
       {review.length ? <Text style={[styles.sub, { color: p.text }]}>Reveja: {review.join(", ")}.</Text> : null}
       {earned ? <PhaseBadgeRow modules={protocol.modules} earned={earned} size={40} /> : null}
       <View style={styles.full}>

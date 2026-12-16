@@ -1,5 +1,7 @@
+import type { ModuleBadge, ProtocolTexts } from "./badges";
+
 export type TrainingQuestion = { id: string; prompt: string; options: string[] };
-export type TrainingModule = { id: string; title: string; summary: string; content: string[]; questions: TrainingQuestion[] };
+export type TrainingModule = { id: string; title: string; summary: string; content: string[]; questions: TrainingQuestion[]; badge?: ModuleBadge };
 
 /** Protocolo atual, sem o gabarito (ele nunca sai do servidor). */
 export type TrainingProtocol = {
@@ -9,6 +11,7 @@ export type TrainingProtocol = {
   contentHash: string;
   reviewNote: string | null;
   modules: TrainingModule[];
+  texts?: ProtocolTexts;
 };
 
 export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" | "vencida";

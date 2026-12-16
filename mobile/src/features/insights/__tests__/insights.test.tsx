@@ -50,6 +50,7 @@ const report: MetricsReport = {
   territory: null,
   territories: [{ id: "maceio-parte-alta", name: "Maceió" }],
   indicators: [{ id: "pedidos_de_ajuda", label: "Pedidos", value: 2, unit: "pedidos", formula: "f", source: "s" }],
+  series: { unit: "day", buckets: ["2026-12-05"], lines: [{ id: "pedidos", values: [2] }] },
 };
 
 describe("useInsights", () => {

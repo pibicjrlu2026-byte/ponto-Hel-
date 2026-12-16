@@ -7,7 +7,7 @@ export default function NotFoundScreen() {
   return (
     <Screen title="Tela não encontrada">
       <Body muted>Este link não leva a nenhuma tela do app.</Body>
-      <ActionButton testID="not-found-home" label="Voltar ao mapa" variant="primary" onPress={() => router.replace("/")} />
+      <ActionButton testID="not-found-home" label="Voltar ao início" variant="primary" onPress={() => router.replace("/")} />
     </Screen>
   );
 }

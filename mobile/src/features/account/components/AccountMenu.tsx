@@ -43,7 +43,6 @@ function ProfileHeader({ name, label }: { name: string; label: string }) {
 /** Uma linha do menu: abre outra tela ou faz a ação no lugar. */
 function Item({ item, actions, researcher, onConfirm }: { item: MenuItem; actions: Actions; researcher: ResearcherAccess; onConfirm: (action: Confirm) => void }) {
   const router = useRouter();
-  const { resetMode } = useAppMode();
   const row = { icon: item.icon, label: item.label, hint: item.hint, testID: item.testID, danger: item.danger };
   switch (item.id) {
     case "codigoDisfarce":
@@ -58,8 +57,6 @@ function Item({ item, actions, researcher, onConfirm }: { item: MenuItem; action
       return <MenuRow {...row} busy={actions.remove.isRunning} onPress={() => onConfirm("excluir")} />;
     case "entrar":
       return <MenuRow {...row} onPress={() => router.replace("/entrar")} />;
-    case "trocarModo":
-      return <MenuRow {...row} onPress={() => void resetMode()} />;
     default:
       return item.href ? <MenuRow {...row} onPress={() => router.push(item.href!)} /> : null;
   }
@@ -70,8 +67,8 @@ function Item({ item, actions, researcher, onConfirm }: { item: MenuItem; action
  * pesquisadora e admin. O que aparece vem de accountMenu, conforme o acesso.
  * `embedded`: dentro de uma aba, sem cabeçalho de navegação por cima.
  */
-export function AccountMenu({ embedded = false }: { embedded?: boolean } = {}) {
-  const { user, profile, verified, admin } = useAuth();
+export function AccountMenu({ embedded = false, name }: { embedded?: boolean; /** Nome do ponto, quando a conta tem um. */ name?: string } = {}) {
+  const { user, profile, profileChecked, verified, admin } = useAuth();
   const researcher = useResearcher();
   const { team } = useTeam();
   const { mode } = useAppMode();
@@ -87,8 +84,8 @@ export function AccountMenu({ embedded = false }: { embedded?: boolean } = {}) {
 
   return (
     <Screen title={ACCOUNT_TITLE} edges={embedded ? ["top", "left", "right"] : undefined}>
-      {profile ? <ProfileHeader name={profile.name} label={profileLabel(input)} /> : null}
-      {user && !verified ? <Body muted>Seu perfil não foi encontrado. Saia e entre de novo.</Body> : null}
+      {profile ? <ProfileHeader name={name || profile.name} label={profileLabel(input)} /> : null}
+      {user && !verified ? <Body muted>{profileChecked ? "Seu perfil não foi encontrado. Confira a internet ou saia e entre de novo." : "Carregando seu perfil…"}</Body> : null}
       {actions.notice ? <Body muted>{actions.notice}</Body> : null}
       <ErrorText>{actions.error}</ErrorText>
       {accountMenu(input).map((g) => {

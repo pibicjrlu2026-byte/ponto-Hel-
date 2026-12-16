@@ -10,14 +10,22 @@ import type { QueuedRegistration, RegistryFilter, RegistryScope } from "../domai
 
 const RETRY_MS = 30_000;
 
+/** Onde a pessoa parou na lista: abrir um ponto ou o relatório e voltar não recomeça do zero. */
+let last: { uid: string | null; scope: RegistryScope; filter: RegistryFilter; search: string; page: number } | null = null;
+
 /** Lista de pontos: escopo, filtro e busca no servidor, com páginas de 5. */
 export function useRegistry(initialScope: RegistryScope) {
-  const [scope, setScope] = useState(initialScope);
-  const [filter, setFilter] = useState<RegistryFilter>("todos");
-  const [search, setSearch] = useState("");
+  const uid = useAuth().user?.uid ?? null;
+  const [start] = useState(() => (last && last.uid === uid ? last : null));
+  const [scope, setScope] = useState(start?.scope ?? initialScope);
+  const [filter, setFilter] = useState<RegistryFilter>(start?.filter ?? "todos");
+  const [search, setSearch] = useState(start?.search ?? "");
   const term = useDebounced(search.trim());
-  const q = usePagedQuery(`${scope}|${filter}|${term}`, (page) => registryApi.list({ page, scope, filter, search: term }));
-  const { reload } = q;
+  const q = usePagedQuery(`${scope}|${filter}|${term}`, (page) => registryApi.list({ page, scope, filter, search: term }), true, start?.page);
+  const { reload, page } = q;
+  useEffect(() => {
+    last = { uid, scope, filter, search, page };
+  }, [uid, scope, filter, search, page]);
   useEffect(() => onRegistryChanged(() => void reload()), [reload]);
   return { ...q, scope, setScope, filter, setFilter, search, setSearch };
 }

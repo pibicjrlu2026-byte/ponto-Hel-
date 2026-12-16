@@ -1,4 +1,5 @@
 import { TRACKING_MINUTES } from "./helpMessages";
+import type { SentRequest } from "./history";
 
 const MS_PER_MINUTE = 60_000;
 
@@ -7,7 +8,14 @@ const MS_PER_MINUTE = 60_000;
  * (issue #106) e a chave do pedido, para ela poder cancelar (issue #146).
  * pointId é null quando só os contatos foram avisados.
  */
-export type ActiveHelp = { key: string; pointId: string | null; pointName: string | null; startedAt: number };
+export type ActiveHelp = {
+  key: string;
+  pointId: string | null;
+  pointName: string | null;
+  startedAt: number;
+  /** O ponto confirmou que viu o pedido (ou já registrou a chegada dela). */
+  acknowledged?: boolean;
+};
 
 type SentHelp = { key: string; sent: number; pointId: string | null };
 
@@ -49,11 +57,38 @@ export function createMemoryStore<T>() {
 export type ActiveHelpStore = ReturnType<typeof createActiveHelpStore>;
 export const activeHelpStore = createActiveHelpStore();
 
-/** Ela encerrou o alerta do ponto: pede a avaliação do atendimento (opcional). */
-export type FinishedHelp = { alertId: string; pointName: string | null };
+/** O pedido mais recente do histórico que ainda vale: volta para a tela quando o app é reaberto. */
+export function activeHelpFromHistory(requests: SentRequest[], now: number): ActiveHelp | null {
+  const running = requests
+    .filter((r) => (r.state === "open" || r.state === "acknowledged") && r.createdAtMs !== null)
+    .sort((a, b) => b.createdAtMs! - a.createdAtMs!)[0];
+  if (!running) return null;
+  const help: ActiveHelp = {
+    key: running.key,
+    pointId: running.point?.pointId ?? null,
+    pointName: running.point?.pointName ?? null,
+    startedAt: running.createdAtMs!,
+    ...(running.point?.status === "acknowledged" ? { acknowledged: true } : {}),
+  };
+  return isHelpActive(help, now) ? help : null;
+}
+
+/** Situação do alerta no ponto, do jeito que quem pediu precisa saber. */
+export type PointAlertStatus = { status: "open" | "acknowledged" | "closed"; arrived: boolean };
+
+/**
+ * O alerta do ponto terminou (por ela ou pelo ponto). attended: o ponto chegou a
+ * responder; só assim faz sentido perguntar como foi o atendimento.
+ */
+export type FinishedHelp = { alertId: string; pointName: string | null; attended?: boolean; closedByPoint?: boolean };
 export const finishedHelpStore = createMemoryStore<FinishedHelp>();
 
 /** O ID do alerta do ponto é a chave do pedido + o uid do ponto. */
-export function finishedFrom(help: Pick<ActiveHelp, "key" | "pointId" | "pointName">): FinishedHelp | null {
-  return help.pointId ? { alertId: `${help.key}_${help.pointId}`, pointName: help.pointName } : null;
+export const pointAlertId = (help: Pick<ActiveHelp, "key" | "pointId">): string | null => (help.pointId ? `${help.key}_${help.pointId}` : null);
+
+/** O trajeto está mesmo sendo enviado (sem permissão de localização, não está). */
+export const trackingStore = createMemoryStore<true>();
+
+export function finishedFrom(help: Pick<ActiveHelp, "key" | "pointId" | "pointName" | "acknowledged">): FinishedHelp | null {
+  return help.pointId ? { alertId: pointAlertId(help)!, pointName: help.pointName, ...(help.acknowledged ? { attended: true } : {}) } : null;
 }

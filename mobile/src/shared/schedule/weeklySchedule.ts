@@ -66,20 +66,31 @@ export function groupAccessibleText(g: ScheduleGroup): string {
   return `${days}, ${is24h(g) ? "24 horas" : `das ${timeText(g.open)} às ${timeText(g.close)}`}`;
 }
 
+/**
+ * Dia com dois períodos que se cruzam, ou null. Dois períodos separados no mesmo
+ * dia valem (fecha para o almoço: 8h às 12h e 14h às 17h30).
+ */
+function overlappingDay(schedule: WeeklySchedule): number | null {
+  for (const day of WEEK_ORDER) {
+    const ranges = scheduleRanges(schedule.filter((g) => g.days.includes(day)))
+      .map((r) => ({ start: r.start, end: r.end > r.start ? r.end : timeToMinutes(END_OF_DAY) }))
+      .sort((a, b) => a.start - b.start);
+    if (ranges.some((r, i) => i > 0 && r.start < ranges[i - 1]!.end)) return day;
+  }
+  return null;
+}
+
 /** Problema a corrigir antes de salvar, ou null. */
 export function scheduleProblem(schedule: WeeklySchedule): string | null {
   if (schedule.length > MAX_SCHEDULE_GROUPS) return `Use no máximo ${MAX_SCHEDULE_GROUPS} horários.`;
-  const seen = new Set<number>();
   for (const g of schedule) {
     if (!g.days.length) return "Horário: escolha pelo menos um dia.";
-    for (const d of g.days) {
-      if (seen.has(d)) return `Horário: ${DAY_SHORT[d]} aparece em mais de um horário.`;
-      seen.add(d);
-    }
     if (!isValidTime(g.open)) return `Horário: confira a hora de abrir (${DAY_SHORT[sortDays(g.days)[0]!]}). Use 00:00 a 23:59.`;
     if (!isValidTime(g.close, true)) return `Horário: confira a hora de fechar (${DAY_SHORT[sortDays(g.days)[0]!]}). Use 00:00 a 24:00.`;
     if (g.open === g.close) return "Horário: abrir e fechar não podem ser a mesma hora. Para o dia todo, marque 24 horas.";
   }
+  const clash = overlappingDay(schedule);
+  if (clash !== null) return `Horário: ${DAY_SHORT[clash]} tem dois horários ao mesmo tempo.`;
   if (scheduleToHours(normalizeSchedule(schedule)).length > HOURS_MAX_LENGTH) return "Horário longo demais: junte os dias com o mesmo horário.";
   return null;
 }

@@ -7,7 +7,6 @@ import { FinishedHelpCard } from "@/features/alerts/components/FinishedHelpCard"
 import { HelpButton } from "@/features/alerts/components/HelpButton";
 import { PendingHelpCard } from "@/features/alerts/components/PendingHelpCard";
 import { EmailVerificationGate } from "@/features/auth/components/EmailVerificationGate";
-import { SignInForm } from "@/features/auth/components/SignInForm";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { EmergencyButton } from "@/features/emergency/components/EmergencyButton";
 import { GuidanceCard } from "@/features/guidance/components/GuidanceCard";
@@ -17,12 +16,14 @@ import { MapCanvas } from "@/features/map/components/MapCanvas";
 import { MapSheet } from "@/features/map/components/MapSheet";
 import { MapStatusMessage } from "@/features/map/components/MapStatusMessage";
 import { MapTour } from "@/features/map/components/MapTour";
+import { StartScreen } from "@/features/onboarding/components/StartScreen";
 import { InstallHint } from "@/features/onboarding/components/InstallHint";
 import { NearestPointCard } from "@/features/map/components/NearestPointCard";
 import { PointDetailsModal } from "@/features/map/components/PointDetailsModal";
 import { PointsList } from "@/features/map/components/PointsList";
 import { useMapOpened } from "@/features/map/hooks/useMapOpened";
 import { nearestOpenPoint } from "@/features/map/domain/pointFilters";
+import { showToast } from "@/shared/ui/toast";
 import { useNow } from "@/shared/hooks/useNow";
 import { useUserLocation } from "@/features/map/hooks/useUserLocation";
 import { homeFor } from "@/features/onboarding/domain/appMode";
@@ -39,13 +40,15 @@ import { ActionButton } from "@/shared/ui/ActionButton";
 import { TextLink } from "@/shared/ui/TextLink";
 import { Body, Screen } from "@/shared/ui/Screen";
 import { LoadingScreen } from "@/shared/ui/LoadingState";
+import { ErrorState } from "@/shared/ui/StatePanel";
 import { usePalette } from "@/shared/ui/theme";
 
 const MAP_EDGE = { top: 96, side: 48, aboveSheet: 24 };
 const INITIAL_SHEET_HEIGHT = 220;
 const OPEN_CHECK_MS = 60_000;
 
-function MapScreen() {
+/** `onExit`: quem olha o mapa sem conta volta para a tela inicial. */
+function MapScreen({ onExit }: { onExit?: () => void } = {}) {
   const palette = usePalette();
   const router = useRouter();
   const { user, profile } = useAuth();
@@ -69,6 +72,13 @@ function MapScreen() {
     const point = chosenId ? readyPoints.find((p) => p.id === chosenId) : undefined;
     return point ? { item: point, distance: location.coords ? distanceInMeters(location.coords, point) : null } : null;
   }, [chosenId, readyPoints, location.coords]);
+  // O ponto escolhido pode sair do ar (bloqueado, formação vencida): trocar de destino sem avisar confundiria.
+  const pointsReady = points.state.status === "ready";
+  useEffect(() => {
+    if (!chosenId || !pointsReady || readyPoints.some((p) => p.id === chosenId)) return;
+    setChosenId(null);
+    showToast("O ponto que você escolheu não está mais disponível. Veja o mais perto de você.");
+  }, [chosenId, pointsReady, readyPoints]);
   // Para onde vão a linha no mapa, o alerta e a rota: o ponto escolhido ou o aberto mais perto.
   const target = chosen ?? nearestOpen;
   const details = detailsId ? (readyPoints.find((p) => p.id === detailsId) ?? null) : null;
@@ -100,7 +110,7 @@ function MapScreen() {
 
       {guidance.state.status === "idle" ? (
         <SafeAreaView edges={["top"]} style={styles.topLeft} pointerEvents="box-none">
-          {chosen ? <MapChip testID="map-back" label="‹ Voltar" accessibilityLabel="Voltar" accessibilityHint="Desmarca o ponto e volta para o alerta de ajuda" onPress={() => setChosenId(null)} /> : null}
+          {chosen ? <MapChip testID="map-back" label="‹ Voltar" accessibilityLabel="Voltar" accessibilityHint="Desmarca o ponto e volta para o alerta de ajuda" onPress={() => setChosenId(null)} /> : onExit ? <MapChip testID="map-exit" label="‹ Início" accessibilityLabel="Voltar ao início" onPress={onExit} /> : null}
         </SafeAreaView>
       ) : null}
       {guidance.state.status === "idle" ? (
@@ -211,17 +221,17 @@ function Loading() {
 
 /**
  * Início: o estabelecimento tem a própria tela (alertas, código e formação,
- * issue #150), depois de confirmar o e-mail (issue #181). No celular do
- * estabelecimento é preciso entrar antes de qualquer coisa: sem conta abre
- * direto o Entrar, nunca o mapa. A usuária continua no mapa.
+ * issue #150), depois de confirmar o e-mail (issue #181). Sem conta, abre a
+ * tela inicial. A usuária continua no mapa.
  */
 function AccountError() {
   const router = useRouter();
   const { reload, account } = useAuth();
   return (
     <Screen title="Não deu para abrir sua conta" edges={["top", "bottom", "left", "right"]}>
-      <Body>Confira a internet e tente de novo. Se o cadastro não terminou, crie a conta de novo com o mesmo documento e a mesma senha: ele continua de onde parou.</Body>
-      <ActionButton testID="account-retry" label="Tentar de novo" variant="primary" pill onPress={() => void reload()} />
+      <ErrorState testID="account-error" title="Sua conta não carregou" message="Pode ser a internet." onRetry={() => void reload()} />
+      <EmergencyButton />
+      <Body muted>Se o cadastro não terminou, crie a conta de novo com o mesmo documento e a mesma senha: ele continua de onde parou.</Body>
       <ActionButton
         label="Criar conta de novo"
         variant="link"
@@ -234,7 +244,8 @@ function AccountError() {
 
 export default function HomeScreen() {
   const { user, profile, profileChecked, admin } = useAuth();
-  const { mode, resetMode } = useAppMode();
+  const { mode } = useAppMode();
+  const [guest, setGuest] = useState(false);
   const { team, known: accessChecked } = useTeam();
   switch (homeFor(mode, Boolean(user), profile?.role ?? null, profileChecked, team, accessChecked)) {
     case "team":
@@ -245,13 +256,8 @@ export default function HomeScreen() {
           <PartnerHome />
         </EmailVerificationGate>
       );
-    case "signIn":
-      return (
-        <SignInForm
-          edges={["top", "bottom", "left", "right"]}
-          footer={<ActionButton testID="menu-refazer-tour" label="Não é um ponto de acolhimento? Trocar" variant="link" onPress={() => void resetMode()} />}
-        />
-      );
+    case "start":
+      return guest ? <MapScreen onExit={() => setGuest(false)} /> : <StartScreen onSeeMap={() => setGuest(true)} />;
     case "loading":
       return <Loading />;
     case "accountError":

@@ -1,15 +1,17 @@
+import { TextLink } from "@/shared/ui/TextLink";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatDocument } from "@/features/auth/domain/documentId";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
-import { ADHESION, HOURS, NOTES_MAX_LENGTH, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
+import { ADHESION, NOTES_MAX_LENGTH, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
 import { useResearcher } from "@/features/fieldwork/hooks/useResearcher";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { ConfirmationPanel } from "@/shared/ui/ConfirmationPanel";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { Body, ErrorText, Field, Screen, SectionTitle } from "@/shared/ui/Screen";
+import { SchedulePicker } from "@/shared/ui/SchedulePicker";
 import { SelectField } from "@/shared/ui/SelectField";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { registrationSummary } from "../domain/registry";
@@ -42,6 +44,12 @@ function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
 
   return (
     <>
+      {f.resumed ? (
+        <>
+          <Body>Este é o cadastro que você começou e não enviou.</Body>
+          <TextLink testID="cadastro-do-zero" label="Começar do zero" onPress={f.restart} />
+        </>
+      ) : null}
       <SectionTitle>Identificação</SectionTitle>
       <Field testID="cadastro-nome" label="Nome do ponto" value={form.name} onChangeText={setField("name")} maxLength={80} />
       <SelectField testID="tipo-comercio" label="Tipo de comércio" options={SHOP_TYPES} value={form.shopType} onChange={setField("shopType")} />
@@ -66,8 +74,10 @@ function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
       <Field label="E-mail (opcional)" value={form.email} onChangeText={setField("email")} keyboardType="email-address" autoCapitalize="none" autoComplete="off" maxLength={120} />
       <Body muted>Com e-mail, o ponto recebe o convite para criar a conta.</Body>
 
-      <SectionTitle>Funcionamento e equipe</SectionTitle>
-      <SelectField testID="horario" label="Horário de funcionamento" options={HOURS} value={form.hours} onChange={setField("hours")} />
+      <SectionTitle>Horário de funcionamento</SectionTitle>
+      <SchedulePicker value={form.schedule} onChange={setField("schedule")} />
+
+      <SectionTitle>Equipe</SectionTitle>
       <SelectField testID="equipe" label="Pessoas na equipe" options={STAFF} value={form.staff} onChange={setField("staff")} />
       <SelectField testID="mulheres" label="Há mulheres na equipe?" options={WOMEN_ON_STAFF} value={form.womenOnStaff} onChange={setField("womenOnStaff")} />
       <SelectField testID="adesao" label="Potencial de adesão" options={ADHESION} value={form.adhesion} onChange={setField("adhesion")} />

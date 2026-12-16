@@ -7,17 +7,12 @@ export type TourProfile = AppMode | "researcher" | "admin";
 
 export type TourSlide = { icon: TourIcon; title: string; text: string };
 
-/** Telas do tour do primeiro acesso: textos curtos, uma ideia por tela. */
+/** Boas-vindas da tela inicial e do tour: textos curtos, uma ideia por tela. */
 export const WELCOME: TourSlide = {
   icon: "map",
   title: "Ponto Helô",
   text: "Mapa de pontos de acolhimento preparados para receber mulheres e chamar ajuda.",
 };
-
-export const MODE_OPTIONS: { mode: AppMode; icon: TourIcon; title: string; text: string }[] = [
-  { mode: "user", icon: "user", title: "Eu, para minha segurança", text: "Mapa, pedido de ajuda e app disfarçado." },
-  { mode: "company", icon: "store", title: "Meu ponto de acolhimento", text: "Alertas, formação e selo do ponto." },
-];
 
 export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
   user: [
@@ -41,30 +36,6 @@ export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
   ],
 };
 
-export const FINISH_LABEL: Record<AppMode, string> = { user: "Criar meu código", company: "Começar" };
-
-/** Passos do tour: boas-vindas, escolha e as telas do modo escolhido. */
-export type TourStep = { kind: "welcome" } | { kind: "choice" } | { kind: "slide"; mode: AppMode; index: number };
-
-export function nextStep(step: TourStep, chosen: AppMode | null): TourStep | "finish" {
-  if (step.kind === "welcome") return { kind: "choice" };
-  if (step.kind === "choice") return chosen ? { kind: "slide", mode: chosen, index: 0 } : step;
-  return step.index + 1 < MODE_SLIDES[step.mode].length ? { ...step, index: step.index + 1 } : "finish";
-}
-
-export function previousStep(step: TourStep): TourStep {
-  if (step.kind === "slide") return step.index > 0 ? { ...step, index: step.index - 1 } : { kind: "choice" };
-  return { kind: "welcome" };
-}
-
-/** Posição para os pontinhos: boas-vindas, escolha e as telas do modo. */
-export function stepPosition(step: TourStep): { index: number; total: number } {
-  const total = 2 + MODE_SLIDES[step.kind === "slide" ? step.mode : "user"].length;
-  if (step.kind === "welcome") return { index: 0, total };
-  if (step.kind === "choice") return { index: 1, total };
-  return { index: 2 + step.index, total };
-}
-
 /**
  * Versão do tour de cada perfil, tirada do próprio conteúdo: qualquer passo
  * novo ou texto mudado gera outra versão, e toda conta desse perfil (nova ou
@@ -82,12 +53,12 @@ export function accountNeedsTour(mode: TourProfile, seenByAccount: string | null
   if (seenByAccount === undefined) return "wait";
   const v = tourVersion(mode);
   if (seenByAccount === v) return "none";
-  // Acabou de ver este mesmo tour no aparelho (primeiro acesso): só registra na conta.
+  // Já viu este mesmo tour neste aparelho: só registra na conta.
   if (seenOnDevice === v) return "credit";
   return "show";
 }
 
-/** Tour da conta: boas-vindas e as telas do perfil (a escolha de perfil já foi feita). */
+/** Tour da conta: boas-vindas e as telas do perfil. */
 export const accountSlides = (mode: TourProfile): TourSlide[] => [WELCOME, ...MODE_SLIDES[mode]];
 
 /** Qual tour a conta vê: quem é da equipe vê o da equipe, não o da usuária. */

@@ -1,4 +1,4 @@
-import { Ban, CircleCheck, Clock, Store, UserCheck, UsersRound, type LucideIcon } from "lucide-react-native";
+import { Ban, CircleCheck, Clock, MailCheck, Store, UserCheck, UsersRound, type LucideIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -7,12 +7,12 @@ import { registryApi } from "@/features/registry/data/registryApi";
 import { userAdminRepository } from "@/features/userAdmin/data/userAdminRepository";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { SkeletonList } from "@/shared/ui/LoadingState";
-import { ErrorText, SectionTitle } from "@/shared/ui/Screen";
+import { ErrorState } from "@/shared/ui/StatePanel";
 import { depth, fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 import type { useOps } from "../hooks/useOps";
 import { OpsCard } from "./OpsCard";
 
-type Totals = { points: number; active: number; pending: number; off: number; users: number; team: number };
+type Totals = { points: number; active: number; pending: number; waiting: number; off: number; users: number; team: number };
 
 function Tile({ icon: Icon, value, label, tone }: { icon: LucideIcon; value: number; label: string; tone: "info" | "success" | "warning" | "danger" }) {
   const p = usePalette();
@@ -34,7 +34,7 @@ export function BaseTab({ ops }: { ops: ReturnType<typeof useOps> }) {
   const load = useCallback(async () => {
     try {
       const [points, users] = await Promise.all([registryApi.list({ page: 1, scope: "all", filter: "todos", search: "" }), userAdminRepository.list({ page: 1, role: "user" })]);
-      setTotals({ points: points.counts.todos, active: points.counts.ativos, pending: points.counts.pendentes, off: points.counts.desativados, users: users.counts.todas, team: users.counts.equipe });
+      setTotals({ points: points.counts.todos, active: points.counts.ativos, pending: points.counts.pendentes, waiting: points.counts.aguardando, off: points.counts.desativados, users: users.counts.todas, team: users.counts.equipe });
       setFailed(false);
     } catch {
       setFailed(true);
@@ -47,24 +47,21 @@ export function BaseTab({ ops }: { ops: ReturnType<typeof useOps> }) {
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Métricas da plataforma</Text>
       {failed ? (
-        <>
-          <ErrorText>Não foi possível carregar os totais.</ErrorText>
-          <ActionButton label="Tentar de novo" onPress={() => void load()} />
-        </>
+        <ErrorState title="Não foi possível carregar os totais." onRetry={() => void load()} />
       ) : null}
       {!totals && !failed ? <SkeletonList rows={2} testID="metrics-skeleton" /> : null}
       {totals && !failed ? (
         <View style={styles.grid}>
           <Tile icon={Store} value={totals.points} label="Pontos cadastrados" tone="info" />
-          <Tile icon={CircleCheck} value={totals.active} label="Pontos ativos" tone="success" />
+          <Tile icon={CircleCheck} value={totals.active} label="Pontos aprovados" tone="success" />
           <Tile icon={Clock} value={totals.pending} label="Pontos pendentes" tone="warning" />
+          <Tile icon={MailCheck} value={totals.waiting} label="Aguardando conta" tone="info" />
           <Tile icon={Ban} value={totals.off} label="Pontos desativados" tone="danger" />
           <Tile icon={UsersRound} value={totals.users} label="Contas pessoais" tone="info" />
           <Tile icon={UserCheck} value={totals.team} label="Pessoas na equipe" tone="success" />
         </View>
       ) : null}
       <OpsCard report={ops.report} error={ops.error} onReload={() => void ops.reload()} onReview={ops.review} />
-      <SectionTitle>Uso do app</SectionTitle>
       <InsightsPanel />
       <ActionButton label="Exportar base territorial" onPress={() => router.push("/exportar")} />
     </>

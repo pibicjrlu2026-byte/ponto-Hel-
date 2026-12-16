@@ -40,3 +40,10 @@ export function formatInviteExpiry(expiresAt: Date): string {
 export function inviteShareMessage(invite: CreatedInvite): string {
   return `Código: ${invite.code}\nVale até ${formatInviteExpiry(invite.expiresAt)}.`;
 }
+
+/** Tirar um contato tira também o aviso em emergência: nunca em um toque só. */
+export const removeContactConfirm = (name: string) => ({
+  title: `Remover ${name}?`,
+  message: "Esta pessoa deixa de receber seus alertas. Para voltar, ela precisa de um convite novo.",
+  confirmLabel: "Remover",
+});

@@ -7,8 +7,8 @@ type Page = { pages: number };
  * a próxima antes de serem pedidas e ignora resposta atrasada de outro filtro.
  * `key` identifica busca e filtros: mudou, volta para a página 1.
  */
-export function usePagedQuery<R extends Page>(key: string, fetchPage: (page: number) => Promise<R>, enabled = true) {
-  const [position, setPosition] = useState({ key, page: 1 });
+export function usePagedQuery<R extends Page>(key: string, fetchPage: (page: number) => Promise<R>, enabled = true, initialPage = 1) {
+  const [position, setPosition] = useState({ key, page: initialPage });
   const page = position.key === key ? position.page : 1;
   const [data, setData] = useState<R | null>(null);
   const [error, setError] = useState<unknown>(null);

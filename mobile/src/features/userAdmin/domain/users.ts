@@ -1,3 +1,5 @@
+import type { WeeklySchedule } from "@/shared/schedule/weeklySchedule";
+
 export type PointFields = { name: string; activity: string; address: string; phone: string; hours: string };
 export type AdminUser = {
   uid: string;
@@ -11,7 +13,7 @@ export type AdminUser = {
   createdAt: string | null;
   lastLogin: string | null;
 };
-export type UserPatch = Partial<{ name: string; role: AdminUser["role"]; point: Partial<PointFields>; admin: boolean; researcher: boolean; disabled: boolean; recoveryEmail: string | null }>;
+export type UserPatch = Partial<{ name: string; role: AdminUser["role"]; point: Partial<PointFields> & { schedule?: WeeklySchedule; lat?: number; lng?: number }; admin: boolean; researcher: boolean; disabled: boolean; recoveryEmail: string | null }>;
 
 export type UserFilter = "todas" | "ativas" | "desativadas" | "equipe";
 export const USER_FILTERS: { id: UserFilter; label: string }[] = [

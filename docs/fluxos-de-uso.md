@@ -1,6 +1,6 @@
 # Fluxos de uso: usuária e estabelecimento
 
-O app tem dois perfis com histórias diferentes. O tour do primeiro acesso pergunta "Quem vai usar este celular?" e, depois do login, o tipo da conta manda no modo do aparelho (`ModeSync`).
+O app tem dois perfis com histórias diferentes. A tela inicial tem Entrar, Criar conta e Ver o mapa sem conta. Criar conta pergunta primeiro o tipo: ponto de acolhimento ou usuária. A usuária diz se recebeu um código de acesso (um campo só: o servidor reconhece se é de pesquisadora ou da administração). O código do disfarce só é criado depois que a conta de usuária existe. Depois do login, o tipo da conta manda no modo do aparelho (`ModeSync`).
 
 | | Usuária (mulher) | Estabelecimento |
 |---|---|---|

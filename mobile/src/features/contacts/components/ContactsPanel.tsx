@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
+import { SkeletonList } from "@/shared/ui/LoadingState";
+import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { INVITE_CODE_LENGTH, INVITE_TTL_HOURS, type Contact } from "../domain/invite";
 import { useContacts } from "../hooks/useContacts";
@@ -18,6 +20,7 @@ function ContactRow({ contact, onRemove }: { contact: Contact; onRemove: () => v
 
 export function ContactsPanel() {
   const c = useContacts();
+  if (c.checking) return <SkeletonList rows={2} />;
   if (!c.ready) return <Body>Entre na sua conta.</Body>;
 
   return (
@@ -27,9 +30,11 @@ export function ContactsPanel() {
       {c.invite ? <InviteCodeCard invite={c.invite} hint="Envie só para quem você confia." /> : null}
 
       <SectionTitle>Seus contatos</SectionTitle>
-      {c.contacts.length === 0 ? <Body muted>Nenhum contato ainda.</Body> : null}
+      {c.listStatus === "loading" ? <SkeletonList rows={2} /> : null}
+      {c.listStatus === "error" ? <ErrorState title="Não foi possível carregar seus contatos." message="Eles continuam recebendo seus alertas." onRetry={c.retry} /> : null}
+      {c.listStatus === "ready" && c.contacts.length === 0 ? <EmptyState title="Nenhum contato ainda" message="Gere um código e envie para alguém de confiança." /> : null}
       {c.contacts.map((contact) => (
-        <ContactRow key={contact.uid} contact={contact} onRemove={() => void c.remove(contact.uid)} />
+        <ContactRow key={contact.uid} contact={contact} onRemove={() => void c.remove(contact)} />
       ))}
 
       <SectionTitle>Recebeu um código de alguém?</SectionTitle>

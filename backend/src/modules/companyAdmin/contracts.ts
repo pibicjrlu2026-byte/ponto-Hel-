@@ -1,3 +1,5 @@
+import type { ScheduleGroup } from "../points/point.js";
+
 export type Coordinates = { lat: number; lng: number };
 export type CompanyAddress = { postalCode: string; street: string; number: string; district: string; city: string; state: string };
 export type LocationInput = { address: CompanyAddress; coordinates?: Coordinates };
@@ -9,6 +11,7 @@ export type CreateRemoteCompanyDTO = {
   address: CompanyAddress;
   phone: string;
   hours: string;
+  schedule?: ScheduleGroup[];
   employeeCountRange?: "1" | "2a5" | "6mais";
   coordinates?: Coordinates;
 };

@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { act } from "react";
+import { toastStore } from "@/shared/ui/toast";
 import { createRoot } from "test-renderer";
 import { userAdminRepository, type AccessCodeRecord } from "../data/userAdminRepository";
 import type { AdminUser } from "../domain/users";
@@ -143,7 +144,8 @@ describe("lista de usuárias", () => {
     expect(repo.update).not.toHaveBeenCalled();
     await act(async () => button(root.container, "confirmar-desativar-u1-confirmar")!.props.onPress());
     expect(repo.update).toHaveBeenCalledWith("u1", { disabled: true });
-    expect(JSON.stringify(root.container.toJSON())).toContain("Conta desativada.");
+    expect(toastStore.current()?.text).toBe("Conta desativada.");
+    act(() => toastStore.dismiss());
     await act(async () => jest.runOnlyPendingTimers());
     await act(async () => root.unmount());
   });

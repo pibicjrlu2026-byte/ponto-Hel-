@@ -11,7 +11,6 @@ import {
   Mail,
   LogOut,
   MonitorSmartphone,
-  RefreshCw,
   Store,
   Trash2,
   UserCog,
@@ -21,6 +20,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card, SectionTitle } from "@/shared/ui/Screen";
+import { Enter, webTransition } from "@/shared/ui/motion";
 import { fontSize, MIN_TOUCH, spacing, usePalette } from "@/shared/ui/theme";
 import type { MenuIcon } from "../domain/menu";
 
@@ -38,7 +38,6 @@ const ICONS: Record<MenuIcon, LucideIcon> = {
   logout: LogOut,
   delete: Trash2,
   login: LogIn,
-  switchMode: RefreshCw,
   more: Ellipsis,
 };
 
@@ -73,7 +72,7 @@ export function MenuRow({ icon, label, hint, onPress, testID, danger = false, bu
       accessibilityState={{ busy, disabled: busy, ...(expanded === undefined ? {} : { expanded }) }}
       disabled={busy}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { opacity: pressed || busy ? PRESSED_OPACITY : 1 }]}
+      style={({ pressed }) => [styles.row, webTransition("transform, opacity", 120), { transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed || busy ? PRESSED_OPACITY : 1 }]}
     >
       <Icon size={ICON_SIZE} color={danger ? p.danger : p.primary} />
       <View style={styles.copy}>
@@ -91,7 +90,7 @@ export function MenuDisclosure({ children, ...row }: Omit<RowProps, "onPress" | 
   return (
     <>
       <MenuRow {...row} expanded={open} onPress={() => setOpen((o) => !o)} />
-      {open ? <View style={styles.panel}>{children}</View> : null}
+      {open ? <Enter style={styles.panel}>{children}</Enter> : null}
     </>
   );
 }

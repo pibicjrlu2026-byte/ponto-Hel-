@@ -78,6 +78,12 @@ export class FirestoreFieldworkStore implements FieldworkStore {
     }
   }
 
+  async inviteUsable(code: string, now: number) {
+    const invite = await this.db.doc(`shopInvites/${code}`).get();
+    const expiresAt = invite.get("expiresAt");
+    return invite.exists && !invite.get("usedBy") && expiresAt instanceof Timestamp && expiresAt.toMillis() > now;
+  }
+
   async markInviteSent(shopId: string, code: string, sentAtMs: number) {
     await this.db.doc(`mappedShops/${shopId}`).update({ inviteCode: code, inviteEmailSentAt: Timestamp.fromMillis(sentAtMs) });
   }

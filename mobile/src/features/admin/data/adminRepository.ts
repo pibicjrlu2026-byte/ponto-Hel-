@@ -14,8 +14,9 @@ export type AdminPoint = {
   address: string;
   phone: string;
   hours: string;
-  lat: number;
-  lng: number;
+  /** null: cadastro sem posição; o ponto não teria como aparecer no mapa. */
+  lat: number | null;
+  lng: number | null;
   status: PointStatus;
   createdAt: Date | null;
 };

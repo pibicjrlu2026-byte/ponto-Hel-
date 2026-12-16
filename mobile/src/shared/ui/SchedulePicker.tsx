@@ -72,7 +72,7 @@ export function SchedulePicker({ value, onChange }: Props) {
   const update = (i: number) => (g: ScheduleGroup) => onChange(value.map((x, j) => (j === i ? g : x)));
   const remove = (i: number) => () => onChange(value.filter((_, j) => j !== i));
   const rest = freeDays(value);
-  const canAdd = value.length < MAX_SCHEDULE_GROUPS && rest.length > 0;
+  const canAdd = value.length < MAX_SCHEDULE_GROUPS;
   return (
     <View style={styles.wrap}>
       {value.map((g, i) => (
@@ -81,7 +81,7 @@ export function SchedulePicker({ value, onChange }: Props) {
       {canAdd ? (
         <ActionButton
           testID="schedule-add"
-          label={value.length ? "Adicionar horário para outros dias" : "Escolher dias e horário"}
+          label={!value.length ? "Escolher dias e horário" : rest.length ? "Adicionar horário para outros dias" : "Adicionar outro período"}
           onPress={() => onChange([...value, newGroup(value.length ? [...rest] : [1, 2, 3, 4, 5])])}
         />
       ) : null}

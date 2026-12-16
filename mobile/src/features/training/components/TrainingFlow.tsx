@@ -2,13 +2,16 @@ import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { useAndroidBack } from "@/shared/hooks/useAndroidBack";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { confirmDialog } from "@/shared/ui/confirm";
 import { ErrorText } from "@/shared/ui/Screen";
+import { Enter } from "@/shared/ui/motion";
+import { ErrorState } from "@/shared/ui/StatePanel";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
-import { earnedModules, phaseBadge } from "../domain/badges";
+import { earnedModules, phaseBadge, protocolTexts } from "../domain/badges";
 import { firstTrySummary, hasProgress, isLastStep, moduleEndingHere, progressOf } from "../domain/flow";
 import { personalText, statusCardText } from "../domain/statusText";
 import type { TrainingProtocol, TrainingStatus } from "../domain/types";
@@ -51,7 +54,7 @@ function Overview({ protocol, status }: { protocol: TrainingProtocol; status: Tr
   const questions = protocol.modules.reduce((n, m) => n + m.questions.length, 0);
   return (
     <View style={styles.overview}>
-      <TrainingSeal size={150} locked={text.tone !== "ok"} />
+      <TrainingSeal size={150} title={protocolTexts(protocol).sealTitle} locked={text.tone !== "ok"} />
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
         Formação básica
       </Text>
@@ -80,13 +83,19 @@ function Message({ children, onClose }: { children: ReactNode; onClose: () => vo
   );
 }
 
-/** Formação do ponto de apoio em formato de jogo (rota /formacao). */
-export function TrainingFlow() {
+/** Formação do ponto de apoio em formato de jogo (rota /formacao e aba do início). `onExit`: dentro da aba não há tela para voltar. */
+export function TrainingFlow({ onExit }: { onExit?: () => void } = {}) {
   const router = useRouter();
   const p = usePalette();
-  const t = useTrainingFlow();
+  const { user } = useAuth();
+  const t = useTrainingFlow(undefined, user?.uid ?? null);
   const { viewState, protocol, status, flow, step, module, question } = t;
-  const exit = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const exit = () => {
+    t.abandon();
+    if (onExit) onExit();
+    else if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
   /** Fechar no meio do jogo pergunta antes, para um toque sem querer não perder as respostas. */
   const close = () => {
     if (!hasProgress(flow)) return exit();
@@ -114,8 +123,7 @@ export function TrainingFlow() {
   if (viewState.status === "error") {
     return (
       <Message onClose={close}>
-        <ErrorText>{viewState.message}</ErrorText>
-        <ActionButton label="Tentar de novo" onPress={() => void t.reload()} />
+        <ErrorState title={viewState.message} onRetry={() => void t.reload()} />
       </Message>
     );
   }
@@ -177,18 +185,19 @@ export function TrainingFlow() {
             busy={t.checking || t.submitting}
             last={isLastStep(flow)}
             earned={earned}
+            texts={protocolTexts(protocol)}
             onCheck={() => void t.check()}
             onNext={t.next}
           />
         </>
       }
     >
-      <View key={flow.index}>
+      <Enter key={flow.index} from="right">
         {step?.kind === "lesson" && module ? <LessonCard module={module} number={step.moduleIndex + 1} total={protocol.modules.length} /> : null}
         {step?.kind === "question" && question ? (
           <QuestionView question={question} retry={step.retry} selected={flow.selected} feedback={flow.feedback} onChoose={t.choose} />
         ) : null}
-      </View>
+      </Enter>
     </Shell>
   );
 }

@@ -34,10 +34,11 @@ export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided
       <Row label="Endereço" value={point.address} />
       <Row label="Telefone" value={point.phone} />
       <Row label="Horário" value={point.hours} />
-      <Row label="Localização" value={`${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`} />
+      <Row label="Localização" value={point.lat !== null && point.lng !== null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : null} />
       <Row label="Cadastrado em" value={point.createdAt ? DATE.format(point.createdAt) : null} />
       <Row label="Responsável" value={d ? d.ownerName : "…"} />
       <Row label="CNPJ" value={d ? d.cnpj && formatCnpj(d.cnpj) : "…"} />
+      {r.incomplete ? <ErrorText>Não foi possível carregar o responsável e as decisões anteriores. Feche e abra de novo antes de decidir.</ErrorText> : null}
 
       {d && d.decisions.length > 0 ? (
         <View style={styles.history}>

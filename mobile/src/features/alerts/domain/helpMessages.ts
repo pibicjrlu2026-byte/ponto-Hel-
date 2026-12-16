@@ -97,6 +97,12 @@ export function helpResultNotice({ sent, failed }: SendResult): Notice {
   };
 }
 
+/** Situação do alerta em uma linha: quem foi avisado, se o ponto respondeu e se o trajeto está saindo. */
+export function activeHelpStatus(help: { pointId: string | null; acknowledged?: boolean }, tracking: boolean): string {
+  const who = !help.pointId ? "contatos avisados" : help.acknowledged ? "o ponto confirmou e espera você" : "aguardando o ponto confirmar";
+  return `Alerta ativo · ${who}${tracking ? " · trajeto compartilhado" : ""}`;
+}
+
 /** Frase curta para o leitor de tela (issue #73). */
 export function helpResultAnnouncement(result: SendResult): string {
   if (result.sent === 0) return "Alerta não enviado. Ninguém para avisar.";

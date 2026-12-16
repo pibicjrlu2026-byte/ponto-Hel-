@@ -34,6 +34,8 @@ export interface FieldworkRepository extends VisitSender {
   validate(id: string, approved: boolean, by: Person): Promise<void>;
   /** Cria o convite e devolve o código para passar ao comércio. */
   createInvite(shop: InviteShop, by: Person): Promise<string>;
+  /** O código existe, não venceu e ninguém usou. */
+  inviteUsable(code: string): Promise<boolean>;
 }
 
 const db = () => getFirebase().db;
@@ -90,6 +92,12 @@ export const firestoreFieldworkRepository: FieldworkRepository = {
       validatedByName: by.name.trim().slice(0, 80),
       validatedAt: serverTimestamp(),
     });
+  },
+
+  async inviteUsable(code) {
+    const invite = await getDoc(doc(db(), "shopInvites", code));
+    const expiresAt = invite.get("expiresAt");
+    return invite.exists() && !invite.get("usedBy") && expiresAt instanceof Timestamp && expiresAt.toMillis() > Date.now();
   },
 
   async createInvite(shop, by) {

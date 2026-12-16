@@ -62,11 +62,11 @@ const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const result = await requireServerServices().registerPoint.execute(uid, await readJsonBody(request));
     return json(result, { status: result.created ? 201 : 200 });
   },
-  /** POST /api/points?action=decide-visit { id, approved }: validação do cadastro (só admin). */
+  /** POST /api/points?action=decide-visit { id, approved, reason? }: validação do cadastro (só admin). */
   async "decide-visit"(request) {
     const uid = await authorize(request, "pointDecision");
-    const body = (await readJsonBody(request)) as { id?: unknown; approved?: unknown } | null;
-    await requireServerServices().decideVisit.execute(uid, body?.id, body?.approved);
+    const body = (await readJsonBody(request)) as { id?: unknown; approved?: unknown; reason?: unknown } | null;
+    await requireServerServices().decideVisit.execute(uid, body?.id, body?.approved, body?.reason);
     return json({ updated: true });
   },
   /** POST /api/fieldwork/geocode: tenta localizar o endereço manual da visita. */

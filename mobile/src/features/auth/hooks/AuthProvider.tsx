@@ -42,6 +42,8 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
   const [profileChecked, setProfileChecked] = useState(false);
   const [admin, setAdmin] = useState(false);
   const pending = useRef<Promise<Profile | null> | null>(null);
+  /** Só a busca mais recente vale: uma resposta atrasada não pode trazer de volta a conta anterior. */
+  const turn = useRef(0);
   const profileRef = useRef(profile);
   useEffect(() => {
     profileRef.current = profile;
@@ -49,20 +51,25 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
 
   const hydrate = useCallback(
     async (u: AuthUser | null) => {
+      const mine = ++turn.current;
+      const stale = () => mine !== turn.current;
       setUser(u);
       setProfileChecked(false);
       if (!u) {
         setProfile(null);
         setAdmin(false);
+        setProfileLoading(false);
         await profileCache.clear();
         return;
       }
       const cached = profileCache.peek(u.uid) ?? (await profileCache.load(u.uid));
+      if (stale()) return;
       if (cached) setProfile(cached);
       setProfileLoading(true);
       const load = (async (): Promise<Profile | null> => {
         try {
           const p = await account.loadProfile(u.uid);
+          if (stale()) return p;
           if (p) await profileCache.save(u.uid, p);
           else await profileCache.clear();
           return p;
@@ -72,10 +79,13 @@ export function AuthProvider({ children, account = firebaseAccountRepository, pr
         }
       })();
       pending.current = load;
-      const [p, a] = await Promise.all([load, account.isAdmin(u.uid)]);
+      const [p, a] = await Promise.all([load, account.isAdmin(u.uid).catch(() => null)]);
+      if (stale()) return;
       if (pending.current === load) pending.current = null;
       setProfile(p);
-      setAdmin(a);
+      setAdmin(a ?? profileCache.wasAdmin(u.uid));
+      if (a !== null) await profileCache.saveAdmin(u.uid, a);
+      if (stale()) return;
       setProfileLoading(false);
       setProfileChecked(true);
       if (p) onSignedIn?.(p);

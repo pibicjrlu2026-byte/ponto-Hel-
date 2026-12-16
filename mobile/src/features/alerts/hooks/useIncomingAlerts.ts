@@ -10,6 +10,7 @@ import type { IncomingAlert } from "../domain/types";
 export function useIncomingAlerts(repo: AlertsRepository = firestoreAlertsRepository) {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState<IncomingAlert[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const known = useRef<Set<string> | null>(null);
 
@@ -24,6 +25,8 @@ export function useIncomingAlerts(repo: AlertsRepository = firestoreAlertsReposi
       if (fresh[0]) announce(newAlertAnnouncement(fresh[0]));
       known.current = new Set(list.map((a) => a.id));
       setAlerts(list);
+      setLoaded(true);
+      setError(null);
     };
     return repo.watchIncoming(user.uid, update, () => setError("Não foi possível carregar os alertas."));
   }, [user, repo]);
@@ -34,5 +37,6 @@ export function useIncomingAlerts(repo: AlertsRepository = firestoreAlertsReposi
     if (receiver) void markAlertReceiver();
   }, [receiver]);
 
-  return { alerts, error, repo };
+  /** Antes da primeira resposta não dá para dizer que não há nenhum. */
+  return { alerts, loading: !loaded && !error, error, repo };
 }

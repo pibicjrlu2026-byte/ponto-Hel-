@@ -176,6 +176,35 @@ describe("indicadores do MVP (issue #116)", () => {
   });
 });
 
+describe("evolução no tempo", () => {
+  const line = (s: { lines: { id: string; values: number[] }[] }, id: string) => s.lines.find((l) => l.id === id)!.values;
+  const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+  it("período curto sai por dia e soma o mesmo que o indicador", async () => {
+    const { series, indicators } = await metrics().execute("admin", { de: "2026-12-05", ate: "2026-12-08" });
+    assert.equal(series.unit, "day");
+    assert.deepEqual(series.buckets, ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"]);
+    assert.equal(total(line(series, "pedidos")), byId(indicators, "pedidos_de_ajuda").value);
+    assert.deepEqual(line(series, "mapa"), [0, 0, 10, 0]);
+    assert.equal(total(line(series, "cadastros")), 1);
+  });
+  it("todo o histórico sai por mês, com os pedidos anonimizados no mês certo", async () => {
+    const { series, indicators } = await metrics().execute("admin", {});
+    assert.equal(series.unit, "month");
+    assert.equal(series.buckets[0], "2025-01");
+    assert.equal(line(series, "pedidos")[0], 1);
+    assert.equal(total(line(series, "pedidos")), byId(indicators, "pedidos_de_ajuda").value);
+    assert.equal(total(line(series, "formacoes")), 1);
+  });
+  it("três meses saem por semana e respeitam o território", async () => {
+    const { series } = await metrics().execute("admin", { de: "2026-10-01", ate: "2026-12-29", territorio: "arapiraca-teste" });
+    assert.equal(series.unit, "week");
+    assert.equal(series.buckets.length, 13);
+    assert.equal(total(line(series, "mapa")), 3);
+    assert.equal(total(line(series, "rotas")), 0);
+  });
+});
+
 describe("contagem anônima de uso", () => {
   it("lê o evento e cai no território padrão se o informado não existe", () => {
     assert.deepEqual(parseUsage({ evento: "mapa_aberto", territorio: "arapiraca-teste" }, territories), { event: "mapOpens", territory: "arapiraca-teste" });

@@ -7,6 +7,7 @@ import { CallButton } from "@/features/emergency/components/CallButton";
 import { EMERGENCY_NUMBER } from "@/features/emergency/emergencyNumber";
 import { Chips } from "@/features/research/components/Chips";
 import { usePaged } from "@/shared/hooks/usePaged";
+import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Body, ErrorText } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
@@ -21,7 +22,7 @@ const EMPTY: Record<RequestFilter, string> = {
 /** Solicitações de ajuda feitas ao ponto, por etapa, com o 190 sempre à mão. */
 export function PartnerRequests() {
   const p = usePalette();
-  const { alerts, error, repo } = useIncomingAlerts();
+  const { alerts, loading, error, repo } = useIncomingAlerts();
   const [filter, setFilter] = useState<RequestFilter>("abertas");
   const counts = countByFilter(alerts);
   const shown = useMemo(() => requestsIn(alerts, filter), [alerts, filter]);
@@ -32,7 +33,8 @@ export function PartnerRequests() {
         <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Solicitações</Text>
         <Chips items={REQUEST_FILTERS.map((f) => ({ id: f.id, label: `${f.label} (${counts[f.id]})` }))} value={filter} onChange={setFilter} />
         <ErrorText>{error}</ErrorText>
-        {shown.length === 0 && !error ? <Body muted>{EMPTY[filter]}</Body> : null}
+        {loading ? <SkeletonList rows={2} /> : null}
+        {shown.length === 0 && !loading && !error ? <Body muted>{EMPTY[filter]}</Body> : null}
         {paged.items.map((a) => (
           <IncomingAlertCard key={a.id} alert={a} repo={repo} />
         ))}

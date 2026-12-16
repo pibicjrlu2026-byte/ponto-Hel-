@@ -1,7 +1,7 @@
 # Tour 360 de usabilidade gravado no emulador pelo workflow "App Android (APK de teste)".
 # Conta a história na ordem: o estabelecimento faz a formação básica, o ponto aparece no mapa
 # com o selo e a usuária o encontra (rota, pedido de ajuda só até a confirmação, conta e disfarce).
-# Passa por todas as telas: tour, formação e emblemas, código de segurança, alertas,
+# Passa por todas as telas: início, formação e emblemas, código de segurança, alertas,
 # mapa, avaliação, rota, alerta, contatos, emergência, sobre, coleta, 404 e disfarce.
 # Variáveis: PARTNER_CPF/PARTNER_SENHA (secrets DEMO_PARTNER_CPF/DEMO_PARTNER_PASSWORD) e
 # CPF/SENHA (DEMO_CPF/DEMO_PASSWORD). As respostas seguem o protocolo v1 do backend
@@ -23,35 +23,23 @@ appId: io.github.pibicjrlu2026byte.pontohelo
     text: "Wait"
     optional: true
 
-# 1. Primeiro acesso, sem conta: tour e escolha de quem usa o celular (estabelecimento, sem disfarce)
+# 1. Primeiro acesso, sem conta: tela inicial com Entrar, Criar conta e o mapa
 - extendedWaitUntil:
     visible:
-      id: "first-access-tour"
+      id: "start-screen"
     timeout: 60000
-- takeScreenshot: 00a-tour-boas-vindas
-- tapOn:
-    id: "tour-next"
-- tapOn:
-    id: "tour-mode-company"
-- takeScreenshot: 00b-tour-quem-usa
-- tapOn:
-    id: "tour-next"
-- takeScreenshot: 00c-tour-estabelecimento
-- tapOn:
-    id: "tour-next"
-- tapOn:
-    id: "tour-next"
+- takeScreenshot: 00a-inicio
 
-# 2. No celular do estabelecimento o app abre direto no Entrar: sem login, nada de mapa.
+# 2. Criar conta pergunta primeiro o tipo; o ponto informa CNPJ ou CPF e e-mail (issue #181). Nada é enviado.
+- tapOn:
+    id: "inicio-criar"
 - extendedWaitUntil:
     visible:
-      id: "documento"
-    timeout: 60000
-- takeScreenshot: 04a-entrar
-# Cadastro em tela própria (issue #183): o tipo vem do primeiro acesso (não pergunta de
-# novo) e o estabelecimento informa CNPJ ou CPF e e-mail (issue #181). Nada é enviado.
+      id: "cadastro-tipo-company"
+    timeout: 20000
+- takeScreenshot: 00b-tipo-de-conta
 - tapOn:
-    id: "criar-conta"
+    id: "cadastro-tipo-company"
 - extendedWaitUntil:
     visible:
       id: "cadastro-email"
@@ -62,11 +50,25 @@ appId: io.github.pibicjrlu2026byte.pontohelo
       id: "cadastro-consent"
     timeout: 10000
 - takeScreenshot: 04c-criar-conta-termos
+# O primeiro Voltar do Android volta à escolha do tipo; o segundo, à tela inicial.
+- hideKeyboard
 - back
+- extendedWaitUntil:
+    visible:
+      id: "cadastro-tipo-company"
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "inicio-entrar"
+    timeout: 20000
+- tapOn:
+    id: "inicio-entrar"
 - extendedWaitUntil:
     visible:
       id: "documento"
     timeout: 20000
+- takeScreenshot: 04a-entrar
 - tapOn:
     id: "documento"
 - inputText: ${PARTNER_CPF}
@@ -439,8 +441,14 @@ appId: io.github.pibicjrlu2026byte.pontohelo
 - tapOn:
     id: "logout"
 
-# 4. Saiu: o celular do estabelecimento volta para o Entrar (o mapa não aparece sem login).
+# 4. Saiu: volta para a tela inicial.
 # 5. Login da usuária com CPF e senha no mesmo celular: o disfarce liga na hora.
+- extendedWaitUntil:
+    visible:
+      id: "inicio-entrar"
+    timeout: 20000
+- tapOn:
+    id: "inicio-entrar"
 - extendedWaitUntil:
     visible:
       id: "documento"

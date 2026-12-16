@@ -2,7 +2,7 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { AccessCodeCipher } from "./accessCodeCipher.js";
 import type { StoredResearcherCode } from "../../fieldwork/researcherCode.js";
 import type { StoredAdminInvite } from "../adminInvite.js";
-import type { AccessCodeRevocation, AccessCodeType, AccessPatch, AccessUpdateResult, AuditEntry, IdempotentInviteIssue, InviteIssueRequest, ManagedAccessCode, PointFields, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
+import type { AccessCodeRevocation, AccessCodeType, AccessPatch, AccessUpdateResult, AuditEntry, IdempotentInviteIssue, InviteIssueRequest, ManagedAccessCode, PointPatch, PointStatus, ResearcherRequestDecision, ResearcherRequestResolution, Role, UserAdminStore } from "../userAdmin.js";
 
 const ids = async (db: Firestore, col: string) => new Set((await db.collection(col).select().get()).docs.map((d) => d.id));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -76,7 +76,7 @@ export class FirestoreUserAdminStore implements UserAdminStore {
     );
   }
 
-  async updatePoint(uid: string, fields: Partial<PointFields>) {
+  async updatePoint(uid: string, fields: PointPatch) {
     await this.db.doc(`points/${uid}`).update(fields);
   }
 

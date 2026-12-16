@@ -67,9 +67,9 @@ function CloseEarly({ c }: { c: Case }) {
   return open ? <CloseForm c={c} label="Encerrar atendimento" /> : <TextLink testID="encerrar-antes" label="Encerrar sem acolhimento" onPress={() => setOpen(true)} />;
 }
 
-function Checklist() {
+function Checklist({ c }: { c: Case }) {
   const p = usePalette();
-  const [done, setDone] = useState<boolean[]>(CHECKLIST.map(() => false));
+  const done = CHECKLIST.map((_, i) => Boolean(c.checklist[i]));
   return (
     <View style={styles.list}>
       <Text style={[styles.subtitle, { color: p.text }]}>Preparação da equipe</Text>
@@ -78,7 +78,7 @@ function Checklist() {
           key={item}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: done[i] }}
-          onPress={() => setDone((d) => d.map((v, j) => (j === i ? !v : v)))}
+          onPress={() => c.toggleCheck(i)}
           style={[styles.check, noSelect]}
         >
           <View style={[styles.box, { borderColor: p.primary, backgroundColor: done[i] ? p.primary : "transparent" }]}>
@@ -133,7 +133,7 @@ function PointCase({ alert, repo }: { alert: IncomingAlert; repo: AlertsReposito
 
       {stage === "acompanhando" ? (
         <>
-          <Checklist />
+          <Checklist c={c} />
           {c.location ? <ActionButton label="Ver onde ela está" onPress={() => void c.showOnMap()} /> : null}
           <ActionButton testID="registrar-chegada" label="Registrar chegada dela" variant="primary" busy={c.busy} busyLabel="Salvando…" onPress={() => void c.markArrived()} />
           <ErrorText>{c.error}</ErrorText>

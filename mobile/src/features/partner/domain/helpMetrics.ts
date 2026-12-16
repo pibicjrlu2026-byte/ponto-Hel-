@@ -14,16 +14,19 @@ export type HelpMetrics = {
   total: number;
 };
 
+/** Depois de um dia o servidor dá o pedido por encerrado: ninguém mais está a caminho. */
+const stillOpen = (a: IncomingAlert, now: number) => a.toType === "company" && a.status !== "closed" && (a.createdAt === null || now - a.createdAt.getTime() < DAY_MS);
+
 /** Alertas que ainda pedem ação do ponto, do mais novo ao mais antigo. */
-export function waitingAlerts(alerts: readonly IncomingAlert[]): IncomingAlert[] {
-  return alerts.filter((a) => a.toType === "company" && a.status !== "closed");
+export function waitingAlerts(alerts: readonly IncomingAlert[], now: number): IncomingAlert[] {
+  return alerts.filter((a) => stillOpen(a, now));
 }
 
 /** Métricas de auxílio do ponto, a partir dos alertas que ele recebeu. */
 export function helpMetrics(alerts: readonly IncomingAlert[], now: number): HelpMetrics {
   const mine = alerts.filter((a) => a.toType === "company");
   return {
-    waiting: mine.filter((a) => a.status !== "closed").length,
+    waiting: waitingAlerts(mine, now).length,
     helped: mine.filter((a) => a.status === "closed" && !a.closedBySender && a.outcomeType !== null && a.outcomeType !== "sem_contato").length,
     recent: mine.filter((a) => a.createdAt !== null && now - a.createdAt.getTime() <= RECENT_DAYS * DAY_MS).length,
     total: mine.length,

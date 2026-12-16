@@ -7,7 +7,8 @@ export type SignUpInput = { name: string; document: DocumentId; password: string
 export interface AccountRepository {
   /** false quando o build não tem as variáveis do Firebase. */
   readonly available: boolean;
-  signUp(input: SignUpInput): Promise<void>;
+  /** "existing": o documento já tinha conta completa com essa senha; só entrou, nada foi criado. */
+  signUp(input: SignUpInput): Promise<"created" | "existing">;
   signIn(document: DocumentId, password: string): Promise<void>;
   signOut(): Promise<void>;
   /** Apaga a conta e tudo ligado a ela, pelo servidor (issue #147). */

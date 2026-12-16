@@ -5,6 +5,8 @@ export type AppAlertRequest = { id: number; title: string; message?: string; but
 
 let sequence = 0;
 let queue: readonly AppAlertRequest[] = [];
+/** Calculadora na tela: nenhum aviso pode aparecer por cima do disfarce. */
+let covered = false;
 const listeners = new Set<() => void>();
 
 const publish = (next: readonly AppAlertRequest[]) => {
@@ -14,7 +16,18 @@ const publish = (next: readonly AppAlertRequest[]) => {
 
 /** Fila lida pelo AppAlertHost: um aviso por vez, na ordem em que chegaram. */
 export const appAlertStore = {
-  current: (): AppAlertRequest | null => queue[0] ?? null,
+  current: (): AppAlertRequest | null => (covered ? null : (queue[0] ?? null)),
+  /**
+   * O disfarce entrou (true) ou saiu (false). Pergunta aberta conta como "cancelar";
+   * aviso simples, inclusive o que chegar agora, espera ela voltar ao app.
+   */
+  cover(value: boolean) {
+    if (covered === value) return;
+    covered = value;
+    const asking = value ? queue.filter((r) => r.options?.onDismiss) : [];
+    publish(queue.filter((r) => !asking.includes(r)));
+    asking.forEach((r) => r.options?.onDismiss?.());
+  },
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

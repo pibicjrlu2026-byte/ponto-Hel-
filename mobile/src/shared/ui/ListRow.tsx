@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { webTransition } from "./motion";
 import { noSelect } from "./noSelect";
 import { radius, spacing, usePalette } from "./theme";
 
@@ -13,7 +14,7 @@ export function ListRow({ title, subtitle, action, onPress, testID, badge }: { t
         <Text numberOfLines={2} style={[styles.subtitle, { color: p.muted }]}>{subtitle}</Text>
         {badge}
       </View>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${action} ${title}`} onPress={onPress} style={({ pressed }) => [styles.button, noSelect, { borderColor: p.border, backgroundColor: pressed ? p.primarySurface : "transparent" }]}>
+      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${action} ${title}`} onPress={onPress} style={({ pressed }) => [styles.button, noSelect, webTransition("transform, background-color", 120), pressed && { transform: [{ scale: 0.95 }] }, { borderColor: p.border, backgroundColor: pressed ? p.primarySurface : "transparent" }]}>
         <Text selectable={false} style={[styles.action, { color: p.text }]}>{action}</Text>
       </Pressable>
     </View>

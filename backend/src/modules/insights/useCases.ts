@@ -8,6 +8,7 @@ import { parseFilter, type FilterInput, type InsightsFilter } from "./filter.js"
 import { toCsv, toGeoJson } from "./formats.js";
 import { InsightsRejectedError } from "./insightsError.js";
 import { computeMetrics, type Indicator } from "./metrics.js";
+import { computeSeries, type MetricsSeries } from "./series.js";
 import type { InsightsSource, UsageCounter, UsageEvent } from "./ports.js";
 
 export type ExportFile = { filename: string; contentType: string; body: string };
@@ -67,6 +68,7 @@ export type MetricsReport = {
   territory: string | null;
   territories: { id: string; name: string }[];
   indicators: Indicator[];
+  series: MetricsSeries;
 };
 
 /** Painel de indicadores do MVP (issue #116). Só a equipe. */
@@ -92,12 +94,14 @@ export class GetMetrics {
       this.source.currentProtocol(),
     ]);
     const now = this.clock.now();
+    const data = { points, shops, alerts, reviews, trainingResults, usability, usage, protocol };
     return {
       generatedAt: now,
       period: { de: filter.fromDay, ate: filter.toDay, timeZone: filter.timeZone },
       territory: filter.territory,
       territories: this.territories.all.map((t) => ({ id: t.id, name: t.name })),
-      indicators: computeMetrics({ points, shops, alerts, reviews, trainingResults, usability, usage, protocol }, this.territories, filter, now),
+      indicators: computeMetrics(data, this.territories, filter, now),
+      series: computeSeries(data, this.territories, filter, now),
     };
   }
 }

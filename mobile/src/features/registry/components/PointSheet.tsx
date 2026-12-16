@@ -11,18 +11,21 @@ import { ADHESION, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features
 import { userAdminRepository } from "@/features/userAdmin/data/userAdminRepository";
 import { API_URL } from "@/shared/config/env";
 import { formatCnpj } from "@/shared/format/cnpj";
+import { normalizeSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { ConfirmModal } from "@/shared/ui/ConfirmModal";
-import { Body, ErrorText, Field } from "@/shared/ui/Screen";
+import { SchedulePicker } from "@/shared/ui/SchedulePicker";
+import { Body, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { shareText } from "@/shared/ui/shareText";
 import { TextLink } from "@/shared/ui/TextLink";
+import { showToast } from "@/shared/ui/toast";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { registryApi } from "../data/registryApi";
 import { registryChanged } from "../data/registryEvents";
-import { toAdminPoint, type RegistryItem } from "../domain/registry";
+import { parseCoordinates, toAdminPoint, type RegistryItem } from "../domain/registry";
 import { RegistryBadge } from "./RegistryBadge";
 
 const DATE = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -46,7 +49,8 @@ export function RegistryFacts({ item }: { item: RegistryItem }) {
     <View>
       <Row label="Cadastrado por" value={item.mine ? `${item.registeredBy} (você)` : item.registeredBy} />
       <Row label="Data" value={item.createdAt ? DATE.format(new Date(item.createdAt)) : null} />
-      <Row label="Validado por" value={item.validatedBy} />
+      <Row label={item.status === "rejected" ? "Recusado por" : "Validado por"} value={item.validatedBy} />
+      <Row label="O que não confere" value={item.rejectReason} />
       <Row label="Tipo" value={pr ? labelOf(SHOP_TYPES, pr.shopType) : item.activity} />
       <Row label="Endereço" value={item.address} />
       <Row label="Horário" value={item.hours} />
@@ -74,7 +78,7 @@ export function StatusModal({ item, visible, onClose, onDone }: { item: Registry
       visible={visible}
       tone={off ? "danger" : "primary"}
       title={off ? `Desativar ${item.name}?` : `Reativar ${item.name}?`}
-      message={off ? "O ponto sai do mapa e deixa de receber alertas. O responsável recebe o motivo." : "O ponto volta ao mapa e a receber alertas. Confira os critérios."}
+      message={off ? "O ponto sai do mapa e deixa de receber alertas. O responsável recebe o motivo." : "Com a formação em dia, o ponto volta ao mapa e a receber alertas. Confira os critérios."}
       confirmLabel={off ? "Desativar" : "Reativar"}
       busy={r.decide.isRunning}
       busyLabel="Salvando…"
@@ -94,20 +98,33 @@ export function StatusModal({ item, visible, onClose, onDone }: { item: Registry
 
 /** Ponto com conta: a administração corrige os dados e liga ou desliga o ponto. */
 function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => void }) {
-  const before = { name: item.name, activity: item.activity, address: item.address, phone: item.contact?.phone ?? "", hours: item.hours };
+  const before = { name: item.name, activity: item.activity, address: item.address, phone: item.contact?.phone ?? "" };
+  const place = { lat: item.coordinates ? String(item.coordinates.lat) : "", lng: item.coordinates ? String(item.coordinates.lng) : "" };
+  const [position, setPosition] = useState(place);
+  const [schedule, setSchedule] = useState<WeeklySchedule>(item.schedule ?? []);
   const [form, setForm] = useState(before);
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const patch = Object.fromEntries((Object.keys(before) as (keyof typeof form)[]).filter((k) => form[k].trim() !== before[k]).map((k) => [k, form[k].trim()]));
-  const done = () => {
+  // Só vai se mudou: o texto e os dias seguem juntos, para o mapa não mostrar um e usar o outro.
+  const nextSchedule = normalizeSchedule(schedule);
+  const scheduleChanged = schedule.length > 0 && JSON.stringify(nextSchedule) !== JSON.stringify(normalizeSchedule(item.schedule ?? []));
+  const moved = position.lat.trim() !== place.lat || position.lng.trim() !== place.lng;
+  const changed = moved || Object.keys(patch).length > 0 || scheduleChanged;
+  const done = (text: string) => {
     registryChanged();
+    showToast(text);
     onClose();
   };
   const save = useGuardedAction(async () => {
+    const coordinates = moved ? parseCoordinates(position.lat, position.lng) : null;
+    const problem = moved && !coordinates ? "Confira a latitude e a longitude, como -9.6498 e -35.7089." : scheduleChanged ? scheduleProblem(schedule) : null;
+    setError(problem);
+    if (problem) return;
     try {
-      await userAdminRepository.update(item.id, { point: patch });
-      done();
+      await userAdminRepository.update(item.id, { point: { ...patch, ...(coordinates ?? {}), ...(scheduleChanged ? { hours: scheduleToHours(nextSchedule), schedule: nextSchedule } : {}) } });
+      done("Alterações salvas.");
     } catch (e) {
       setError(message(e, "Não foi possível salvar."));
     }
@@ -123,20 +140,27 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
       footer={
         <>
           <ErrorText>{error}</ErrorText>
-          <ActionButton testID={`salvar-ponto-${item.id}`} label="Salvar alterações" variant="primary" disabled={!Object.keys(patch).length || !form.name.trim()} busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} />
+          <ActionButton testID={`salvar-ponto-${item.id}`} label="Salvar alterações" variant="primary" disabled={!changed || !form.name.trim()} busy={save.isRunning} busyLabel="Salvando…" onPress={() => void save.trigger()} />
           <TextLink testID={`toggle-${item.id}`} label={active ? "Desativar ponto" : "Reativar ponto"} align="center" tone={active ? "danger" : "primary"} onPress={() => setChanging(true)} />
         </>
       }
     >
-      <RegistryBadge status={item.status} />
+      <RegistryBadge item={item} />
       <Field label="Nome" value={form.name} onChangeText={set("name")} maxLength={80} />
       <Field label="Atividade" value={form.activity} onChangeText={set("activity")} maxLength={80} />
       <Field label="Endereço" value={form.address} onChangeText={set("address")} maxLength={160} />
+      <View style={styles.pair}>
+        <View style={styles.half}><Field testID="ponto-latitude" label="Latitude" value={position.lat} onChangeText={(lat) => setPosition((v) => ({ ...v, lat }))} maxLength={20} keyboardType="numbers-and-punctuation" /></View>
+        <View style={styles.half}><Field testID="ponto-longitude" label="Longitude" value={position.lng} onChangeText={(lng) => setPosition((v) => ({ ...v, lng }))} maxLength={20} keyboardType="numbers-and-punctuation" /></View>
+      </View>
+      <Body muted>É esta posição que o mapa usa. Ao mudar o endereço, corrija as duas.</Body>
       <Field label="Telefone" value={form.phone} onChangeText={set("phone")} maxLength={20} keyboardType="phone-pad" />
-      <Field label="Horário" value={form.hours} onChangeText={set("hours")} maxLength={80} />
       <Field label="CNPJ" value={item.contact?.cnpj ? formatCnpj(item.contact.cnpj) : "Não informado"} editable={false} />
+      <SectionTitle>Horário de funcionamento</SectionTitle>
+      {!item.schedule && item.hours ? <Body muted>{`Horário atual: ${item.hours}. Para trocar, escolha os dias abaixo.`}</Body> : null}
+      <SchedulePicker value={schedule} onChange={setSchedule} />
       <TextLink testID={`historico-${item.id}`} label="Ver formação, avaliações e histórico" onPress={onReport} />
-      {changing ? <StatusModal item={item} visible onClose={() => setChanging(false)} onDone={done} /> : null}
+      {changing ? <StatusModal item={item} visible onClose={() => setChanging(false)} onDone={() => done(active ? "Ponto desativado." : "Ponto reativado.")} /> : null}
     </BottomSheet>
   );
 }
@@ -146,14 +170,16 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
   const { user, profile } = useAuth();
   const [deciding, setDeciding] = useState<boolean | null>(null);
   const [code, setCode] = useState(item.inviteCode);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const canInvite = item.kind === "visit" && item.status === "validated" && (admin || item.mine);
   const decide = useGuardedAction(async () => {
     if (deciding === null) return;
     try {
-      await registryApi.decideVisit(item.id, deciding);
+      await registryApi.decideVisit(item.id, deciding, reason.trim());
       registryChanged();
+      showToast(deciding ? "Cadastro validado." : "Cadastro recusado.");
       onClose();
     } catch (e) {
       setDeciding(null);
@@ -163,7 +189,8 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
   const share = useGuardedAction(async () => {
     if (!user || !profile) return;
     try {
-      const invite = code ?? (await firestoreFieldworkRepository.createInvite({ id: item.id, shopName: item.name, shopType: item.profile?.shopType ?? "outro" }, { uid: user.uid, name: profile.name }));
+      // Código vencido ou já usado não serve: gera outro em vez de mandar um que não funciona.
+      const invite = code && (await firestoreFieldworkRepository.inviteUsable(code)) ? code : (await firestoreFieldworkRepository.createInvite({ id: item.id, shopName: item.name, shopType: item.profile?.shopType ?? "outro" }, { uid: user.uid, name: profile.name }));
       setCode(invite);
       const how = await shareText("Convite do Ponto Helô", `Convite para ${item.name} ser um ponto de acolhimento (${API_URL}/app/):\n\n${invite}\n\nCrie a conta como ponto de acolhimento e informe este código no cadastro do ponto.`);
       setNotice(how === "copied" ? "Mensagem copiada. Cole na conversa com o ponto." : how === "shared" ? "Convite compartilhado." : null);
@@ -182,6 +209,7 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
     }
   });
   const pending = admin && item.status === "pending";
+  const refused = admin && item.status === "rejected";
   return (
     <BottomSheet
       visible
@@ -198,12 +226,13 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
               <TextLink testID={`recusar-${item.id}`} label="Dados não conferem" align="center" tone="danger" onPress={() => setDeciding(false)} />
             </>
           ) : null}
+          {refused ? <ActionButton testID={`validar-${item.id}`} label="Dados corrigidos: validar" variant="primary" onPress={() => setDeciding(true)} /> : null}
           {canInvite ? <ActionButton testID={`convidar-${item.id}`} label="Compartilhar convite" variant="primary" busy={share.isRunning} onPress={() => void share.trigger()} /> : null}
           {canInvite && item.contact?.email ? <TextLink label="Enviar convite por e-mail" align="center" onPress={() => void email.trigger()} /> : null}
         </>
       }
     >
-      <RegistryBadge status={item.status} />
+      <RegistryBadge item={item} />
       <RegistryFacts item={item} />
       {code && canInvite ? <Body>{`Código de convite: ${code}`}</Body> : null}
       <ConfirmModal
@@ -211,13 +240,16 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
         visible={deciding !== null}
         tone={deciding === false ? "danger" : "primary"}
         title={deciding === false ? "Os dados não conferem?" : `Validar ${item.name}?`}
-        message={deciding === false ? "O cadastro sai da fila e aparece em Desativados." : "Depois de validado, o ponto pode receber o convite para criar a conta. Ele só entra no mapa após a formação e a aprovação."}
+        message={deciding === false ? "O cadastro sai da fila e aparece em Desativados. Quem cadastrou vê o motivo, e dá para validar depois." : "Depois de validado, o ponto pode receber o convite para criar a conta. Ele só entra no mapa após a formação e a aprovação."}
         confirmLabel={deciding === false ? "Recusar cadastro" : "Validar"}
         busy={decide.isRunning}
         busyLabel="Salvando…"
+        confirmDisabled={deciding === false && !reason.trim()}
         onConfirm={() => void decide.trigger()}
         onCancel={() => setDeciding(null)}
-      />
+      >
+        {deciding === false ? <Field testID={`motivo-recusa-${item.id}`} label="O que não confere" value={reason} onChangeText={setReason} maxLength={300} multiline /> : null}
+      </ConfirmModal>
     </BottomSheet>
   );
 }
@@ -228,7 +260,7 @@ export function PointSheet({ item, admin, onClose, onReport }: SheetProps & { ad
     if (item.status !== "pending") return <EditPoint item={item} onClose={onClose} onReport={() => onReport(item)} />;
     return (
       <BottomSheet visible testID={`ponto-${item.id}`} title={`Validar ${item.name}`} onClose={onClose}>
-        <PointReview point={toAdminPoint(item)} onDecided={() => { registryChanged(); onClose(); }} />
+        <PointReview point={toAdminPoint(item)} onDecided={() => { registryChanged(); showToast("Decisão salva. O ponto foi avisado."); onClose(); }} />
       </BottomSheet>
     );
   }
@@ -236,6 +268,8 @@ export function PointSheet({ item, admin, onClose, onReport }: SheetProps & { ad
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: "row", gap: spacing.sm },
+  half: { flex: 1 },
   row: { flexDirection: "row", gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   label: { width: 120, fontSize: 14, lineHeight: 20 },
   value: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: "600" },

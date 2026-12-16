@@ -30,5 +30,7 @@ export interface FieldworkStore {
   accountState(uid: string): Promise<AccountState>;
   /** Cria shopInvites/{code}; false se o código já existe. */
   createInvite(code: string, shop: MappedShopRecord, by: string, expiresAtMs: number): Promise<boolean>;
+  /** Existe, não venceu e ninguém usou. */
+  inviteUsable(code: string, now: number): Promise<boolean>;
   markInviteSent(shopId: string, code: string, sentAtMs: number): Promise<void>;
 }

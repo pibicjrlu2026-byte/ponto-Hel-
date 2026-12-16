@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import type { ReactNode } from "react";
+import { Enter, Pulse } from "./motion";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { depth, fontSize, radius, spacing, usePalette } from "./theme";
 
@@ -16,12 +17,14 @@ export function LoadingScreen({ message = "Carregando sua conta…", detail, act
   const p = usePalette();
   return (
     <SafeAreaView testID={testID} edges={edges} style={[styles.screen, { backgroundColor: p.background }]}>
+      <Enter style={styles.enter}>
       <View style={[styles.panel, depth, { backgroundColor: p.surface, borderColor: p.border }]} accessibilityLiveRegion="polite">
         <ActivityIndicator color={p.primary} accessibilityLabel="Carregando" />
         <Text style={[styles.message, { color: p.text }]}>{message}</Text>
         {detail ? <Text style={[styles.detail, { color: p.muted }]}>{detail}</Text> : null}
         {action ? <View style={styles.action}>{action}</View> : null}
       </View>
+      </Enter>
     </SafeAreaView>
   );
 }
@@ -32,11 +35,11 @@ export function SkeletonList({ rows = 3, testID = "skeleton-list" }: { rows?: nu
   return (
     <View testID={testID} accessibilityLabel="Carregando lista" accessibilityLiveRegion="polite" style={styles.skeletonList}>
       {Array.from({ length: rows }, (_, index) => (
-        <View key={index} style={[styles.skeletonRow, { backgroundColor: p.surface, borderColor: p.border }]}>
+        <Pulse key={index} style={[styles.skeletonRow, { backgroundColor: p.surface, borderColor: p.border }]}>
           <View style={[styles.skeletonLine, styles.skeletonTitle, { backgroundColor: p.surface2 }]} />
           <View style={[styles.skeletonLine, styles.skeletonBody, { backgroundColor: p.surface2 }]} />
           <View style={[styles.skeletonLine, styles.skeletonAction, { backgroundColor: p.surface2 }]} />
-        </View>
+        </Pulse>
       ))}
     </View>
   );
@@ -49,6 +52,7 @@ export function SkeletonLine({ width = "70%", height = 16, testID }: { width?: `
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.lg },
+  enter: { width: "100%", alignItems: "center" },
   panel: { width: "100%", maxWidth: 420, alignItems: "center", gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderRadius: radius.card },
   message: { fontSize: fontSize.body, fontWeight: "700", textAlign: "center" },
   detail: { fontSize: 13, lineHeight: 19, textAlign: "center" },

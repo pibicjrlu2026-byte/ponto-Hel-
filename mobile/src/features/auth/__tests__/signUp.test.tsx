@@ -8,10 +8,8 @@ const mockSignUp = jest.fn(async (_input: unknown) => undefined);
 const mockSignIn = jest.fn(async (_doc: unknown, _password: string) => undefined);
 const mockReload = jest.fn(async () => undefined);
 const mockPush = jest.fn();
-let mockMode: "user" | "company" | null = "company";
 jest.mock("@/shared/api/client", () => ({ apiRequest: jest.fn(), ApiError: class extends Error {} }));
 jest.mock("../hooks/AuthProvider", () => ({ useAuth: () => ({ account: { signUp: mockSignUp, signIn: mockSignIn, currentUser: () => ({ uid: "u1" }) }, reload: mockReload }) }));
-jest.mock("@/features/onboarding/hooks/AppModeContext", () => ({ useAppMode: () => ({ mode: mockMode }) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true, replace: jest.fn() }) }));
 jest.mock("@/shared/hooks/useGuardedAction", () => ({
   useGuardedAction: <A extends unknown[]>(fn: (...args: A) => Promise<unknown>) => ({ trigger: fn, isRunning: false }),
@@ -42,7 +40,13 @@ const type = async (tree: Tree, testID: string, value: string) => {
   const [field] = tree.queryAll((n) => n.props.testID === testID && typeof n.props.onChangeText === "function");
   await act(async () => field!.props.onChangeText(value));
 };
-const options = (tree: Tree) => (tree.queryAll((n) => n.type === "TestOptions")[0]!.props.options as { value: string }[]).map((o) => o.value);
+const choose = async (tree: Tree, role: string) => {
+  const [card] = tree.queryAll((n) => n.props.testID === `cadastro-tipo-${role}` && typeof n.props.onClick === "function");
+  await act(async () => card!.props.onClick({ nativeEvent: {}, stopPropagation: () => undefined }));
+};
+const answerCode = async (tree: Tree, value: "sim" | "nao") => {
+  await act(async () => tree.queryAll((n) => n.type === "TestOptions")[0]!.props.onChange(value));
+};
 const press = async (tree: Tree, label: string) => {
   const [b] = tree.queryAll((n) => n.type === "TestButton" && n.props.label === label);
   await act(async () => b!.props.onPress());
@@ -55,7 +59,6 @@ async function render(el: React.ReactElement) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockMode = "company";
   signupEmailMemory.set(null);
 });
 
@@ -98,7 +101,9 @@ describe("Criar conta (issues #181 e #183)", () => {
   it("celular do estabelecimento: cadastro simples pede e-mail e recebe o código", async () => {
     const send = jest.spyOn(apiEmailVerifier, "send").mockResolvedValue({ email: "c***@p***.com.br", expiresInS: 900, resendInS: 60 });
     const tree = await render(<SignUpForm />);
-    expect(options(tree)).toEqual(["company"]);
+    expect(fieldIds(tree)).toEqual([]);
+    await choose(tree, "company");
+    expect(tree.queryAll((n) => n.type === "TestOptions")).toHaveLength(0);
     expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-email", "cadastro-password"]);
     await type(tree, "cadastro-name", "Padaria");
     await type(tree, "cadastro-document", "11222333000181");
@@ -113,10 +118,11 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect(mockReload).toHaveBeenCalled();
   });
   it("celular da usuária: um campo identifica automaticamente código de pesquisadora ou convite admin", async () => {
-    mockMode = "user";
     const send = jest.spyOn(apiEmailVerifier, "send");
     const tree = await render(<SignUpForm />);
-    expect(options(tree)).toEqual(["user"]);
+    await choose(tree, "user");
+    expect([...new Set(fieldIds(tree))]).not.toContain("cadastro-accessCode");
+    await answerCode(tree, "sim");
     expect([...new Set(fieldIds(tree))]).toEqual(["cadastro-name", "cadastro-document", "cadastro-accessCode", "cadastro-password"]);
     await type(tree, "cadastro-name", "Ana");
     await type(tree, "cadastro-document", "52998224725");
@@ -129,8 +135,9 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect(send).not.toHaveBeenCalled();
   });
   it("cria nova conta admin com convite vinculado ao CPF, sem compartilhar senha", async () => {
-    mockMode = "user";
     const tree = await render(<SignUpForm />);
+    await choose(tree, "user");
+    await answerCode(tree, "sim");
     await type(tree, "cadastro-name", "Bia");
     await type(tree, "cadastro-document", "52998224725");
     await type(tree, "cadastro-accessCode", "AD222222");
@@ -145,12 +152,22 @@ describe("Criar conta (issues #181 e #183)", () => {
     expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("researcherCode");
     expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("adminInviteCode");
   });
-  it("só pergunta o tipo se o celular ainda não tem modo", async () => {
-    mockMode = null;
+  it("usuária sem código cria a conta sem informar nenhum; trocar o tipo volta à escolha", async () => {
     const tree = await render(<SignUpForm />);
-    const [options] = tree.queryAll((n) => n.type === "TestOptions");
-    expect(options!.props.value).toBe("user");
-    await act(async () => options!.props.onChange("company"));
-    expect([...new Set(fieldIds(tree))]).toContain("cadastro-email");
+    await choose(tree, "company");
+    expect(fieldIds(tree)).toContain("cadastro-email");
+    const [change] = tree.queryAll((n) => n.props.testID === "cadastro-trocar-tipo" && typeof n.props.onClick === "function");
+    await act(async () => change!.props.onClick({ nativeEvent: {}, stopPropagation: () => undefined }));
+    expect(fieldIds(tree)).toEqual([]);
+    await choose(tree, "user");
+    await type(tree, "cadastro-name", "Ana");
+    await type(tree, "cadastro-document", "52998224725");
+    await type(tree, "cadastro-password", "senhaboa123");
+    await act(async () => tree.queryAll((n) => n.type === "TestCheckbox")[0]!.props.onChange(true));
+    await press(tree, "Criar conta");
+    expect(mockSignUp).not.toHaveBeenCalled();
+    await answerCode(tree, "nao");
+    await press(tree, "Criar conta");
+    expect(mockSignUp.mock.calls[0]![0]).not.toHaveProperty("accessCode");
   });
 });

@@ -21,8 +21,10 @@ export class FirestoreCompanyRepository implements ICompanyRepository {
       if (!user.exists || user.get("role") !== "company") return "owner_missing";
       const savedCnpj = current.get("cnpj");
       if (input.cnpj && typeof savedCnpj === "string" && savedCnpj !== input.cnpj) return "cnpj_locked";
-      const patch = { name: input.name, ...(input.cnpj ? { cnpj: input.cnpj } : {}), activity: input.activity, address: input.resolvedAddress, phone: input.phone, hours: input.hours, ...(input.employeeCountRange ? { employeeCountRange: input.employeeCountRange } : {}), lat: input.coordinates.lat, lng: input.coordinates.lng, status: current.get("status") ?? "pending", createdAt: current.get("createdAt") ?? Timestamp.fromMillis(this.now()), updatedAt: Timestamp.fromMillis(this.now()) };
+      const patch = { name: input.name, ...(input.cnpj ? { cnpj: input.cnpj } : {}), activity: input.activity, address: input.resolvedAddress, phone: input.phone, hours: input.hours, ...(input.schedule ? { schedule: input.schedule } : {}), ...(input.employeeCountRange ? { employeeCountRange: input.employeeCountRange } : {}), lat: input.coordinates.lat, lng: input.coordinates.lng, status: current.get("status") ?? "pending", createdAt: current.get("createdAt") ?? Timestamp.fromMillis(this.now()), updatedAt: Timestamp.fromMillis(this.now()) };
       tx.set(ref, patch, { merge: true });
+      // Conta e ponto têm o mesmo nome.
+      tx.update(userRef, { name: input.name });
       return undefined;
     });
   }

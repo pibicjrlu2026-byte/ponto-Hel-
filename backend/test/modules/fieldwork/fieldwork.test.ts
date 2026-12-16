@@ -105,6 +105,18 @@ describe("convite por e-mail para o comércio", () => {
     assert.equal((saved.inviteEmailSentAt as Timestamp).toMillis(), NOW);
   });
 
+  it("reenvio de convite já usado ou vencido gera um código novo", async () => {
+    for (const spoil of [{ usedBy: "loja" }, { expiresAt: Timestamp.fromMillis(NOW - 1) }]) {
+      const first = await send().execute("bia", "s1");
+      fake.store.set(`shopInvites/${first.code}`, { ...fake.store.get(`shopInvites/${first.code}`), ...spoil });
+      now += RESEND_COOLDOWN_MS;
+      const again = await send().execute("bia", "s1");
+      assert.notEqual(again.code, first.code);
+      assert.equal(fake.store.get("mappedShops/s1")?.inviteCode, again.code);
+      now += RESEND_COOLDOWN_MS;
+    }
+  });
+
   it("reenvio usa o mesmo código, depois de uma pausa", async () => {
     const first = await send().execute("bia", "s1");
     await assert.rejects(send().execute("bia", "s1"), rejected("too_soon"));

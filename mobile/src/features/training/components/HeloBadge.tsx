@@ -1,4 +1,4 @@
-import { Award, Ban, BadgeCheck, ClipboardCheck, Eye, HeartHandshake, Lock, MessageSquareLock, ShieldCheck, Star, type LucideIcon } from "lucide-react-native";
+import { Award, Ban, BadgeCheck, BellRing, BookOpen, ClipboardCheck, Ear, Eye, Heart, HeartHandshake, KeyRound, Lock, MapPin, MessageSquareLock, Phone, Scale, ShieldCheck, Star, UsersRound, type LucideIcon } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useBadgePalette } from "@/shared/ui/theme";
@@ -10,6 +10,15 @@ const GLYPHS: Record<BadgeIcon, LucideIcon> = {
   message: MessageSquareLock,
   shield: ShieldCheck,
   ban: Ban,
+  phone: Phone,
+  heart: Heart,
+  pin: MapPin,
+  key: KeyRound,
+  scale: Scale,
+  users: UsersRound,
+  book: BookOpen,
+  bell: BellRing,
+  ear: Ear,
   master: Award,
   step: ClipboardCheck,
   final: BadgeCheck,

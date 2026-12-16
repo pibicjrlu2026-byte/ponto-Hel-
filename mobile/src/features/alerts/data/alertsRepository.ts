@@ -2,6 +2,7 @@ import { collection, deleteField, doc, getDoc, limit, onSnapshot, orderBy, query
 import { getFirebase } from "@/shared/firebase/client";
 import type { Coordinates } from "@/shared/geo/geo";
 import { trimmedOrNull } from "@/shared/validation/text";
+import type { PointAlertStatus } from "../domain/activeHelp";
 import { alertIdFor, newestFirst, toIncomingAlert } from "../domain/incomingAlert";
 import { OUTCOME_NOTES_MAX, type AlertDoc, type AlertTarget, type IncomingAlert, type OutcomeType, type SendResult } from "../domain/types";
 
@@ -17,6 +18,8 @@ export interface AlertsRepository {
   cancelOwn(alertIds: string[]): Promise<SendResult>;
   watchIncoming(uid: string, onChange: (alerts: IncomingAlert[]) => void, onError: () => void): () => void;
   acknowledge(id: string): Promise<void>;
+  /** Quem pediu acompanha o próprio alerta: o ponto confirmou, ela chegou ou foi encerrado. */
+  watchStatus(alertId: string, onChange: (status: PointAlertStatus) => void): () => void;
   /** O ponto registra que ela chegou (uma vez, hora do servidor). */
   markArrived(id: string): Promise<void>;
   /** Encerra o atendimento com o tipo de desfecho (obrigatório) e observações. */
@@ -84,6 +87,18 @@ export const firestoreAlertsRepository: AlertsRepository = {
   async acknowledge(id) {
     // A hora do servidor alimenta o indicador "tempo até atendimento" (issue #116).
     await updateDoc(alertRef(id), { status: "acknowledged", acknowledgedAt: serverTimestamp() });
+  },
+
+  watchStatus(alertId, onChange) {
+    return onSnapshot(
+      alertRef(alertId),
+      (snap) => {
+        const status = snap.data()?.status as unknown;
+        if (status === "open" || status === "acknowledged" || status === "closed") onChange({ status, arrived: Boolean(snap.data()?.arrivedAt) });
+      },
+      // Sem acesso ou sem rede: o cartão continua com o que já sabia.
+      () => undefined,
+    );
   },
 
   async markArrived(id) {

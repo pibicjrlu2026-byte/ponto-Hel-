@@ -52,11 +52,7 @@ O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha; depois de validar a
 
 ### Histórias de usuário em telas
 
-**0. Primeiro acesso.** *Como pessoa que acabou de instalar, quero saber para que serve o app e dizer quem vai usar o celular.* Um tour curto, sem conta, explica o app e pergunta se é para a própria segurança (com disfarce) ou para um estabelecimento (sem disfarce).
-
-| Boas-vindas | Quem vai usar | Estabelecimento |
-|---|---|---|
-| <img src="mobile/docs/telas/00a-tour-boas-vindas.png" width="180" alt="Tour do primeiro acesso: Ponto Helô, mapa de comércios preparados para acolher mulheres"> | <img src="mobile/docs/telas/00b-tour-quem-usa.png" width="180" alt="Escolha entre usar para a própria segurança ou para um estabelecimento"> | <img src="mobile/docs/telas/00c-tour-estabelecimento.png" width="180" alt="Tela do tour para estabelecimento: alerta discreto só com vibração"> |
+**0. Primeiro acesso.** *Como pessoa que acabou de instalar, quero entrar ou criar minha conta sem rodeios.* A tela inicial tem Entrar, Criar conta, Ver o mapa sem conta e o botão do 190. Criar conta pergunta o tipo (ponto de acolhimento ou usuária) antes dos dados; o disfarce de calculadora só é configurado depois que a conta de usuária existe.
 
 **1. Estabelecimento faz a formação básica.** *Como estabelecimento, quero concluir o protocolo de acolhimento para meu ponto aparecer no mapa.* Um cadastro aprovado continua fora do mapa até a formação ser concluída. São 5 fases curtas em formato de jogo, cada uma com sua medalha, e a nota é calculada no servidor (o app nunca recebe o gabarito). Ao passar, o ponto ganha o emblema **"Ponto de Apoio Certificado"** e o selo no mapa. Cada versão nova do protocolo tem prazo para atualizar.
 

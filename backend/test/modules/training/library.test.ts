@@ -80,4 +80,22 @@ describe("biblioteca de protocolos", () => {
     assert.equal(parseLibraryDraft({ modules: [{ id: "m", title: "", questions: [] }] }), null);
     assert.equal(parseLibraryDraft({ modules: [mod("m"), mod("m")] }), null);
   });
+
+  it("emblemas e textos: guarda, copia e publica; recusa ícone desconhecido, texto vazio ou longo", async () => {
+    const { lib, published } = setup();
+    const badge = { icon: "phone", motto: "Ligar também salva." };
+    const texts = { sealTitle: "Ponto certificado", sealMotto: "Porto seguro.", right: "Isso!", rightDetail: "Boa escolha.", wrong: "Atenção.", wrongDetail: "Há risco.", passed: "Concluída.", failed: "Tente de novo." };
+    const entry = await lib.create("ana", { name: "Novo" });
+    const saved = await lib.update("ana", entry.id, { draft: { modules: [{ ...mod("m1"), badge }, mod("m2")], texts } });
+    assert.deepEqual(saved.draft.modules[0]!.badge, badge);
+    assert.equal("badge" in saved.draft.modules[1]!, false);
+    assert.deepEqual((await lib.create("ana", { name: "Cópia", copyFrom: entry.id })).draft.texts, texts);
+    await lib.makeDefault("ana", entry.id, "");
+    assert.deepEqual([published[0]!.modules[0]!.badge, published[0]!.texts], [badge, texts]);
+    assert.equal(parseLibraryDraft({ modules: [{ ...mod("m1"), badge: { icon: "bomba", motto: "" } }] }), null);
+    assert.equal(parseLibraryDraft({ modules: [{ ...mod("m1"), badge: { icon: "eye", motto: "x".repeat(81) } }] }), null);
+    assert.equal(parseLibraryDraft({ modules: [mod("m1")], texts: { ...texts, right: " " } }), null);
+    assert.equal(parseLibraryDraft({ modules: [mod("m1")], texts: { ...texts, right: "x".repeat(41) } }), null);
+    assert.equal("texts" in parseLibraryDraft({ modules: [mod("m1")] })!, false);
+  });
 });

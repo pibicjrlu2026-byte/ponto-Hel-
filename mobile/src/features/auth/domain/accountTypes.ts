@@ -44,33 +44,24 @@ export const ACCOUNT_TYPES: Record<Role, AccountType> = {
     fields: ["name", "document", "email", "password"],
     consentText:
       "Guardamos o nome do ponto de acolhimento, um resumo do documento e o e-mail, usado para confirmar a conta e recuperar a senha. " +
-      "Você pode excluir a conta quando quiser, em Perfil → Dados da conta.",
+      "Você pode excluir a conta quando quiser, em Perfil → Dados do ponto.",
   },
 };
 
 export const ACCOUNT_TYPE_LIST: readonly AccountType[] = Object.values(ACCOUNT_TYPES);
 
-/** Perfis que podem criar uma conta; pesquisadora e admin são acessos da conta pessoal. */
-export type SignUpProfile = Role;
-export const SIGN_UP_LABELS: Record<SignUpProfile, string> = { user: "Usuária", company: "Ponto de acolhimento" };
-
-/**
- * Opções do cadastro conforme o aparelho: o celular da usuária (com disfarce)
- * não cria estabelecimento, e o do estabelecimento não cria usuária (ela
- * precisa do disfarce primeiro).
- */
-export function signUpProfiles(mode: "user" | "company" | null): SignUpProfile[] {
-  if (mode === "user") return ["user"];
-  if (mode === "company") return ["company"];
-  return ["user", "company"];
-}
+/** Escolhas do primeiro passo. Pesquisadora e administração são contas de usuária com código. */
+export const SIGN_UP_CHOICES: readonly { role: Role; title: string; text: string }[] = [
+  { role: "company", title: "Ponto de acolhimento", text: "Comércio ou serviço que vai receber e ajudar mulheres." },
+  { role: "user", title: "Usuária", text: "Para encontrar um ponto e pedir ajuda. Quem tem código da equipe também escolhe aqui." },
+];
 
 /** Documentos aceitos no login: CPF de conta pessoal/admin ou CNPJ/CPF de estabelecimento. */
 export const LOGIN_DOCUMENTS: readonly DocumentKind[] = ["cpf", "cnpj"];
 
-export type SignUpForm = { role: Role; name: string; document: string; email: string; accessCode: string; password: string; consent: boolean };
+export type SignUpForm = { role: Role; name: string; document: string; email: string; /** null: ainda não respondeu se tem código (só a usuária responde). */ hasCode: boolean | null; accessCode: string; password: string; consent: boolean };
 
-export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", accessCode: "", password: "", consent: false });
+export const emptySignUp = (role: Role = "user"): SignUpForm => ({ role, name: "", document: "", email: "", hasCode: null, accessCode: "", password: "", consent: false });
 
 export const documentFieldLabel = (type: AccountType) => documentLabel(type.documents);
 
@@ -83,6 +74,9 @@ function fieldProblem(type: AccountType, field: SignUpField, form: SignUpForm): 
     case "email":
       return emailProblem(form.email);
     case "accessCode":
+      if (form.hasCode === null) return "Responda se você recebeu um código de acesso.";
+      if (!form.hasCode) return null;
+      if (!form.accessCode.trim()) return "Digite o código de acesso ou marque que não recebeu.";
       return form.accessCode.trim().length <= 40 ? null : "O código de acesso deve ter até 40 caracteres.";
     case "password":
       return passwordProblem(form.password);

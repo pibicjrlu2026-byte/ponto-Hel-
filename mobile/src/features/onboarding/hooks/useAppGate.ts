@@ -4,11 +4,11 @@ import { defaultLockService } from "@/features/disguise/data/defaultLockService"
 import type { LockService } from "@/features/disguise/domain/lockService";
 import { systemDialogs } from "@/shared/system/systemDialog";
 import { secureAppModeStore, type AppModeStore } from "../data/appModeStore";
-import { canResetMode, gateAfterModeChange, gateAfterNewCode, gateOnBackground, initialGate, locksOn, resolveMode, type AppMode, type Gate } from "../domain/appMode";
+import { gateAfterModeChange, gateAfterNewCode, gateOnBackground, initialGate, locksOn, resolveMode, type AppMode, type Gate } from "../domain/appMode";
 
 /**
- * Porta de entrada do app: tour no primeiro acesso; depois, para a usuária,
- * calculadora (ou criação do código); para o estabelecimento, o app direto.
+ * Porta de entrada do app: para a usuária, calculadora (ou criação do código);
+ * sem conta e para o estabelecimento, o app direto.
  * `firstUnlock`: código recém-criado ou trocado; a calculadora mostra a dica
  * de entrar até ela acertar o código (issue #180).
  */
@@ -56,13 +56,6 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, lock: LockS
     [modes, lock],
   );
 
-  const resetMode = useCallback(async () => {
-    if (!canResetMode(modeRef.current)) return;
-    await modes.clear().catch(() => undefined);
-    remember(null);
-    setGate("tour");
-  }, [modes]);
-
   // Saída rápida e tempo sem uso (issues #140 e #141): mesma regra de ir para segundo plano.
   const lockApp = useCallback(() => {
     lock.lock();
@@ -81,5 +74,5 @@ export function useAppGate(modes: AppModeStore = secureAppModeStore, lock: LockS
     setGate("open");
   }, []);
 
-  return { gate, mode, firstUnlock, open, chooseMode, resetMode, lock: lockApp, restart, codeSaved };
+  return { gate, mode, firstUnlock, open, chooseMode, lock: lockApp, restart, codeSaved };
 }

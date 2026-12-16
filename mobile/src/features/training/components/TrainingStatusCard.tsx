@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, Card, ErrorText } from "@/shared/ui/Screen";
+import { Body, Card } from "@/shared/ui/Screen";
+import { ErrorState } from "@/shared/ui/StatePanel";
 import type { useTrainingStatus } from "../hooks/useTrainingStatus";
 import { TrainingBadge } from "./TrainingBadge";
 
@@ -12,10 +13,7 @@ export function TrainingStatusCard({ state, card, reload }: Pick<Props, "state" 
   if (state.status === "loading") return null;
   if (state.status === "error") {
     return (
-      <Card>
-        <ErrorText>{state.message}</ErrorText>
-        <ActionButton label="Tentar de novo" onPress={() => void reload()} />
-      </Card>
+      <ErrorState title={state.message} onRetry={() => void reload()} />
     );
   }
   const { protocol, status } = state.view;

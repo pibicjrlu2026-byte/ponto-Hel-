@@ -10,7 +10,7 @@ export type TextStorage = {
 
 const KEY = "ponto-helo.profile";
 
-type Saved = { uid: string; name: string; role: Profile["role"]; emailVerified?: boolean };
+type Saved = { uid: string; name: string; role: Profile["role"]; emailVerified?: boolean; admin?: boolean };
 
 function parse(raw: string | null): Saved | null {
   try {
@@ -39,7 +39,15 @@ export function createProfileCache(storage: TextStorage) {
       return toProfile(memory, uid);
     },
     async save(uid: string, profile: Profile): Promise<void> {
-      memory = { uid, name: profile.name, role: profile.role, ...(profile.emailVerified !== undefined ? { emailVerified: profile.emailVerified } : {}) };
+      const admin = memory?.uid === uid ? memory.admin : undefined;
+      memory = { uid, name: profile.name, role: profile.role, ...(admin ? { admin } : {}), ...(profile.emailVerified !== undefined ? { emailVerified: profile.emailVerified } : {}) };
+      await storage.setItemAsync(KEY, JSON.stringify(memory)).catch(() => undefined);
+    },
+    /** Último acesso de administração confirmado pelo servidor (vale quando não dá para conferir agora). */
+    wasAdmin: (uid: string): boolean => memory?.uid === uid && memory.admin === true,
+    async saveAdmin(uid: string, admin: boolean): Promise<void> {
+      if (memory?.uid !== uid || Boolean(memory.admin) === admin) return;
+      memory = { ...memory, admin };
       await storage.setItemAsync(KEY, JSON.stringify(memory)).catch(() => undefined);
     },
     async clear(): Promise<void> {

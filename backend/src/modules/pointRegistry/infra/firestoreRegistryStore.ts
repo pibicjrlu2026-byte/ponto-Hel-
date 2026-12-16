@@ -1,9 +1,12 @@
-import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
+import { parseSchedule } from "../../points/point.js";
+import { parsePointTraining, trainingBadge } from "../../training/status.js";
 import { HOURS, SHOP_TYPES, type HoursType, type PointRecord, type Registration, type RegistryStore, type ShopType, type Staff, type VisitRecord, type Women } from "../registry.js";
 
 /** Teto de leitura por coleção: o projeto atua em bairros, muito abaixo disso. */
 const MAX_DOCS = 2000;
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+const STAFF_RANGES: readonly unknown[] = ["1", "2a5", "6mais"];
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 const coords = (d: Record<string, unknown>) => (typeof d.lat === "number" && typeof d.lng === "number" ? { lat: d.lat, lng: d.lng } : null);
 
@@ -13,6 +16,8 @@ function toVisit(id: string, d: Record<string, unknown>, contact: Record<string,
     name: str(d.shopName) ?? "",
     shopType: (String(d.shopType) in SHOP_TYPES ? d.shopType : "outro") as ShopType,
     hours: (String(d.hours) in HOURS ? d.hours : "nao_sei") as HoursType,
+    schedule: parseSchedule(d.schedule),
+    hoursText: str(d.hoursText),
     staff: (str(d.staff) ?? "1") as Staff,
     womenOnStaff: (str(d.womenOnStaff) ?? "nao_sei") as Women,
     adhesion: Number(d.adhesion ?? 1),
@@ -29,6 +34,7 @@ function toVisit(id: string, d: Record<string, unknown>, contact: Record<string,
     createdByName: str(d.createdByName) ?? "Equipe",
     createdAt: ms(d.createdAt) ?? ms(d.visitedAt) ?? 0,
     status: d.status === "validated" || d.status === "rejected" ? d.status : "pending",
+    rejectReason: str(d.rejectReason),
     validatedByName: str(d.validatedByName),
     validatedAt: ms(d.validatedAt),
     pointUid: str(d.pointUid),
@@ -48,10 +54,11 @@ export class FirestoreRegistryStore implements RegistryStore {
   }
 
   async points(): Promise<PointRecord[]> {
+    const now = Date.now();
     const snap = await this.db.collection("points").limit(MAX_DOCS).get();
     return snap.docs.filter((doc) => str(doc.get("name"))).map((doc) => {
       const d = doc.data();
-      return { id: doc.id, name: str(d.name) ?? "", activity: str(d.activity) ?? "", address: str(d.address) ?? "", phone: str(d.phone), hours: str(d.hours) ?? "", cnpj: str(d.cnpj), coordinates: coords(d), status: d.status === "liberado" || d.status === "bloqueado" ? d.status : "pending", createdAt: ms(d.createdAt) };
+      return { id: doc.id, name: str(d.name) ?? "", activity: str(d.activity) ?? "", address: str(d.address) ?? "", phone: str(d.phone), hours: str(d.hours) ?? "", schedule: parseSchedule(d.schedule), cnpj: str(d.cnpj), coordinates: coords(d), status: d.status === "liberado" || d.status === "bloqueado" ? d.status : "pending", onMap: d.status === "liberado" && trainingBadge(parsePointTraining(d.training), now) !== null, employeeCountRange: STAFF_RANGES.includes(d.employeeCountRange) ? (d.employeeCountRange as Staff) : null, resubmitted: ms(d.resubmittedAt) !== null, createdAt: ms(d.createdAt) };
     });
   }
 
@@ -78,6 +85,8 @@ export class FirestoreRegistryStore implements RegistryStore {
         shopName: v.name,
         shopType: v.shopType,
         hours: v.hours,
+        ...(v.schedule ? { schedule: v.schedule } : {}),
+        ...(v.hoursText ? { hoursText: v.hoursText } : {}),
         staff: v.staff,
         womenOnStaff: v.womenOnStaff,
         adhesion: v.adhesion,
@@ -98,13 +107,14 @@ export class FirestoreRegistryStore implements RegistryStore {
     });
   }
 
-  async decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number) {
+  async decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number, reason: string | null) {
     const ref = this.db.doc(`mappedShops/${id}`);
     return this.db.runTransaction(async (tx) => {
       const current = await tx.get(ref);
       if (!current.exists) return "not_found" as const;
-      if (current.get("status") !== "pending") return "already_decided" as const;
-      tx.update(ref, { status: approved ? "validated" : "rejected", validatedBy: by.uid, validatedByName: by.name.slice(0, 80), validatedAt: Timestamp.fromMillis(at) });
+      const status = current.get("status");
+      if (status !== "pending" && !(status === "rejected" && approved)) return "already_decided" as const;
+      tx.update(ref, { status: approved ? "validated" : "rejected", rejectReason: reason ?? FieldValue.delete(), validatedBy: by.uid, validatedByName: by.name.slice(0, 80), validatedAt: Timestamp.fromMillis(at) });
       return "done" as const;
     });
   }

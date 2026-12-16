@@ -8,7 +8,7 @@ import { rateLimiterFor } from "../src/app/rateLimits.js";
 import { documentKind, loginIdFromDocument } from "../src/modules/passwordReset/recovery.js";
 import { HttpError } from "../src/shared/http/httpError.js";
 import { enforceRateLimit } from "../src/shared/http/rateLimit.js";
-import { clientIp, readJsonBody } from "../src/shared/http/request.js";
+import { clientIp, readOptionalJsonBody } from "../src/shared/http/request.js";
 import { json, preflight, problem } from "../src/shared/http/response.js";
 
 /** Mesma resposta exista ou não a conta, tenha ou não e-mail de recuperação (issue #154). */
@@ -56,6 +56,11 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
   async "company-document"(request, body) {
     const uid = await authorize(request, "companyDocument");
     return json(await requireServerServices().updateCompanyDocument.execute(uid, body.cnpj));
+  },
+  /** POST /api/me?action=company-resubmit: ponto bloqueado corrigiu os dados e volta para a análise da equipe. */
+  async "company-resubmit"(request) {
+    const uid = await authorize(request, "companyDocument");
+    return json(await requireServerServices().resubmitPoint.execute(uid));
   },
   /**
    * POST /api/me?action=client-error { message, screen, kind: "crash" | "api", status? }:
@@ -152,7 +157,7 @@ const ACTIONS: Record<string, (request: Request, body: Record<string, unknown>) 
 export const POST = endpoint(async (request) => {
   const action = ACTIONS[new URL(request.url).searchParams.get("action") ?? ""];
   if (!action) throw new HttpError(404, "Rota não encontrada");
-  return action(request, ((await readJsonBody(request)) ?? {}) as Record<string, unknown>);
+  return action(request, await readOptionalJsonBody(request));
 }, "Não foi possível concluir agora");
 
 export const OPTIONS = preflight;

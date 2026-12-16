@@ -7,18 +7,27 @@ import { onRegistryChanged } from "@/features/registry/data/registryEvents";
 import { REGISTRY_FILTERS, type RegistryItem, type RegistryReport } from "@/features/registry/domain/registry";
 import { criterionLabel } from "@/features/admin/domain/criteria";
 import { usePaged } from "@/shared/hooks/usePaged";
-import { ActionButton } from "@/shared/ui/ActionButton";
 import { BarChart, DonutChart } from "@/shared/ui/charts/Charts";
+import { TrendChart } from "@/shared/ui/charts/TrendChart";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
-import { Body, Card, ErrorText, SectionTitle } from "@/shared/ui/Screen";
+import { Body, Card, SectionTitle } from "@/shared/ui/Screen";
 import { SelectField } from "@/shared/ui/SelectField";
+import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { TextLink } from "@/shared/ui/TextLink";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import { researchRepository, type CompanyReport } from "../data/researchRepository";
 
 const TYPE_ORDER = SHOP_TYPES.map((t) => t.value);
 const ANY = { value: "", label: "Todos" };
+const WOMEN_ORDER = WOMEN_ON_STAFF.map((w) => w.value);
+const STATUS_ORDER = ["pendentes", "aguardando", "ativos", "desativados"];
+const POINTS = ["ponto", "pontos"] as const;
+/** Média das notas de adesão: "4,2", ou "sem dados". */
+export function average(adhesion: RegistryReport["adhesion"]): string {
+  const total = adhesion.reduce((n, a) => n + a.count, 0);
+  return total ? (adhesion.reduce((n, a) => n + Number(a.id) * a.count, 0) / total).toFixed(1).replace(".", ",") : "sem dados";
+}
 const NO_DECISIONS: CompanyReport["decisions"] = [];
 
 /** Gráficos da base. Trocar um filtro busca de novo e mantém o gráfico anterior até chegar o novo. */
@@ -53,17 +62,22 @@ function Dashboard() {
       <SelectField testID="relatorio-tipo" label="Tipo de comércio" options={[ANY, ...SHOP_TYPES.map((t) => ({ value: t.value as string, label: t.label }))]} value={shopType} onChange={setShopType} />
       <SelectField testID="relatorio-mulheres" label="Mulheres na equipe" options={[ANY, ...WOMEN_ON_STAFF.map((w) => ({ value: w.value as string, label: w.label }))]} value={women} onChange={setWomen} />
       {failed ? (
-        <>
-          <ErrorText>Não foi possível carregar o relatório.</ErrorText>
-          <ActionButton label="Tentar de novo" onPress={() => setAttempt((n) => n + 1)} />
-        </>
+        <ErrorState title="Não foi possível carregar o relatório." onRetry={() => setAttempt((n) => n + 1)} />
       ) : null}
       {!report && !failed ? (
         <SkeletonList rows={3} testID="report-skeleton" />
       ) : null}
-      {report && !failed && report.total === 0 ? <Body muted>Nenhum ponto com esses filtros.</Body> : null}
+      {report && !failed && report.total === 0 ? <EmptyState title="Nenhum ponto com esses filtros" message="Mude a situação, o tipo ou a equipe." /> : null}
       {report && !failed && report.total > 0 ? (
         <>
+          <Card raised>
+            <SectionTitle>Cadastros por mês</SectionTitle>
+            <TrendChart testID="grafico-meses" kind="colunas" data={report.timeline} unit={POINTS} summary={`Últimos 12 meses: ${report.timeline.reduce((n, m) => n + m.count, 0)}`} />
+          </Card>
+          <Card raised>
+            <SectionTitle>Situação dos pontos</SectionTitle>
+            <DonutChart testID="grafico-situacao" data={report.status} order={STATUS_ORDER} />
+          </Card>
           {known > 0 ? (
             <>
               <Card raised>
@@ -71,20 +85,38 @@ function Dashboard() {
                 <DonutChart testID="grafico-tipos" data={report.types} order={TYPE_ORDER} />
               </Card>
               <Card raised>
-                <SectionTitle>Horário de funcionamento</SectionTitle>
-                <BarChart testID="grafico-horarios" data={report.hours} />
+                <SectionTitle>Mulheres na equipe</SectionTitle>
+                <DonutChart testID="grafico-mulheres" data={report.women} order={WOMEN_ORDER} />
               </Card>
               <Card raised>
-                <SectionTitle>Mulheres na equipe</SectionTitle>
-                <BarChart testID="grafico-mulheres" data={report.women} />
+                <SectionTitle>Adesão ao projeto, de 1 a 5</SectionTitle>
+                <TrendChart testID="grafico-adesao" kind="colunas" data={report.adhesion.map((a) => ({ ...a, label: `Nota ${a.label}` }))} unit={POINTS} summary={`Média: ${average(report.adhesion)}`} />
               </Card>
             </>
           ) : null}
+          {report.hours.length > 0 ? (
+            <Card raised>
+              <SectionTitle>Horário de funcionamento</SectionTitle>
+              <BarChart testID="grafico-horarios" data={report.hours} />
+            </Card>
+          ) : null}
+          {report.staff.length > 0 ? (
+            <Card raised>
+              <SectionTitle>Tamanho da equipe</SectionTitle>
+              <BarChart testID="grafico-equipe" data={report.staff} />
+            </Card>
+          ) : null}
+          {report.neighborhoods.length > 0 ? (
+            <Card raised>
+              <SectionTitle>Pontos por bairro</SectionTitle>
+              <BarChart testID="grafico-bairros" data={report.neighborhoods} />
+            </Card>
+          ) : null}
           <Card raised>
-            <SectionTitle>Situação dos pontos</SectionTitle>
-            <BarChart testID="grafico-situacao" data={report.status} />
+            <SectionTitle>Quem cadastrou</SectionTitle>
+            <BarChart testID="grafico-origem" data={report.origin} />
           </Card>
-          {report.withoutProfile > 0 ? <Body muted>{report.withoutProfile === 1 ? "1 ponto se cadastrou sozinho e não informou tipo, horário nem equipe. Ele só entra na situação." : `${report.withoutProfile} pontos se cadastraram sozinhos e não informaram tipo, horário nem equipe. Eles só entram na situação.`}</Body> : null}
+          {report.withoutProfile > 0 ? <Body muted>{report.withoutProfile === 1 ? "1 ponto se cadastrou sozinho: tipo, mulheres na equipe e adesão só vêm da visita da equipe, e ele não entra nesses gráficos." : `${report.withoutProfile} pontos se cadastraram sozinhos: tipo, mulheres na equipe e adesão só vêm da visita da equipe, e eles não entram nesses gráficos.`}</Body> : null}
         </>
       ) : null}
     </>
@@ -105,6 +137,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 function PointReport({ item, onBack }: { item: RegistryItem; onBack: () => void }) {
   const p = usePalette();
   const [report, setReport] = useState<CompanyReport | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     setReport(null);
@@ -112,7 +145,7 @@ function PointReport({ item, onBack }: { item: RegistryItem; onBack: () => void 
     return () => {
       alive = false;
     };
-  }, [item.id]);
+  }, [item.id, attempt]);
   const decisions = usePaged(report?.decisions ?? NO_DECISIONS, item.id);
   const trained = report?.trainees ?? [];
   const score = trained.length ? `${Math.round(trained.reduce((s, t) => s + t.score, 0) / trained.length)}%` : "—";
@@ -120,10 +153,11 @@ function PointReport({ item, onBack }: { item: RegistryItem; onBack: () => void 
     <>
       <TextLink testID="relatorio-voltar" label="‹ Pontos de acolhimento" onPress={onBack} />
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>{item.name}</Text>
+      {report?.failed ? <ErrorState title="Parte deste relatório não carregou." onRetry={() => setAttempt((n) => n + 1)} /> : null}
       {report ? (
         <Card raised>
           <View style={styles.stats}>
-            <Stat value={String(trained.length)} label="pessoas formadas" />
+            <Stat value={report.trainees ? String(trained.length) : "—"} label="pessoas formadas" />
             <Stat value={score} label="nota média" />
             <Stat value={report.reviews?.average != null ? report.reviews.average.toFixed(1).replace(".", ",") : "—"} label={`avaliação (${report.reviews?.count ?? 0})`} />
           </View>
@@ -132,6 +166,7 @@ function PointReport({ item, onBack }: { item: RegistryItem; onBack: () => void 
         <SkeletonList rows={2} />
       )}
       <SectionTitle>Histórico de credenciamento</SectionTitle>
+      {report && !report.failed && decisions.items.length === 0 ? <Body muted>Nenhuma decisão registrada.</Body> : null}
       {decisions.items.map((d, i) => (
         <Card key={`${decisions.page}-${i}`} raised>
           <Text style={[styles.label, { color: p.text }]}>{d.status === "liberado" ? "Aprovado" : "Desativado"}{d.at ? ` em ${d.at.toLocaleDateString("pt-BR")}` : ""}</Text>

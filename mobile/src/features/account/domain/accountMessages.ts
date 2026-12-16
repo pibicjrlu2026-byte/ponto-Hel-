@@ -25,7 +25,7 @@ export function accountActionError(e: unknown): string {
 
 export const LOGOUT_CONFIRM = {
   title: "Sair da conta?",
-  message: "Para entrar de novo você vai precisar do seu documento e da senha.",
+  message: "Se houver um alerta em andamento, ele é cancelado. Para entrar de novo você vai precisar do seu documento e da senha.",
   confirmLabel: "Sair",
 } as const;
 

@@ -11,6 +11,13 @@ import { cancelHelp } from "../useCases/helpService";
 
 const CHECK_MS = 30_000;
 
+/** Só some da tela quando o alerta acabou de verdade: sem rede, o botão de cancelar continua à mão. */
+function endedHere(help: ActiveHelp, closed: boolean) {
+  if (!closed) return;
+  activeHelpStore.set(null);
+  finishedHelpStore.set(finishedFrom(help));
+}
+
 /**
  * Pedido de ajuda em andamento; null depois dos 30 min do trajeto ou ao cancelar.
  * cancel: "Cancelar alerta / estou bem" (issue #146), em um toque e uma confirmação.
@@ -25,8 +32,7 @@ export function useActiveHelp() {
     if (!current || !user) return;
     if (!(await confirmDialog(CANCEL_CONFIRM))) return;
     const result = await cancelHelp(user.uid, current);
-    activeHelpStore.set(null);
-    finishedHelpStore.set(finishedFrom(current));
+    endedHere(current, result.closed);
     const notice = cancelNotice(result);
     announce(notice.title);
     showAlert(notice.title, notice.message);
@@ -36,10 +42,12 @@ export function useActiveHelp() {
   const finish = useGuardedAction(async () => {
     const current = activeHelpStore.get();
     if (!current || !user) return;
-    await cancelHelp(user.uid, current);
-    activeHelpStore.set(null);
-    finishedHelpStore.set(finishedFrom(current));
-    announce("Alerta encerrado. Que bom que você está segura.");
+    const result = await cancelHelp(user.uid, current);
+    endedHere(current, result.closed);
+    if (result.closed) return announce("Alerta encerrado. Que bom que você está segura.");
+    const notice = cancelNotice(result);
+    announce(notice.title);
+    showAlert(notice.title, notice.message);
   });
 
   const active: ActiveHelp | null = isHelpActive(help, now) ? help : null;

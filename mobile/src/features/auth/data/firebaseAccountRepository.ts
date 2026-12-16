@@ -56,7 +56,7 @@ export const firebaseAccountRepository: AccountRepository = {
     const { auth } = getFirebase();
     const id = await loginId(document);
     const account = await createOrResume(id, password);
-    if (!account) return; // Conta já completa com essa senha: só entrou.
+    if (!account) return "existing"; // Conta já completa com essa senha: só entrou.
     await apiRequest("/api/me?action=register-account", {
       method: "POST",
       auth: true,
@@ -68,6 +68,7 @@ export const firebaseAccountRepository: AccountRepository = {
         ...(accessCode ? { accessCode } : {}),
       },
     });
+    return "created";
   },
 
   async signIn(document, password) {
@@ -86,12 +87,12 @@ export const firebaseAccountRepository: AccountRepository = {
   async deleteAccount() {
     const { auth } = getFirebase();
     if (!auth.currentUser) return;
-    await apiRequest<unknown>("/api/me?action=delete-account", { method: "POST", auth: true, timeoutMs: ACCOUNT_TIMEOUT_MS });
+    await apiRequest<unknown>("/api/me?action=delete-account", { method: "POST", auth: true, body: {}, timeoutMs: ACCOUNT_TIMEOUT_MS });
     await signOut(auth).catch(() => undefined);
   },
 
   async clearHistory() {
-    await apiRequest<unknown>("/api/me?action=clear-history", { method: "POST", auth: true, timeoutMs: ACCOUNT_TIMEOUT_MS });
+    await apiRequest<unknown>("/api/me?action=clear-history", { method: "POST", auth: true, body: {}, timeoutMs: ACCOUNT_TIMEOUT_MS });
   },
 
   async recoveryEmail() {
@@ -122,7 +123,7 @@ export const firebaseAccountRepository: AccountRepository = {
     await firebaseAccountRepository.confirmPassword(currentPassword);
     const res = email
       ? await apiRequest<{ email: string | null }>("/api/me?action=recovery-email", { method: "POST", auth: true, body: { email } })
-      : await apiRequest<{ email: string | null }>("/api/me?action=recovery-email-remove", { method: "POST", auth: true });
+      : await apiRequest<{ email: string | null }>("/api/me?action=recovery-email-remove", { method: "POST", auth: true, body: {} });
     return res?.email ?? null;
   },
 
@@ -150,8 +151,10 @@ export const firebaseAccountRepository: AccountRepository = {
   async isAdmin(uid) {
     try {
       return (await getDoc(doc(getFirebase().db, "admins", uid))).exists();
-    } catch {
-      return false;
+    } catch (e) {
+      if (errorCode(e) === "permission-denied") return false;
+      // Sem rede não dá para saber: quem chama fica com o último acesso confirmado.
+      throw e;
     }
   },
 };

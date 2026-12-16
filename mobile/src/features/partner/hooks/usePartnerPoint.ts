@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import type { Coordinates } from "@/shared/geo/geo";
 import { useGuardedAction } from "@/shared/hooks/useGuardedAction";
@@ -21,7 +21,8 @@ const logDev = (what: string, error: unknown) => {
 
 /** Cadastro do próprio estabelecimento: carrega, marca a localização e salva. */
 export function usePartnerPoint(repo: PartnerRepository = firestorePartnerRepository) {
-  const { user, profile } = useAuth();
+  const { user, profile, reload } = useAuth();
+  const uid = user?.uid ?? null;
   const [point, setPoint] = useState<MyPoint | null>(null);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -32,24 +33,26 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [locationFailure, setLocationFailure] = useState<LocationFailure | null>(null);
-  const profileName = profile?.name ?? "";
+  // Só preenche o primeiro cadastro: mudar o nome da conta não recarrega o formulário.
+  const profileName = useRef("");
+  profileName.current = profile?.name ?? "";
 
   const apply = useCallback(
     (p: MyPoint | null) => {
       setPoint(p);
-      setForm(formFromPoint(p, profileName));
+      setForm(formFromPoint(p, profileName.current));
       setCoords(p && typeof p.lat === "number" && typeof p.lng === "number" ? { latitude: p.lat, longitude: p.lng } : null);
       setManualLatitude(p && typeof p.lat === "number" ? String(p.lat) : "");
       setManualLongitude(p && typeof p.lng === "number" ? String(p.lng) : "");
     },
-    [profileName],
+    [],
   );
 
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     let alive = true;
     setLoad({ status: "loading" });
-    repo.load(user.uid).then(
+    repo.load(uid).then(
       (p) => {
         if (!alive) return;
         apply(p);
@@ -64,7 +67,7 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     return () => {
       alive = false;
     };
-  }, [user, repo, apply, attempt]);
+  }, [uid, repo, apply, attempt]);
 
   const retryLoad = () => setAttempt((n) => n + 1);
   const setField = (key: TextField) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -105,6 +108,15 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     try {
       const mode = await repo.save(user.uid, toPointInput(form, coords));
       setMessage(mode === "create" ? "Cadastro enviado. A equipe confere antes de mostrar no mapa." : "Dados atualizados com sucesso.");
+      if (mode === "update" && point?.status === "bloqueado") {
+        await repo.resubmit().then(
+          () => setMessage("Dados corrigidos e reenviados. A equipe vai analisar de novo."),
+          () => {
+            setMessage(null);
+            setError("Os dados foram salvos, mas o pedido de nova análise não saiu. Toque em Salvar de novo.");
+          },
+        );
+      }
     } catch (e) {
       logDev("salvar", e);
       setError(pointErrorMessage(e, "save"));
@@ -114,13 +126,15 @@ export function usePartnerPoint(repo: PartnerRepository = firestorePartnerReposi
     try {
       const fresh = await repo.load(user.uid);
       if (fresh) apply(fresh);
+      // O nome da conta acompanha o do ponto: atualiza o que o app guarda dela.
+      await reload();
     } catch (e) {
       logDev("reler", e);
     }
   });
 
   return {
-    uid: user?.uid ?? null,
+    uid,
     load,
     retryLoad,
     point,

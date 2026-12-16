@@ -1,6 +1,7 @@
 import { useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { useDragScroll } from "@/shared/hooks/useDragScroll";
+import { webTransition } from "@/shared/ui/motion";
 import { noSelect } from "@/shared/ui/noSelect";
 import { fontSize, radius, spacing, usePalette } from "@/shared/ui/theme";
 
@@ -25,7 +26,7 @@ export function Chips<T extends string>({ items, value, onChange }: { items: rea
               onChange(i.id);
               scroller.current?.scrollTo?.({ x: Math.max(0, (positions.current.get(i.id) ?? 0) - 48), animated: true });
             }}
-            style={({ pressed }) => [styles.chip, noSelect, { backgroundColor: on ? p.primary : p.elevated, borderColor: on ? p.primary : p.border, opacity: pressed ? 0.8 : 1 }]}
+            style={({ pressed }) => [styles.chip, noSelect, webTransition("transform, background-color", 140), pressed && { transform: [{ scale: 0.95 }] }, { backgroundColor: on ? p.primary : p.elevated, borderColor: on ? p.primary : p.border, opacity: pressed ? 0.8 : 1 }]}
           >
             <Text numberOfLines={1} selectable={false} style={[styles.text, { color: on ? p.onPrimary : p.text }]}>{i.label}</Text>
           </Pressable>

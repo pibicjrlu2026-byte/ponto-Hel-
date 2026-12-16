@@ -25,9 +25,13 @@ export function FinishedHelpCard({ onDone }: { onDone: () => void }) {
         <ShieldCheck color={p.primary} size={30} />
       </View>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Alerta encerrado</Text>
-      <Body muted>Que bom que você está segura. Ninguém mais vê onde você está.</Body>
+      <Body muted>{finished.closedByPoint ? "O ponto encerrou o atendimento." : "Que bom que você está segura."} Ninguém mais vê onde você está.</Body>
+      {finished.attended ? (
+        <>
       <Text style={[styles.question, { color: p.text }]}>Como foi o atendimento{finished.pointName ? ` em ${finished.pointName}` : ""}? (opcional)</Text>
       <ServiceRatingForm alertId={finished.alertId} rate={apiAlertHistoryRepository.rate} suggestions={SUGGESTIONS} onSaved={done} />
+        </>
+      ) : null}
       <ActionButton testID="concluir-voltar" label="Concluir e voltar ao mapa" onPress={done} />
     </View>
   );

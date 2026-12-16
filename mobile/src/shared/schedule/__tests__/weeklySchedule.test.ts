@@ -46,7 +46,7 @@ describe("horário estruturado (issue #179)", () => {
     expect(scheduleProblem(commerce)).toBeNull();
     expect(scheduleProblem([])).toBeNull();
     expect(scheduleProblem([{ days: [], open: "08:00", close: "18:00" }])).toMatch(/pelo menos um dia/);
-    expect(scheduleProblem([...commerce, { days: [1], open: "08:00", close: "10:00" }])).toMatch(/Seg aparece em mais de um/);
+    expect(scheduleProblem([...commerce, { days: [1], open: "08:00", close: "10:00" }])).toMatch(/Seg tem dois horários ao mesmo tempo/);
     expect(scheduleProblem([{ days: [1], open: "25:00", close: "18:00" }])).toMatch(/hora de abrir/);
     expect(scheduleProblem([{ days: [1], open: "08:00", close: "18" }])).toMatch(/hora de fechar/);
     expect(scheduleProblem([{ days: [1], open: "08:00", close: "08:00" }])).toMatch(/24 horas/);

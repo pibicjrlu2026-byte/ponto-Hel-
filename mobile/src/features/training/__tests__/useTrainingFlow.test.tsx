@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "test-renderer";
 import { ApiError } from "@/shared/api/client";
 import type { TrainingRepository } from "../data/trainingRepository";
-import { useTrainingFlow } from "../hooks/useTrainingFlow";
+import { forgetRunningFlow, useTrainingFlow } from "../hooks/useTrainingFlow";
 import { protocol, view } from "./fixtures";
 
 jest.mock("@/shared/firebase/client", () => ({ getFirebase: jest.fn() }));
@@ -27,10 +27,10 @@ function fakeRepo(overrides: Partial<TrainingRepository> = {}): jest.Mocked<Trai
   } as jest.Mocked<TrainingRepository>;
 }
 
-async function mount(repo: TrainingRepository) {
+async function mount(repo: TrainingRepository, uid?: string) {
   const ref: { current: Flow | null } = { current: null };
   function Harness() {
-    ref.current = useTrainingFlow(repo);
+    ref.current = useTrainingFlow(repo, uid ?? null);
     return null;
   }
   const root = createRoot();
@@ -127,5 +127,21 @@ describe("useTrainingFlow", () => {
   it("mostra erro de carregamento", async () => {
     const { flow } = await mount(fakeRepo({ load: jest.fn(async () => Promise.reject(new Error("x"))) }));
     expect(flow().viewState.status).toBe("error");
+  });
+
+  it("trocar de aba no meio continua na mesma pergunta; sair de propósito recomeça", async () => {
+    forgetRunningFlow();
+    const first = await mount(fakeRepo(), "ponto");
+    await first.run((f) => f.start());
+    await first.run((f) => f.next());
+    await answer(first.run, 1);
+    const before = first.flow().flow;
+    act(() => mounted.splice(0).forEach((r) => r.unmount()));
+    const second = await mount(fakeRepo(), "ponto");
+    expect(second.flow().flow).toEqual(before);
+    const other = await mount(fakeRepo(), "outra-conta");
+    expect(other.flow().flow.phase).toBe("overview");
+    await second.run((f) => f.abandon());
+    expect((await mount(fakeRepo(), "ponto")).flow().flow.phase).toBe("overview");
   });
 });

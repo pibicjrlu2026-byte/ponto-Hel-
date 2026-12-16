@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Clock } from "../../shared/clock.js";
 import type { AdminDirectory } from "../account/ports.js";
 import type { ProtocolRepository } from "./ports.js";
+import { parseBadge, parseTexts } from "./presentation.js";
 import { DEFAULT_GRACE_DAYS, ID_PATTERN, MAX_MODULES, MAX_QUESTIONS_PER_MODULE, parseProtocolDraft, parseQuestion, type ProtocolDraft, type Question, type TrainingModule } from "./protocol.js";
 import type { PublishProtocolVersion, PublishResult } from "./publishProtocolVersion.js";
 import { TrainingRejectedError } from "./trainingError.js";
@@ -46,7 +47,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
  * pergunta que existe já tem que estar completa (o editor só salva assim).
  */
 export function parseLibraryDraft(raw: unknown): ProtocolDraft | null {
-  const d = (raw ?? {}) as { graceDays?: unknown; reviewNote?: unknown; modules?: unknown };
+  const d = (raw ?? {}) as { graceDays?: unknown; reviewNote?: unknown; modules?: unknown; texts?: unknown };
   const graceDays = d.graceDays ?? DEFAULT_GRACE_DAYS;
   if (!Number.isInteger(graceDays) || (graceDays as number) < 1 || (graceDays as number) > 365) return null;
   if (!Array.isArray(d.modules) || d.modules.length > MAX_MODULES) return null;
@@ -59,11 +60,15 @@ export function parseLibraryDraft(raw: unknown): ProtocolDraft | null {
     const content = Array.isArray(m.content) ? m.content.filter((c): c is string => typeof c === "string" && c.trim().length > 0) : [];
     const questions = m.questions.map(parseQuestion);
     if (questions.some((q) => q === null) || new Set(questions.map((q) => q!.id)).size !== questions.length) return null;
-    modules.push({ id: m.id, title, summary: text(m.summary, 400) ?? "", content, questions: questions as Question[] });
+    const badge = parseBadge(m.badge);
+    if (badge === null) return null;
+    modules.push({ id: m.id, title, summary: text(m.summary, 400) ?? "", content, questions: questions as Question[], ...(badge ? { badge } : {}) });
   }
   if (new Set(modules.map((m) => m.id)).size !== modules.length) return null;
   const reviewNote = typeof d.reviewNote === "string" && d.reviewNote.trim() ? d.reviewNote.trim().slice(0, 300) : null;
-  return { graceDays: graceDays as number, reviewNote, modules };
+  const texts = parseTexts(d.texts);
+  if (texts === null) return null;
+  return { graceDays: graceDays as number, reviewNote, modules, ...(texts ? { texts } : {}) };
 }
 
 export const summarizeEntry = ({ draft, ...entry }: LibraryEntry): LibrarySummary => ({
@@ -101,7 +106,7 @@ export class ManageProtocolLibrary {
       name: "Protocolo padrão",
       description: "Protocolo de acolhimento publicado para os pontos de acolhimento.",
       isDefault: true,
-      draft: { graceDays: current.graceDays, reviewNote: current.reviewNote, modules: current.modules },
+      draft: { graceDays: current.graceDays, reviewNote: current.reviewNote, modules: current.modules, ...(current.texts ? { texts: current.texts } : {}) },
       publishedVersion: current.version,
       createdAt: current.publishedAt,
       updatedAt: now,

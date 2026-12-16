@@ -6,6 +6,7 @@ import type { App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { DecidePoint } from "../modules/accreditation/decidePoint.js";
+import { ResubmitPoint } from "../modules/accreditation/resubmitPoint.js";
 import { FirestoreAccreditationRepository } from "../modules/accreditation/infra/firestoreAccreditationRepository.js";
 import { ClearHistory } from "../modules/account/clearHistory.js";
 import { DeleteAccount } from "../modules/account/deleteAccount.js";
@@ -139,7 +140,7 @@ export function createServerServices(
     registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, createRemoteCompany, clock, territories.default.id),
     decideVisit: new DecideVisit(registryAccess, registryStore, clock),
     listRegistry: new ListRegistry(registryAccess, registryStore),
-    reportRegistry: new ReportRegistry(registryAccess, registryStore),
+    reportRegistry: new ReportRegistry(registryAccess, registryStore, clock, territories.default.timeZone),
     getProfile: new GetProfile(profiles),
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
@@ -160,6 +161,7 @@ export function createServerServices(
     getProtocolForStaff: new GetProtocolForStaff(accountAdmins, protocols),
     publishProtocol,
     protocolLibrary: new ManageProtocolLibrary(accountAdmins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
+    resubmitPoint: new ResubmitPoint(new FirestoreAccreditationRepository(db), clock),
     decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),

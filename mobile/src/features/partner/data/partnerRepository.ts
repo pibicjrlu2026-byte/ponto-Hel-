@@ -41,7 +41,11 @@ export const firestorePartnerRepository: PartnerRepository = {
     };
   },
 
-  /** Cadastro entra como pendente; só um admin libera no mapa (issue #48). Ponto e CNPJ vão juntos, num lote. */
+  async resubmit() {
+    await apiRequest("/api/me?action=company-resubmit", { method: "POST", auth: true, body: {} });
+  },
+
+  /** Cadastro entra como pendente; só um admin libera no mapa (issue #48). O nome é um só: vai para o ponto e para a conta no mesmo lote. */
   async save(uid, input) {
     const { db } = getFirebase();
     const ref = doc(db, "points", uid);
@@ -75,6 +79,7 @@ export const firestorePartnerRepository: PartnerRepository = {
     } else if (mode === "update") {
       batch.update(ref, { ...data, schedule: input.schedule ?? deleteField() });
     }
+    batch.update(doc(db, "users", uid), { name: input.name });
     await withTimeout(batch.commit(), WRITE_TIMEOUT_MS);
     return mode;
   },

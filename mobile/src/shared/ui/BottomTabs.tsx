@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pop, webTransition } from "./motion";
 import { noSelect } from "./noSelect";
 import { useReduceMotion } from "../hooks/useReduceMotion";
 import { depth, MIN_TOUCH, spacing, usePalette } from "./theme";
@@ -27,8 +28,8 @@ export function BottomTabs<T extends string>({ tabs, value, onChange }: { tabs: 
             onPress={() => onChange(id)}
             style={({ pressed }) => [styles.tab, noSelect, pressed && !reduceMotion && styles.pressed]}
           >
-            <View style={[styles.pill, on && { backgroundColor: p.primarySurface }]}>
-              <Icon color={color} size={24} strokeWidth={on ? 2.5 : 2} />
+            <View style={[styles.pill, webTransition("background-color"), on && { backgroundColor: p.primarySurface }]}>
+              <Pop active={on}><Icon color={color} size={24} strokeWidth={on ? 2.5 : 2} /></Pop>
               {badge > 0 ? (
                 <View style={[styles.badge, { backgroundColor: p.emergency }]}>
                   <Text selectable={false} style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text>

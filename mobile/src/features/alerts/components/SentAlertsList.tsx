@@ -4,7 +4,8 @@ import { usePaged } from "@/shared/hooks/usePaged";
 import { SkeletonList } from "@/shared/ui/LoadingState";
 import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ActionButton } from "@/shared/ui/ActionButton";
-import { Body, Card, ErrorText } from "@/shared/ui/Screen";
+import { Body, Card } from "@/shared/ui/Screen";
+import { EmptyState, ErrorState } from "@/shared/ui/StatePanel";
 import { usePalette } from "@/shared/ui/theme";
 import { REQUEST_STATE_LABEL, requestOutcome, requestRecipients, type AlertHistoryRepository, type SentRequest } from "../domain/history";
 import { useSentAlerts } from "../hooks/useSentAlerts";
@@ -51,13 +52,8 @@ export function SentAlertsList({ repo }: { repo?: AlertHistoryRepository }) {
   const paged = usePaged(state.status === "ready" ? state.requests : NONE);
   if (state.status === "loading") return <SkeletonList />;
   if (state.status === "error")
-    return (
-      <>
-        <ErrorText>Não foi possível carregar os alertas enviados.</ErrorText>
-        <ActionButton label="Tentar de novo" onPress={reload} />
-      </>
-    );
-  if (state.requests.length === 0) return <Body muted>Nenhum alerta enviado.</Body>;
+    return <ErrorState title="Não foi possível carregar os alertas enviados." onRetry={reload} />;
+  if (state.requests.length === 0) return <EmptyState title="Nenhum alerta enviado" />;
   return (
     <>
       {paged.items.map((r) => <SentAlertCard key={r.key} request={r} rate={rate} />)}

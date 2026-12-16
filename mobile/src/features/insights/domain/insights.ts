@@ -18,7 +18,12 @@ export type MetricsReport = {
   territory: string | null;
   territories: { id: string; name: string }[];
   indicators: Indicator[];
+  series: MetricsSeries;
 };
+
+/** Contagens por dia, semana ou mês; `buckets` traz o início de cada faixa. */
+export type MetricsSeries = { unit: "day" | "week" | "month"; buckets: string[]; lines: { id: string; values: number[] }[] };
+export type ChartData = { id: string; label: string; count: number }[];
 
 export type PeriodPreset = "7d" | "30d" | "90d" | "tudo";
 export const PERIOD_OPTIONS: readonly { value: PeriodPreset; label: string }[] = [
@@ -111,6 +116,27 @@ export function formatBreakdown(breakdown: Record<string, number | null> | undef
   if (!breakdown) return null;
   const parts = Object.entries(breakdown).map(([k, v]) => `${BREAKDOWN_LABEL[k] ?? k}: ${v === null ? "—" : NUMBER.format(v)}`);
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** Detalhamento do indicador pronto para gráfico. Valores vazios ficam de fora. */
+export function breakdownSlices(indicator: Indicator | undefined): ChartData {
+  return Object.entries(indicator?.breakdown ?? {}).flatMap(([id, count]) => {
+    const label = BREAKDOWN_LABEL[id] ?? id;
+    return count === null ? [] : [{ id, label: label.charAt(0).toUpperCase() + label.slice(1), count }];
+  });
+}
+
+/** Dia e semana: "5/12" (a semana mostra o dia em que começa). Mês: "dez/26". */
+export function bucketLabel(bucket: string, unit: MetricsSeries["unit"]): string {
+  const [year = "", month = "1", day = "1"] = bucket.split("-");
+  return unit === "month" ? `${(SHORT_MONTHS[Number(month) - 1] ?? "").replace(".", "")}/${year.slice(2)}` : `${Number(day)}/${Number(month)}`;
+}
+
+export const UNIT_TEXT: Record<MetricsSeries["unit"], string> = { day: "por dia", week: "por semana", month: "por mês" };
+
+export function seriesData(series: MetricsSeries, id: string): ChartData {
+  const values = series.lines.find((l) => l.id === id)?.values ?? [];
+  return series.buckets.map((b, i) => ({ id: b, label: bucketLabel(b, series.unit), count: values[i] ?? 0 }));
 }
 
 export type ExportDataset = "pontos" | "comercios" | "alertas";

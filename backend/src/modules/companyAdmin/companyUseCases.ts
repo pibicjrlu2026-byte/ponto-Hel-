@@ -1,3 +1,4 @@
+import { parseSchedule } from "../points/point.js";
 import type { CompanyAddress, CreateRemoteCompanyDTO, ICompanyRepository, ILocationResolverStrategy, LocationInput, PaginatedResponse, CompanySummaryDTO } from "./contracts.js";
 import { isValidCnpj } from "../authentication/documentId.js";
 
@@ -62,6 +63,7 @@ export class CreateRemoteCompany {
       address: { postalCode: text(address.postalCode, 9) ?? "", street: text(address.street, 120, true) ?? "", number: text(address.number, 20, true) ?? "", district: text(address.district, 80, true) ?? "", city: text(address.city, 80, true) ?? "", state: text(address.state, 2, true)?.toUpperCase() ?? "" },
       phone: text(value.phone, 24) ?? "",
       hours: text(value.hours, 120) ?? "",
+      ...(parseSchedule(value.schedule) ? { schedule: parseSchedule(value.schedule)! } : {}),
       ...(value.employeeCountRange === "1" || value.employeeCountRange === "2a5" || value.employeeCountRange === "6mais" ? { employeeCountRange: value.employeeCountRange } : {}),
       ...(value.coordinates && typeof value.coordinates === "object" ? { coordinates: { lat: Number((value.coordinates as Record<string, unknown>).lat), lng: Number((value.coordinates as Record<string, unknown>).lng) } } : {}),
     };

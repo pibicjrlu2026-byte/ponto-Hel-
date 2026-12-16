@@ -64,7 +64,7 @@ export function useResearcher(repo: FieldworkRepository = firestoreFieldworkRepo
         await reloadProfile();
       }
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 429 ? "Muitas tentativas. Espere 15 minutos." : e instanceof ApiError && e.status === 403 ? "Código inválido." : "Sem conexão. Tente de novo.");
+      setError(e instanceof ApiError && e.status === 429 ? "Muitas tentativas. Espere 15 minutos." : e instanceof ApiError && e.status >= 400 && e.status < 500 ? "Código inválido, usado ou vencido. Confira com a coordenação." : "Sem conexão. Tente de novo.");
     }
   });
 

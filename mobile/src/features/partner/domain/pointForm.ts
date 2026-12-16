@@ -50,13 +50,28 @@ const COORD_DECIMALS = 5;
 
 export const STATUS_TEXT: Record<PointStatus, string> = {
   pending: "Em análise: ainda não aparece no mapa.",
-  liberado: "Aprovado: aparece no mapa como Ponto de Acolhimento.",
-  bloqueado: "Bloqueado. Fale com a equipe do projeto.",
+  liberado: "Aprovado: aparece no mapa enquanto a formação estiver em dia.",
+  bloqueado: "Fora do mapa. Corrija os dados do ponto e salve: a equipe analisa de novo.",
 };
+/** A situação que vale para quem usa o mapa: aprovado sem formação não aparece nem recebe alertas. */
+export function pointSituation(status: PartnerPointStatus | null, training: string | null): { badge: string; live: boolean; text: string | null } {
+  switch (status) {
+    case "pending":
+      return { badge: "Cadastro em análise", live: false, text: STATUS_TEXT.pending };
+    case "bloqueado":
+      return { badge: "Ponto bloqueado", live: false, text: STATUS_TEXT.bloqueado };
+    case "liberado":
+      if (training === "nao_iniciada") return { badge: "Falta a formação", live: false, text: "Cadastro aprovado. Para aparecer no mapa e receber pedidos, conclua a formação." };
+      if (training === "vencida") return { badge: "Formação vencida", live: false, text: "O prazo da formação venceu e o ponto saiu do mapa. Conclua a versão nova para voltar." };
+      return { badge: training ? "Ponto de Acolhimento ativo" : "Cadastro aprovado", live: true, text: null };
+    default:
+      return { badge: "Cadastro não enviado", live: false, text: DRAFT_STATUS_TEXT };
+  }
+}
 export const DRAFT_STATUS_TEXT = "Cadastro não enviado. Complete os dados para enviar à equipe.";
 
 /** Os dados do ponto podem ser corrigidos pela própria empresa; um CNPJ já cadastrado fica bloqueado. */
-export const LOCKED_NOTE = "Você pode atualizar os dados do ponto. Depois de cadastrado, o CNPJ fica bloqueado; para corrigi-lo, fale com a equipe do projeto.";
+export const LOCKED_NOTE = "O nome vale para a conta, o início e o mapa. Depois de cadastrado, o CNPJ não muda. Se o ponto mudou de lugar, corrija o endereço e fale com a equipe do projeto: é ela que ajusta a posição no mapa.";
 
 export function formFromPoint(point: MyPoint | null, fallbackName: string): PointForm {
   const schedule = parseSchedule(point?.schedule) ?? [];

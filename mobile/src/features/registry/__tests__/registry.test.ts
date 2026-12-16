@@ -1,14 +1,14 @@
 import { ApiError } from "@/shared/api/client";
 import { createLocalQueue } from "@/features/fieldwork/data/visitQueue";
 import { syncRegistrations } from "../data/registrationQueue";
-import { emptyRegistration, fromRegistration, registrationProblem, registrationSummary, toRegistration, type QueuedRegistration, type RegistrationForm } from "../domain/registry";
+import { emptyRegistration, fromRegistration, parseCoordinates, statusOf, registrationProblem, registrationSummary, toRegistration, type QueuedRegistration, type RegistrationForm } from "../domain/registry";
 
 jest.mock("@/shared/firebase/client", () => ({ getFirebase: jest.fn() }));
 jest.mock("@/features/fieldwork/data/fieldworkRepository", () => ({ firestoreFieldworkRepository: {} }));
 
 const filled = (over: Partial<RegistrationForm> = {}): RegistrationForm => ({
   ...emptyRegistration("Maceió", "AL"),
-  name: "Padaria Sol", shopType: "padaria", hours: "comercial", staff: "2a5", womenOnStaff: "sim", adhesion: 4,
+  name: "Padaria Sol", shopType: "padaria", schedule: [{ days: [1, 2, 3, 4, 5], open: "08:00", close: "18:00" }], staff: "2a5", womenOnStaff: "sim", adhesion: 4,
   street: "Rua A", number: "10", district: "Centro", ...over,
 });
 
@@ -64,5 +64,15 @@ describe("fila de cadastros", () => {
     const result = await syncRegistrations(queue, send);
     expect(send).toHaveBeenCalledTimes(1);
     expect(result.left.map((i) => [i.id, i.problem])).toEqual([["a", undefined], ["b", undefined], ["c", undefined]]);
+  });
+
+  it("aprovado sem formação não é apresentado como ativo", () => {
+    expect(statusOf({ status: "liberado", onMap: true, resubmitted: false }).text).toBe("Ativo no mapa");
+    expect(statusOf({ status: "liberado", onMap: false, resubmitted: false })).toEqual({ text: "Aprovado, falta a formação", tone: "warning" });
+    expect(statusOf({ status: "pending", onMap: false, resubmitted: true }).text).toBe("Corrigido, analisar de novo");
+  });
+  it("posição do ponto: aceita vírgula e recusa meia coordenada", () => {
+    expect(parseCoordinates("-9,65", " -35.7 ")).toEqual({ lat: -9.65, lng: -35.7 });
+    expect([parseCoordinates("-9.65", ""), parseCoordinates("abc", "1"), parseCoordinates("91", "0")]).toEqual([null, null, null]);
   });
 });
