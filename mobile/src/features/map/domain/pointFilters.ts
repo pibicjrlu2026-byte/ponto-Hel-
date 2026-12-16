@@ -173,12 +173,21 @@ export function activityOptions(points: readonly SafePoint[]): ActivityOption[] 
   return [...byKey].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
-export type PointFilter = { activity: string | null; openNow: boolean };
-export const NO_FILTER: PointFilter = { activity: null, openNow: false };
+/** Tipos escolhidos (nenhum = todos) e só os abertos agora. */
+export type PointFilter = { activities: readonly string[]; openNow: boolean };
+export const NO_FILTER: PointFilter = { activities: [], openNow: false };
+/** "Todos" só fica marcado sem nenhum outro filtro. */
+export const isFiltered = (f: PointFilter): boolean => f.activities.length > 0 || f.openNow;
+
+/** Marca ou desmarca um tipo; com todos os tipos marcados, volta a ser "Todos". */
+export function toggleActivity(f: PointFilter, activity: string, all: readonly string[]): PointFilter {
+  const next = f.activities.includes(activity) ? f.activities.filter((a) => a !== activity) : [...f.activities, activity];
+  return { ...f, activities: all.every((a) => next.includes(a)) ? [] : next };
+}
 
 export function filterPoints(points: readonly SafePoint[], filter: PointFilter, at: Date): SafePoint[] {
   return points.filter(
-    (p) => (filter.activity === null || activityKey(p.activity) === filter.activity) && (!filter.openNow || openStatus(p.hours, at, p.schedule) === "aberto"),
+    (p) => (filter.activities.length === 0 || filter.activities.includes(activityKey(p.activity))) && (!filter.openNow || openStatus(p.hours, at, p.schedule) === "aberto"),
   );
 }
 

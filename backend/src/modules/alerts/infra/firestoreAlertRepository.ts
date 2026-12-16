@@ -51,10 +51,11 @@ export class FirestoreAlertRepository implements AlertRepository, AlertTrail, Se
    * Ela encerrou o alerta (issue #146): some a posição do documento e o trajeto
    * é apagado. O ponto continua vendo que houve um pedido, sem onde ela estava.
    */
-  async closeBySender(alertId: string): Promise<void> {
+  async closeBySender(alertId: string, cancelled: boolean): Promise<void> {
     await this.db.doc(`alerts/${alertId}`).update({
       status: "closed",
       closedBy: "sender",
+      ...(cancelled ? { cancelled: true } : {}),
       closedAt: FieldValue.serverTimestamp(),
       lat: FieldValue.delete(),
       lng: FieldValue.delete(),
@@ -76,6 +77,7 @@ export class FirestoreAlertRepository implements AlertRepository, AlertTrail, Se
           status: text(d.get("status")) ?? "open",
           createdAtMs: (d.get("createdAt") as Timestamp | undefined)?.toMillis?.() ?? null,
           closedBySender: d.get("closedBy") === "sender",
+          cancelled: d.get("cancelled") === true,
           outcomeType: text(d.get("outcomeType")),
           rating,
         };

@@ -16,11 +16,10 @@ import { SelectField } from "@/shared/ui/SelectField";
 import { spacing, usePalette } from "@/shared/ui/theme";
 import { registrationSummary } from "../domain/registry";
 import { useRegistrationForm } from "../hooks/useRegistrationForm";
-import { OwnerPicker } from "./OwnerPicker";
 
 const TITLE = "Cadastrar ponto de acolhimento";
 
-function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
+function Form({ draftId }: { draftId: string | null }) {
   const p = usePalette();
   const router = useRouter();
   const f = useRegistrationForm(draftId);
@@ -82,7 +81,6 @@ function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
       <SelectField testID="mulheres" label="Há mulheres na equipe?" options={WOMEN_ON_STAFF} value={form.womenOnStaff} onChange={setField("womenOnStaff")} />
       <SelectField testID="adesao" label="Potencial de adesão" options={ADHESION} value={form.adhesion} onChange={setField("adhesion")} />
       <Field label="Observações (opcional)" value={form.notes} onChangeText={setField("notes")} maxLength={NOTES_MAX_LENGTH} multiline />
-      {admin ? <OwnerPicker owner={f.owner} onChange={f.setOwner} /> : null}
 
       <ErrorText>{f.error}</ErrorText>
       <ActionButton testID="revisar-cadastro" label="Revisar e cadastrar" variant="primary" onPress={() => f.check() && setConfirm(true)} />
@@ -97,7 +95,7 @@ function Form({ admin, draftId }: { admin: boolean; draftId: string | null }) {
         onCancel={() => setConfirm(false)}
       >
         <View style={styles.summary}>
-          {registrationSummary(form, f.position, f.owner?.name ?? null).map((r) => (
+          {registrationSummary(form, f.position).map((r) => (
             <View key={r.label} style={[styles.summaryRow, { borderBottomColor: p.divider }]}>
               <Text style={[styles.summaryLabel, { color: p.muted }]}>{r.label}</Text>
               <Text style={[styles.summaryValue, { color: p.text }]}>{r.value}</Text>
@@ -116,7 +114,7 @@ export function RegistrationScreen() {
   const { rascunho } = useLocalSearchParams<{ rascunho?: string }>();
   return (
     <Screen title={TITLE}>
-      {admin || status === "researcher" ? <Form admin={admin} draftId={rascunho ?? null} /> : status === "loading" ? <SkeletonList rows={4} /> : <Body>Acesso restrito à equipe do projeto.</Body>}
+      {admin || status === "researcher" ? <Form draftId={rascunho ?? null} /> : status === "loading" ? <SkeletonList rows={4} /> : <Body>Acesso restrito à equipe do projeto.</Body>}
     </Screen>
   );
 }

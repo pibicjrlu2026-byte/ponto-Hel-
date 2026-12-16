@@ -152,7 +152,6 @@ export type Registration = {
   coordinates: { lat: number; lng: number } | null;
   accuracy: number | null;
   visitedAt: number;
-  ownerUid?: string;
 };
 /** Guardado no aparelho. `problem`: a API recusou e só a pessoa pode corrigir. */
 export type QueuedRegistration = Registration & { problem?: string };
@@ -192,7 +191,7 @@ function hoursOf(schedule: WeeklySchedule): Hours {
 }
 
 /** Monta o envio. Chame depois de registrationProblem. */
-export function toRegistration(id: string, f: RegistrationForm, position: Position | null, now: number, ownerUid?: string): Registration {
+export function toRegistration(id: string, f: RegistrationForm, position: Position | null, now: number): Registration {
   if (!f.shopType || !f.staff || !f.womenOnStaff || !f.adhesion) throw new Error("Formulário incompleto");
   const schedule = normalizeSchedule(f.schedule);
   return {
@@ -212,7 +211,6 @@ export function toRegistration(id: string, f: RegistrationForm, position: Positi
     coordinates: position ? { lat: position.latitude, lng: position.longitude } : null,
     accuracy: position?.accuracy ?? null,
     visitedAt: now,
-    ...(ownerUid ? { ownerUid } : {}),
   };
 }
 
@@ -224,7 +222,7 @@ export const fromRegistration = (r: Registration): RegistrationForm => ({
 export type SummaryRow = { label: string; value: string };
 
 /** O que a pessoa confere antes de enviar. */
-export function registrationSummary(f: RegistrationForm, position: Position | null, ownerName: string | null): SummaryRow[] {
+export function registrationSummary(f: RegistrationForm, position: Position | null): SummaryRow[] {
   const rows: [string, string][] = [
     ["Ponto", f.name.trim()],
     ["Tipo", f.shopType ? labelOf(SHOP_TYPES, f.shopType) : ""],
@@ -237,7 +235,6 @@ export function registrationSummary(f: RegistrationForm, position: Position | nu
     ["Pessoas na equipe", f.staff ? labelOf(STAFF, f.staff) : ""],
     ["Mulheres na equipe", f.womenOnStaff ? labelOf(WOMEN_ON_STAFF, f.womenOnStaff) : ""],
     ["Potencial de adesão", f.adhesion ? labelOf(ADHESION, f.adhesion) : ""],
-    ["Conta responsável", ownerName ?? ""],
     ["Observações", f.notes.trim()],
   ];
   return rows.filter(([, value]) => value).map(([label, value]) => ({ label, value }));

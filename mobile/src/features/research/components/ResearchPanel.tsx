@@ -12,11 +12,13 @@ import { Enter, webTransition } from "@/shared/ui/motion";
 import { noSelect } from "@/shared/ui/noSelect";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { canLeave } from "../domain/unsaved";
+import { useCancellations } from "../hooks/useCancellations";
 import { useOps } from "../hooks/useOps";
 import { BaseTab } from "./BaseTab";
 import { OpsAlert } from "./OpsCard";
 import { ProtocolsTab } from "./ProtocolsTab";
 import { ReportTab } from "./ReportTab";
+import { SuspiciousAlert } from "./SuspiciousCard";
 
 type PrimaryNav = "pontos" | "usuarios" | "perfil";
 type ContextNav = "pesquisa" | "protocolos" | "relatorios" | "base" | "lista" | "permissoes";
@@ -87,6 +89,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const [context, setContext] = useState<ContextNav>("pesquisa");
   const [selected, setSelected] = useState<RegistryItem | null>(null);
   const ops = useOps(admin);
+  const suspicious = useCancellations(admin);
   const tabs = admin ? ADMIN_PRIMARY_TABS : RESEARCHER_PRIMARY_TABS;
   const options = !admin ? RESEARCHER_CONTEXT_TABS : primary === "usuarios" ? USER_CONTEXT_TABS : POINT_CONTEXT_TABS;
   const go = async (nextPrimary: PrimaryNav, nextContext: ContextNav) => {
@@ -107,7 +110,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
     if (context === "protocolos") return <ProtocolsTab />;
     if (!admin || context === "pesquisa") return <RegistryTab admin={admin} onReport={(item) => { setSelected(item); setContext("relatorios"); }} />;
     if (context === "relatorios") return <ReportTab selected={selected} onBack={() => void go("pontos", "pesquisa")} />;
-    return <BaseTab ops={ops} />;
+    return <BaseTab ops={ops} suspicious={suspicious} />;
   };
   return (
     <View testID="painel-pesquisa" style={[styles.flex, { backgroundColor: p.background }]}>
@@ -117,6 +120,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
         <SafeAreaView edges={home ? ["top", "left", "right"] : ["left", "right"]} style={styles.flex}>
           {/* A chave volta a rolagem para o topo ao trocar de aba. */}
           <ScrollView key={`${primary}-${context}`} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {admin && !watching ? <SuspiciousAlert items={suspicious.items} onOpen={() => void go("pontos", "base")} /> : null}
             {admin && primary === "pontos" && context !== "base" ? <OpsAlert failures={ops.unseen} onOpen={() => void go("pontos", "base")} onDismiss={ops.markViewed} /> : null}
             {options.length ? <ContextTabs value={context} options={options} onChange={(next) => void go(primary, next)} /> : null}
             <Enter style={styles.body}>{body()}</Enter>

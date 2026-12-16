@@ -21,4 +21,7 @@ export interface RetentionStore {
   /** Convites de administração, válidos por 24 horas, vencidos. */
   adminInvitesExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
   deleteAdminInvites(ids: string[]): Promise<void>;
+  /** Cancelamentos de alerta (justificativa ou lugar) com mais de 12 meses. */
+  cancellationsExpiredBefore(cutoffMs: number, limit: number): Promise<string[]>;
+  deleteCancellations(ids: string[]): Promise<void>;
 }

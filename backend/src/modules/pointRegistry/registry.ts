@@ -5,7 +5,6 @@ import { HttpError } from "../../shared/http/httpError.js";
 import { parseSchedule, type ScheduleGroup } from "../points/point.js";
 import type { PointEdit } from "../accreditation/pointEdit.js";
 import { isValidCnpj } from "../authentication/documentId.js";
-import { CompanyAdminError } from "../companyAdmin/companyUseCases.js";
 import type { CompanyAddress, Coordinates } from "../companyAdmin/contracts.js";
 
 /**
@@ -55,7 +54,7 @@ export interface RegistryStore {
   points(): Promise<PointRecord[]>;
   visits(): Promise<VisitRecord[]>;
   /** "exists" = mesma chave e mesma autora (reenvio); "conflict" = a chave é de outra pessoa. */
-  create(visit: Registration, by: { uid: string; name: string }, at: number, territory: string | null, pointUid: string | null): Promise<"created" | "exists" | "conflict">;
+  create(visit: Registration, by: { uid: string; name: string }, at: number, territory: string | null): Promise<"created" | "exists" | "conflict">;
   existing(id: string): Promise<{ createdBy: string } | null>;
   /** Recusado por engano ainda pode ser validado depois; o resto só se decide uma vez. */
   decideVisit(id: string, approved: boolean, by: { uid: string; name: string }, at: number, reason: string | null): Promise<"done" | "not_found" | "already_decided">;
@@ -64,7 +63,6 @@ export interface RegistryAccess {
   isAdmin(uid: string): Promise<boolean>;
   isStaff(uid: string): Promise<boolean>;
 }
-type OwnerPointCreator = { execute(raw: unknown): Promise<void> };
 type Locator = { execute(raw: unknown): Promise<Coordinates | null> };
 
 export type RegistryStatus = PointStatus | VisitStatus;
@@ -150,7 +148,7 @@ function parseHours(v: Record<string, unknown>): Pick<Registration, "hours" | "s
   return { hours: hoursTypeOf(schedule), schedule, hoursText: text(v.hoursText, 80, "horário de funcionamento") };
 }
 
-export function parseRegistration(raw: unknown, now: number): { data: Registration; address: CompanyAddress; ownerUid: string | null } {
+export function parseRegistration(raw: unknown, now: number): { data: Registration; address: CompanyAddress } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return invalid("Cadastro fora do formato esperado");
   const v = raw as Record<string, unknown>;
   if (typeof v.id !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(v.id)) return invalid("Chave do cadastro inválida");
@@ -180,7 +178,6 @@ export function parseRegistration(raw: unknown, now: number): { data: Registrati
   const visitedAt = typeof v.visitedAt === "number" && v.visitedAt <= now + 600_000 && v.visitedAt >= now - 90 * DAY ? v.visitedAt : now;
   return {
     address,
-    ownerUid: text(v.ownerUid, 128, "conta responsável"),
     data: {
       id: v.id,
       name,
@@ -202,42 +199,28 @@ export function parseRegistration(raw: unknown, now: number): { data: Registrati
   };
 }
 
-const OWNER_ERRORS = { owner_missing: "A conta escolhida não é de um ponto de acolhimento", cnpj_locked: "O CNPJ já cadastrado não pode ser alterado", location_required: "Marque a posição no mapa para vincular a uma conta", invalid: "Confira os dados do ponto" } as const;
-
 export class RegisterPoint {
   constructor(
     private readonly access: RegistryAccess,
     private readonly store: RegistryStore,
     private readonly locator: Locator,
-    private readonly owners: OwnerPointCreator,
     private readonly clock: Clock,
     private readonly territory: string | null = null,
   ) {}
 
   /** Idempotente pelo id gerado no app: reenviar o mesmo cadastro não duplica. */
   async execute(uid: string, raw: unknown): Promise<{ id: string; created: boolean }> {
-    const [staff, admin] = await Promise.all([this.access.isStaff(uid), this.access.isAdmin(uid)]);
-    if (!staff) throw new HttpError(403, "Acesso restrito à equipe do projeto");
+    if (!(await this.access.isStaff(uid))) throw new HttpError(403, "Acesso restrito à equipe do projeto");
     const now = this.clock.now();
-    const { data, address, ownerUid } = parseRegistration(raw, now);
-    if (ownerUid && !admin) throw new HttpError(403, "Só a administração vincula uma conta");
-    // Confere a chave antes de tocar no ponto da conta responsável.
+    const { data, address } = parseRegistration(raw, now);
     const before = await this.store.existing(data.id);
     if (before) {
       if (before.createdBy !== uid) throw new HttpError(409, "Este cadastro já existe");
       return { id: data.id, created: false };
     }
     const coordinates = data.coordinates ?? (await this.locator.execute({ address }));
-    if (ownerUid) {
-      try {
-        await this.owners.execute({ ownerUid, name: data.name, ...(data.cnpj ? { cnpj: data.cnpj } : {}), activity: SHOP_TYPES[data.shopType], address: { ...address, number: address.number || "s/n" }, phone: data.phone ?? "", hours: data.hoursText ?? (data.hours === "nao_sei" ? "" : HOURS[data.hours]), ...(data.schedule ? { schedule: data.schedule } : {}), employeeCountRange: data.staff, ...(coordinates ? { coordinates } : {}) });
-      } catch (e) {
-        if (e instanceof CompanyAdminError) throw new HttpError(e.reason === "cnpj_locked" ? 409 : 422, OWNER_ERRORS[e.reason]);
-        throw e;
-      }
-    }
     const name = (await this.store.personName(uid)) ?? "Equipe";
-    const result = await this.store.create({ ...data, coordinates }, { uid, name }, now, this.territory, ownerUid);
+    const result = await this.store.create({ ...data, coordinates }, { uid, name }, now, this.territory);
     if (result === "conflict") throw new HttpError(409, "Este cadastro já existe");
     return { id: data.id, created: result === "created" };
   }

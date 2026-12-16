@@ -76,7 +76,7 @@ export class FirestoreRegistryStore implements RegistryStore {
     return snap.exists ? { createdBy: String(snap.get("createdBy") ?? "") } : null;
   }
 
-  async create(v: Registration, by: { uid: string; name: string }, at: number, territory: string | null, pointUid: string | null) {
+  async create(v: Registration, by: { uid: string; name: string }, at: number, territory: string | null) {
     const ref = this.db.doc(`mappedShops/${v.id}`);
     return this.db.runTransaction(async (tx) => {
       const current = await tx.get(ref);
@@ -99,7 +99,6 @@ export class FirestoreRegistryStore implements RegistryStore {
         ...(v.coordinates ?? {}),
         ...(v.accuracy !== null ? { accuracy: v.accuracy } : {}),
         ...(territory ? { territory } : {}),
-        ...(pointUid ? { pointUid } : {}),
         status: "pending",
         visitedAt: Timestamp.fromMillis(v.visitedAt),
         createdAt: Timestamp.fromMillis(at),

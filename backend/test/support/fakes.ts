@@ -32,7 +32,7 @@ export class MemoryDb implements PointsReader, ProfileRepository, AlertRepositor
   async openAlertIdsFrom(uid: string, since: number) {
     return [...this.alerts.values()].filter((a) => a.fromUid === uid && a.status !== "closed" && a.createdAt >= since).map((a) => a.id);
   }
-  async closeBySender(id: string) {
+  async closeBySender(id: string, _cancelled = false) {
     const a = this.alerts.get(id);
     if (a) this.alerts.set(id, { ...a, status: "closed" });
     this.tracks.delete(id);

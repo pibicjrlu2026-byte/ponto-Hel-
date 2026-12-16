@@ -37,6 +37,7 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 | `CRON_SECRET` | Senha que o Vercel Cron envia à rotina de retenção | Gerar um valor aleatório (`openssl rand -hex 32`), atualizar a variável e fazer redeploy. A Vercel passa a enviar o novo valor sozinha. |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` | Identificação pública do projeto | Junto com a chave de API do app (acima). |
 | `OSRM_URL` | Opcional, servidor de rotas | Não é segredo. |
+| `REVERSE_GEOCODING_ENDPOINT` | Opcional, serviço de endereços compatível com o Nominatim (padrão: nominatim.openstreetmap.org) | Não é segredo. |
 
 ## Publicação automática na Vercel
 

@@ -16,6 +16,8 @@ export type SentAlertRecord = {
   status: string;
   createdAtMs: number | null;
   closedBySender: boolean;
+  /** Cancelado por ela ("Estou em segurança" não é cancelamento). */
+  cancelled?: boolean;
   outcomeType: string | null;
   rating: ServiceRating | null;
 };
@@ -56,8 +58,8 @@ const expired = (r: Pick<SentAlertRecord, "createdAtMs">, now: number) => r.crea
 /** Encerrado: pelo ponto ou contato, cancelado por ela, ou expirado. */
 export const isFinished = (r: Pick<SentAlertRecord, "status" | "createdAtMs">, now: number): boolean => r.status === "closed" || expired(r, now);
 
-/** Só o atendimento do ponto é avaliado, uma vez, depois de encerrado. */
-export const canRate = (r: SentAlertRecord, now: number): boolean => r.toType === "company" && r.rating === null && isFinished(r, now);
+/** Só o atendimento do ponto é avaliado, uma vez, depois de encerrado. Pedido cancelado não teve atendimento. */
+export const canRate = (r: SentAlertRecord, now: number): boolean => r.toType === "company" && !r.cancelled && r.rating === null && isFinished(r, now);
 
 function stateOf(alerts: SentAlertRecord[], now: number): RequestState {
   if (alerts.every((a) => a.status === "closed")) return "closed";

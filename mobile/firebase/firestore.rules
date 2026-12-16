@@ -216,7 +216,8 @@ service cloud.firestore {
     // Atendimento do ponto que ela pode avaliar (issue #185): encerrado ou sem
     // desfecho há 24 h (igual a ALERT_EXPIRES_MS da API).
     function rateable(alert, alertId) {
-      return sentBy(alert, alertId) && alert.toType == 'company'
+      // Pedido cancelado não teve atendimento para avaliar.
+      return sentBy(alert, alertId) && alert.toType == 'company' && alert.get('cancelled', false) != true
         && (alert.status == 'closed' || alert.createdAt < request.time - duration.value(24, 'h'));
     }
     // O ponto só vê o trajeto enquanto o alerta está aberto (issue #146).
@@ -344,6 +345,10 @@ service cloud.firestore {
     }
     // Registro do que a administração fez nas contas: só o servidor.
     match /adminAudit/{id} {
+      allow read, write: if false;
+    }
+    // Alertas cancelados (lugar de onde saíram e justificativa): só o servidor.
+    match /alertCancellations/{id} {
       allow read, write: if false;
     }
 

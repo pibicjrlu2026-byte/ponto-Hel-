@@ -22,6 +22,9 @@ import { FirestoreAdminDirectory, FirestoreStaffDirectory } from "../modules/acc
 import { FirestorePersonalDataStore } from "../modules/account/infra/firestorePersonalDataStore.js";
 import { FirestoreProfileRepository } from "../modules/account/infra/firestoreProfileRepository.js";
 import { CancelAlerts } from "../modules/alerts/cancelAlerts.js";
+import { JustifyCancellation, SuspiciousCancellations } from "../modules/alerts/cancellation.js";
+import { FirestoreCancellationStore } from "../modules/alerts/infra/firestoreCancellationStore.js";
+import { NominatimAddress } from "../modules/alerts/infra/nominatimAddress.js";
 import { CreateAlerts } from "../modules/alerts/createAlerts.js";
 import { DispatchNotifications } from "../modules/alerts/dispatchNotifications.js";
 import { ListSentAlerts } from "../modules/alerts/listSentAlerts.js";
@@ -87,7 +90,7 @@ import { territories } from "../shared/territory/config.js";
 import { PrefixInviteRoleResolver } from "../modules/invites/inviteRoleResolver.js";
 import { HmacIdentityFingerprint } from "../modules/authentication/identityFingerprint.js";
 import { FirestoreCompanyRepository } from "../modules/companyAdmin/infra/firestoreCompanyRepository.js";
-import { CreateRemoteCompany, ListCompanies, ResolveLocation } from "../modules/companyAdmin/companyUseCases.js";
+import { ListCompanies, ResolveLocation } from "../modules/companyAdmin/companyUseCases.js";
 import { CoordinateInputStrategy, ManualAddressGeocodingStrategy } from "../modules/companyAdmin/locationStrategies.js";
 
 /** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
@@ -117,6 +120,7 @@ export function createServerServices(
 ) {
   const profiles = new FirestoreProfileRepository(db);
   const alerts = new FirestoreAlertRepository(db);
+  const cancellations = new FirestoreCancellationStore(db);
   const locations = new FirestoreLastLocationRepository(db);
   const devices = new FirestoreDeviceRepository(db);
   const notifier = new NotifyUser(devices, new FcmPushSender(messaging));
@@ -136,15 +140,14 @@ export function createServerServices(
   const emailVerification = new FirestoreEmailVerificationStore(db);
   const fieldwork = new FirestoreFieldworkStore(db);
   const identityFingerprint = new HmacIdentityFingerprint(serviceAccount()?.private_key ?? process.env.FIREBASE_SERVICE_ACCOUNT ?? "local-development-only");
-  const companies = new FirestoreCompanyRepository(db, () => clock.now());
+  const companies = new FirestoreCompanyRepository(db);
   const locationResolvers = [new CoordinateInputStrategy(), new ManualAddressGeocodingStrategy()] as const;
   const registryStore = new FirestoreRegistryStore(db);
   const registryAccess = { isStaff: (uid: string) => admins.isAdmin(uid), isAdmin: (uid: string) => accountAdmins.isAdmin(uid) };
   const resolveLocation = new ResolveLocation(locationResolvers);
-  const createRemoteCompany = new CreateRemoteCompany(companies, locationResolvers);
   return {
     sessions: new ManageSessions(new FirestoreSessionStore(db), auth, clock),
-    registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, createRemoteCompany, clock, territories.default.id),
+    registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, clock, territories.default.id),
     decideVisit: new DecideVisit(registryAccess, registryStore, clock),
     listRegistry: new ListRegistry(registryAccess, registryStore),
     pointAdmin: new PointAdminService(registryAccess, new FirestoreInternalPointRepository(db), new MappedPlacesProvider(db), clock),
@@ -153,7 +156,9 @@ export function createServerServices(
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
     updateCompanyDocument: new UpdateCompanyDocument(profiles, new FirestoreCompanyDocumentStore(db)),
     createAlerts: new CreateAlerts(profiles, new FirestorePointsReader(db), alerts, locations, clock),
-    cancelAlerts: new CancelAlerts(alerts),
+    cancelAlerts: new CancelAlerts(alerts, cancellations, clock),
+    justifyCancellation: new JustifyCancellation(cancellations),
+    suspiciousCancellations: new SuspiciousCancellations(accountAdmins, cancellations, new NominatimAddress(), clock),
     listSentAlerts: new ListSentAlerts(alerts, clock),
     clearHistory,
     deleteAccount: new DeleteAccount(personalData, clearHistory, auth),
@@ -192,7 +197,6 @@ export function createServerServices(
     // Administração (só admins/): contas, níveis de acesso e códigos de pesquisadora.
     manageUsers: new ManageUsers(new FirestoreAdminDirectory(db), new FirestoreUserAdminStore(db), auth, recovery, clock, identityFingerprint),
     listCompanies: new ListCompanies(companies),
-    createRemoteCompany,
     resolveLocation,
     redeemInvite: new RedeemInvite(new PrefixInviteRoleResolver(), new FirestoreInviteRepository(db), clock),
   };

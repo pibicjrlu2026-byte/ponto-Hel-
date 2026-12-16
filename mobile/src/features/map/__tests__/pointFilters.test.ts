@@ -95,16 +95,16 @@ describe("filtros e lista dos pontos (issue #114)", () => {
   it("filtra por tipo e por aberto agora", () => {
     const domingo10h = at(0, 10);
     expect(filterPoints(all, NO_FILTER, domingo10h)).toEqual(all);
-    expect(filterPoints(all, { activity: "farmacia", openNow: false }, domingo10h).map((p) => p.id)).toEqual(["farmacia", "farmacia2"]);
-    expect(filterPoints(all, { activity: null, openNow: true }, domingo10h).map((p) => p.id)).toEqual(["farmacia"]);
-    expect(filterPoints(all, { activity: null, openNow: true }, at(1, 10)).map((p) => p.id)).toEqual(["padaria", "farmacia"]);
-    expect(filterPoints(all, { activity: "padaria", openNow: true }, domingo10h)).toEqual([]);
+    expect(filterPoints(all, { activities: ["farmacia"], openNow: false }, domingo10h).map((p) => p.id)).toEqual(["farmacia", "farmacia2"]);
+    expect(filterPoints(all, { activities: [], openNow: true }, domingo10h).map((p) => p.id)).toEqual(["farmacia"]);
+    expect(filterPoints(all, { activities: [], openNow: true }, at(1, 10)).map((p) => p.id)).toEqual(["padaria", "farmacia"]);
+    expect(filterPoints(all, { activities: ["padaria"], openNow: true }, domingo10h)).toEqual([]);
   });
 
   it("aberto agora usa o horário estruturado quando o ponto tem (issue #179)", () => {
     const sabado = point({ id: "sabado", hours: "seg a sex 8h às 18h", schedule: [{ days: [6], open: "08:00", close: "12:00" }] });
-    expect(filterPoints([sabado], { activity: null, openNow: true }, at(6, 10)).map((p) => p.id)).toEqual(["sabado"]);
-    expect(filterPoints([sabado], { activity: null, openNow: true }, at(1, 10))).toEqual([]);
+    expect(filterPoints([sabado], { activities: [], openNow: true }, at(6, 10)).map((p) => p.id)).toEqual(["sabado"]);
+    expect(filterPoints([sabado], { activities: [], openNow: true }, at(1, 10))).toEqual([]);
   });
 
   it("ordena do mais perto ao mais longe; sem localização, em ordem alfabética", () => {

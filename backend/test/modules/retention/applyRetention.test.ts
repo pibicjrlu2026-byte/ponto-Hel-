@@ -15,6 +15,7 @@ class MemoryRetentionStore implements RetentionStore {
   invites = new Map<string, number>();
   researcherCodes = new Map<string, number>();
   adminInvites = new Map<string, number>();
+  cancellations = new Map<string, number>();
   failOn: string | null = null;
 
   async alertsCreatedBefore(cutoff: number, limit: number) {
@@ -49,6 +50,10 @@ class MemoryRetentionStore implements RetentionStore {
     return [...this.adminInvites].filter(([, expiresAt]) => expiresAt < cutoff).map(([id]) => id).slice(0, limit);
   }
   async deleteAdminInvites(ids: string[]) { for (const id of ids) this.adminInvites.delete(id); }
+  async cancellationsExpiredBefore(cutoff: number, limit: number) {
+    return [...this.cancellations].filter(([, at]) => at < cutoff).map(([id]) => id).slice(0, limit);
+  }
+  async deleteCancellations(ids: string[]) { for (const id of ids) this.cancellations.delete(id); }
   private fail(step: string) { if (this.failOn === step) throw new Error(`falha simulada em ${step}`); }
 }
 
@@ -89,10 +94,12 @@ describe("retenção: rotina diária", () => {
     store.researcherCodes.set("code-valid", NOW + DAY);
     store.adminInvites.set("invite-expired", NOW - 1);
     store.adminInvites.set("invite-valid", NOW + DAY);
+    store.cancellations.set("vencido", NOW - 1);
+    store.cancellations.set("valido", NOW + DAY);
 
     const report = await new ApplyRetention(store, fixedClock).execute();
 
-    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, researcherCodesDeleted: 1, adminInvitesDeleted: 1, complete: true, failed: [] });
+    assert.deepEqual(report, { alertsAnonymized: 1, trackPointsDeleted: 7, lastLocationsDeleted: 1, notificationsDeleted: 1, invitesDeleted: 1, researcherCodesDeleted: 1, adminInvitesDeleted: 1, cancellationsDeleted: 1, complete: true, failed: [] });
     assert.deepEqual([...store.alerts.keys()], ["novo"]);
     assert.deepEqual([...store.summaries.keys()], ["velho"]);
     assert.deepEqual([...store.lastLocations.keys()], ["bia"]);

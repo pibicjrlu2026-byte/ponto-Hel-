@@ -4,6 +4,7 @@ import type { DecisionRecord } from "@/features/admin/domain/decision";
 import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
 import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
+import type { CancellationDecision, SuspiciousCancellation } from "../domain/cancellations";
 import type { OpsReport, OpsReviewStatus } from "../domain/ops";
 import type { LibraryDraft, LibraryEntry, LibrarySummary } from "../domain/protocolDraft";
 
@@ -23,6 +24,12 @@ export const researchRepository = {
   },
   async reviewOpsEvent(eventId: string, status: Exclude<OpsReviewStatus, "open">): Promise<void> {
     await apiRequest("/api/admin/training/publish?action=ops-review", { method: "POST", auth: true, body: { eventId, status } });
+  },
+  async cancellations(): Promise<SuspiciousCancellation[]> {
+    return (await apiRequest<{ cancellations: SuspiciousCancellation[] }>(`${LIBRARY}?action=cancellations`, { auth: true })).cancellations;
+  },
+  async reviewCancellation(id: string, status: CancellationDecision): Promise<void> {
+    await apiRequest(`${LIBRARY}?action=cancellation-review`, { method: "POST", auth: true, body: { id, status } });
   },
   async report(pointId: string): Promise<CompanyReport> {
     const { db } = getFirebase();

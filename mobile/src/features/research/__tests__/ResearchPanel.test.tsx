@@ -15,6 +15,7 @@ jest.mock("@/shared/ui/BottomTabs", () => ({
     );
   },
 }));
+jest.mock("../hooks/useCancellations", () => ({ useCancellations: () => ({ items: [], error: false, reload: jest.fn(), review: jest.fn() }) }));
 jest.mock("../hooks/useOps", () => ({ useOps: jest.fn() }));
 jest.mock("../components/OpsCard", () => ({
   OpsAlert: (props: object) => jest.requireActual<typeof import("react")>("react").createElement("TestOpsAlert", props),

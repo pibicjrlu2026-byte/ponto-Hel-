@@ -17,8 +17,8 @@ export interface AlertTrail {
 export interface SenderAlerts {
   /** IDs dos alertas não encerrados da pessoa, criados a partir de sinceMs. */
   openAlertIdsFrom(uid: string, sinceMs: number): Promise<string[]>;
-  /** Encerra pela remetente: tira a posição do alerta e apaga o trajeto. */
-  closeBySender(alertId: string): Promise<void>;
+  /** Encerra pela remetente: tira a posição do alerta e apaga o trajeto. `cancelled`: ela desistiu do pedido, então não há atendimento para avaliar. */
+  closeBySender(alertId: string, cancelled: boolean): Promise<void>;
 }
 
 /** Histórico de quem pediu ajuda (issue #185), com a avaliação do atendimento. */

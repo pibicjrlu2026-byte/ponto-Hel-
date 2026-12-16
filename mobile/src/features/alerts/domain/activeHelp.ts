@@ -1,3 +1,4 @@
+import { createMemoryStore } from "@/shared/state/memoryStore";
 import { TRACKING_MINUTES } from "./helpMessages";
 import type { SentRequest } from "./history";
 
@@ -29,29 +30,9 @@ export function activeHelpFrom(result: SentHelp, point: { id: string; name: stri
 export const isHelpActive = (help: ActiveHelp | null, now: number): help is ActiveHelp =>
   help !== null && now - help.startedAt < TRACKING_MINUTES * MS_PER_MINUTE;
 
-type Listener = () => void;
-
 /** Guarda o pedido em andamento na memória (some ao fechar o app, como o trajeto). */
 export function createActiveHelpStore() {
   return createMemoryStore<ActiveHelp>();
-}
-
-/** Valor em memória com aviso a quem observa (useSyncExternalStore). */
-export function createMemoryStore<T>() {
-  let current: T | null = null;
-  const listeners = new Set<Listener>();
-  const emit = () => listeners.forEach((l) => l());
-  return {
-    get: () => current,
-    set(value: T | null) {
-      current = value;
-      emit();
-    },
-    subscribe(listener: Listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
 }
 
 export type ActiveHelpStore = ReturnType<typeof createActiveHelpStore>;
@@ -80,7 +61,9 @@ export type PointAlertStatus = { status: "open" | "acknowledged" | "closed"; arr
  * O alerta do ponto terminou (por ela ou pelo ponto). attended: o ponto chegou a
  * responder; só assim faz sentido perguntar como foi o atendimento.
  */
-export type FinishedHelp = { alertId: string; pointName: string | null; attended?: boolean; closedByPoint?: boolean };
+export type FinishedHelp = { alertId: string; pointName: string | null; attended?: boolean; closedByPoint?: boolean; cancelled?: CancelledHelp };
+/** Cancelado por ela: sem avaliação. askReasonKey: pedido que espera a justificativa. */
+export type CancelledHelp = { askReasonKey: string | null };
 export const finishedHelpStore = createMemoryStore<FinishedHelp>();
 
 /** O ID do alerta do ponto é a chave do pedido + o uid do ponto. */

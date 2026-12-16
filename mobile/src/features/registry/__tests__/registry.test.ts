@@ -29,7 +29,7 @@ describe("cadastro único de ponto de acolhimento", () => {
   });
 
   it("o resumo mostra só o que foi preenchido", () => {
-    const labels = registrationSummary(filled(), null, null).map((r) => r.label);
+    const labels = registrationSummary(filled(), null).map((r) => r.label);
     expect(labels).toContain("Potencial de adesão");
     expect(labels).not.toContain("CNPJ");
   });
