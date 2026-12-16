@@ -1,4 +1,4 @@
-import { createMemoryStore } from "@/features/alerts/domain/activeHelp";
+import { createMemoryStore } from "@/shared/state/memoryStore";
 
 /**
  * Um guia por vez: guarda o uid da conta cujo tour de boas-vindas já terminou
