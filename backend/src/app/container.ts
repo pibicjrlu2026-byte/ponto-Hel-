@@ -51,6 +51,8 @@ import { FirestorePartnerTrainingRepository } from "../modules/training/infra/fi
 import { FirestoreProtocolRepository } from "../modules/training/infra/firestoreProtocolRepository.js";
 import { FirestoreTrainingEventLog } from "../modules/training/infra/firestoreTrainingEventLog.js";
 import { PublishProtocolVersion } from "../modules/training/publishProtocolVersion.js";
+import { RetireProtocol } from "../modules/training/retireProtocol.js";
+import { TrainingSeal } from "../modules/training/trainingSeal.js";
 import { RecordModuleProgress } from "../modules/training/recordModuleProgress.js";
 import { SubmitTraining } from "../modules/training/submitTraining.js";
 import { FirestoreFieldworkStore, FirestoreResearcherCodeStore } from "../modules/fieldwork/infra/firestoreFieldworkStore.js";
@@ -119,10 +121,11 @@ export function createServerServices(
   const protocols = new FirestoreProtocolRepository(db);
   const partners = new FirestorePartnerTrainingRepository(db);
   const trainingEvents = new FirestoreTrainingEventLog(db);
-  // Equipe (admins e pesquisadoras) consulta; decidir pontos e mexer em protocolos é só da administração.
+  // Equipe (admins e pesquisadoras) consulta e cuida dos protocolos; decidir pontos é só da administração.
   const admins = new FirestoreStaffDirectory(db);
   const accountAdmins = new FirestoreAdminDirectory(db);
-  const publishProtocol = new PublishProtocolVersion(accountAdmins, protocols, partners, trainingEvents, notifier, clock);
+  const trainingSeal = new TrainingSeal(protocols, partners);
+  const publishProtocol = new PublishProtocolVersion(admins, protocols, partners, trainingEvents, notifier, clock);
   const personalData = new FirestorePersonalDataStore(db);
   const clearHistory = new ClearHistory(personalData);
   const recovery = new FirestoreRecoveryStore(db);
@@ -156,17 +159,17 @@ export function createServerServices(
     getSafetyCode: new GetSafetyCode(new FirestorePointSecrets(db), new FirestoreSafetyCodeAccess(db), clock),
     registerDevice: new RegisterDevice(devices),
     removeDevice: new RemoveDevice(devices),
-    getTraining: new GetTrainingProtocol(protocols, partners, trainingEvents, clock),
+    getTraining: new GetTrainingProtocol(trainingSeal, trainingEvents, clock),
     submitTraining: new SubmitTraining(protocols, partners, trainingEvents, clock),
     recordTrainingProgress: new RecordModuleProgress(protocols, partners, trainingEvents, clock),
     checkTrainingAnswer: new CheckAnswer(protocols, partners),
-    getProtocolForStaff: new GetProtocolForStaff(accountAdmins, protocols),
+    getProtocolForStaff: new GetProtocolForStaff(admins, protocols),
     publishProtocol,
-    protocolLibrary: new ManageProtocolLibrary(accountAdmins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, clock),
+    protocolLibrary: new ManageProtocolLibrary(admins, new FirestoreProtocolLibrary(db), protocols, publishProtocol, new RetireProtocol(admins, protocols, partners, trainingSeal), clock),
     savePoint: new SavePoint(new FirestoreAccreditationRepository(db), clock, territories.default.id),
     decideEdit: new DecideEdit(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
     resubmitPoint: new ResubmitPoint(new FirestoreAccreditationRepository(db), clock),
-    decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), notifier, clock),
+    decidePoint: new DecidePoint(accountAdmins, profiles, new FirestoreAccreditationRepository(db), trainingSeal, notifier, clock),
     applyRetention: new ApplyRetention(new FirestoreRetentionStore(db), clock),
     exportBase: new ExportTerritorialBase(admins, insights, territories, clock),
     getMetrics: new GetMetrics(admins, insights, territories, clock),

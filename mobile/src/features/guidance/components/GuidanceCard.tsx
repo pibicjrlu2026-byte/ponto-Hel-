@@ -104,7 +104,7 @@ function Arrived({ guidance, onStop }: { guidance: Guidance & { status: "active"
   const alerted = help?.pointId === guidance.to.id;
   return (
     <Panel live="assertive">
-      <Text style={t.big}>Você chegou ao ponto de apoio</Text>
+      <Text style={t.big}>Você chegou ao ponto de acolhimento</Text>
       <Text style={t.muted}>
         {guidance.to.name}.{" "}
         {alerted ? "A equipe foi avisada e está esperando você. Diga o código de segurança." : "Procure alguém da equipe e diga que precisa de acolhimento."}

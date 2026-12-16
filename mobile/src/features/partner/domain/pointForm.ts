@@ -71,7 +71,8 @@ export function pointSituation(status: PartnerPointStatus | null, training: stri
       return { badge: "Ponto bloqueado", live: false, text: STATUS_TEXT.bloqueado };
     case "liberado":
       if (training === "nao_iniciada") return { badge: "Falta a formação", live: false, text: "Cadastro aprovado. Para aparecer no mapa e receber pedidos, conclua a formação." };
-      if (training === "vencida") return { badge: "Formação vencida", live: false, text: "O prazo da formação venceu e o ponto saiu do mapa. Conclua a versão nova para voltar." };
+      if (training === "atualizacao_pendente") return { badge: "Ativo · formação pendente", live: true, text: null };
+      if (training === "vencida") return { badge: "Formação vencida", live: false, text: "O prazo da formação venceu e o ponto saiu do mapa. Conclua a formação para voltar." };
       return { badge: training ? "Ponto de Acolhimento ativo" : "Cadastro aprovado", live: true, text: null };
     default:
       return { badge: "Cadastro não enviado", live: false, text: DRAFT_STATUS_TEXT };

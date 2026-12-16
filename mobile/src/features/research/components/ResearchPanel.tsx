@@ -27,6 +27,7 @@ const POINT_CONTEXT_TABS: BottomTab<ContextNav>[] = [
   { id: "relatorios", label: "Relatórios", icon: BarChart3 },
   { id: "base", label: "Métricas", icon: Database },
 ];
+const RESEARCHER_CONTEXT_TABS = POINT_CONTEXT_TABS.filter((t) => t.id === "pesquisa" || t.id === "protocolos");
 const USER_CONTEXT_TABS: BottomTab<ContextNav>[] = [
   { id: "lista", label: "Lista", icon: List },
   { id: "permissoes", label: "Acessos", icon: KeyRound },
@@ -87,7 +88,7 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const [selected, setSelected] = useState<RegistryItem | null>(null);
   const ops = useOps(admin);
   const tabs = admin ? ADMIN_PRIMARY_TABS : RESEARCHER_PRIMARY_TABS;
-  const options = !admin ? [] : primary === "usuarios" ? USER_CONTEXT_TABS : POINT_CONTEXT_TABS;
+  const options = !admin ? RESEARCHER_CONTEXT_TABS : primary === "usuarios" ? USER_CONTEXT_TABS : POINT_CONTEXT_TABS;
   const go = async (nextPrimary: PrimaryNav, nextContext: ContextNav) => {
     if (!(await canLeave())) return;
     setPrimary(nextPrimary);
@@ -103,8 +104,8 @@ export function ResearchPanel({ home = false, admin = false }: { home?: boolean;
   const changePrimary = (next: PrimaryNav) => void go(next, next === "usuarios" ? "lista" : "pesquisa");
   const body = () => {
     if (primary === "usuarios") return <UsersAdmin view={context === "permissoes" ? "permissions" : "list"} />;
-    if (!admin || context === "pesquisa") return <RegistryTab admin={admin} onReport={(item) => { setSelected(item); setContext("relatorios"); }} />;
     if (context === "protocolos") return <ProtocolsTab />;
+    if (!admin || context === "pesquisa") return <RegistryTab admin={admin} onReport={(item) => { setSelected(item); setContext("relatorios"); }} />;
     if (context === "relatorios") return <ReportTab selected={selected} onBack={() => void go("pontos", "pesquisa")} />;
     return <BaseTab ops={ops} />;
   };

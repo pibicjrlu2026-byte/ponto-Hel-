@@ -5,12 +5,14 @@ import { GetTrainingProtocol } from "../../../src/modules/training/getTrainingPr
 import { protocolUpdatedMessage } from "../../../src/modules/training/notification.js";
 import { PublishProtocolVersion } from "../../../src/modules/training/publishProtocolVersion.js";
 import { RecordModuleProgress } from "../../../src/modules/training/recordModuleProgress.js";
-import { DAY_MS } from "../../../src/modules/training/status.js";
+import { RetireProtocol } from "../../../src/modules/training/retireProtocol.js";
+import { TrainingSeal } from "../../../src/modules/training/trainingSeal.js";
+import { DAY_MS, GRACE_MS } from "../../../src/modules/training/status.js";
 import { SubmitTraining } from "../../../src/modules/training/submitTraining.js";
 import { TrainingRejectedError } from "../../../src/modules/training/trainingError.js";
 import { trainingViewJson, submitResultJson, publishResultJson } from "../../../src/modules/training/trainingJson.js";
 import { fixedClock, NOW } from "../../support/fakes.js";
-import { ALL_RIGHT, DRAFT, MemoryTraining } from "../../support/trainingFakes.js";
+import { ALL_RIGHT, completed, DRAFT, MemoryTraining } from "../../support/trainingFakes.js";
 
 let t: MemoryTraining;
 beforeEach(() => {
@@ -19,6 +21,7 @@ beforeEach(() => {
 });
 
 const rejectedWith = (reason: string) => (e: unknown) => e instanceof TrainingRejectedError && e.reason === reason;
+const getTraining = () => new GetTrainingProtocol(new TrainingSeal(t, t), t, fixedClock);
 const submit = () => new SubmitTraining(t, t, t, fixedClock);
 const publishVersion = () => new PublishProtocolVersion(t, t, t, t, t, fixedClock);
 
@@ -55,11 +58,11 @@ describe("selo só da conta do ponto (issue #182)", () => {
   it("outra conta não faz a formação por um ponto nem muda o selo dele", async () => {
     await assert.rejects(submit().execute({ uid: "ze", version: 1, answers: ALL_RIGHT }), rejectedWith("not_a_partner"));
     assert.equal(t.partners.get("padaria"), null);
-    assert.equal((await new GetTrainingProtocol(t, t, t, fixedClock).execute("ze")).status, null);
+    assert.equal((await getTraining().execute("ze")).status, null);
   });
   it("a situação mostra o selo e a formação da conta do ponto", async () => {
     await submit().execute({ uid: "padaria", version: 1, answers: ALL_RIGHT });
-    const dona = trainingViewJson(await new GetTrainingProtocol(t, t, t, fixedClock).execute("padaria")).status;
+    const dona = trainingViewJson(await getTraining().execute("padaria")).status;
     assert.deepEqual([dona?.state, dona?.role, dona?.mine?.version], ["em_dia", "owner", 1]);
     assert.deepEqual(t.events.map((e) => [e.uid, e.actorUid, e.type]), [["padaria", "padaria", "concluida"]]);
   });
@@ -93,17 +96,18 @@ describe("CheckAnswer", () => {
 
 describe("GetTrainingProtocol", () => {
   it("devolve o protocolo sem gabarito e a situação do ponto", async () => {
-    const view = await new GetTrainingProtocol(t, t, t, fixedClock).execute("padaria");
+    const view = await getTraining().execute("padaria");
     assert.equal(view.status?.state, "nao_iniciada");
     const json = trainingViewJson(view);
     assert.doesNotMatch(JSON.stringify(json), /"answer"/);
     assert.equal(json.protocol?.publishedAt, new Date(t.protocol!.publishedAt).toISOString());
-    assert.equal((await new GetTrainingProtocol(t, t, t, fixedClock).execute("cliente")).status, null);
+    assert.equal((await getTraining().execute("cliente")).status, null);
   });
   it("registra vencida_lida uma vez por versão", async () => {
     t.protocol = { ...t.protocol!, version: 2 };
     t.partners.set("padaria", { version: 1, completedAt: NOW - 90 * DAY_MS, score: 90, dueAt: NOW - DAY_MS });
-    const get = new GetTrainingProtocol(t, t, t, fixedClock);
+    t.completions.set("padaria", [completed(1)]);
+    const get = getTraining();
     const view = await get.execute("padaria");
     await get.execute("padaria");
     assert.equal(view.status?.state, "vencida");
@@ -113,8 +117,8 @@ describe("GetTrainingProtocol", () => {
   });
   it("sem protocolo publicado", async () => {
     t.protocol = null;
-    assert.deepEqual(await new GetTrainingProtocol(t, t, t, fixedClock).execute("padaria"), {
-      protocol: null, status: { state: "nao_iniciada", visibleOnMap: false, dueAt: null, completed: null, mine: null, role: "owner" },
+    assert.deepEqual(await getTraining().execute("padaria"), {
+      protocol: null, protocols: [], history: [], status: { state: "nao_iniciada", visibleOnMap: false, dueAt: null, completed: null, mine: null, role: "owner" },
     });
   });
 });
@@ -139,17 +143,17 @@ describe("PublishProtocolVersion", () => {
     assert.equal(t.archive.length, 0);
   });
   it("cria a versão seguinte, dá prazo a quem concluiu a anterior, registra eventos e avisa", async () => {
-    const r = await publishVersion().execute("equipe", { ...DRAFT, graceDays: 15 });
+    const r = await publishVersion().execute("equipe", DRAFT);
     assert.deepEqual([r.version, r.pointsToUpdate, r.notified], [2, 2, 1]);
     assert.equal(t.protocol?.version, 2);
-    assert.equal(t.archive[0]?.graceDays, 15);
-    assert.equal(t.partners.get("em-dia")?.dueAt, NOW + 15 * DAY_MS);
+    assert.equal(t.archive[0]?.graceDays, 2);
+    assert.equal(t.partners.get("em-dia")?.dueAt, NOW + 48 * 60 * 60_000);
     assert.equal(t.partners.get("ja-vencida")?.dueAt, NOW - DAY_MS, "prazo já vencido não é renovado");
     assert.equal(t.partners.get("padaria"), null, "quem nunca concluiu não ganha prazo");
     assert.deepEqual(t.typesOf("em-dia"), ["versao_publicada", "notificada"]);
     assert.deepEqual(t.events.filter((e) => e.type === "notificada").map((e) => [e.uid, e.metadata.sent, e.actorUid]), [["em-dia", 1, "equipe"], ["ja-vencida", 0, "equipe"]]);
     const push = t.pushes.find((p) => p.uid === "em-dia")!.message;
-    assert.match(push.body, /^O protocolo de formação foi atualizado\. Conclua até \d{2}\/\d{2} para continuar no mapa\.$/);
+    assert.match(push.body, /^Há uma formação nova ou atualizada para o seu ponto\. Conclua até \d{2}\/\d{2} às \d{2}:\d{2} para continuar no mapa\.$/);
     assert.deepEqual(push.data, { type: "training", version: "2" });
     assert.match(t.pushes.find((p) => p.uid === "ja-vencida")!.message.body, /voltar ao mapa/);
     assert.equal(publishResultJson(r).publishedAt, new Date(NOW).toISOString());
@@ -159,6 +163,81 @@ describe("PublishProtocolVersion", () => {
     assert.equal((await publishVersion().execute("equipe", DRAFT)).version, 1);
   });
   it("a data do aviso sai no fuso de Maceió", () => {
-    assert.match(protocolUpdatedMessage(2, Date.UTC(2027, 0, 7, 2), 0).body, /Conclua até 06\/01 /);
+    assert.match(protocolUpdatedMessage(2, Date.UTC(2027, 0, 7, 2), 0).body, /Conclua até 06\/01 às 23:00 /);
+  });
+});
+
+describe("48 horas, versões e vários protocolos", () => {
+  const extra = { protocolId: "p-1", name: "Primeiros socorros" };
+  const seal = (over = {}) => ({ version: 1, completedAt: NOW - 50 * DAY_MS, score: 90, dueAt: null, ...over });
+  beforeEach(() => {
+    t.partners.set("antigo", seal());
+    t.completions.set("antigo", [completed(1)]);
+  });
+  const view = async (uid: string) => trainingViewJson(await getTraining().execute(uid));
+
+  it("ponto antigo: 48 h no mapa, o histórico guarda a versão 1 e concluir a 2 tira o prazo", async () => {
+    await publishVersion().execute("equipe", DRAFT);
+    let v = await view("antigo");
+    assert.deepEqual([v.status?.state, v.status?.visibleOnMap, v.status?.dueAt], ["atualizacao_pendente", true, new Date(NOW + GRACE_MS).toISOString()]);
+    assert.deepEqual(v.protocols.map((p) => [p.pending, p.completed?.version]), [[true, 1]]);
+    await submit().execute({ uid: "antigo", version: 2, answers: ALL_RIGHT });
+    v = await view("antigo");
+    assert.deepEqual([v.status?.state, v.status?.dueAt, v.history.map((h) => h.version)], ["em_dia", null, [2, 1]]);
+  });
+  it("ponto novo só faz a versão de agora", async () => {
+    await publishVersion().execute("equipe", DRAFT);
+    const v = await view("padaria");
+    assert.deepEqual([v.status?.state, v.status?.dueAt, v.protocols.map((p) => p.protocol.version)], ["nao_iniciada", null, [2]]);
+    await submit().execute({ uid: "padaria", version: 2, answers: ALL_RIGHT });
+    assert.deepEqual((await view("padaria")).history.map((h) => h.version), [2]);
+    assert.equal(t.partners.get("padaria")?.dueAt, null);
+  });
+  it("segundo protocolo no ar: o antigo ganha 48 h; o novo só entra no mapa com os dois", async () => {
+    const r = await publishVersion().execute("equipe", DRAFT, extra);
+    assert.deepEqual([r.version, t.protocol?.version, r.pointsToUpdate], [1, 1, 1]);
+    assert.equal(t.partners.get("antigo")?.dueAt, NOW + GRACE_MS);
+    const first = await submit().execute({ uid: "padaria", version: 1, answers: ALL_RIGHT });
+    assert.deepEqual([first.remaining, t.partners.get("padaria")], [["Primeiros socorros"], null]);
+    const second = await submit().execute({ uid: "padaria", protocolId: "p-1", version: 1, answers: ALL_RIGHT });
+    assert.deepEqual([second.remaining, t.partners.get("padaria")?.dueAt], [[], null]);
+  });
+  it("concluir um de dois pendentes não para o relógio do outro", async () => {
+    await publishVersion().execute("equipe", DRAFT);
+    await publishVersion().execute("equipe", DRAFT, extra);
+    await submit().execute({ uid: "antigo", version: 2, answers: ALL_RIGHT });
+    assert.equal(t.partners.get("antigo")?.dueAt, NOW + GRACE_MS);
+  });
+  it("reenviar o mesmo pedido não cria versão; versão mudada por outra pessoa é recusada", async () => {
+    const target = { requestId: "pedido-1", expectedVersion: 1 };
+    const a = await publishVersion().execute("equipe", DRAFT, target);
+    const pushes = t.pushes.length;
+    const b = await publishVersion().execute("equipe", DRAFT, target);
+    assert.deepEqual([a.version, b.version, t.archive.length, t.pushes.length], [2, 2, 1, pushes]);
+    await assert.rejects(publishVersion().execute("equipe", DRAFT, { requestId: "pedido-2", expectedVersion: 1 }), rejectedWith("version_conflict"));
+  });
+  it("duas publicações ao mesmo tempo: só uma vira versão", async () => {
+    const results = await Promise.allSettled([publishVersion().execute("equipe", DRAFT), publishVersion().execute("equipe", DRAFT)]);
+    assert.deepEqual([results.filter((r) => r.status === "fulfilled").length, t.archive.length], [1, 1]);
+  });
+  it("tirar do ar libera quem só devia aquele protocolo, mesmo vencido; o principal não sai", async () => {
+    await publishVersion().execute("equipe", DRAFT, extra);
+    t.partners.set("antigo", seal({ dueAt: NOW - 1 }));
+    const retire = new RetireProtocol(t, t, t, new TrainingSeal(t, t));
+    await retire.execute("equipe", "p-1");
+    assert.equal(t.partners.get("antigo")?.dueAt, null);
+    await assert.rejects(retire.execute("equipe", "padrao"), rejectedWith("default_protocol"));
+    await assert.rejects(retire.execute("antigo", "p-1"), rejectedWith("not_admin"));
+    assert.equal((await publishVersion().execute("equipe", DRAFT, extra)).version, 2, "voltar ao ar continua a numeração");
+  });
+  it("prazo que não chegou a ser gravado é recalculado pela data da publicação", async () => {
+    await publishVersion().execute("equipe", DRAFT);
+    t.partners.set("antigo", seal());
+    await view("antigo");
+    assert.equal(t.partners.get("antigo")?.dueAt, NOW + GRACE_MS);
+  });
+  it("protocolo inexistente ou com id inválido é recusado", async () => {
+    await assert.rejects(submit().execute({ uid: "antigo", protocolId: "p-9", version: 1, answers: {} }), rejectedWith("no_protocol"));
+    await assert.rejects(submit().execute({ uid: "antigo", protocolId: "../x", version: 1, answers: {} }), rejectedWith("protocol_not_found"));
   });
 });

@@ -3,7 +3,6 @@ import type { ModuleBadge, ProtocolTexts } from "@/features/training/domain/badg
 /** Protocolo como a equipe edita (com gabarito), no formato do POST /api/admin/training/publish. */
 export type DraftQuestion = { id: string; prompt: string; options: string[]; answer: number };
 export type DraftModule = { id: string; title: string; summary: string; content: string[]; questions: DraftQuestion[]; badge?: ModuleBadge };
-export type StaffProtocol = { version: number; publishedAt: string; graceDays: number; reviewNote: string | null; modules: DraftModule[] };
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 5;
@@ -37,20 +36,23 @@ export function removeQuestion(modules: DraftModule[], moduleId: string, questio
   return modules.map((m) => (m.id === moduleId ? { ...m, questions: m.questions.filter((q) => q.id !== questionId) } : m));
 }
 
-/** Protocolo da biblioteca da equipe (vários; um é o padrão, o que os estabelecimentos fazem). */
+/** Protocolo da biblioteca da equipe. Vários podem estar no ar; isDefault é o principal, que nunca sai. */
 export type LibrarySummary = {
   id: string;
   name: string;
   description: string;
   isDefault: boolean;
+  /** Versão no ar; null se não está publicado. */
   publishedVersion: number | null;
+  /** O que está salvo já não é o que está no ar. */
+  changed?: boolean;
   modules: number;
   questions: number;
-  /** Todo módulo tem título, resumo, conteúdo e pergunta: pode virar padrão. */
+  /** Todo módulo tem título, resumo, conteúdo e pergunta: pode ser publicado. */
   complete: boolean;
   updatedAt: string;
 };
-export type LibraryDraft = { graceDays: number; reviewNote: string | null; modules: DraftModule[]; texts?: ProtocolTexts };
+export type LibraryDraft = { reviewNote: string | null; modules: DraftModule[]; texts?: ProtocolTexts };
 export type LibraryEntry = Omit<LibrarySummary, "modules" | "questions" | "complete"> & { draft: LibraryDraft };
 
 /** ID do módulo novo: m1, m2… sem repetir. */
@@ -84,7 +86,7 @@ export function moduleProblem(m: DraftModule): string | null {
   return null;
 }
 
-/** O que impede tornar padrão; null se pode publicar. */
+/** O que impede publicar; null se pode. */
 export function protocolProblem(modules: DraftModule[]): string | null {
   if (modules.length === 0) return "Inclua ao menos um módulo.";
   const i = modules.findIndex((m) => moduleProblem(m) !== null);

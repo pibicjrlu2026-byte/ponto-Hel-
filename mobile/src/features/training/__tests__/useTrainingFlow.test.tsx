@@ -21,7 +21,7 @@ function fakeRepo(overrides: Partial<TrainingRepository> = {}): jest.Mocked<Trai
   return {
     load: jest.fn(async () => view),
     progress: jest.fn(async () => undefined),
-    check: jest.fn(async (_v: number, _m: string, q: string, option: number) => ({ correct: key[q] === option, answer: key[q] ?? 0 })),
+    check: jest.fn(async (_r: unknown, _m: string, q: string, option: number) => ({ correct: key[q] === option, answer: key[q] ?? 0 })),
     submit: jest.fn(async () => ({ passed: true, score: 100, threshold: 80, modules: [], alreadyCompleted: false, training: null })),
     ...overrides,
   } as jest.Mocked<TrainingRepository>;
@@ -67,9 +67,9 @@ describe("useTrainingFlow", () => {
     await playAll(run);
     expect(flow().flow).toMatchObject({ xp: 30, bestStreak: 3 });
     await run((f) => f.next());
-    expect(repo.progress.mock.calls).toEqual([[2, undefined], [2, "acolher"], [2, "sigilo"]]);
-    expect(repo.check).toHaveBeenCalledWith(2, "acolher", "q1", 1);
-    expect(repo.submit).toHaveBeenCalledWith(2, { acolher: { q1: 1 }, sigilo: { q2: 0, q3: 1 } });
+    expect(repo.progress.mock.calls).toEqual([[{ version: 2 }, undefined], [{ version: 2 }, "acolher"], [{ version: 2 }, "sigilo"]]);
+    expect(repo.check).toHaveBeenCalledWith({ version: 2 }, "acolher", "q1", 1);
+    expect(repo.submit).toHaveBeenCalledWith({ version: 2 }, { acolher: { q1: 1 }, sigilo: { q2: 0, q3: 1 } });
     expect(flow().flow.phase).toBe("result");
     expect(flow().flow.result?.passed).toBe(true);
   });
@@ -127,6 +127,20 @@ describe("useTrainingFlow", () => {
   it("mostra erro de carregamento", async () => {
     const { flow } = await mount(fakeRepo({ load: jest.fn(async () => Promise.reject(new Error("x"))) }));
     expect(flow().viewState.status).toBe("error");
+  });
+
+  it("vários protocolos: mostra a lista, envia o escolhido e volta à lista atualizada", async () => {
+    const item = (id: string) => ({ protocol: { ...protocol, id, name: id }, pending: true, completed: null });
+    const repo = fakeRepo({ load: jest.fn(async () => ({ ...view, protocols: [item("padrao"), item("p-1")] })) });
+    const { flow, run } = await mount(repo);
+    expect([flow().protocol, flow().items.length]).toEqual([null, 2]);
+    await run((f) => f.open("p-1"));
+    await playAll(run);
+    await run((f) => f.next());
+    expect(repo.submit).toHaveBeenCalledWith({ protocolId: "p-1", version: 2 }, expect.anything());
+    await run((f) => f.backToList());
+    expect([flow().protocol, flow().flow.phase]).toEqual([null, "overview"]);
+    expect(repo.load).toHaveBeenCalledTimes(2);
   });
 
   it("trocar de aba no meio continua na mesma pergunta; sair de propósito recomeça", async () => {

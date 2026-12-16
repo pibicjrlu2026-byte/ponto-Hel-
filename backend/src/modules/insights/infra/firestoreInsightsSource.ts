@@ -143,7 +143,7 @@ export class FirestoreInsightsSource implements InsightsSource {
     if (!doc.exists) return null;
     const version = num(doc.get("version"));
     const publishedAt = millis(doc.get("publishedAt"));
-    return version === null || publishedAt === null ? null : { version, publishedAt, graceDays: num(doc.get("graceDays")) ?? 0 };
+    return version === null || publishedAt === null ? null : { version, publishedAt };
   }
 }
 

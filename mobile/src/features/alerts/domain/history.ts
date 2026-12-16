@@ -47,7 +47,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Para quem foi o pedido, em texto curto: "Padaria e 2 contatos". */
 export function requestRecipients(r: Pick<SentRequest, "contacts" | "point">): string {
   const parts = [
-    ...(r.point ? [r.point.pointName ?? "Ponto de apoio"] : []),
+    ...(r.point ? [r.point.pointName ?? "Ponto de acolhimento"] : []),
     ...(r.contacts > 0 ? [plural(r.contacts, "contato", "contatos")] : []),
   ];
   return parts.join(" e ") || "Pedido de ajuda";

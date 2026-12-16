@@ -22,17 +22,18 @@ export const MODE_SLIDES: Record<TourProfile, TourSlide[]> = {
   company: [
     { icon: "store", title: "Cadastro e aprovação", text: "Envie os dados do ponto. A administração confere e aprova antes de ele aparecer no mapa." },
     { icon: "vibrate", title: "Alerta discreto", text: "Só vibração, sem o nome dela e com código de segurança." },
-    { icon: "award", title: "Formação e selo", text: "Faça a formação e responda às perguntas. Com a aprovação, o ponto ganha o selo no mapa." },
+    { icon: "award", title: "Formação e selo", text: "Faça a formação e responda às perguntas. Quando houver formação nova, o app avisa e você tem 48 horas para concluir." },
   ],
   researcher: [
     { icon: "store", title: "Cadastre pontos", text: "Um formulário só, no local ou depois. Sem internet, o cadastro fica guardado e é enviado quando a conexão voltar." },
     { icon: "list", title: "Acompanhe os seus", text: "Os pontos que você cadastrou aparecem com os dados completos. Os demais, só com os dados públicos." },
     { icon: "award", title: "Quem aprova é a administração", text: "Seu cadastro fica pendente até uma administradora conferir e aprovar." },
+    { icon: "report", title: "Cuide dos protocolos", text: "Cadastre, edite e relance a formação. Pode haver mais de uma no ar, e os pontos têm 48 horas para fazer." },
   ],
   admin: [
     { icon: "store", title: "Aprove pontos", text: "Nenhum ponto aparece no mapa sem a sua aprovação. Abra um pendente para conferir os dados e decidir." },
     { icon: "users", title: "Gerencie usuárias", text: "Edite contas, mude o nível de acesso e compartilhe códigos de uso único." },
-    { icon: "report", title: "Protocolos e relatórios", text: "Publique a formação, veja os gráficos da base e as métricas da plataforma." },
+    { icon: "report", title: "Protocolos e relatórios", text: "Cadastre e relance a formação, veja os gráficos da base e as métricas da plataforma." },
   ],
 };
 

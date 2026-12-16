@@ -5,7 +5,7 @@ import { HeloBadge } from "./HeloBadge";
 
 type Props = { size?: number; caption?: string; locked?: boolean; title?: string };
 
-/** Emblema mestre "Ponto de Apoio Certificado", com a faixa da versão embaixo. Cinza com cadeado até concluir. */
+/** Emblema mestre "Ponto de Acolhimento Certificado", com a faixa da versão embaixo. Cinza com cadeado até concluir. */
 export function TrainingSeal({ size = 168, caption, locked = false, title = DEFAULT_TEXTS.sealTitle }: Props) {
   const b = useBadgePalette();
   const label = locked ? "Emblema bloqueado até concluir a formação" : `Emblema ${title}${caption ? `, ${caption}` : ""}`;

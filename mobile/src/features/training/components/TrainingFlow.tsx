@@ -13,11 +13,13 @@ import { ErrorState } from "@/shared/ui/StatePanel";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
 import { earnedModules, phaseBadge, protocolTexts } from "../domain/badges";
 import { firstTrySummary, hasProgress, isLastStep, moduleEndingHere, progressOf } from "../domain/flow";
-import { personalText, statusCardText } from "../domain/statusText";
-import type { TrainingProtocol, TrainingStatus } from "../domain/types";
+import { itemText, protocolName } from "../domain/protocols";
+import { statusCardText } from "../domain/statusText";
+import type { ProtocolItem, TrainingStatus } from "../domain/types";
 import { useTrainingFlow } from "../hooks/useTrainingFlow";
 import { BottomBar, GameHeader, LessonCard, QuestionView } from "./GameParts";
 import { PhaseBadgeRow } from "./PhaseBadgeRow";
+import { ProtocolPicker, TrainingHistory } from "./ProtocolPicker";
 import { TrainingBadge } from "./TrainingBadge";
 import { TrainingResult } from "./TrainingResult";
 import { TrainingSeal } from "./TrainingSeal";
@@ -47,20 +49,20 @@ function Chip({ text }: { text: string }) {
   );
 }
 
-function Overview({ protocol, status }: { protocol: TrainingProtocol; status: TrainingStatus }) {
+function Overview({ item, status, only }: { item: ProtocolItem; status: TrainingStatus; only: boolean }) {
+  const { protocol, pending } = item;
   const p = usePalette();
-  const text = statusCardText(status);
-  const mine = personalText(status, protocol.version);
   const questions = protocol.modules.reduce((n, m) => n + m.questions.length, 0);
   return (
     <View style={styles.overview}>
-      <TrainingSeal size={150} title={protocolTexts(protocol).sealTitle} locked={text.tone !== "ok"} />
+      <TrainingSeal size={150} title={protocolTexts(protocol).sealTitle} locked={pending} />
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
-        Formação básica
+        {protocolName(item)}
       </Text>
-      {text.tone === "ok" ? <TrainingBadge label={text.title} /> : <Text style={[styles.sub, { color: p.muted }]}>Conquiste um emblema por fase e o selo do seu ponto.</Text>}
-      <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => text.tone === "ok")} />
-      {mine ? <Text style={[styles.sub, { color: p.text }]}>{mine}</Text> : null}
+      {pending && only ? <Text style={[styles.sub, styles.strong, { color: p.warning }]}>{statusCardText(status).title}</Text> : null}
+      {!pending ? <TrainingBadge label={itemText(item)} /> : <Text style={[styles.sub, { color: p.muted }]}>Conquiste um emblema por fase e o selo do seu ponto.</Text>}
+      <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => !pending)} />
+      {pending && item.completed ? <Text style={[styles.sub, { color: p.text }]}>{itemText(item)}</Text> : null}
       <View style={styles.chips}>
         <Chip text={`${protocol.modules.length} fases`} />
         <Chip text={`${questions} perguntas`} />
@@ -76,21 +78,23 @@ function Message({ children, onClose }: { children: ReactNode; onClose: () => vo
   return (
     <Shell header={<GameHeader progress={null} xp={0} onClose={onClose} />}>
       <Text accessibilityRole="header" style={[styles.hero, { color: p.text }]}>
-        Formação básica
+        Formação
       </Text>
       {children}
     </Shell>
   );
 }
 
-/** Formação do ponto de apoio em formato de jogo (rota /formacao e aba do início). `onExit`: dentro da aba não há tela para voltar. */
+/** Formação do ponto de acolhimento em formato de jogo (rota /formacao e aba do início). `onExit`: dentro da aba não há tela para voltar. */
 export function TrainingFlow({ onExit }: { onExit?: () => void } = {}) {
   const router = useRouter();
   const p = usePalette();
   const { user } = useAuth();
   const t = useTrainingFlow(undefined, user?.uid ?? null);
-  const { viewState, protocol, status, flow, step, module, question } = t;
+  const { viewState, protocol, item, items, history, status, flow, step, module, question } = t;
+  const many = items.length > 1;
   const exit = () => {
+    if (many && item) return t.backToList();
     t.abandon();
     if (onExit) onExit();
     else if (router.canGoBack()) router.back();
@@ -108,7 +112,7 @@ export function TrainingFlow({ onExit }: { onExit?: () => void } = {}) {
   };
   // O voltar do Android faz o mesmo que o X.
   useAndroidBack(() => {
-    if (!hasProgress(flow)) return false;
+    if (!hasProgress(flow) && !(many && item)) return false;
     close();
     return true;
   });
@@ -127,11 +131,20 @@ export function TrainingFlow({ onExit }: { onExit?: () => void } = {}) {
       </Message>
     );
   }
-  if (!status || !protocol) {
+  if (!status || items.length === 0) {
     return (
       <Message onClose={close}>
         <Text style={[styles.sub, { color: p.muted }]}>{!status ? "Cadastre seu ponto para fazer a formação." : "A formação ainda não foi publicada."}</Text>
       </Message>
+    );
+  }
+
+  if (!item || !protocol) {
+    return (
+      <Shell header={<GameHeader progress={null} xp={0} onClose={close} />}>
+        <ProtocolPicker items={items} status={status} onOpen={t.open} />
+        <TrainingHistory history={history} />
+      </Shell>
     );
   }
 
@@ -146,7 +159,8 @@ export function TrainingFlow({ onExit }: { onExit?: () => void } = {}) {
         }
       >
         {t.notice ? <Text style={{ color: p.muted }}>{t.notice}</Text> : null}
-        <Overview protocol={protocol} status={status} />
+        <Overview item={item} status={status} only={!many} />
+        {many ? null : <TrainingHistory history={history} />}
       </Shell>
     );
   }
@@ -207,6 +221,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.lg * 2 },
   overview: { alignItems: "center", gap: spacing.md, paddingTop: spacing.md },
   hero: { fontSize: 30, fontWeight: "800", textAlign: "center" },
+  strong: { fontWeight: "800" },
   sub: { fontSize: 17, textAlign: "center", lineHeight: 24 },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },
   chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },

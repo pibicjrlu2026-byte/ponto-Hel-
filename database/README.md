@@ -23,7 +23,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f aplicar.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../testes/formacao.sql   # roda numa transação e desfaz
 ```
 
-### Formação dos pontos de apoio
+### Formação dos pontos de acolhimento
+
+> Este modelo ainda prevê **um** protocolo e prazo em dias. No Firestore, que é o banco em uso, já há vários protocolos, histórico por protocolo e versão e prazo fixo de 48 h (ver `backend/README.md`, "Formação"). Antes de migrar, inclua `protocol_id` em `app.training_protocol_versions` e nas conclusões e troque `grace_days` por 48 h.
 
 Um ponto liberado pelo backoffice só entra no mapa (`app.v_points_on_map`) depois de concluir a versão vigente do protocolo de formação. A correção é feita no banco por `app.submit_training()`, então o gabarito nunca sai do PostgreSQL. Quando uma versão nova é publicada, cada ponto que já tinha concluído alguma ganha o prazo da versão (`grace_days`, 30 dias por padrão): enquanto o prazo corre o selo fica como "atualização pendente" e o ponto continua no mapa; depois disso ele sai até se atualizar. O estado é calculado na leitura por `app.point_training_status()`, sem job agendado.
 

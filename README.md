@@ -125,7 +125,7 @@ Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário
 - **Painel da equipe** (pesquisadoras e admins autorizadas): empresas, protocolos, auditoria individual, métricas da base e exportação.
 - **Rastreabilidade**: chamadas da API têm `X-Request-Id`; falhas e ações concluídas ficam 30 dias no registro de operações. A equipe pode abrir os detalhes e registrar a triagem. O registro não armazena corpos de requisição, localização, dispositivo ou sistema operacional.
 - **Aviso de atualização**: APK atrás da última release mostra "Atualização pendente"; o app web limpa o cache e recarrega quando sai uma versão nova.
-- **Formação dos pontos de apoio**: protocolo de acolhimento em módulos, nota calculada no servidor, selo no mapa, prazo para atualizar a cada nova versão e registro auditável de cada passo.
+- **Formação dos pontos de acolhimento**: um ou mais protocolos em módulos, nota calculada no servidor, selo no mapa, 48 horas para atualizar a cada versão nova, histórico de tudo o que foi concluído e registro auditável de cada passo.
 
 ## Estrutura
 

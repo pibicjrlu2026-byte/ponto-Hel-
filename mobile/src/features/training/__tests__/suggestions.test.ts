@@ -27,7 +27,7 @@ describe("emblemas e textos recomendados", () => {
   it("o app mostra a escolha da administração; desenho desconhecido cai no do guia", () => {
     expect(phaseBadge({ id: "acolher", badge: { icon: "phone", motto: "Ligue." } })).toMatchObject({ icon: "phone", motto: "Ligue." });
     expect(phaseBadge({ id: "acolher", badge: { icon: "futuro" as never, motto: "Ligue." } }).icon).toBe("hands");
-    expect(protocolTexts({}).sealTitle).toBe("Ponto de Apoio Certificado");
+    expect(protocolTexts({}).sealTitle).toBe("Ponto de Acolhimento Certificado");
     expect(protocolTexts({ texts: { ...DEFAULT_TEXTS, right: "Isso!" } }).right).toBe("Isso!");
   });
 });

@@ -4,7 +4,7 @@ import { GetProtocolForStaff } from "../../../src/modules/training/getProtocolFo
 import type { Protocol } from "../../../src/modules/training/protocol.js";
 
 const protocol = { version: 3, modules: [] } as unknown as Protocol;
-const protocols = { current: async () => protocol, publish: async () => undefined };
+const protocols = { current: async () => protocol, published: async () => [], lastVersion: async () => 0, publish: async () => true, retire: async () => undefined };
 
 describe("protocolo para o painel da equipe", () => {
   it("a equipe lê com o gabarito; outras contas não", async () => {

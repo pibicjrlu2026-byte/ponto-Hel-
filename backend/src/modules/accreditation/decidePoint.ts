@@ -1,6 +1,7 @@
 import type { Clock } from "../../shared/clock.js";
 import type { AdminDirectory, ProfileRepository } from "../account/ports.js";
 import type { UserNotifier } from "../devices/notifyUser.js";
+import type { TrainingSeal } from "../training/trainingSeal.js";
 import { AccreditationRejectedError } from "./accreditationError.js";
 import { allCriteriaMet } from "./criteria.js";
 import type { DecisionInput, DecisionRecord } from "./decision.js";
@@ -18,6 +19,7 @@ export class DecidePoint {
     private readonly admins: AdminDirectory,
     private readonly profiles: ProfileRepository,
     private readonly points: AccreditationRepository,
+    private readonly training: Pick<TrainingSeal, "sync">,
     private readonly notifier: UserNotifier,
     private readonly clock: Clock,
   ) {}
@@ -32,6 +34,8 @@ export class DecidePoint {
     const admin = await this.profiles.get(actorUid);
     const record: DecisionRecord = { ...input, previousStatus, adminUid: actorUid, adminName: admin?.name ?? null, at: this.clock.now() };
     await this.points.saveDecision(record);
+    // Formação feita antes do cadastro: o ponto ganha o selo agora. Se falhar, ganha ao abrir a formação.
+    await this.training.sync(input.pointId).catch(() => null);
     // A decisão já está gravada; falha no push não desfaz nada.
     const delivery = await this.notifier.execute(input.pointId, decisionMessage(input.status)).catch(() => null);
     return { record, notified: delivery?.sent ?? 0 };

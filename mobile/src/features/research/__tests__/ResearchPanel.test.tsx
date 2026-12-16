@@ -82,9 +82,12 @@ it("mantém pontos, usuárias e perfil separados, com subnavegação própria", 
   await act(async () => root.unmount());
 });
 
-it("pesquisadora só tem pontos e perfil e não carrega o registro de falhas", async () => {
+it("pesquisadora tem pontos, protocolos e perfil e não carrega o registro de falhas", async () => {
   const root = await render(false);
-  expect(tabs(root)).toEqual(["nav-pontos", "nav-perfil"]);
+  expect(tabs(root)).toEqual(["nav-pesquisa", "nav-protocolos", "nav-pontos", "nav-perfil"]);
+  await press(root.container, "nav-protocolos");
+  expect(all(root, "TestProtocolsTab")).toHaveLength(1);
+  await press(root.container, "nav-pesquisa");
   expect(all(root, "TestRegistryTab")[0]?.props.admin).toBe(false);
   expect(all(root, "TestOpsAlert")).toHaveLength(0);
   expect(useOps).toHaveBeenCalledWith(false);

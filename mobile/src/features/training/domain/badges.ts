@@ -28,7 +28,7 @@ const FALLBACK: PhaseBadge = { icon: "shield", motto: "", slug: "helo.badge.phas
 
 /** Textos recomendados; valem também para protocolo publicado antes de haver edição. */
 export const DEFAULT_TEXTS: ProtocolTexts = {
-  sealTitle: "Ponto de Apoio Certificado",
+  sealTitle: "Ponto de Acolhimento Certificado",
   sealMotto: "Você é um porto seguro.",
   right: "Excelente decisão.",
   rightDetail: "Você agiu com discrição e preservou a segurança.",

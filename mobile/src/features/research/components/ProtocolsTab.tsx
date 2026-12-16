@@ -38,6 +38,7 @@ import { fillBadges, TEXT_FIELDS, textsProblem } from "@/features/training/domai
 import { Enter } from "@/shared/ui/motion";
 import { showToast } from "@/shared/ui/toast";
 import { Chips } from "./Chips";
+import { PublishDialog, publishLabel } from "./PublishDialog";
 import { BadgeEditor, TextsEditor } from "./ProtocolLook";
 
 function QuestionView({ q, onEdit }: { q: DraftQuestion; onEdit: () => void }) {
@@ -103,7 +104,7 @@ function QuestionEditor({ initial, onSave, onRemove, onCancel }: { initial: Draf
   );
 }
 
-/** 02. Protocolos: biblioteca (um é o padrão) e o editor de módulos e perguntas. */
+/** 02. Protocolos: cadastrar, editar, publicar e relançar. Vários podem estar no ar ao mesmo tempo. */
 export function ProtocolsTab() {
   const [openId, setOpenId] = useState<string | null>(null);
   return openId ? <ProtocolEditor id={openId} onBack={() => setOpenId(null)} /> : <ProtocolList onOpen={setOpenId} />;
@@ -118,6 +119,16 @@ function Tag({ label, tone }: { label: string; tone: "success" | "warning" | "in
   );
 }
 
+/** Situação do protocolo: no ar (e em que versão), com mudança ainda não relançada, ou só rascunho. */
+function StatusTags({ entry }: { entry: Pick<LibrarySummary, "publishedVersion" | "changed"> }) {
+  return (
+    <>
+      {entry.publishedVersion === null ? <Tag label="RASCUNHO" tone="info" /> : <Tag label={`NO AR · v${entry.publishedVersion}`} tone="success" />}
+      {entry.changed ? <Tag label="MUDANÇAS NÃO PUBLICADAS" tone="warning" /> : null}
+    </>
+  );
+}
+
 const NO_PROTOCOLS: LibrarySummary[] = [];
 
 function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
@@ -125,6 +136,7 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<LibrarySummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [publishing, setPublishing] = useState<LibrarySummary | null>(null);
   const [name, setName] = useState("");
   const [from, setFrom] = useState<string>("blank");
 
@@ -159,13 +171,13 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>Protocolos</Text>
-      <Body muted>O protocolo padrão é o que os pontos de acolhimento fazem. Os outros ficam guardados até virarem padrão.</Body>
+      <Body muted>Os pontos de acolhimento precisam fazer todos os protocolos que estão no ar, sempre na última versão. Relançar cria uma versão nova.</Body>
       <ErrorText>{error}</ErrorText>
       {paged.items.map((e) => (
-        <Card key={e.id} raised highlighted={e.isDefault}>
+        <Card key={e.id} raised highlighted={e.publishedVersion !== null}>
           <View style={styles.row}>
             <Text style={[styles.cardTitle, { color: p.text }]}>{e.name}</Text>
-            {e.isDefault ? <Tag label={`PADRÃO${e.publishedVersion ? ` · v${e.publishedVersion}` : ""}`} tone="success" /> : null}
+            <StatusTags entry={e} />
             {!e.complete ? <Tag label="INCOMPLETO" tone="warning" /> : null}
           </View>
           {e.description ? <Body muted>{e.description}</Body> : null}
@@ -179,7 +191,8 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
               <Text style={[styles.protocolStatText, { color: p.text }]}>{`${e.questions} ${e.questions === 1 ? "pergunta" : "perguntas"}`}</Text>
             </View>
           </View>
-          <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" variant={e.isDefault ? "primary" : "secondary"} onPress={() => onOpen(e.id)} />
+          <ActionButton testID={`protocolo-abrir-${e.id}`} label="Abrir e editar" onPress={() => onOpen(e.id)} />
+          {e.complete ? <ActionButton testID={`protocolo-relancar-${e.id}`} label={publishLabel(e)} variant="primary" onPress={() => setPublishing(e)} /> : null}
         </Card>
       ))}
       <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
@@ -188,17 +201,27 @@ function ProtocolList({ onOpen }: { onOpen: (id: string) => void }) {
           <Field testID="protocolo-nome" label="Nome do novo protocolo" value={name} onChangeText={setName} maxLength={80} />
           <Body>Começar de:</Body>
           <Chips items={[{ id: "blank", label: "Em branco" }, ...(standard ? [{ id: standard.id, label: `Cópia de ${standard.name}` }] : [])]} value={from} onChange={setFrom} />
-          <ActionButton testID="protocolo-criar" label="Criar protocolo" variant="primary" disabled={!name.trim()} busy={create.isRunning} busyLabel="Criando…" onPress={() => void create.trigger()} />
+          <ActionButton testID="protocolo-criar" label="Cadastrar protocolo" variant="primary" disabled={!name.trim()} busy={create.isRunning} busyLabel="Criando…" onPress={() => void create.trigger()} />
           <TextLink label="Cancelar" onPress={() => setCreating(false)} />
         </Card>
       ) : (
-        <ActionButton testID="protocolo-novo" label="+ Novo protocolo" variant="primary" onPress={() => setCreating(true)} />
+        <ActionButton testID="protocolo-novo" label="+ Cadastrar protocolo" variant="primary" onPress={() => setCreating(true)} />
       )}
+      {publishing ? (
+        <PublishDialog
+          entry={publishing}
+          onDone={() => {
+            setPublishing(null);
+            void load();
+          }}
+          onClose={() => setPublishing(null)}
+        />
+      ) : null}
     </>
   );
 }
 
-type Confirm = "publish" | "delete-protocol" | "delete-module" | null;
+type Confirm = "publish" | "retire" | "delete-protocol" | "delete-module" | null;
 
 function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const p = usePalette();
@@ -210,7 +233,6 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const [moduleId, setModuleId] = useState("");
   const [editing, setEditing] = useState<DraftQuestion | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const apply = (e: LibraryEntry) => {
@@ -236,7 +258,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     entry && saved
       ? name !== entry.name || description !== entry.description || JSON.stringify(complete) !== JSON.stringify(saved.modules) || TEXT_FIELDS.some((f) => texts[f.key] !== saved.texts?.[f.key])
       : false;
-  const draft = (): LibraryDraft => ({ graceDays: saved?.graceDays ?? 30, reviewNote: null, modules: complete, texts });
+  const draft = (): LibraryDraft => ({ reviewNote: null, modules: complete, texts });
 
   const unsaved = dirty || editing !== null;
   useEffect(() => {
@@ -254,9 +276,10 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     return ok;
   };
 
+  const saveDraft = async () => apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
   const save = useGuardedAction(async () => {
     try {
-      apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
+      await saveDraft();
       showToast("Rascunho salvo.");
       setError(null);
     } catch {
@@ -264,18 +287,20 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
     }
   });
 
-  const publish = useGuardedAction(async () => {
+  const published = () => {
+    setConfirm(null);
+    setError(null);
+    researchRepository.protocolEntry(id).then(apply, () => setError("Publicado. Abra de novo para ver a versão."));
+  };
+
+  const retire = useGuardedAction(async () => {
     try {
-      if (dirty) apply(await researchRepository.saveProtocol(id, { name: name.trim(), description: description.trim(), draft: draft() }));
-      const { version } = await researchRepository.makeDefault(id, note);
-      apply(await researchRepository.protocolEntry(id));
-      setConfirm(null);
-      setNote("");
-      showToast(`Versão ${version} publicada. Os pontos de acolhimento foram avisados.`);
-      setError(null);
+      await researchRepository.retireProtocol(id);
+      showToast("Protocolo fora do ar.");
+      published();
     } catch {
       setConfirm(null);
-      setError("Não foi possível publicar. Confira se todos os módulos estão completos.");
+      setError("Não foi possível tirar o protocolo do ar.");
     }
   });
 
@@ -298,6 +323,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
       </>
     );
 
+  const live = entry.publishedVersion !== null;
   const module = modules.find((m) => m.id === moduleId);
   const textGap = textsProblem(texts);
   const blocking = protocolProblem(modules) ?? textGap;
@@ -307,7 +333,7 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
       <TextLink testID="protocolo-voltar" label="‹ Protocolos" onPress={() => void back()} />
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[styles.title, styles.grow, { color: p.text }]}>{entry.name}</Text>
-        {entry.isDefault ? <Tag label={`PADRÃO${entry.publishedVersion ? ` · v${entry.publishedVersion}` : ""}`} tone="success" /> : null}
+        <StatusTags entry={entry} />
       </View>
       <ErrorText>{error}</ErrorText>
       <Field label="Nome do protocolo" value={name} onChangeText={setName} maxLength={80} />
@@ -377,26 +403,27 @@ function ProtocolEditor({ id, onBack }: { id: string; onBack: () => void }) {
       {blocking ? <Body muted>{`Para publicar: ${blocking}`}</Body> : null}
       <ActionButton
         testID="protocolo-publicar"
-        label={entry.isDefault ? `Publicar versão ${(entry.publishedVersion ?? 0) + 1}` : "Tornar padrão e publicar"}
-        variant={entry.isDefault ? "primary" : "secondary"}
+        label={publishLabel(entry)}
+        variant="primary"
         disabled={blocking !== null || editing !== null}
         onPress={() => setConfirm("publish")}
       />
-      {!entry.isDefault ? <ActionButton testID="protocolo-apagar" label="Apagar protocolo" variant="danger" onPress={() => setConfirm("delete-protocol")} /> : null}
+      {!entry.isDefault && live ? <ActionButton testID="protocolo-retirar" label="Tirar do ar" variant="danger" onPress={() => setConfirm("retire")} /> : null}
+      {!entry.isDefault && !live ? <ActionButton testID="protocolo-apagar" label="Apagar protocolo" variant="danger" onPress={() => setConfirm("delete-protocol")} /> : null}
 
+      {confirm === "publish" ? <PublishDialog entry={{ ...entry, name: name.trim() }} before={dirty ? saveDraft : undefined} onDone={published} onClose={() => setConfirm(null)} /> : null}
       <ConfirmModal
-        testID="confirmar-publicar"
-        visible={confirm === "publish"}
-        title={entry.isDefault ? "Publicar nova versão?" : `Tornar "${name}" o padrão?`}
-        message={`Os pontos de acolhimento passam a fazer este protocolo e são avisados. Quem já tinha a formação ganha ${entry.draft.graceDays} dias para refazer.`}
-        confirmLabel="Publicar"
-        busy={publish.isRunning}
-        busyLabel="Publicando…"
-        onConfirm={() => void publish.trigger()}
+        testID="confirmar-retirar"
+        visible={confirm === "retire"}
+        tone="danger"
+        title="Tirar este protocolo do ar?"
+        message="Os pontos de acolhimento deixam de precisar fazer este protocolo. O que já foi concluído continua no histórico deles, e você pode publicar de novo depois."
+        confirmLabel="Tirar do ar"
+        busy={retire.isRunning}
+        busyLabel="Tirando…"
+        onConfirm={() => void retire.trigger()}
         onCancel={() => setConfirm(null)}
-      >
-        <Field label="O que mudou (aparece para os pontos)" value={note} onChangeText={setNote} maxLength={300} multiline />
-      </ConfirmModal>
+      />
       <ConfirmModal
         testID="confirmar-apagar-protocolo"
         visible={confirm === "delete-protocol"}

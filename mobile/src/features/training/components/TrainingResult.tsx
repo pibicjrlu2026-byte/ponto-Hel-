@@ -105,6 +105,7 @@ function Passed({ protocol, result, xp, bestStreak, firstTry, onDone }: Omit<Pro
       {result.alreadyCompleted ? (
         <Text style={[styles.sub, { color: p.muted }]}>Você já tinha concluído esta versão. A nota registrada continua a mesma.</Text>
       ) : null}
+      {result.remaining?.length ? <Text testID="training-remaining" style={[styles.sub, { color: p.text }]}>{`Para o ponto ficar em dia, falta: ${result.remaining.join(", ")}.`}</Text> : null}
       <PhaseBadgeRow modules={protocol.modules} earned={protocol.modules.map(() => true)} size={40} />
       <View style={styles.stats}>
         <Stat value={`${result.score}%`} label={result.alreadyCompleted ? "Nota registrada" : "Nota"} />
@@ -112,7 +113,7 @@ function Passed({ protocol, result, xp, bestStreak, firstTry, onDone }: Omit<Pro
         <Stat value={`★ ${xp}`} label={bestStreak >= 2 ? `${bestStreak} seguidas` : "Pontos"} />
       </View>
       <View style={styles.full}>
-        <ActionButton testID="training-done" label="Concluir" variant="primary" onPress={onDone} />
+        <ActionButton testID="training-done" label={result.remaining?.length ? "Ver o que falta" : "Concluir"} variant="primary" onPress={onDone} />
       </View>
     </View>
   );

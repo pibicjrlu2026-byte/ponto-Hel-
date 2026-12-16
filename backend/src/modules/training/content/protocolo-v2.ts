@@ -1,4 +1,4 @@
-import { DEFAULT_GRACE_DAYS, type ProtocolDraft, type TrainingModule } from "../protocol.js";
+import { GRACE_DAYS, type ProtocolDraft, type TrainingModule } from "../protocol.js";
 import { PROTOCOL_V1 } from "./protocolo-v1.js";
 
 /** Módulos da v1 que seguem iguais na v2 (o texto publicado não muda). */
@@ -18,7 +18,7 @@ function fromV1(id: string): TrainingModule {
  * Não inclui telefones nem endereços locais além de 190 e 180, de propósito.
  */
 export const PROTOCOL_V2: ProtocolDraft = {
-  graceDays: DEFAULT_GRACE_DAYS,
+  graceDays: GRACE_DAYS,
   reviewNote: "Conteúdo em revisão: precisa ser validado pelas especialistas do projeto antes do uso real.",
   modules: [
     {
@@ -26,7 +26,7 @@ export const PROTOCOL_V2: ProtocolDraft = {
       title: "Aviso e código de segurança",
       summary: "O celular vibra quando ela se aproxima; confira o código antes de abordar.",
       content: [
-        "Quando uma mulher pede ajuda pelo app perto do seu ponto, o celular do estabelecimento vibra, sem som, e mostra a distância dela.",
+        "Quando uma mulher pede ajuda pelo app perto do seu ponto, o celular do ponto vibra, sem som, e mostra a distância dela.",
         "Mantenha o celular no silencioso durante o expediente: um toque alto pode alertar quem está seguindo a mulher.",
         "Cada ponto tem um código de segurança que muda a cada 30 minutos. Ele aparece no seu alerta e na tela do celular dela.",
         "Antes de levar alguém para dentro, confira com discrição se o código dela é o mesmo do seu. É assim que você confirma que ela veio pelo Ponto Helô.",
@@ -35,14 +35,14 @@ export const PROTOCOL_V2: ProtocolDraft = {
       questions: [
         {
           id: "vibrou",
-          prompt: "O celular do estabelecimento vibrou com um pedido de ajuda. O que fazer primeiro?",
+          prompt: "O celular do ponto vibrou com um pedido de ajuda. O que fazer primeiro?",
           options: ["Anunciar em voz alta que uma mulher está chegando", "Ficar atento à entrada e acompanhar a distância no app, com discrição", "Ignorar até ela pedir ajuda no balcão"],
           answer: 1,
         },
         {
           id: "codigo",
           prompt: "Para que serve o código de segurança?",
-          options: ["Confirmar que a mulher veio pelo Ponto Helô", "Abrir o caixa do estabelecimento", "Registrar a mulher na polícia"],
+          options: ["Confirmar que a mulher veio pelo Ponto Helô", "Abrir o caixa do ponto", "Registrar a mulher na polícia"],
           answer: 0,
         },
         {
@@ -90,9 +90,9 @@ export const PROTOCOL_V2: ProtocolDraft = {
       title: "Segurança imediata",
       summary: "Local reservado, avisar a segurança, não deixá-la sozinha e oferecer 190 ou 180.",
       content: [
-        "Leve a mulher para um local reservado dentro do estabelecimento, longe da vista de quem passa.",
+        "Leve a mulher para um local reservado dentro do ponto, longe da vista de quem passa.",
         "Nunca a exponha: não chame a atenção de clientes nem comente o caso em voz alta.",
-        "Se o estabelecimento tiver segurança ou câmeras, avise com discrição quem cuida delas para ficar de olho na entrada.",
+        "Se o ponto tiver segurança ou câmeras, avise com discrição quem cuida delas para ficar de olho na entrada.",
         "Não a deixe sozinha: combine com alguém da equipe para ficar com ela até a ajuda chegar ou até ela decidir ir embora.",
         "Ofereça ligar para o 190 (Polícia Militar) ou para o 180 (Central de Atendimento à Mulher). A decisão é dela; em perigo imediato, ligue 190.",
       ],
@@ -100,7 +100,7 @@ export const PROTOCOL_V2: ProtocolDraft = {
         {
           id: "local",
           prompt: "Onde a mulher deve aguardar?",
-          options: ["Na porta, para ver quando a ajuda chegar", "Em um local reservado dentro do estabelecimento", "No balcão, junto com os clientes"],
+          options: ["Na porta, para ver quando a ajuda chegar", "Em um local reservado dentro do ponto", "No balcão, junto com os clientes"],
           answer: 1,
         },
         {
@@ -111,7 +111,7 @@ export const PROTOCOL_V2: ProtocolDraft = {
         },
         {
           id: "vigilancia",
-          prompt: "O estabelecimento tem segurança e câmeras. O que fazer?",
+          prompt: "O ponto tem segurança e câmeras. O que fazer?",
           options: ["Nada, isso não muda o atendimento", "Avisar com discrição quem cuida da segurança para ficar de olho na entrada", "Mostrar as imagens das câmeras para a mulher escolher o agressor"],
           answer: 1,
         },

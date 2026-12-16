@@ -33,11 +33,8 @@ export class FirestoreAccreditationRepository implements AccreditationRepository
   async saveDecision(record: DecisionRecord): Promise<void> {
     const { pointId, at, ...fields } = record;
     const point = this.db.doc(`points/${pointId}`);
-    const [current, trainee] = await Promise.all([point.get(), this.db.doc(`points/${pointId}/trainees/${pointId}`).get()]);
-    // Formação feita antes do cadastro: o ponto ganha o selo junto com a decisão.
-    const seal = !current.get("training") && trainee.exists ? { training: { ...trainee.data(), dueAt: null } } : {};
     const batch = this.db.batch();
-    batch.update(point, { status: record.status, resubmittedAt: FieldValue.delete(), ...seal });
+    batch.update(point, { status: record.status, resubmittedAt: FieldValue.delete() });
     batch.create(this.db.collection(`points/${pointId}/decisions`).doc(), { ...fields, at: Timestamp.fromMillis(at) });
     await batch.commit();
   }

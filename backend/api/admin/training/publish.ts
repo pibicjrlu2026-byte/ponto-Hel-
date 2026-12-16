@@ -28,7 +28,7 @@ const entryJson = (e: LibraryEntry | LibrarySummary) => ({ ...e, createdAt: iso(
 const idParam = (request: Request) => new URL(request.url).searchParams.get("id") ?? "";
 const libraryBody = async (request: Request) => ((await readJsonBody(request, MAX_BODY_BYTES)) ?? {}) as Record<string, unknown>;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-function inviteIssueRequest(request: Request, actor: string, action: string, payload: string) {
+function idempotencyOf(request: Request, actor: string, action: string, payload: string) {
   const key = request.headers.get("Idempotency-Key");
   if (key === null) return undefined;
   if (key.length < 8 || key.length > 128 || !/^[\x21-\x7e]+$/.test(key)) throw new HttpError(422, "Chave de idempotência inválida");
@@ -56,7 +56,7 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     await new ReviewOpsEvent(store, systemClock).execute(uid, body.eventId, body.status);
     return json({ updated: true });
   },
-  /** POST /api/admin/training/publish { graceDays?, reviewNote?, modules: [...] } */
+  /** POST /api/admin/training/publish { reviewNote?, modules: [...] } */
   async publish(request) {
     const uid = await authorize(request, "trainingPublish");
     const services = requireServerServices();
@@ -76,18 +76,31 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     const entry = await requireServerServices().protocolLibrary.update(uid, idParam(request), await libraryBody(request));
     return json({ protocol: entryJson(entry) });
   },
-  /** POST ...?action=protocol-delete&id=: apaga um protocolo que não é o padrão. */
+  /** POST ...?action=protocol-delete&id=: apaga um protocolo que não está no ar. */
   async "protocol-delete"(request) {
     const uid = await authorize(request, "trainingPublish");
     await requireServerServices().protocolLibrary.remove(uid, idParam(request));
     return json({ deleted: true });
   },
-  /** POST ...?action=protocol-default&id= { reviewNote? }: torna padrão e publica nova versão da formação. */
-  async "protocol-default"(request) {
+  /**
+   * POST ...?action=protocol-publish&id= { reviewNote?, expectedVersion? }: põe no ar ou relança como versão nova.
+   * Com Idempotency-Key, reenviar o mesmo pedido devolve a versão já publicada.
+   */
+  async "protocol-publish"(request) {
     const uid = await authorize(request, "trainingPublish");
     const body = await libraryBody(request);
-    return json(publishResultJson(await requireServerServices().protocolLibrary.makeDefault(uid, idParam(request), body.reviewNote)), { status: 201 });
+    const id = idParam(request);
+    const requestId = idempotencyOf(request, uid, "protocol-publish", id)?.keyId ?? null;
+    return json(publishResultJson(await requireServerServices().protocolLibrary.publish(uid, id, { reviewNote: body.reviewNote, expectedVersion: body.expectedVersion, requestId })), { status: 201 });
   },
+  /** POST ...?action=protocol-retire&id=: tira do ar um protocolo adicional. */
+  async "protocol-retire"(request) {
+    const uid = await authorize(request, "trainingPublish");
+    await requireServerServices().protocolLibrary.retire(uid, idParam(request));
+    return json({ retired: true });
+  },
+  /** Nome antigo de protocol-publish, para os apps já instalados. */
+  "protocol-default": (request) => ACTIONS["protocol-publish"]!(request),
   /**
    * POST /api/admin/points/decide { pointId, status: "liberado" | "bloqueado", criteria: [ids], reason? }
    * Grava a decisão com o checklist e avisa o estabelecimento (issue #112).
@@ -118,7 +131,7 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /** POST ...?action=researcher-code-issue: emite um código individual, de uso único, válido por sete dias. */
   async "researcher-code-issue"(request) {
     const uid = await authorize(request, "userAdmin");
-    const idempotency = inviteIssueRequest(request, uid, "researcher", "");
+    const idempotency = idempotencyOf(request, uid, "researcher", "");
     const issued = await requireServerServices().manageUsers.issueResearcherCode(uid, idempotency);
     const { replayed, ...body } = issued;
     return json({ ...body, expiresAt: iso(issued.expiresAt) }, { status: replayed ? 200 : 201 });
@@ -141,7 +154,7 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
       throw new HttpError(422, "Dados fora do formato esperado");
     }
     const cpf = body.cpf.replace(/\D/g, "");
-    const idempotency = inviteIssueRequest(request, uid, "admin", cpf);
+    const idempotency = idempotencyOf(request, uid, "admin", cpf);
     const issued = await requireServerServices().manageUsers.issueAdminInvite(uid, body.cpf, idempotency);
     const { replayed, ...responseBody } = issued;
     return json({ ...responseBody, expiresAt: iso(issued.expiresAt) }, { status: replayed ? 200 : 201 });

@@ -14,7 +14,7 @@ Cada número volta com `formula` e `source` (os mesmos textos desta tabela, gera
 | id | Indicador | Fórmula | Fonte |
 |---|---|---|---|
 | `pontos_por_situacao` | Pontos cadastrados por situação (pontos) | Contagem de points por status (pendente, liberado, bloqueado). Situação de hoje; não depende do período. | Firestore points/{id}.status |
-| `pontos_no_mapa` | Pontos visíveis no mapa hoje (pontos) | Pontos liberados com a formação em dia ou dentro do prazo de atualização. | Firestore points/{id}.status e points/{id}.training; protocolo em training/current |
+| `pontos_no_mapa` | Pontos visíveis no mapa hoje (pontos) | Pontos liberados com a formação em dia ou dentro do prazo de atualização. | Firestore points/{id}.status e points/{id}.training; prazo de 48 h gravado em training.dueAt |
 | `pontos_cadastrados_periodo` | Cadastros de estabelecimento no período (pontos) | Pontos com createdAt dentro do período. | Firestore points/{id}.createdAt |
 | `credenciamentos_periodo` | Credenciamentos no período (pontos) | Pontos cuja decisão "liberado" mais recente caiu no período. | Firestore points/{id}/decisions (status = liberado, at) |
 | `comercios_mapeados` | Comércios mapeados em campo (comércios) | Visitas de campo com visitedAt no período, por situação da validação cruzada. | Firestore mappedShops/{id}.visitedAt e status |

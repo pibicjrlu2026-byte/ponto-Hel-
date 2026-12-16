@@ -9,6 +9,9 @@ import { parseDecision } from "../../../src/modules/accreditation/decision.js";
 import { decideResultJson } from "../../../src/modules/accreditation/decisionJson.js";
 import { FirestoreAccreditationRepository } from "../../../src/modules/accreditation/infra/firestoreAccreditationRepository.js";
 import type { PushMessage } from "../../../src/modules/devices/ports.js";
+import { FirestorePartnerTrainingRepository } from "../../../src/modules/training/infra/firestorePartnerTrainingRepository.js";
+import { FirestoreProtocolRepository } from "../../../src/modules/training/infra/firestoreProtocolRepository.js";
+import { TrainingSeal } from "../../../src/modules/training/trainingSeal.js";
 import { FakeFirestore } from "../../support/fakeFirestore.js";
 import { fixedClock, NOW } from "../../support/fakes.js";
 
@@ -29,6 +32,7 @@ const decide = () =>
     { isAdmin: async (uid) => uid === "chefe" },
     { get: async (uid) => (uid === "chefe" ? { uid, name: "Carla", role: "user" } : null), contactsOf: async () => [] },
     new FirestoreAccreditationRepository(fake.asFirestore()),
+    new TrainingSeal(new FirestoreProtocolRepository(fake.asFirestore()), new FirestorePartnerTrainingRepository(fake.asFirestore())),
     {
       execute: async (uid, message) => {
         if (pushFails) throw new Error("fcm fora");
@@ -68,6 +72,7 @@ describe("credenciamento (issue #112)", () => {
   });
   it("formação feita antes do cadastro vira o selo do ponto na decisão", async () => {
     const feita = { version: 1, completedAt: Timestamp.fromMillis(NOW - 1000), score: 90 };
+    fake.store.set("training/current", { version: 1, publishedAt: Timestamp.fromMillis(NOW - 5000), modules: [] });
     fake.store.set("points/padaria/trainees/padaria", feita);
     await decide().execute("chefe", { pointId: "padaria", status: "liberado", criteria: ALL, reason: null });
     assert.deepEqual(fake.store.get("points/padaria")?.training, { ...feita, dueAt: null });

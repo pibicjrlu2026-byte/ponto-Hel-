@@ -1,19 +1,20 @@
 import { randomBytes } from "node:crypto";
 import type { Clock } from "../../shared/clock.js";
 import type { AdminDirectory } from "../account/ports.js";
+import { MAIN_PROTOCOL_ID } from "./completions.js";
 import type { ProtocolRepository } from "./ports.js";
 import { parseBadge, parseTexts } from "./presentation.js";
-import { DEFAULT_GRACE_DAYS, ID_PATTERN, MAX_MODULES, MAX_QUESTIONS_PER_MODULE, parseProtocolDraft, parseQuestion, type ProtocolDraft, type Question, type TrainingModule } from "./protocol.js";
+import { contentHash, GRACE_DAYS, ID_PATTERN, MAX_MODULES, MAX_QUESTIONS_PER_MODULE, parseProtocolDraft, parseQuestion, type ProtocolDraft, type PublicProtocol, type Question, type TrainingModule } from "./protocol.js";
 import type { PublishProtocolVersion, PublishResult } from "./publishProtocolVersion.js";
+import type { RetireProtocol } from "./retireProtocol.js";
 import { TrainingRejectedError } from "./trainingError.js";
 
 /**
  * Biblioteca de protocolos (painel da equipe): vários protocolos, cada um com
- * módulos e perguntas. Um só é o padrão: o que os estabelecimentos fazem.
- * Tornar padrão (ou salvar o padrão) publica uma nova versão da formação;
- * os outros são rascunhos guardados.
+ * módulos e perguntas. Salvar guarda o rascunho; publicar (ou relançar) cria uma
+ * versão nova, que os pontos de acolhimento precisam fazer. Vários podem estar
+ * no ar; o principal nunca sai.
  */
-export const DEFAULT_PROTOCOL_ID = "padrao";
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 300;
 const MAX_PROTOCOLS = 30;
@@ -24,14 +25,16 @@ export type LibraryEntry = {
   description: string;
   isDefault: boolean;
   draft: ProtocolDraft;
-  /** Versão da formação publicada a partir dele (só o padrão tem). */
+  /** Versão no ar; null se não está publicado. Vem sempre de training/{id}, não do que ficou gravado aqui. */
   publishedVersion: number | null;
   createdAt: number;
   updatedAt: number;
   updatedBy: string | null;
 };
 
-export type LibrarySummary = Omit<LibraryEntry, "draft"> & { modules: number; questions: number; complete: boolean };
+export type LibrarySummary = Omit<LibraryEntry, "draft"> & { changed: boolean; modules: number; questions: number; complete: boolean };
+/** changed: o rascunho já não é o que está no ar. */
+type Live<T> = T & { changed: boolean };
 
 export interface ProtocolLibraryRepository {
   list(): Promise<LibraryEntry[]>;
@@ -47,9 +50,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
  * pergunta que existe já tem que estar completa (o editor só salva assim).
  */
 export function parseLibraryDraft(raw: unknown): ProtocolDraft | null {
-  const d = (raw ?? {}) as { graceDays?: unknown; reviewNote?: unknown; modules?: unknown; texts?: unknown };
-  const graceDays = d.graceDays ?? DEFAULT_GRACE_DAYS;
-  if (!Number.isInteger(graceDays) || (graceDays as number) < 1 || (graceDays as number) > 365) return null;
+  const d = (raw ?? {}) as { reviewNote?: unknown; modules?: unknown; texts?: unknown };
   if (!Array.isArray(d.modules) || d.modules.length > MAX_MODULES) return null;
   const modules: TrainingModule[] = [];
   for (const rawModule of d.modules) {
@@ -68,10 +69,13 @@ export function parseLibraryDraft(raw: unknown): ProtocolDraft | null {
   const reviewNote = typeof d.reviewNote === "string" && d.reviewNote.trim() ? d.reviewNote.trim().slice(0, 300) : null;
   const texts = parseTexts(d.texts);
   if (texts === null) return null;
-  return { graceDays: graceDays as number, reviewNote, modules, ...(texts ? { texts } : {}) };
+  return { graceDays: GRACE_DAYS, reviewNote, modules, ...(texts ? { texts } : {}) };
 }
 
-export const summarizeEntry = ({ draft, ...entry }: LibraryEntry): LibrarySummary => ({
+/** Id do protocolo no ar feito a partir deste rascunho. */
+const liveId = (e: Pick<LibraryEntry, "id" | "isDefault">) => (e.isDefault ? MAIN_PROTOCOL_ID : e.id);
+
+export const summarizeEntry = <T extends LibraryEntry>({ draft, ...entry }: T) => ({
   ...entry,
   modules: draft.modules.length,
   questions: draft.modules.reduce((n, m) => n + m.questions.length, 0),
@@ -80,12 +84,15 @@ export const summarizeEntry = ({ draft, ...entry }: LibraryEntry): LibrarySummar
 
 export type EntryInput = { name?: unknown; description?: unknown; draft?: unknown };
 
+export type PublishInput = { reviewNote?: unknown; requestId?: string | null; expectedVersion?: unknown };
+
 export class ManageProtocolLibrary {
   constructor(
     private readonly staff: AdminDirectory,
     private readonly library: ProtocolLibraryRepository,
-    private readonly protocols: ProtocolRepository,
+    private readonly protocols: Pick<ProtocolRepository, "current" | "published">,
     private readonly publisher: Pick<PublishProtocolVersion, "execute">,
+    private readonly retirer: Pick<RetireProtocol, "execute">,
     private readonly clock: Clock,
     private readonly newId: () => string = () => `p-${randomBytes(5).toString("hex")}`,
   ) {}
@@ -102,32 +109,43 @@ export class ManageProtocolLibrary {
     if (!current) return all;
     const now = this.clock.now();
     const seeded: LibraryEntry = {
-      id: DEFAULT_PROTOCOL_ID,
+      id: MAIN_PROTOCOL_ID,
       name: "Protocolo padrão",
       description: "Protocolo de acolhimento publicado para os pontos de acolhimento.",
       isDefault: true,
-      draft: { graceDays: current.graceDays, reviewNote: current.reviewNote, modules: current.modules, ...(current.texts ? { texts: current.texts } : {}) },
+      draft: { graceDays: GRACE_DAYS, reviewNote: current.reviewNote, modules: current.modules, ...(current.texts ? { texts: current.texts } : {}) },
       publishedVersion: current.version,
       createdAt: current.publishedAt,
       updatedAt: now,
       updatedBy: null,
     };
     await this.library.save(seeded);
-    return [seeded, ...all.filter((e) => e.id !== DEFAULT_PROTOCOL_ID)];
+    return [seeded, ...all.filter((e) => e.id !== MAIN_PROTOCOL_ID)];
+  }
+
+  /** O que está no ar manda: a versão e se o rascunho mudou desde a publicação. */
+  private live<T extends LibraryEntry>(entry: T, published: ReadonlyMap<string, PublicProtocol>): Live<T> {
+    const on = published.get(liveId(entry));
+    return { ...entry, publishedVersion: on?.version ?? null, changed: on !== undefined && on.contentHash !== contentHash(entry.draft.modules, entry.draft.texts) };
+  }
+
+  private async publishedById(): Promise<Map<string, PublicProtocol>> {
+    return new Map((await this.protocols.published()).map((p) => [p.id, p]));
   }
 
   async list(uid: string): Promise<LibrarySummary[]> {
     await this.requireStaff(uid);
-    const all = await this.entries();
-    return all.sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name, "pt-BR")).map(summarizeEntry);
+    const [entries, published] = [await this.entries(), await this.publishedById()];
+    const all = entries.map((e) => this.live(e, published));
+    return all.sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || Number(b.publishedVersion !== null) - Number(a.publishedVersion !== null) || a.name.localeCompare(b.name, "pt-BR")).map(summarizeEntry);
   }
 
-  async get(uid: string, id: string): Promise<LibraryEntry> {
+  async get(uid: string, id: string): Promise<Live<LibraryEntry>> {
     await this.requireStaff(uid);
     await this.entries();
     const entry = await this.library.get(id);
     if (!entry) throw new TrainingRejectedError("protocol_not_found");
-    return entry;
+    return this.live(entry, await this.publishedById());
   }
 
   /** Novo protocolo, vazio ou copiado de outro (copyFrom). */
@@ -145,7 +163,7 @@ export class ManageProtocolLibrary {
       name,
       description: text(input.description, MAX_DESCRIPTION) ?? "",
       isDefault: false,
-      draft: source ? structuredClone(source.draft) : { graceDays: DEFAULT_GRACE_DAYS, reviewNote: null, modules: [] },
+      draft: source ? structuredClone(source.draft) : { graceDays: GRACE_DAYS, reviewNote: null, modules: [] },
       publishedVersion: null,
       createdAt: now,
       updatedAt: now,
@@ -155,40 +173,38 @@ export class ManageProtocolLibrary {
     return entry;
   }
 
-  /** Salva nome, descrição e módulos/perguntas. No padrão, só guarda o rascunho: publicar é outro passo. */
-  async update(uid: string, id: string, input: EntryInput): Promise<LibraryEntry> {
-    const entry = await this.get(uid, id);
+  /** Salva nome, descrição e módulos/perguntas. Só guarda o rascunho: publicar é outro passo. */
+  async update(uid: string, id: string, input: EntryInput): Promise<Live<LibraryEntry>> {
+    const { changed: _changed, ...entry } = await this.get(uid, id);
     const name = input.name === undefined ? entry.name : text(input.name, MAX_NAME);
     const description = input.description === undefined ? entry.description : text(input.description, MAX_DESCRIPTION);
     const draft = input.draft === undefined ? entry.draft : parseLibraryDraft(input.draft);
     if (!name || description === null || !draft) throw new TrainingRejectedError("incomplete_protocol");
     const next = { ...entry, name, description, draft, updatedAt: this.clock.now(), updatedBy: uid };
     await this.library.save(next);
-    return next;
+    return this.live(next, await this.publishedById());
   }
 
   async remove(uid: string, id: string): Promise<void> {
     const entry = await this.get(uid, id);
-    if (entry.isDefault) throw new TrainingRejectedError("default_protocol");
+    if (entry.isDefault || entry.publishedVersion !== null) throw new TrainingRejectedError("default_protocol");
     await this.library.remove(id);
   }
 
-  /**
-   * Torna o protocolo o padrão e publica como nova versão da formação (os
-   * estabelecimentos ganham prazo para refazer). Vale também para publicar as
-   * mudanças do próprio padrão.
-   */
-  async makeDefault(uid: string, id: string, reviewNote: unknown): Promise<PublishResult> {
+  /** Publica o rascunho: a primeira vez põe no ar, as seguintes relançam como versão nova. */
+  async publish(uid: string, id: string, input: PublishInput): Promise<PublishResult> {
     const entry = await this.get(uid, id);
-    const note = typeof reviewNote === "string" && reviewNote.trim() ? reviewNote.trim().slice(0, 300) : null;
+    const note = typeof input.reviewNote === "string" && input.reviewNote.trim() ? input.reviewNote.trim().slice(0, 300) : null;
     const draft = parseProtocolDraft({ ...entry.draft, reviewNote: note ?? undefined });
     if (!draft) throw new TrainingRejectedError("incomplete_protocol");
-    const result = await this.publisher.execute(uid, draft);
-    const now = this.clock.now();
-    for (const other of await this.library.list()) {
-      if (other.isDefault && other.id !== id) await this.library.save({ ...other, isDefault: false, updatedAt: now });
-    }
-    await this.library.save({ ...entry, draft, isDefault: true, publishedVersion: result.version, updatedAt: now, updatedBy: uid });
-    return result;
+    const { expectedVersion } = input;
+    if (expectedVersion !== undefined && expectedVersion !== null && !Number.isInteger(expectedVersion)) throw new TrainingRejectedError("version_conflict");
+    return this.publisher.execute(uid, draft, { protocolId: liveId(entry), name: entry.name, requestId: input.requestId, expectedVersion: expectedVersion as number | null | undefined });
+  }
+
+  /** Tira do ar um protocolo adicional; o rascunho continua na biblioteca. */
+  async retire(uid: string, id: string): Promise<void> {
+    const entry = await this.get(uid, id);
+    await this.retirer.execute(uid, liveId(entry));
   }
 }

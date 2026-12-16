@@ -1,8 +1,8 @@
 import type { PartnerTrainingRepository, ProtocolRepository } from "./ports.js";
-import { requireCurrentProtocol } from "./requireCurrentProtocol.js";
+import { requireCurrentProtocol, type ProtocolRef } from "./requireCurrentProtocol.js";
 import { TrainingRejectedError } from "./trainingError.js";
 
-export type CheckAnswerInput = { uid: string; version: unknown; moduleId: unknown; questionId: unknown; option: unknown };
+export type CheckAnswerInput = ProtocolRef & { moduleId: unknown; questionId: unknown; option: unknown };
 export type CheckAnswerResult = { correct: boolean; answer: number };
 
 /**
@@ -17,7 +17,7 @@ export class CheckAnswer {
   ) {}
 
   async execute(input: CheckAnswerInput): Promise<CheckAnswerResult> {
-    const { protocol } = await requireCurrentProtocol(this.protocols, this.partners, input.uid, input.version);
+    const { protocol } = await requireCurrentProtocol(this.protocols, this.partners, input);
     const module = protocol.modules.find((m) => m.id === input.moduleId);
     if (!module) throw new TrainingRejectedError("unknown_module");
     const question = module.questions.find((q) => q.id === input.questionId);

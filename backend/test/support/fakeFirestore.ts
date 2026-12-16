@@ -4,7 +4,7 @@ type Data = Record<string, unknown>;
 /** Marca de FieldValue.delete() depois de resolver os sentinelas. */
 const DELETED = Symbol("deleted");
 
-type Filter = { field: string; op: "==" | "<"; value: unknown };
+type Filter = { field: string; op: "==" | "<" | ">"; value: unknown };
 
 const getPath = (data: Data | undefined, path: string): unknown =>
   path.split(".").reduce<unknown>((value, key) => (value as Data | undefined)?.[key], data);
@@ -23,7 +23,7 @@ function matches(actual: unknown, f: Filter): boolean {
   if (f.op === "==") return actual === f.value;
   const a = comparable(actual);
   const b = comparable(f.value);
-  return a !== null && b !== null && a < b;
+  return a !== null && b !== null && (f.op === "<" ? a < b : a > b);
 }
 
 const directChild = (parent: string) => (key: string) => key.startsWith(`${parent}/`) && !key.slice(parent.length + 1).includes("/");
@@ -118,7 +118,7 @@ export class FakeFirestore {
     return {
       doc: (id = `auto-${db.nextId++}`) => db.doc(`${path}/${id}`),
       add: async (data: Data) => db.doc(`${path}/auto-${db.nextId++}`).set(data),
-      where: (field: string, op: "==" | "<", value: unknown) => db.query(path, [...filters, { field, op, value }], max, inScope),
+      where: (field: string, op: "==" | "<" | ">", value: unknown) => db.query(path, [...filters, { field, op, value }], max, inScope),
       limit: (n: number) => db.query(path, filters, n, inScope),
       async get() {
         const docs = [...db.store.keys()]

@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { parseBadge, parseTexts, type ModuleBadge, type ProtocolTexts } from "./presentation.js";
 
-/** Prazo padrão para concluir uma nova versão do protocolo. */
-export const DEFAULT_GRACE_DAYS = 30;
-const MAX_GRACE_DAYS = 365;
+/** Prazo para concluir uma versão nova sem sair do mapa: 48 horas, igual para todo protocolo. */
+export const GRACE_DAYS = 2;
 export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 export const MAX_MODULES = 20;
 export const MAX_QUESTIONS_PER_MODULE = 10;
@@ -13,10 +12,12 @@ const MAX_OPTIONS = 6;
 export type Question = { id: string; prompt: string; options: string[]; answer: number };
 export type TrainingModule = { id: string; title: string; summary: string; content: string[]; questions: Question[]; badge?: ModuleBadge };
 
-/** O que a equipe escreve; versão, data e hash são definidos na publicação. */
+/** O que a equipe escreve; versão, data, prazo e hash são definidos na publicação. */
 export type ProtocolDraft = { graceDays: number; reviewNote: string | null; modules: TrainingModule[]; texts?: ProtocolTexts };
 
-export type Protocol = ProtocolDraft & { version: number; publishedAt: number; contentHash: string };
+/** requestId: chave do pedido que publicou, para reconhecer um reenvio. */
+export type ProtocolStamp = { id: string; name: string; version: number; publishedAt: number; requestId?: string | null };
+export type Protocol = ProtocolDraft & ProtocolStamp & { contentHash: string };
 
 export type PublicQuestion = Omit<Question, "answer">;
 export type PublicModule = Omit<TrainingModule, "questions"> & { questions: PublicQuestion[] };
@@ -35,8 +36,8 @@ export function withoutAnswers(protocol: Protocol): PublicProtocol {
   };
 }
 
-export function publish(draft: ProtocolDraft, version: number, publishedAt: number): Protocol {
-  return { ...draft, version, publishedAt, contentHash: contentHash(draft.modules, draft.texts) };
+export function publish(draft: ProtocolDraft, stamp: ProtocolStamp): Protocol {
+  return { ...draft, ...stamp, graceDays: GRACE_DAYS, contentHash: contentHash(draft.modules, draft.texts) };
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -64,16 +65,14 @@ function parseModule(raw: unknown): TrainingModule | null {
 
 /** Valida o rascunho enviado pela equipe; null se algo estiver fora do formato. */
 export function parseProtocolDraft(raw: unknown): ProtocolDraft | null {
-  const d = (raw ?? {}) as { graceDays?: unknown; reviewNote?: unknown; modules?: unknown; texts?: unknown };
-  const graceDays = d.graceDays ?? DEFAULT_GRACE_DAYS;
-  if (!Number.isInteger(graceDays) || (graceDays as number) < 1 || (graceDays as number) > MAX_GRACE_DAYS) return null;
+  const d = (raw ?? {}) as { reviewNote?: unknown; modules?: unknown; texts?: unknown };
   if (d.reviewNote !== undefined && d.reviewNote !== null && !isText(d.reviewNote)) return null;
   if (!Array.isArray(d.modules) || d.modules.length === 0 || d.modules.length > MAX_MODULES) return null;
   const modules = d.modules.map(parseModule);
   if (modules.some((m) => m === null) || !hasUniqueIds(modules as TrainingModule[])) return null;
   const texts = parseTexts(d.texts);
   if (texts === null) return null;
-  return { graceDays: graceDays as number, reviewNote: (d.reviewNote as string | undefined) ?? null, modules: modules as TrainingModule[], ...(texts ? { texts } : {}) };
+  return { graceDays: GRACE_DAYS, reviewNote: (d.reviewNote as string | undefined) ?? null, modules: modules as TrainingModule[], ...(texts ? { texts } : {}) };
 }
 
 /** Só publica de novo se o conteúdo (com gabarito) mudou: rodar o script duas vezes não cria versão nem prazo. */

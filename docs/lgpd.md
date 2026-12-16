@@ -33,6 +33,7 @@ Referências: Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), Marco Ci
 | Ponto de acolhimento `points/{uid}`: nome, atividade, endereço, telefone, horário, coordenadas, situação, formação | Firestore; **público** depois de aprovado | Mapa público dos pontos | Até a dona excluir o ponto |
 | CNPJ `companies/{uid}` | Firestore (dona e equipe) | Conferir o estabelecimento | Até a dona excluir |
 | Avaliações `points/{uid}/reviews/{uid}`: nota e comentário | Firestore (autora, ponto e equipe) | Qualidade da rede | Até a autora ou a equipe excluírem |
+| Histórico da formação `points/{uid}/trainings`: protocolo, versão, nota e data de cada conclusão | Firestore (só o servidor; a dona vê pelo app) | Comprovar o que foi concluído e calcular o que falta | Enquanto o ponto existir |
 | Trilha da formação `points/{uid}/trainingEvents`: tipo de evento, versão, nota, data, quem fez (sem IP) | Firestore (dona e equipe) | Auditoria do selo | Enquanto o ponto existir |
 | Questionário de usabilidade `usabilitySurveys`: perfil (usuária, estabelecimento ou estudante), versão do app, território, 10 notas de 1 a 5, duas respostas abertas opcionais, data. **Sem uid nem nome** | Firestore (ninguém lê pelo app; a equipe vê só totais em `GET /api/admin/metrics`) | Medir a usabilidade na fase de testes (issue #117) | Até o fim da fase de testes |
 | Contadores de uso `usageDaily/{dia}_{território}`: só números (aberturas do mapa, rotas iniciadas) | Firestore (só a API) | Indicadores do MVP (issue #116) | Enquanto o projeto existir (não são dados pessoais) |

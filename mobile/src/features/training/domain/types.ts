@@ -3,8 +3,10 @@ import type { ModuleBadge, ProtocolTexts } from "./badges";
 export type TrainingQuestion = { id: string; prompt: string; options: string[] };
 export type TrainingModule = { id: string; title: string; summary: string; content: string[]; questions: TrainingQuestion[]; badge?: ModuleBadge };
 
-/** Protocolo atual, sem o gabarito (ele nunca sai do servidor). */
+/** Protocolo no ar, sem o gabarito (ele nunca sai do servidor). id e name faltam só na API anterior. */
 export type TrainingProtocol = {
+  id?: string;
+  name?: string;
   version: number;
   publishedAt: string;
   graceDays: number;
@@ -18,24 +20,24 @@ export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" |
 
 export type CompletedTraining = { version: number; completedAt: string; score: number; dueAt: string | null };
 
-/** Formação de quem está usando o app (dona ou equipe): ela vale por pessoa. */
-export type PersonalTraining = { version: number; completedAt: string; score: number };
+/** Uma formação do histórico: cada protocolo e versão conta uma vez. */
+export type CompletedProtocol = { protocolId: string; name: string; version: number; completedAt: string; score: number };
+
+/** Um protocolo no ar e se falta fazer; completed pode ser de uma versão anterior. */
+export type ProtocolItem = { protocol: TrainingProtocol; pending: boolean; completed: Pick<CompletedProtocol, "version" | "completedAt" | "score"> | null };
 
 /**
- * state, dueAt e completed são do ponto (o selo); mine é de quem pede.
- * mine e role são opcionais para o app funcionar com a API anterior.
+ * Situação do ponto (o selo), somando todos os protocolos no ar.
  */
 export type TrainingStatus = {
   state: TrainingState;
   visibleOnMap: boolean;
   dueAt: string | null;
   completed: CompletedTraining | null;
-  mine?: PersonalTraining | null;
-  role?: "owner";
 };
 
 /** Resposta de GET /api/training; status é null quando a conta não é dona de um ponto. */
-export type TrainingView = { protocol: TrainingProtocol | null; status: TrainingStatus | null };
+export type TrainingView = { protocol: TrainingProtocol | null; status: TrainingStatus | null; protocols?: ProtocolItem[]; history?: CompletedProtocol[] };
 
 /** Respostas por módulo e por pergunta: índice da opção escolhida. Ficam só na memória. */
 export type Answers = Record<string, Record<string, number>>;
@@ -52,6 +54,8 @@ export type SubmitResult = {
   modules: ModuleScore[];
   alreadyCompleted: boolean;
   training: CompletedTraining | null;
+  /** Nomes dos protocolos que ainda faltam para o ponto ficar em dia. */
+  remaining?: string[];
 };
 
 /** Selo público do ponto, como vem de GET /api/points. */

@@ -1,4 +1,4 @@
-import { DEFAULT_GRACE_DAYS, type ProtocolDraft } from "../protocol.js";
+import { GRACE_DAYS, type ProtocolDraft } from "../protocol.js";
 
 /**
  * Rascunho da versão 1 da formação básica dos pontos de apoio.
@@ -7,7 +7,7 @@ import { DEFAULT_GRACE_DAYS, type ProtocolDraft } from "../protocol.js";
  * Não inclui telefones nem endereços locais de propósito.
  */
 export const PROTOCOL_V1: ProtocolDraft = {
-  graceDays: DEFAULT_GRACE_DAYS,
+  graceDays: GRACE_DAYS,
   reviewNote: "Conteúdo provisório: precisa ser validado pelas especialistas do projeto antes do uso real.",
   modules: [
     {

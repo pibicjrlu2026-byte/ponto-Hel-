@@ -1,4 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Body, ErrorText, Field, SectionTitle } from "@/shared/ui/Screen";
 import { SkeletonList } from "@/shared/ui/LoadingState";
@@ -20,6 +22,7 @@ function ContactRow({ contact, onRemove }: { contact: Contact; onRemove: () => v
 
 export function ContactsPanel() {
   const c = useContacts();
+  const paged = usePaged(c.contacts);
   if (c.checking) return <SkeletonList rows={2} />;
   if (!c.ready) return <Body>Entre na sua conta.</Body>;
 
@@ -33,9 +36,10 @@ export function ContactsPanel() {
       {c.listStatus === "loading" ? <SkeletonList rows={2} /> : null}
       {c.listStatus === "error" ? <ErrorState title="Não foi possível carregar seus contatos." message="Eles continuam recebendo seus alertas." onRetry={c.retry} /> : null}
       {c.listStatus === "ready" && c.contacts.length === 0 ? <EmptyState title="Nenhum contato ainda" message="Gere um código e envie para alguém de confiança." /> : null}
-      {c.contacts.map((contact) => (
+      {paged.items.map((contact) => (
         <ContactRow key={contact.uid} contact={contact} onRemove={() => void c.remove(contact)} />
       ))}
+      <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
 
       <SectionTitle>Recebeu um código de alguém?</SectionTitle>
       <Field label="Código do convite" value={c.codeInput} onChangeText={c.setCodeInput} autoCapitalize="characters" maxLength={INVITE_CODE_LENGTH} />

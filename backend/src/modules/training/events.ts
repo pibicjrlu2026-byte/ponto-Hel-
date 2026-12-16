@@ -11,6 +11,7 @@ export type TrainingEventType =
 /** Sem IP nem user agent: o registro serve para auditoria, não para rastrear pessoas. */
 export type TrainingEventMetadata = {
   contentHash: string;
+  protocolId?: string;
   score?: number;
   moduleId?: string;
   appVersion?: string;

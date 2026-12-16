@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PROTOCOL_V1 } from "../../../src/modules/training/content/protocolo-v1.js";
 import { grade, parseAnswers, PASS_THRESHOLD_PERCENT } from "../../../src/modules/training/grading.js";
-import { contentHash, DEFAULT_GRACE_DAYS, parseProtocolDraft, publish, withoutAnswers } from "../../../src/modules/training/protocol.js";
-import { ALL_RIGHT, DRAFT } from "../../support/trainingFakes.js";
+import { contentHash, GRACE_DAYS, parseProtocolDraft, publish, withoutAnswers } from "../../../src/modules/training/protocol.js";
+import { ALL_RIGHT, DRAFT, stamp } from "../../support/trainingFakes.js";
 
 describe("protocolo", () => {
   it("o conteúdo da v1 é válido: 5 módulos com 2 a 3 perguntas e aviso de revisão", () => {
@@ -13,7 +13,7 @@ describe("protocolo", () => {
     assert.match(PROTOCOL_V1.reviewNote ?? "", /validado pelas especialistas/);
   });
   it("versão pública não leva o gabarito e o hash muda com o conteúdo", () => {
-    const protocol = publish(DRAFT, 3, 1000);
+    const protocol = publish(DRAFT, stamp(3, { publishedAt: 1000 }));
     assert.equal(protocol.version, 3);
     assert.equal(protocol.contentHash, contentHash(DRAFT.modules));
     assert.doesNotMatch(JSON.stringify(withoutAnswers(protocol)), /"answer"/);
@@ -29,15 +29,13 @@ describe("protocolo", () => {
     };
     assert.equal(parseProtocolDraft(null), null);
     assert.equal(bad((d) => { d.modules = []; }), null);
-    assert.equal(bad((d) => { d.graceDays = 0; }), null);
     assert.equal(bad((d) => { (d as Record<string, unknown>).reviewNote = 5; }), null);
     assert.equal(bad((d) => { d.modules[0]!.questions[0]!.answer = 9; }), null);
     assert.equal(bad((d) => { d.modules[0]!.questions = []; }), null);
     assert.equal(bad((d) => { d.modules[0]!.id = "Com Espaço"; }), null);
     assert.equal(bad((d) => { d.modules[1]!.id = "acolher"; }), null);
     assert.equal(bad((d) => { d.modules[1]!.questions[1]!.id = "q1"; }), null);
-    const { graceDays: _g, ...withoutGrace } = DRAFT;
-    assert.equal(parseProtocolDraft(withoutGrace)?.graceDays, DEFAULT_GRACE_DAYS);
+    assert.equal(parseProtocolDraft({ ...DRAFT, graceDays: 30 })?.graceDays, GRACE_DAYS, "o prazo é sempre 48 h");
   });
 });
 

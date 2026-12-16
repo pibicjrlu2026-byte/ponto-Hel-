@@ -1,6 +1,8 @@
-import type { Protocol } from "./protocol.js";
+import { GRACE_DAYS, type Protocol } from "./protocol.js";
 
 export const DAY_MS = 24 * 60 * 60_000;
+/** Quanto tempo um ponto com selo fica no mapa depois de uma publicação: 48 horas. */
+export const GRACE_MS = GRACE_DAYS * DAY_MS;
 
 /** Gravado pelo servidor em points/{uid}.training: a conclusão mais nova da conta do ponto. */
 export type PointTraining = { version: number; completedAt: number; score: number; dueAt: number | null };
@@ -11,19 +13,18 @@ export type PersonTraining = { version: number; completedAt: number; score: numb
 export type TrainingState = "nao_iniciada" | "em_dia" | "atualizacao_pendente" | "vencida";
 export type TrainingStatus = { state: TrainingState; visibleOnMap: boolean; dueAt: number | null };
 
-export type ProtocolVersionInfo = Pick<Protocol, "version" | "publishedAt" | "graceDays">;
+export type ProtocolVersionInfo = Pick<Protocol, "version" | "publishedAt">;
 
 /** Selo mostrado no mapa: só existe para pontos visíveis. */
 export type TrainingBadge = { version: number; completedAt: string; status: "em_dia" | "atualizacao_pendente" };
 
 /**
- * Prazo para atualizar a formação, ou null se ela está na versão atual. Sem o
- * protocolo atual (leitura pública), vale o prazo que a publicação gravou no ponto.
+ * Prazo para atualizar a formação, ou null se está em dia. O prazo gravado no
+ * ponto vale para todos os protocolos no ar; sem ele, o do protocolo principal.
  */
 function updateDeadline(training: PointTraining, current: ProtocolVersionInfo | null): number | null {
-  if (!current) return training.dueAt;
-  if (training.version >= current.version) return null;
-  return training.dueAt ?? current.publishedAt + current.graceDays * DAY_MS;
+  if (training.dueAt !== null || !current || training.version >= current.version) return training.dueAt;
+  return current.publishedAt + GRACE_MS;
 }
 
 /** Calculado a cada leitura: o ponto sai do mapa sozinho quando o prazo vence, sem tarefa agendada. */

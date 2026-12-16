@@ -5,12 +5,14 @@ import { reviewSummary } from "@/features/reviews/data/reviewsRepository";
 import { apiRequest } from "@/shared/api/client";
 import { getFirebase } from "@/shared/firebase/client";
 import type { OpsReport, OpsReviewStatus } from "../domain/ops";
-import type { DraftModule, LibraryDraft, LibraryEntry, LibrarySummary, StaffProtocol } from "../domain/protocolDraft";
+import type { LibraryDraft, LibraryEntry, LibrarySummary } from "../domain/protocolDraft";
 
 export type Trainee = { uid: string; version: number; score: number; completedAt: Date | null };
 /** `failed`: alguma parte não carregou; zero e "não carregou" são coisas diferentes. */
 export type CompanyReport = { failed: boolean; trainees: Trainee[] | null; reviews: { count: number; average: number | null } | null; decisions: DecisionRecord[] };
 
+/** Publicar avisa todos os pontos antes de responder. */
+const PUBLISH_TIMEOUT_MS = 60_000;
 const LIBRARY = "/api/admin/training/publish";
 
 /** Leituras e ações do painel de auditoria (regras: admins e pesquisadoras). */
@@ -44,12 +46,7 @@ export const researchRepository = {
     return { failed, trainees, reviews, decisions };
   },
 
-  async protocol(): Promise<StaffProtocol | null> {
-    const { protocol } = await apiRequest<{ protocol: StaffProtocol | null }>("/api/admin/protocol", { auth: true });
-    return protocol;
-  },
-
-  /** Biblioteca de protocolos: o publicado aparece como padrão. */
+  /** Biblioteca de protocolos: quais estão no ar e em que versão. */
   async protocols(): Promise<LibrarySummary[]> {
     return (await apiRequest<{ protocols: LibrarySummary[] }>("/api/admin/protocols", { auth: true })).protocols;
   },
@@ -65,17 +62,21 @@ export const researchRepository = {
   async deleteProtocol(id: string): Promise<void> {
     await apiRequest(`${LIBRARY}?action=protocol-delete&id=${encodeURIComponent(id)}`, { method: "POST", auth: true, body: {} });
   },
-  /** Torna padrão e publica nova versão da formação (os pontos ganham prazo para refazer). */
-  async makeDefault(id: string, reviewNote: string): Promise<{ version: number }> {
-    return apiRequest<{ version: number }>(`${LIBRARY}?action=protocol-default&id=${encodeURIComponent(id)}`, { method: "POST", auth: true, body: { reviewNote: reviewNote.trim() || null } });
-  },
-
-  /** Publica nova versão: os pontos recebem aviso e prazo para refazer. */
-  async publish(current: StaffProtocol, modules: DraftModule[], reviewNote: string): Promise<void> {
-    await apiRequest("/api/admin/training/publish", {
+  /**
+   * Publica ou relança como versão nova: os pontos são avisados e têm 48 h para fazer.
+   * requestId: tentar de novo o mesmo pedido não publica duas vezes. expectedVersion: a versão que estava na tela.
+   */
+  async publishProtocol(id: string, input: { reviewNote: string; expectedVersion: number | null; requestId: string }): Promise<{ version: number }> {
+    return apiRequest<{ version: number }>(`${LIBRARY}?action=protocol-publish&id=${encodeURIComponent(id)}`, {
       method: "POST",
       auth: true,
-      body: { graceDays: current.graceDays, reviewNote: reviewNote.trim() || null, modules },
+      idempotencyKey: input.requestId,
+      timeoutMs: PUBLISH_TIMEOUT_MS,
+      body: { reviewNote: input.reviewNote.trim() || null, expectedVersion: input.expectedVersion },
     });
+  },
+  /** Tira do ar um protocolo adicional; o que foi concluído fica no histórico dos pontos. */
+  async retireProtocol(id: string): Promise<void> {
+    await apiRequest(`${LIBRARY}?action=protocol-retire&id=${encodeURIComponent(id)}`, { method: "POST", auth: true, body: {} });
   },
 };

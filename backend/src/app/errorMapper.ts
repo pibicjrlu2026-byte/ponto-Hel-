@@ -30,12 +30,13 @@ const ALERT_PROBLEMS: Record<AlertRejection, ProblemSpec> = {
 const TRAINING_PROBLEMS: Record<TrainingRejection, ProblemSpec> = {
   no_protocol: { status: 404, title: "Nenhum protocolo de formação publicado" },
   version_mismatch: { status: 409, title: "O protocolo de formação mudou. Atualize e tente de novo" },
-  not_a_partner: { status: 403, title: "A formação é só para pontos de apoio cadastrados" },
+  not_a_partner: { status: 403, title: "A formação é só para pontos de acolhimento cadastrados" },
   not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
   unknown_module: { status: 422, title: "Módulo inválido" },
   unknown_question: { status: 422, title: "Pergunta inválida" },
   protocol_not_found: { status: 404, title: "Protocolo não encontrado" },
-  default_protocol: { status: 409, title: "O protocolo padrão não pode ser apagado. Torne outro padrão antes" },
+  default_protocol: { status: 409, title: "Este protocolo está no ar e não pode ser apagado" },
+  version_conflict: { status: 409, title: "Outra pessoa já publicou uma versão deste protocolo. Abra de novo para ver como está" },
   incomplete_protocol: { status: 422, title: "Protocolo incompleto: todo módulo precisa de título, resumo, conteúdo e ao menos uma pergunta" },
 };
 

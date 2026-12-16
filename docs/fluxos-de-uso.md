@@ -46,7 +46,7 @@ O app tem dois perfis com histórias diferentes. A tela inicial tem Entrar, Cria
    - **Código de segurança** (ponto aprovado): quem pediu ajuda diz o código e a equipe confere.
    - **Auxílios:** atendidas (encerradas com acolhimento ou encaminhamento), aguardando e recebidas em 30 dias.
    - **Formação:** situação e "Fazer/Rever a formação" (pode refazer quantas vezes quiser).
-5. Nova versão do protocolo: push para a conta do ponto e o cartão da formação pede a atualização, com prazo.
+5. Protocolo novo ou relançado: push para a conta do ponto, cartão em destaque no início e lista de formações com as pendentes primeiro. O ponto que já estava em dia continua no mapa por até 48 horas; depois, sai até concluir. Ponto novo faz só a última versão de cada protocolo. O que já foi concluído fica em "Formações concluídas".
 
 ## Onde está no código
 

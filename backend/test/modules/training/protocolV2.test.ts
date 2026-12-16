@@ -7,7 +7,7 @@ import { needsPublish, parseProtocolDraft, publish } from "../../../src/modules/
 import { PublishProtocolVersion } from "../../../src/modules/training/publishProtocolVersion.js";
 import { DAY_MS } from "../../../src/modules/training/status.js";
 import { fixedClock, NOW } from "../../support/fakes.js";
-import { MemoryTraining } from "../../support/trainingFakes.js";
+import { MemoryTraining, stamp } from "../../support/trainingFakes.js";
 
 /** Passos do Manual do Funcionário (§3 a §7) que a formação vigente precisa cobrir com perguntas (issue #110). */
 const MANUAL_STEPS: { step: string; pattern: RegExp }[] = [
@@ -55,7 +55,7 @@ describe("protocolo v2 (Manual do Funcionário, issue #110)", () => {
   });
 
   it("publicar só quando o conteúdo muda", () => {
-    const v1 = publish(PROTOCOL_V1, 1, NOW);
+    const v1 = publish(PROTOCOL_V1, stamp(1));
     assert.equal(needsPublish(null, PROTOCOL_V2), true);
     assert.equal(needsPublish(v1, PROTOCOL_V2), true);
     assert.equal(needsPublish(v1, PROTOCOL_V1), false);
@@ -63,7 +63,7 @@ describe("protocolo v2 (Manual do Funcionário, issue #110)", () => {
 
   it("publicada depois da v1: vira a versão 2 e quem tinha a v1 ganha o prazo de atualização", async () => {
     const t = new MemoryTraining();
-    t.protocol = publish(PROTOCOL_V1, 1, NOW - DAY_MS);
+    t.protocol = publish(PROTOCOL_V1, stamp(1, { publishedAt: NOW - DAY_MS }));
     t.partners.set("padaria", { version: 1, completedAt: NOW - DAY_MS, score: 100, dueAt: null });
     const result = await new PublishProtocolVersion(t, t, t, t, t, fixedClock).execute("equipe", PROTOCOL_V2);
     assert.equal(result.version, 2);

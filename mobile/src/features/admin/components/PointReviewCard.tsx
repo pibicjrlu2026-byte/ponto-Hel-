@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { ActionButton } from "@/shared/ui/ActionButton";
@@ -7,10 +9,11 @@ import { Body, Card, ErrorText, Field } from "@/shared/ui/Screen";
 import { fontSize, spacing, usePalette } from "@/shared/ui/theme";
 import type { AdminPoint } from "../data/adminRepository";
 import { ACCREDITATION_CRITERIA, criterionLabel } from "../domain/criteria";
-import { describeDecision, REASON_MAX_LENGTH } from "../domain/decision";
+import { describeDecision, REASON_MAX_LENGTH, type DecisionRecord } from "../domain/decision";
 import { usePointReview } from "../hooks/usePointReview";
 import { currentTerritory } from "@/shared/config/territory";
 
+const NO_DECISIONS: DecisionRecord[] = [];
 const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: currentTerritory().timeZone });
 
 function Row({ label, value }: { label: string; value: string | null }) {
@@ -28,6 +31,7 @@ export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided
   const palette = usePalette();
   const r = usePointReview(point, onDecided);
   const d = r.details;
+  const past = usePaged(d?.decisions ?? NO_DECISIONS);
   return (
     <>
       <Row label="Atividade" value={point.activity} />
@@ -45,13 +49,14 @@ export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided
           <Text accessibilityRole="header" style={[styles.subtitle, { color: palette.muted }]}>
             Decisões anteriores
           </Text>
-          {d.decisions.map((h, i) => (
+          {past.items.map((h, i) => (
             <Body key={i} muted>
               {describeDecision(h)}
               {h.reason ? `. Motivo: ${h.reason}` : ""}
               {h.criteria.length ? `. Critérios: ${h.criteria.map(criterionLabel).join("; ")}` : ""}
             </Body>
           ))}
+          <PaginationControl page={past.page} pages={past.pages} onChange={past.setPage} />
         </View>
       ) : null}
 

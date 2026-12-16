@@ -1,6 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef } from "react";
 import { apiTrainingRepository, type TrainingRepository } from "../data/trainingRepository";
+import { protocolItems } from "../domain/protocols";
 import { homeTrainingCard, type HomeTrainingCard } from "../domain/statusText";
 import { useTrainingView, type TrainingViewState } from "./useTrainingView";
 
@@ -19,6 +20,6 @@ export function useTrainingStatus(repo: TrainingRepository = apiTrainingReposito
   );
   const shown = state.status === "loading" ? last.current : state;
   const view = shown.status === "ready" ? shown.view : null;
-  const card: HomeTrainingCard | null = view?.status && view.protocol ? homeTrainingCard(view.status) : null;
-  return { state: shown, card, reload, trainingState: view?.protocol ? (view.status?.state ?? null) : null };
+  const card: HomeTrainingCard | null = view?.status && protocolItems(view).length > 0 ? homeTrainingCard(view.status) : null;
+  return { state: shown, card, reload, trainingState: card ? (view?.status?.state ?? null) : null };
 }

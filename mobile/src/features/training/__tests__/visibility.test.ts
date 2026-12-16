@@ -1,5 +1,7 @@
+import { itemText, protocolItems } from "../domain/protocols";
+import * as fixtures from "./fixtures";
 import { visibleSafePoint, type PointDoc } from "@/features/points/domain/types";
-import { formatDayMonth, personalText, publicBadgeText, statusCardText } from "../domain/statusText";
+import { formatDayMonth, publicBadgeText, statusCardText } from "../domain/statusText";
 import { badgeFor, isVisibleOnMap, parsePointTraining } from "../domain/visibility";
 
 const NOW = Date.parse("2026-12-08T12:00:00.000Z");
@@ -55,9 +57,9 @@ describe("textos da formação", () => {
       statusCardText({ ...base, state: "em_dia", visibleOnMap: true, completed: { version: 1, completedAt: "2026-12-03T15:00:00.000Z", score: 90, dueAt: null } }),
     ).toMatchObject({ tone: "ok", title: "Formação em dia · v1 · 03/12" });
     expect(statusCardText({ ...base, state: "atualizacao_pendente", dueAt: "2027-01-07T15:00:00.000Z" }).title).toBe(
-      "Nova versão do protocolo: conclua até 07/01",
+      "Formação nova ou atualizada: conclua até 07/01 às 12:00 para continuar no mapa",
     );
-    expect(statusCardText({ ...base, state: "vencida" }).title).toBe("Prazo vencido: conclua para voltar ao mapa");
+    expect(statusCardText({ ...base, state: "vencida" }).title).toBe("O prazo da formação venceu: conclua para voltar ao mapa");
   });
 
   it("selo público", () => {
@@ -66,14 +68,16 @@ describe("textos da formação", () => {
   });
 });
 
-describe("formação da conta do ponto", () => {
-  const base = { state: "em_dia" as const, visibleOnMap: true, dueAt: null, completed: null };
-  it("diz se a pessoa já fez a própria formação", () => {
-    expect(personalText({ ...base, mine: null, role: "owner" }, 1)).toBe("Você ainda não fez a sua formação.");
-    expect(personalText({ ...base, mine: { version: 1, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação é da v1: faça a versão nova.");
-    expect(personalText({ ...base, mine: { version: 2, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } }, 2)).toBe("Sua formação: em dia · v2 · 03/12");
+describe("vários protocolos", () => {
+  const { protocol, view } = fixtures;
+  const item = (id: string, pending: boolean, version: number | null) => ({ protocol: { ...protocol, id, name: id }, pending, completed: version === null ? null : { version, completedAt: "2026-12-03T15:00:00.000Z", score: 90 } });
+  it("os pendentes vêm primeiro e cada um diz o que falta", () => {
+    const items = protocolItems({ ...view, protocols: [item("a", false, 2), item("b", true, 1), item("c", true, null)] });
+    expect(items.map((i) => i.protocol.id)).toEqual(["b", "c", "a"]);
+    expect(items.map(itemText)).toEqual(["Você concluiu a v1. Agora falta a v2.", "Ainda não feita.", "Concluída · v2 · 03/12"]);
   });
-  it("com a API anterior (sem mine), não mostra nada", () => {
-    expect(personalText(base, 1)).toBeNull();
+  it("com a API anterior (um protocolo só), continua funcionando", () => {
+    expect(protocolItems(view)).toMatchObject([{ pending: true, completed: null }]);
+    expect(protocolItems({ protocol: null, status: null })).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { usePaged } from "@/shared/hooks/usePaged";
+import { PaginationControl } from "@/shared/ui/PaginationControl";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { PreparingShop } from "@/features/points/data/preparingShops";
@@ -98,6 +100,8 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
   const types = useMemo(() => [{ value: ALL_TYPES, label: "Todos" }, ...activityOptions(points)], [points]);
   const listed = useMemo(() => listByDistance(filterPoints(points, filter, now), me), [points, filter, now, me]);
   const filtered = filter.activity !== null || filter.openNow;
+  const paged = usePaged(listed, filter);
+  const soon = usePaged(preparing);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const details = detailsId ? (points.find((p) => p.id === detailsId) ?? null) : null;
   // Ao sair da lista para o mapa, a folha fecha junto.
@@ -144,23 +148,25 @@ export function PointsList({ visible, points, me, onClose, onChoose, onGuide, on
             {listSummary(listed.length, me !== null, filtered)}
           </Text>
           <View style={styles.list}>
-            {listed.map((item) => (
+            {paged.items.map((item) => (
               <PointRow key={item.point.id} item={item} now={now} onDetails={() => setDetailsId(item.point.id)} />
             ))}
           </View>
+          <PaginationControl page={paged.page} pages={paged.pages} onChange={paged.setPage} />
 
           {preparing.length > 0 ? (
             <>
               <SectionTitle>Em preparação</SectionTitle>
               <Text style={[styles.body, { color: palette.muted }]}>Ainda não acolhem.</Text>
               <View style={styles.list}>
-                {preparing.map((shop) => (
+                {soon.items.map((shop) => (
                   <Card key={`${shop.name}|${shop.neighborhood ?? ""}`}>
                     <Text style={[styles.name, { color: palette.text }]}>{shop.name}</Text>
                     <Text style={[styles.body, { color: palette.muted }]}>{[shop.neighborhood, shop.label].filter(Boolean).join(" · ")}</Text>
                   </Card>
                 ))}
               </View>
+              <PaginationControl page={soon.page} pages={soon.pages} onChange={soon.setPage} />
             </>
           ) : null}
         </ScrollView>

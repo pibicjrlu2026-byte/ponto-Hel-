@@ -6,6 +6,12 @@ export function formatDayMonth(iso: string): string {
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: currentTerritory().timeZone }).format(new Date(iso));
 }
 
+/** "DD/MM às HH:MM": o prazo é de 48 h, então a hora importa. */
+export function formatDeadline(iso: string): string {
+  const hour = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: currentTerritory().timeZone }).format(new Date(iso));
+  return `${formatDayMonth(iso)} às ${hour}`;
+}
+
 export type StatusTone = "attention" | "ok" | "warning";
 export type StatusCardText = { tone: StatusTone; title: string; action: string };
 
@@ -20,26 +26,17 @@ export function statusCardText(status: TrainingStatus): StatusCardText {
       return { tone: "ok", title, action: "Rever a formação" };
     }
     case "atualizacao_pendente": {
-      const when = status.dueAt ? ` até ${formatDayMonth(status.dueAt)}` : "";
-      return { tone: "warning", title: `Nova versão do protocolo: conclua${when}`, action: "Fazer a atualização" };
+      const when = status.dueAt ? ` até ${formatDeadline(status.dueAt)}` : "";
+      return { tone: "warning", title: `Formação nova ou atualizada: conclua${when} para continuar no mapa`, action: "Fazer a formação" };
     }
     case "vencida":
-      return { tone: "attention", title: "Prazo vencido: conclua para voltar ao mapa", action: "Fazer a nova versão" };
+      return { tone: "attention", title: "O prazo da formação venceu: conclua para voltar ao mapa", action: "Fazer a formação" };
   }
 }
 
 /** Texto do selo no mapa público. */
 export function publicBadgeText(badge: TrainingBadge): string {
   return badge.status === "em_dia" ? "Ponto com formação em dia" : "Formação em atualização";
-}
-
-/** Linha sobre a formação de quem usa o app (a do ponto pode ter sido feita por outra pessoa). */
-export function personalText(status: TrainingStatus, currentVersion: number): string | null {
-  if (status.mine === undefined) return null;
-  const mine = status.mine;
-  if (!mine) return "Você ainda não fez a sua formação.";
-  if (mine.version < currentVersion) return `Sua formação é da v${mine.version}: faça a versão nova.`;
-  return `Sua formação: em dia · v${mine.version} · ${formatDayMonth(mine.completedAt)}`;
 }
 
 export type HomeTrainingCard = StatusCardText & {

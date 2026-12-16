@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { computeTrainingStatus, DAY_MS, parsePointTraining, trainingBadge, type PointTraining } from "../../../src/modules/training/status.js";
 import { NOW } from "../../support/fakes.js";
 
-const v2 = { version: 2, publishedAt: NOW - 10 * DAY_MS, graceDays: 30 };
+const v2 = { version: 2, publishedAt: NOW - DAY_MS };
 const done = (version: number, dueAt: number | null = null): PointTraining => ({ version, completedAt: NOW - 50 * DAY_MS, score: 90, dueAt });
 
 describe("situação da formação", () => {
@@ -21,8 +21,8 @@ describe("situação da formação", () => {
     assert.deepEqual(computeTrainingStatus(done(1, NOW), v2, NOW), { state: "vencida", visibleOnMap: false, dueAt: NOW });
     assert.equal(computeTrainingStatus(done(1, NOW), v2, NOW - 1).state, "atualizacao_pendente");
   });
-  it("sem prazo gravado, usa publicação + carência do protocolo", () => {
-    const dueAt = v2.publishedAt + 30 * DAY_MS;
+  it("sem prazo gravado, usa publicação + 48 h", () => {
+    const dueAt = v2.publishedAt + 2 * DAY_MS;
     assert.deepEqual(computeTrainingStatus(done(1), v2, NOW), { state: "atualizacao_pendente", visibleOnMap: true, dueAt });
     assert.equal(computeTrainingStatus(done(1), v2, dueAt).state, "vencida");
   });

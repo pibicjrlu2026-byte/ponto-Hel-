@@ -1,10 +1,10 @@
 import type { Clock } from "../../shared/clock.js";
 import { parseAppVersion } from "./events.js";
 import type { PartnerTrainingRepository, ProtocolRepository, TrainingEventLog } from "./ports.js";
-import { requireCurrentProtocol } from "./requireCurrentProtocol.js";
+import { requireCurrentProtocol, type ProtocolRef } from "./requireCurrentProtocol.js";
 import { TrainingRejectedError } from "./trainingError.js";
 
-export type ModuleProgressInput = { uid: string; version: unknown; moduleId?: unknown; appVersion?: unknown };
+export type ModuleProgressInput = ProtocolRef & { moduleId?: unknown; appVersion?: unknown };
 
 /** Registra o início da formação (sem moduleId) ou a conclusão de um módulo. */
 export class RecordModuleProgress {
@@ -16,7 +16,7 @@ export class RecordModuleProgress {
   ) {}
 
   async execute(input: ModuleProgressInput): Promise<void> {
-    const { protocol, trainee } = await requireCurrentProtocol(this.protocols, this.partners, input.uid, input.version);
+    const { protocol, trainee } = await requireCurrentProtocol(this.protocols, this.partners, input);
     const moduleId = input.moduleId;
     if (moduleId !== undefined && !protocol.modules.some((m) => m.id === moduleId)) throw new TrainingRejectedError("unknown_module");
     await this.events.append(trainee.point.uid, {
@@ -24,7 +24,7 @@ export class RecordModuleProgress {
       version: protocol.version,
       at: this.clock.now(),
       actorUid: input.uid,
-      metadata: { contentHash: protocol.contentHash, moduleId: moduleId as string | undefined, appVersion: parseAppVersion(input.appVersion) },
+      metadata: { contentHash: protocol.contentHash, protocolId: protocol.id, moduleId: moduleId as string | undefined, appVersion: parseAppVersion(input.appVersion) },
     });
   }
 }

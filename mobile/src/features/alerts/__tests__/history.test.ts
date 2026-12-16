@@ -14,7 +14,7 @@ describe("histórico de alertas enviados (issue #185)", () => {
   it("diz para quem foi sem nomear os contatos", () => {
     expect(requestRecipients(req())).toBe("Padaria e 2 contatos");
     expect(requestRecipients(req({ contacts: 1, point: null }))).toBe("1 contato");
-    expect(requestRecipients(req({ contacts: 0, point: { ...req().point!, pointName: null } }))).toBe("Ponto de apoio");
+    expect(requestRecipients(req({ contacts: 0, point: { ...req().point!, pointName: null } }))).toBe("Ponto de acolhimento");
   });
 
   it("como terminou: cancelado por ela, desfecho do ponto ou sem desfecho", () => {
