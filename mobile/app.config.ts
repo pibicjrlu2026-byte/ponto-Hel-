@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-// Google Maps só entra no build quando há chave; sem ela, o mapa usa OpenStreetMap.
+// O mapa do app é sempre o Google Maps; sem a chave, a tela avisa que o mapa não abriu.
 const googleMapsKey = process.env.GOOGLE_MAPS_ANDROID_KEY?.trim() || "";
 // Arquivo do Firebase para o push (FCM). O workflow cria a partir do secret GOOGLE_SERVICES_JSON.
 const googleServicesFile = process.env.GOOGLE_SERVICES_FILE || "./google-services.json";
@@ -55,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
-  extra: { mapProvider: googleMapsKey ? "google" : "osm", build, territory: territoryFromConfig(), usabilitySurvey },
+  extra: { hasGoogleMapsKey: Boolean(googleMapsKey), build, territory: territoryFromConfig(), usabilitySurvey },
   android: {
     ...(hasGoogleServices ? { googleServicesFile } : {}),
     // Provisório: confirmar o identificador definitivo antes do primeiro APK distribuído.
@@ -142,8 +142,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         isAndroidBackgroundLocationEnabled: false,
       },
     ],
-    // Mapa sem chave (OpenStreetMap) e Google Maps quando GOOGLE_MAPS_ANDROID_KEY existir.
-    "@maplibre/maplibre-react-native",
     ["react-native-maps", googleMapsKey ? { androidGoogleMapsApiKey: googleMapsKey } : {}],
     ["expo-notifications", { defaultChannel: "alertas", color: "#6B2D8F" }],
     // Regras do R8 para o WorkManager do push (ver plugins/withKeepRules.js).

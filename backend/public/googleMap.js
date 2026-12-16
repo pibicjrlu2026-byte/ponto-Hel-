@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Google Maps na página do mapa, com a mesma chave web do app (restrita ao
- * domínio). Sem chave ou com chave recusada, app.js usa o OpenStreetMap.
+ * domínio). Sem chave ou com chave recusada, a página fica só com a lista.
  */
 /** @typedef {import("./lib.js").Point} Point */
 /** @typedef {import("./lib.js").Coords} Coords */

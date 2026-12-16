@@ -6,8 +6,8 @@ import { currentTerritory } from "@/shared/config/territory";
 export type EdgePadding = { top: number; right: number; bottom: number; left: number };
 
 /**
- * Contrato do mapa. A tela depende só dele; Google Maps e OpenStreetMap são
- * implementações trocáveis, escolhidas pelo build.
+ * Contrato do mapa. A tela depende só dele; o Google Maps tem uma
+ * implementação para o Android e outra para a web.
  */
 export type MapCanvasProps = {
   me: Coordinates | null;

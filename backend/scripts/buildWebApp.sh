@@ -2,16 +2,20 @@
 # Gera o app (Expo) para web em backend/public/app, servido em /app pelo mesmo
 # deploy da API. É assim que o iPhone usa o Ponto Helô: Safari > Adicionar à
 # Tela de Início. Precisa das variáveis EXPO_PUBLIC_FIREBASE_* (config pública
-# do app web do Firebase) e, se houver, EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY (chave web
-# do Google Maps, restrita ao domínio; sem ela o mapa é OpenStreetMap). Uso: backend/scripts/buildWebApp.sh && (cd backend && vercel deploy --prod)
+# do app web do Firebase) e da EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY (chave web do Google
+# Maps, restrita ao domínio: é o único mapa, então sem ela nada é publicado). Uso: backend/scripts/buildWebApp.sh && (cd backend && vercel deploy --prod)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/backend/public/app"
 
-# Do not publish an app that cannot initialize Firebase Auth. Expo replaces
+# Na Vercel a chave do mapa pode estar salva como segredo, que não aceita o prefixo público.
+export EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY="${EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY:-${GOOGLE_MAPS_WEB_KEY:-}}"
+
+# Do not publish an app without its map or that cannot initialize Firebase Auth. Expo replaces
 # these values at build time, so a missing value otherwise becomes an invisible
 # runtime login failure in the web bundle.
 for variable in \
+  EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY \
   EXPO_PUBLIC_FIREBASE_API_KEY \
   EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN \
   EXPO_PUBLIC_FIREBASE_PROJECT_ID \
@@ -19,13 +23,10 @@ for variable in \
   EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
   EXPO_PUBLIC_FIREBASE_APP_ID; do
   if [[ -z "${!variable:-}" ]]; then
-    echo "Missing required web Firebase variable: $variable" >&2
+    echo "Missing required web variable: $variable" >&2
     exit 1
   fi
 done
-
-# Na Vercel a chave do mapa pode estar salva como segredo, que não aceita o prefixo público.
-export EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY="${EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY:-${GOOGLE_MAPS_WEB_KEY:-}}"
 
 cd "$ROOT/mobile"
 [ -d node_modules ] || npm ci
@@ -39,9 +40,5 @@ WEB_BASE_URL=/app EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://ponto-helo
   npx expo export --platform web --output-dir "$OUT" --clear
 printf '{"build":"%s","commit":"%s"}\n' "$BUILD" "$COMMIT" > "$OUT/version.json"
 # A página do mapa (/mapa.html) usa a mesma chave web, restrita ao domínio.
-if [[ -n "${EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY:-}" ]]; then
-  printf '{"googleMapsKey":"%s"}\n' "$EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY" > "$OUT/maps.json"
-else
-  echo "Aviso: sem EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY; o mapa usará OpenStreetMap." >&2
-fi
+printf '{"googleMapsKey":"%s"}\n' "$EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY" > "$OUT/maps.json"
 echo "App web gerado em $OUT (build $BUILD)"

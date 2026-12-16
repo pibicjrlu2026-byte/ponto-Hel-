@@ -11,7 +11,7 @@ import { CAMERA_MS, INITIAL_CENTER, lineToDraw, ROUTE_LINE, ZOOM, type MapCanvas
 
 const INITIAL_DELTA = 0.06;
 
-/** Google Maps (react-native-maps). Usado quando o build tem GOOGLE_MAPS_ANDROID_KEY. */
+/** Google Maps (react-native-maps). Precisa de GOOGLE_MAPS_ANDROID_KEY no build. */
 export function GoogleMap({ me, points, nearest, padding, route, follow = false, onSelectPoint, onView, recenter = 0 }: MapCanvasProps) {
   const palette = usePalette();
   const dark = useIsDark();

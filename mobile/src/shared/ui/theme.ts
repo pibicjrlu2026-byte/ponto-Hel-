@@ -1,7 +1,4 @@
-import type { StyleSpecification } from "@maplibre/maplibre-react-native";
-import { useEffect, useState } from "react";
 import { useColorScheme, type ViewStyle } from "react-native";
-import { darkMapStyle } from "@/shared/map/darkMapStyle";
 
 /**
  * Cores do app (issue #54): fundo neutro e quente, ameixa/rosa como cor da
@@ -186,46 +183,6 @@ export function useIsDark(): boolean {
 export function usePalette(): Palette {
   return useIsDark() ? dark : light;
 }
-
-const OPENFREEMAP_LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
-
-type MapStyle = string | StyleSpecification;
-let darkStyle: Promise<MapStyle> | null = null;
-
-/** Baixa o "liberty" uma vez e recolore para o escuro; sem internet, fica o claro. */
-function loadDarkStyle(fetcher: typeof fetch = fetch): Promise<MapStyle> {
-  darkStyle ??= fetcher(OPENFREEMAP_LIBERTY)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((json: StyleSpecification) => darkMapStyle(json as unknown as { layers?: { type: string; paint?: Record<string, unknown> }[] }) as unknown as MapStyle)
-    .catch(() => {
-      darkStyle = null;
-      return OPENFREEMAP_LIBERTY;
-    });
-  return darkStyle;
-}
-
-/**
- * Estilo do mapa OpenStreetMap (OpenFreeMap, sem chave): o "liberty" no claro e o
- * mesmo "liberty" recolorido no escuro (o "dark" pronto do OpenFreeMap é quase preto).
- */
-export function useMapStyle(): MapStyle {
-  const dark = useIsDark();
-  const [style, setStyle] = useState<MapStyle>(OPENFREEMAP_LIBERTY);
-  useEffect(() => {
-    let alive = true;
-    if (!dark) {
-      setStyle(OPENFREEMAP_LIBERTY);
-      return;
-    }
-    void loadDarkStyle().then((s) => alive && setStyle(s));
-    return () => {
-      alive = false;
-    };
-  }, [dark]);
-  return style;
-}
-
-export const __test = { loadDarkStyle, reset: () => (darkStyle = null) };
 
 /** Cartões e menus em relevo no claro: sombra suave em tom de vinho. */
 const lightDepth: ViewStyle = { shadowColor: "#4A1937", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 };

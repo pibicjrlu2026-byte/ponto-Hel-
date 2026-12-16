@@ -78,7 +78,7 @@ jobs:
           EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
           EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
-          # Chave web do Google Maps (restrita ao domínio). Sem ela, o app web usa OpenStreetMap.
+          # Chave web do Google Maps (restrita ao domínio). Sem ela, o app web não é gerado.
           EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY: ${{ secrets.GOOGLE_MAPS_WEB_KEY }}
       - name: Cobertura no resumo do job
         run: node ../.github/scripts/coverage.mjs app coverage/coverage-summary.json ../badges/coverage-app.json
@@ -255,7 +255,7 @@ jobs:
       EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
       EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
       EXPO_PUBLIC_API_URL: https://ponto-helo-api.vercel.app
-      # Opcional: com a chave, o mapa é Google Maps; sem ela, OpenStreetMap.
+      # O mapa é sempre o Google Maps: sem a chave, o APK da main e das tags não é gerado.
       GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       # O CMake (3.17+) usa o ccache em toda compilação C++ do React Native:
       # só os arquivos que mudaram são recompilados entre execuções.
@@ -287,6 +287,13 @@ jobs:
           max-size: 2G
           save: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
+      - name: Chave do Google Maps presente
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ -z "$GOOGLE_MAPS_ANDROID_KEY" ]; then
+            echo "::error::Falta o secret GOOGLE_MAPS_ANDROID_KEY: o APK sairia sem mapa."
+            exit 1
+          fi
       - name: google-services.json (push), se o secret existir
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

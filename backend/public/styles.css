@@ -755,66 +755,6 @@ html:not([data-aparelho]) .para-outro,
   line-height: var(--toque);
 }
 
-/* Popup do MapLibre nas cores da página. */
-.mapa .maplibregl-popup-content {
-  background: var(--elevada, var(--fundo));
-  box-shadow: var(--sombra), var(--brilho);
-  color: var(--texto);
-  border-radius: var(--raio);
-  padding: 0.875rem 2rem 0.875rem 0.875rem;
-  font: inherit;
-}
-
-.mapa .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.mapa .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.mapa .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: var(--elevada, var(--fundo));
-}
-
-.mapa .maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.mapa .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.mapa .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: var(--elevada, var(--fundo));
-}
-
-.mapa .maplibregl-popup-close-button {
-  width: 2rem;
-  height: 2rem;
-  font-size: 1.25rem;
-  color: var(--texto);
-}
-
-/* Botões e créditos do mapa na superfície do tema (no escuro deixam de ser blocos brancos). */
-.mapa .maplibregl-ctrl-group,
-.mapa .maplibregl-ctrl.maplibregl-ctrl-attrib,
-.mapa .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
-  background: var(--elevada);
-  color: var(--texto);
-  border-radius: var(--raio-interno);
-  box-shadow: var(--sombra), var(--brilho);
-}
-
-.mapa .maplibregl-ctrl-group button {
-  width: 44px;
-  height: 44px;
-}
-
-.mapa .maplibregl-ctrl-group button + button {
-  border-top-color: var(--borda-suave);
-}
-
-.mapa .maplibregl-ctrl-attrib-inner,
-.mapa .maplibregl-ctrl-attrib a {
-  color: var(--texto);
-}
-
-@media (prefers-color-scheme: dark) {
-  .mapa .maplibregl-ctrl-icon,
-  .mapa .maplibregl-ctrl-attrib-button {
-    filter: invert(1) hue-rotate(180deg);
-  }
-}
-
 .popup-nome {
   font-weight: 700;
 }

@@ -19,15 +19,13 @@ const EXPECTED: Record<string, string> = {
   "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
 };
 
-const TILES = "https://tiles.openfreemap.org";
-
-/** Página pública do mapa (issue #118): só arquivos do próprio site, mais os mapas do OpenFreeMap. */
+/** Página pública do mapa (issue #118): só arquivos do próprio site. */
 const PAGE_CSP: Record<string, string[]> = {
   "default-src": ["'none'"],
   "script-src": ["'self'"],
   "style-src": ["'self'"],
-  "img-src": ["'self'", "data:", "blob:", TILES],
-  "connect-src": ["'self'", TILES],
+  "img-src": ["'self'", "data:", "blob:"],
+  "connect-src": ["'self'"],
   "worker-src": ["'self'"],
   "manifest-src": ["'self'"],
   "frame-ancestors": ["'none'"],
@@ -47,7 +45,7 @@ const PAGE_EXPECTED: Record<string, string> = {
 /** Páginas com Google Maps: a chave é restrita ao site, então o Google precisa receber a origem (nunca o caminho). */
 const MAP_EXPECTED = { ...PAGE_EXPECTED, "Referrer-Policy": "strict-origin" };
 
-const PAGE_PATHS = ["/", "/index.html", "/consent.js", "/inicio.js", "/logo.png", "/googleMap.js", "/app.js", "/lib.js", "/styles.css", "/icon.svg", "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs", "/nao-existe"];
+const PAGE_PATHS = ["/", "/index.html", "/consent.js", "/inicio.js", "/logo.png", "/googleMap.js", "/app.js", "/lib.js", "/styles.css", "/icon.svg", "/nao-existe"];
 const API_PATHS = ["/api/health", "/api/points", "/api/points/abc", "/api/training/submit"];
 
 function parseCsp(value: string): Record<string, string[]> {
@@ -81,11 +79,11 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
     }
   });
 
-  it("a página do mapa aceita só o Google Maps e o OpenFreeMap além do próprio site", () => {
+  it("a página do mapa aceita só o Google Maps além do próprio site", () => {
     const headers = headersFor(vercel.headers, "/mapa.html");
     const csp = parseCsp(headers["Content-Security-Policy"] ?? "");
     assert.deepEqual(csp["script-src"], ["'self'", "https://maps.googleapis.com", "https://maps.gstatic.com"]);
-    assert.deepEqual(csp["connect-src"], ["'self'", TILES, "https://maps.googleapis.com", "https://*.gstatic.com"]);
+    assert.deepEqual(csp["connect-src"], ["'self'", "https://maps.googleapis.com", "https://*.gstatic.com"]);
     assert.deepEqual(csp["default-src"], ["'none'"]);
     assert.deepEqual(csp["frame-ancestors"], ["'none'"]);
     assert.ok(!(headers["Content-Security-Policy"] ?? "").includes("unsafe-eval"));
@@ -94,13 +92,13 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
 
   it("o app web em /app (iPhone) só fala com o próprio site, os mapas e o Firebase; não recebe a CSP da página", () => {
     const firebase = ["https://firestore.googleapis.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com"];
-    // Google Maps JavaScript API (quando o build tem a chave web): script e dados só dos hosts do Google Maps.
+    // Google Maps JavaScript API: script e dados só dos hosts do Google Maps.
     const googleMaps = ["https://maps.googleapis.com", "https://*.gstatic.com"];
     for (const path of ["/app", "/app/", "/app/index.html", "/app/_expo/static/js/web/entry.js", "/app/criar-conta"]) {
       const headers = headersFor(vercel.headers, path);
       const csp = parseCsp(headers["Content-Security-Policy"] ?? "");
       assert.deepEqual(csp["script-src"], ["'self'", "https://maps.googleapis.com", "https://maps.gstatic.com"], path);
-      assert.deepEqual(csp["connect-src"], ["'self'", TILES, ...firebase, ...googleMaps], path);
+      assert.deepEqual(csp["connect-src"], ["'self'", ...firebase, ...googleMaps], path);
       assert.ok(!csp["script-src"]!.some((s) => s.includes("*")), `${path}: script-src sem curinga`);
       assert.deepEqual(csp["frame-ancestors"], ["'none'"], path);
       for (const [key, value] of Object.entries(MAP_EXPECTED)) assert.equal(headers[key], value, `${path}: ${key}`);
@@ -115,8 +113,8 @@ describe("cabeçalhos de segurança (vercel.json)", () => {
     }
   });
 
-  it("a MapLibre versionada fica em cache longo; a página não", () => {
-    assert.equal(headersFor(vercel.headers, "/vendor/maplibre-gl@6.21.0/maplibre-gl.mjs")["Cache-Control"], "public, max-age=31536000, immutable");
+  it("o código versionado do app fica em cache longo; a página não", () => {
+    assert.equal(headersFor(vercel.headers, "/app/_expo/static/js/web/entry.js")["Cache-Control"], "public, max-age=31536000, immutable");
     assert.equal(headersFor(vercel.headers, "/")["Cache-Control"], undefined);
   });
 

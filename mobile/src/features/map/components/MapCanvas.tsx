@@ -1,9 +1,9 @@
-import { mapProvider } from "@/shared/config/env";
+import { hasGoogleMapsKey } from "@/shared/config/env";
 import { GoogleMap } from "./GoogleMap";
-import { OsmMap } from "./OsmMap";
+import { MapUnavailable } from "./MapUnavailable";
 import type { MapCanvasProps } from "./types";
 
-/** Escolhe a implementação do mapa pelo build: Google com chave, OpenStreetMap sem chave. */
+/** Mapa do app: sempre Google Maps. Sem a chave no build, o Android fecharia o app ao abrir o mapa; por isso o aviso. */
 export function MapCanvas(props: MapCanvasProps) {
-  return mapProvider() === "google" ? <GoogleMap {...props} /> : <OsmMap {...props} />;
+  return hasGoogleMapsKey() ? <GoogleMap {...props} /> : <MapUnavailable padding={props.padding} />;
 }

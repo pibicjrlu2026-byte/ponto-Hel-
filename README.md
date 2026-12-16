@@ -121,7 +121,7 @@ O Entrar é unificado: a pessoa informa CPF ou CNPJ e senha; depois de validar a
 
 Histórias completas, com critérios de aceite: [wiki › Histórias de Usuário](https://github.com/pibicjrlu2026-byte/ponto-Hel-/wiki/Hist%C3%B3rias-de-Usu%C3%A1rio).
 
-- **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. Google Maps quando o build tem a chave; OpenStreetMap sem ela.
+- **Mapa público** dos pontos aprovados e com formação em dia, sem login, com a linha até o mais próximo. O mapa é sempre o Google Maps; se ele não abrir, a lista continua.
 - **Site e mapa na web** ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/)), sem instalar o app: página inicial com a instalação por aparelho e, em página própria, lista e mapa dos mesmos pontos, ordenados pela distância se a visitante permitir a localização (calculada só no aparelho), com "Como chegar" e o link do APK.
 - **App web instalável** ([ponto-helo-api.vercel.app/app](https://ponto-helo-api.vercel.app/app)): versão Expo para Safari/iPhone, com o mesmo login unificado por CPF/CNPJ; o Vercel recompila as telas a cada deploy.
 - **Pedido de ajuda** ao ponto mais próximo e aos contatos de confiança, validado no servidor, com notificação push e trajeto compartilhado por 30 minutos.
@@ -152,7 +152,7 @@ Prints de 08/12/2026, anteriores à página inicial nova, com pontos fictícios.
 | Pasta | O que é | Tecnologia |
 |---|---|---|
 | [`mobile/`](mobile) | App Android e app web instalável em `/app` | TypeScript, React Native, Expo SDK 59 |
-| [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) e mapa público na web (`backend/public/`) | TypeScript, Vercel Functions, Firebase Admin, FCM; página em JavaScript puro com MapLibre |
+| [`backend/`](backend) | API ([ponto-helo-api.vercel.app](https://ponto-helo-api.vercel.app/api/health)) e mapa público na web (`backend/public/`) | TypeScript, Vercel Functions, Firebase Admin, FCM; página em JavaScript puro com Google Maps |
 | [`database/`](database) | Novo banco PostgreSQL, um diretório por entidade (criado no Neon, [ainda não usado pelo app](#banco-de-dados)) | PostgreSQL 18, PostGIS, pgvector |
 | [`docs/`](docs) | [LGPD e resposta a incidentes](docs/lgpd.md), [operação e segredos](docs/operacao.md), [metas de desempenho](docs/desempenho.md), imagem de divulgação e prints do mapa na web | — |
 
@@ -189,7 +189,7 @@ database/esquema/
   entidades/<nome>/     tabelas, índices, funções, gatilhos, RLS e permissões
 ```
 
-As regras de negócio (CPF, código do disfarce, rota, distância, validação de GPS, lotes de localização) ficam nas pastas `domain/` de cada funcionalidade, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações (Google e OpenStreetMap), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
+As regras de negócio (CPF, código do disfarce, rota, distância, validação de GPS, lotes de localização) ficam nas pastas `domain/` de cada funcionalidade, sem dependência de Firebase ou React, e são as mais testadas. O mapa é uma interface com duas implementações do Google Maps (Android e web), e a API depende de portas (`ports.ts`) implementadas pelo Firebase e por um banco em memória nos testes.
 
 ## Banco de dados
 

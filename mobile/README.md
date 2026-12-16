@@ -6,7 +6,7 @@ Plano completo: issues #52, #79 e #80 e a página [Publicação no Android](http
 
 ## O que já funciona
 
-- **Mapa público** com os pontos aprovados, sem login: Google Maps quando o build tem `GOOGLE_MAPS_ANDROID_KEY` (Android) ou `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` (app web), OpenStreetMap (MapLibre) sem chave ou se o Google recusar a chave.
+- **Mapa público** com os pontos aprovados, sem login, sempre no Google Maps. O build precisa de `GOOGLE_MAPS_ANDROID_KEY` (Android) ou `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` (app web); sem a chave, ou se o Google falhar, a tela avisa e a lista continua funcionando.
 - Localização só em primeiro plano, pedida uma vez e com orientação quando negada.
 - Ponto mais próximo com distância, linha até ele no mapa e acompanhamento enquanto a pessoa anda (só com o app aberto). **"Me leve até lá"** liga o modo GPS: rota a pé pelas ruas desenhada no mapa, próxima virada em destaque, quanto falta, recálculo quando a pessoa sai do caminho e aviso de chegada. Sem internet, a rota vira linha reta. Também dá para abrir em outro app de mapas.
 - Botão de emergência com confirmação antes de abrir o discador no 190.
@@ -109,7 +109,7 @@ npx expo start
 
 O app usa bibliotecas nativas (mapas, notificações, armazenamento seguro), então precisa de um **development build** (o Expo Go não serve).
 
-Os mapas vêm do [OpenFreeMap](https://openfreemap.org) com dados do OpenStreetMap; a atribuição aparece no canto do mapa.
+O mapa é o Google Maps; a atribuição aparece no canto dele.
 
 ## Variáveis de ambiente
 
@@ -141,7 +141,7 @@ Para criar uma conta administrativa de teste, inicie os emuladores Auth e Firest
 
 O mesmo código gera uma versão web, publicada em https://ponto-helo-api.vercel.app/app/ junto com a API. No iPhone: abrir no Safari, tocar em Compartilhar e em **Adicionar à Tela de Início**. O app ganha ícone e abre em tela cheia, sem App Store.
 
-- Funciona: tour, disfarce de calculadora, mapa (MapLibre servida pelo site), lista e "Em preparação", login, contatos, pedido de ajuda, conta, área do estabelecimento, formação e coleta em campo.
+- Funciona: tour, disfarce de calculadora, mapa (Google Maps), lista e "Em preparação", login, contatos, pedido de ajuda, conta, área do estabelecimento, formação e coleta em campo.
 - Diferente do Android: sem notificação push com o app fechado (alertas aparecem com o app aberto), sem Keystore (sessão e dados ficam no armazenamento do navegador; em celular compartilhado, sair da conta) e o disfarce não troca o ícone da tela inicial.
 - Arquivos só da web: `*.web.ts(x)` (mapa, Firebase, push) e `src/shared/web/secureStore.ts` (no lugar do `expo-secure-store`, via `metro.config.js`).
 
@@ -190,7 +190,7 @@ src/features/
   disguise/        calculadora do disfarce, criação e troca do código (máquina de estados)
   onboarding/      tour do primeiro acesso e porta de entrada (tour, código, calculadora ou app direto)
   emergency/       botão do 190
-  map/             mapa (Google ou OpenStreetMap), localização da pessoa, painel e ponto mais próximo
+  map/             mapa (Google Maps), localização da pessoa, painel e ponto mais próximo
   points/          pontos de acolhimento aprovados (API com reserva no Firestore)
   guidance/        modo GPS até o ponto: rota, progresso e recálculo
   alerts/          pedido de ajuda, trajeto em lotes e alertas recebidos
