@@ -95,12 +95,12 @@ describe("cadastro em etapas, na tela", () => {
   it("continua o rascunho de onde parou, envia e mostra a senha do primeiro login", async () => {
     mockParams.rascunho = draft.id;
     mockList.mockResolvedValue([draft]);
-    mockRegister.mockResolvedValue({ id: draft.id, created: true, access: { document: "11222333000181", password: "kmtr-4829-pxhw" } });
+    mockRegister.mockResolvedValue({ id: draft.id, created: true, access: { document: "11222333000181", password: "senha-de-teste" } });
     const root = await render();
     expect(text(root)).toContain("Confira antes de enviar");
     await press(root, "cadastro-enviar");
     expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({ id: draft.id, name: "Padaria" }));
-    expect(text(root)).toContain("kmtr-4829-pxhw");
+    expect(text(root)).toContain("senha-de-teste");
     expect(text(root)).toContain("11.222.333/0001-81");
     await act(async () => root.unmount());
     // Enviado: sair da tela não recria o rascunho.

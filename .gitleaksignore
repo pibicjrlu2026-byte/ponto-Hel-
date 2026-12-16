@@ -8,3 +8,5 @@ c223d059aee0b038b8e321cf9c57490de0ee9dd6:mobile/src/features/auth/__tests__/sign
 # Synthetic short invitation-code fixture from PR #242; the false positive remains in merged history.
 83c75f4991dc4fa62b756e4e908f0f96d68f37f2:backend/test/modules/accountRegistration/registerAccount.test.ts:generic-api-key:68
 e0ffd9faab1273291e16013a05c09adef719f3ee:backend/test/modules/accountRegistration/registerAccount.test.ts:generic-api-key:68
+# Synthetic first-login password in a screen test; no account uses it.
+3508214ffcb0ace3af708eba59f44c41e4abe3ca:mobile/src/features/registry/__tests__/RegistrationScreen.test.tsx:generic-api-key:98
