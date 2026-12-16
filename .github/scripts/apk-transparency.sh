@@ -20,6 +20,7 @@ MINSDK=$(echo "$BADGING" | sed -n "s/^minSdkVersion:'\([^']*\)'.*/\1/p")
 TARGETSDK=$(echo "$BADGING" | sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p")
 PERMS=$("$BT/aapt2" dump permissions "$APK" | sed -n "s/.*name='\([^']*\)'.*/\1/p" | sort -u)
 CERT=$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+if [ "${APK_SIGNING:-}" = release ]; then SIGNING="chave própria do projeto (fora da Play Store)"; else SIGNING="chave de debug padrão do React Native (APK de teste, fora da Play Store)"; fi
 SCHEMES=$("$BT/apksigner" verify --verbose "$APK" | grep -E "Verified using v[0-9]" | sed 's/^/  /')
 
 npx --yes @cyclonedx/cyclonedx-npm@4 --omit dev --output-format JSON --output-file "$OUT/sbom.cdx.json" >/dev/null 2>&1 || echo "SBOM não gerado" >&2
@@ -42,7 +43,7 @@ cat > "$OUT/TRANSPARENCIA.md" <<MD
 | Android | mínimo API $MINSDK, alvo API $TARGETSDK |
 | Bibliotecas (SBOM) | $LIBS componentes em \`sbom.cdx.json\` |
 
-**Assinatura:** chave de debug padrão do React Native (APK de teste, fora da Play Store). Esquemas:
+**Assinatura:** $SIGNING. Esquemas:
 $SCHEMES
 
 **Permissões pedidas pelo APK:**
