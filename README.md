@@ -38,7 +38,7 @@ Cada estabelecimento credenciado recebe o selo **"Ponto de Acolhimento"** e apar
 **Um pedido de ajuda, dos dois lados:** à esquerda, a usuária; à direita, o ponto de acolhimento. [Ver em vídeo](mobile/docs/telas/demo.mp4) (49 s, sem áudio).
 </div>
 
-> **Sobre as imagens:** feitas em 16/12/2026 com o app rodando localmente no navegador, em tamanho de celular. Pessoas, pontos, documentos e números são fictícios. O app Android usa as mesmas telas.
+> **Sobre as imagens:** feitas em 16/12/2026 com o app rodando localmente no navegador, em tamanho de celular. Pessoas, pontos, documentos e números são fictícios. O app Android usa as mesmas telas. Nos prints com mapa, o fundo ainda é o do OpenStreetMap; o app agora usa só o Google Maps.
 
 ### Tipos de usuário e o que cada um faz
 
