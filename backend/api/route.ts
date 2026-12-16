@@ -13,7 +13,7 @@ const MAX_BODY_BYTES = 4 * 1024;
 /**
  * POST /api/route  { from: {lat, lng}, to: {lat, lng} }
  * Rota a pé até o ponto, sem login. A posição vai no corpo (não na URL) e
- * nada é guardado.
+ * nada é gravado (só um cache de 10 minutos na memória, sem dizer de quem é).
  */
 export const POST = endpoint(async (request) => {
   await enforceRateLimit(rateLimiterFor("route"), clientIp(request));
