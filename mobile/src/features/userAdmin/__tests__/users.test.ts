@@ -13,8 +13,8 @@ describe("contas e acessos", () => {
   });
 
   it("envia só o que mudou", () => {
-    const same = { name: "Dona Maria", role: "company" as const, admin: false, researcher: false, point: { name: "Mercadinho São José", activity: "", address: "Rua A", phone: "", hours: "" }, recoveryEmail: "" };
+    const same = { name: "Dona Maria", role: "company" as const, admin: false, researcher: false, recoveryEmail: "" };
     expect(diffUser(shop, same)).toEqual({});
-    expect(diffUser(shop, { ...same, name: " Maria ", researcher: true, point: { ...same.point, address: "Rua B " }, recoveryEmail: "m@x.com" })).toEqual({ name: "Maria", researcher: true, point: { address: "Rua B" }, recoveryEmail: "m@x.com" });
+    expect(diffUser(shop, { ...same, name: " Maria ", researcher: true, recoveryEmail: "m@x.com" })).toEqual({ name: "Maria", researcher: true, recoveryEmail: "m@x.com" });
   });
 });

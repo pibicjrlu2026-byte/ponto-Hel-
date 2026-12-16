@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Código do problema, quando a API manda um. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -41,7 +43,8 @@ export async function apiRequest<T>(path: string, { method = "GET", body, auth =
       const title = (json as { title?: string } | null)?.title ?? `HTTP ${res.status}`;
       // Falha do servidor: fica no registro da equipe (com o X-Request-Id para cruzar com o log da API).
       if (res.status >= 500) reportError({ kind: "api", status: res.status, message: `${method} ${path.split("?")[0]}${path.includes("action=") ? ` (${new URLSearchParams(path.split("?")[1]).get("action")})` : ""}: ${title} [${res.headers?.get?.("x-request-id") ?? "-"}]` });
-      throw new ApiError(res.status, title);
+      const code = (json as { code?: unknown } | null)?.code;
+      throw new ApiError(res.status, title, typeof code === "string" ? code : undefined);
     }
     return json as T;
   } catch (e) {

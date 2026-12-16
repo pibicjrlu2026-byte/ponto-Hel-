@@ -1,7 +1,9 @@
 import { apiRequest } from "@/shared/api/client";
+import type { WeeklySchedule } from "@/shared/schedule/weeklySchedule";
 import type { Registration, RegistryFilter, RegistryItem, RegistryPage, RegistryReport, RegistryScope } from "../domain/registry";
 
 export type RegistryQuery = { page: number; scope: RegistryScope; filter: RegistryFilter; search: string };
+export type PointPatch = Partial<{ name: string; activity: string; address: string; phone: string; hours: string; schedule: WeeklySchedule; lat: number; lng: number }>;
 export type ReportQuery = { filter: string; shopType: string; women: string };
 const BASE = "/api/points";
 const SEND_TIMEOUT_MS = 20_000;
@@ -18,6 +20,8 @@ export const registryApi = {
   one: (id: string) => apiRequest<RegistryItem>(query("registry-item", { id }), { auth: true }),
   report: (q: ReportQuery) => apiRequest<RegistryReport>(query("registry-report", q), { auth: true }),
   register: ({ id, ...rest }: Registration) => apiRequest<{ id: string; created: boolean }>(query("register", {}), { method: "POST", auth: true, body: { id, ...rest }, timeoutMs: SEND_TIMEOUT_MS }),
+  /** Corrige um ponto da base; `id` é a chave dele em points/. */
+  updatePoint: (id: string, point: PointPatch) => apiRequest<{ changed: string[] }>(query("update-point", {}), { method: "POST", auth: true, body: { id, point } }),
   /** Edição de ponto já aprovado; `requestedAt` diz qual pedido a pessoa viu. */
   decideEdit: (d: { pointId: string; approved: boolean; requestedAt: number; reason: string }) => apiRequest<unknown>(query("decide-edit", {}), { method: "POST", auth: true, body: d }),
   /** `reason`: obrigatório para recusar; quem cadastrou lê. */

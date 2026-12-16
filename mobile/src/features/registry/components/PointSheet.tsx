@@ -8,7 +8,6 @@ import { useAuth } from "@/features/auth/hooks/AuthProvider";
 import { fieldworkApi } from "@/features/fieldwork/data/fieldworkApi";
 import { firestoreFieldworkRepository } from "@/features/fieldwork/data/fieldworkRepository";
 import { ADHESION, labelOf, SHOP_TYPES, STAFF, WOMEN_ON_STAFF } from "@/features/fieldwork/domain/visit";
-import { userAdminRepository } from "@/features/userAdmin/data/userAdminRepository";
 import { API_URL } from "@/shared/config/env";
 import { formatCnpj } from "@/shared/format/cnpj";
 import { normalizeSchedule, scheduleProblem, scheduleToHours, type WeeklySchedule } from "@/shared/schedule/weeklySchedule";
@@ -23,9 +22,10 @@ import { shareText } from "@/shared/ui/shareText";
 import { TextLink } from "@/shared/ui/TextLink";
 import { showToast } from "@/shared/ui/toast";
 import { spacing, usePalette } from "@/shared/ui/theme";
+import { leaveMissingPoint } from "../data/missingPoint";
 import { registryApi } from "../data/registryApi";
 import { registryChanged } from "../data/registryEvents";
-import { parseCoordinates, toAdminPoint, type RegistryItem } from "../domain/registry";
+import { originOf, parseCoordinates, toAdminPoint, type RegistryItem } from "../domain/registry";
 import { EditReview } from "./EditReview";
 import { RegistryBadge } from "./RegistryBadge";
 
@@ -48,6 +48,7 @@ export function RegistryFacts({ item }: { item: RegistryItem }) {
   const pr = item.profile;
   return (
     <View>
+      <Row label="Origem" value={originOf(item)} />
       <Row label="Cadastrado por" value={item.mine ? `${item.registeredBy} (você)` : item.registeredBy} />
       <Row label="Data" value={item.createdAt ? DATE.format(new Date(item.createdAt)) : null} />
       <Row label={item.status === "rejected" ? "Recusado por" : "Validado por"} value={item.validatedBy} />
@@ -70,8 +71,8 @@ export function RegistryFacts({ item }: { item: RegistryItem }) {
 type SheetProps = { item: RegistryItem; onClose: () => void };
 
 /** Desativar pede o motivo, que o ponto recebe; reativar pede os critérios. */
-export function StatusModal({ item, visible, onClose, onDone }: { item: RegistryItem; visible: boolean; onClose: () => void; onDone: () => void }) {
-  const r = usePointReview(toAdminPoint(item), onDone);
+export function StatusModal({ item, visible, onClose, onDone, onMissing }: { item: RegistryItem; visible: boolean; onClose: () => void; onDone: () => void; onMissing: () => void }) {
+  const r = usePointReview(toAdminPoint(item), onDone, undefined, (e) => leaveMissingPoint(e, item.id, onMissing));
   const off = item.status === "liberado";
   return (
     <ConfirmModal
@@ -124,9 +125,10 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
     setError(problem);
     if (problem) return;
     try {
-      await userAdminRepository.update(item.id, { point: { ...patch, ...(coordinates ?? {}), ...(scheduleChanged ? { hours: scheduleToHours(nextSchedule), schedule: nextSchedule } : {}) } });
+      await registryApi.updatePoint(item.id, { ...patch, ...(coordinates ?? {}), ...(scheduleChanged ? { hours: scheduleToHours(nextSchedule), schedule: nextSchedule } : {}) });
       done("Alterações salvas.");
     } catch (e) {
+      if (leaveMissingPoint(e, item.id, onClose)) return;
       setError(message(e, "Não foi possível salvar."));
     }
   });
@@ -147,6 +149,7 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
       }
     >
       <RegistryBadge item={item} />
+      <Body muted>{originOf(item)}</Body>
       <Field label="Nome" value={form.name} onChangeText={set("name")} maxLength={80} />
       <Field label="Atividade" value={form.activity} onChangeText={set("activity")} maxLength={80} />
       <Field label="Endereço" value={form.address} onChangeText={set("address")} maxLength={160} />
@@ -161,7 +164,7 @@ function EditPoint({ item, onClose, onReport }: SheetProps & { onReport: () => v
       {!item.schedule && item.hours ? <Body muted>{`Horário atual: ${item.hours}. Para trocar, escolha os dias abaixo.`}</Body> : null}
       <SchedulePicker value={schedule} onChange={setSchedule} />
       <TextLink testID={`historico-${item.id}`} label="Ver formação, avaliações e histórico" onPress={onReport} />
-      {changing ? <StatusModal item={item} visible onClose={() => setChanging(false)} onDone={() => done(active ? "Ponto desativado." : "Ponto reativado.")} /> : null}
+      {changing ? <StatusModal item={item} visible onClose={() => setChanging(false)} onMissing={onClose} onDone={() => done(active ? "Ponto desativado." : "Ponto reativado.")} /> : null}
     </BottomSheet>
   );
 }
@@ -183,6 +186,7 @@ function VisitSheet({ item, onClose, admin }: SheetProps & { admin: boolean }) {
       showToast(deciding ? "Cadastro validado." : "Cadastro recusado.");
       onClose();
     } catch (e) {
+      if (leaveMissingPoint(e, item.id, onClose)) return;
       setDeciding(null);
       setError(message(e, "Não foi possível salvar a decisão."));
     }
@@ -263,7 +267,7 @@ export function PointSheet({ item, admin, onClose, onReport }: SheetProps & { ad
     if (item.status !== "pending") return <EditPoint item={item} onClose={onClose} onReport={() => onReport(item)} />;
     return (
       <BottomSheet visible testID={`ponto-${item.id}`} title={`Validar ${item.name}`} onClose={onClose}>
-        <PointReview point={toAdminPoint(item)} onDecided={() => { registryChanged(); showToast("Decisão salva. O ponto foi avisado."); onClose(); }} />
+        <PointReview point={toAdminPoint(item)} onError={(e) => leaveMissingPoint(e, item.id, onClose)} onDecided={() => { registryChanged(); showToast("Decisão salva. O ponto foi avisado."); onClose(); }} />
       </BottomSheet>
     );
   }

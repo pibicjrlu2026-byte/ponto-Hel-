@@ -72,6 +72,9 @@ export function statusOf(i: Pick<RegistryItem, "status" | "onMap" | "resubmitted
   return { text: STATUS_TEXT[i.status], tone: i.status === "validated" ? "info" : "danger" };
 }
 
+/** De onde vem o registro: só o ponto da base pode ser editado. */
+export const originOf = (i: Pick<RegistryItem, "kind">) => (i.kind === "point" ? "Ponto cadastrado na base" : "Local mapeado pela equipe, ainda sem ponto na base");
+
 const place = (lat?: number, lng?: number) => (lat !== undefined && lng !== undefined ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "");
 
 /** O que muda com a edição, campo a campo: o que está no mapa e o que passaria a valer. */

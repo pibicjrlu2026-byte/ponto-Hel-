@@ -27,9 +27,9 @@ function Row({ label, value }: { label: string; value: string | null }) {
 }
 
 /** Todos os dados do cadastro, o checklist de critérios e a decisão (issue #112). */
-export function PointReview({ point, onDecided }: { point: AdminPoint; onDecided: () => void }) {
+export function PointReview({ point, onDecided, onError }: { point: AdminPoint; onDecided: () => void; onError?: (error: unknown) => boolean }) {
   const palette = usePalette();
-  const r = usePointReview(point, onDecided);
+  const r = usePointReview(point, onDecided, undefined, onError);
   const d = r.details;
   const past = usePaged(d?.decisions ?? NO_DECISIONS);
   return (

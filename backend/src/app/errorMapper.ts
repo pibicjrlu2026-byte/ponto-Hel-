@@ -5,6 +5,7 @@ import { FieldworkRejectedError, type FieldworkRejection } from "../modules/fiel
 import { InsightsRejectedError, type InsightsRejection } from "../modules/insights/insightsError.js";
 import { UserAdminRejectedError, type UserAdminRejection } from "../modules/userAdmin/userAdmin.js";
 import { PasswordResetRejectedError, type PasswordResetRejection } from "../modules/passwordReset/passwordResetError.js";
+import { POINT_NOT_FOUND } from "../modules/pointRegistry/pointErrors.js";
 import { RouteTooFarError } from "../modules/route/planWalkingRoute.js";
 import { SafetyCodeRejectedError, type SafetyCodeRejection } from "../modules/safetyCode/getSafetyCode.js";
 import { TrainingRejectedError, type TrainingRejection } from "../modules/training/trainingError.js";
@@ -17,7 +18,7 @@ import { problem } from "../shared/http/response.js";
 
 export type ErrorLogger = (message: string, error: unknown) => void;
 
-type ProblemSpec = { status: number; title: string };
+type ProblemSpec = { status: number; title: string; /** Para o app decidir o que fazer sem ler o texto. */ code?: string };
 
 export const UNAVAILABLE_TITLE = "Não foi possível concluir o pedido agora";
 
@@ -47,7 +48,7 @@ const SAFETY_CODE_PROBLEMS: Record<SafetyCodeRejection, ProblemSpec> = {
 
 const ACCREDITATION_PROBLEMS: Record<AccreditationRejection, ProblemSpec> = {
   not_admin: { status: 403, title: "Acesso restrito à equipe do projeto" },
-  point_not_found: { status: 404, title: "Ponto não encontrado" },
+  point_not_found: { status: 404, ...POINT_NOT_FOUND },
   missing_criteria: { status: 422, title: "Para aprovar, marque todos os critérios" },
   missing_reason: { status: 422, title: "Para bloquear, escreva o motivo" },
   missing_edit_reason: { status: 422, title: "Para recusar, escreva o motivo" },
@@ -169,7 +170,7 @@ export const logUnexpectedError = (error: unknown, log: ErrorLogger = logToConso
 export function toProblemResponse(error: unknown, unavailableTitle = UNAVAILABLE_TITLE, log: ErrorLogger = logToConsole): Response {
   if (error instanceof HttpError) return problem(error.status, error.title, error.extra, error.headers);
   const known = knownProblem(error);
-  if (known) return problem(known.status, known.title);
+  if (known) return problem(known.status, known.title, known.code ? { code: known.code } : {});
   logUnexpectedError(error, log);
   return problem(503, unavailableTitle);
 }

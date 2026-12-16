@@ -44,6 +44,8 @@ export class FakeFirestore {
     return this as unknown as Firestore;
   }
 
+  async getAll(...refs: { path: string }[]) { return refs.map((ref) => this.snapshot(ref.path)); }
+
   doc(path: string) {
     const db = this;
     return {

@@ -2,6 +2,7 @@ import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore"
 import { readPointEdit } from "../../accreditation/pointEdit.js";
 import { parseSchedule } from "../../points/point.js";
 import { parsePointTraining, trainingBadge } from "../../training/status.js";
+import { isPersistedPoint } from "../pointAdmin.js";
 import { HOURS, SHOP_TYPES, type HoursType, type PointRecord, type Registration, type RegistryStore, type ShopType, type Staff, type VisitRecord, type Women } from "../registry.js";
 
 /** Teto de leitura por coleção: o projeto atua em bairros, muito abaixo disso. */
@@ -57,7 +58,7 @@ export class FirestoreRegistryStore implements RegistryStore {
   async points(): Promise<PointRecord[]> {
     const now = Date.now();
     const snap = await this.db.collection("points").limit(MAX_DOCS).get();
-    return snap.docs.filter((doc) => str(doc.get("name"))).map((doc) => {
+    return snap.docs.filter((doc) => isPersistedPoint(doc.data())).map((doc) => {
       const d = doc.data();
       return { id: doc.id, name: str(d.name) ?? "", activity: str(d.activity) ?? "", address: str(d.address) ?? "", phone: str(d.phone), hours: str(d.hours) ?? "", schedule: parseSchedule(d.schedule), cnpj: str(d.cnpj), coordinates: coords(d), status: d.status === "liberado" || d.status === "bloqueado" ? d.status : "pending", onMap: d.status === "liberado" && trainingBadge(parsePointTraining(d.training), now) !== null, employeeCountRange: STAFF_RANGES.includes(d.employeeCountRange) ? (d.employeeCountRange as Staff) : null, resubmitted: ms(d.resubmittedAt) !== null, edit: readPointEdit(d.pendingEdit, ms), createdAt: ms(d.createdAt) };
     });

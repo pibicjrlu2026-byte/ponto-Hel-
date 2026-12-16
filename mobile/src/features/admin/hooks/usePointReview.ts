@@ -5,8 +5,8 @@ import { firestoreAdminRepository, type AdminPoint, type AdminPointDetails, type
 import type { CriterionId } from "../domain/criteria";
 import { decisionProblem, toggleCriterion, type Decision } from "../domain/decision";
 
-/** Conferência de um ponto: dados privados, checklist, motivo e a decisão. */
-export function usePointReview(point: AdminPoint, onDecided: () => void, repo: AdminRepository = firestoreAdminRepository) {
+/** Conferência de um ponto: dados privados, checklist, motivo e a decisão. `onError` devolve true quando já tratou o erro. */
+export function usePointReview(point: AdminPoint, onDecided: () => void, repo: AdminRepository = firestoreAdminRepository, onError?: (error: unknown) => boolean) {
   const [details, setDetails] = useState<AdminPointDetails | null>(null);
   const [criteria, setCriteria] = useState<CriterionId[]>([]);
   const [reason, setReason] = useState("");
@@ -33,6 +33,7 @@ export function usePointReview(point: AdminPoint, onDecided: () => void, repo: A
       await repo.decide({ pointId: point.id, status, criteria, reason });
       onDecided();
     } catch (e) {
+      if (onError?.(e)) return;
       setError(e instanceof ApiError && e.status >= 400 && e.status < 500 ? e.message : "Não foi possível salvar a decisão.");
     }
   });

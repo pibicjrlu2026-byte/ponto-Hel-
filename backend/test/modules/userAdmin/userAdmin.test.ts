@@ -41,7 +41,7 @@ function setup() {
       return "updated";
     },
     points: async () => new Map(points),
-    updatePoint: async (uid, f) => void points.set(uid, { ...points.get(uid)!, ...f }),
+    renamePoint: async (uid, name) => void points.set(uid, { ...points.get(uid)!, name }),
     admins: async () => new Set(admins),
     researchers: async () => new Set(researchers),
     recoveryEmails: async () => new Set(emails.keys()),
@@ -119,10 +119,10 @@ describe("administração de contas", () => {
 
   it("corrige nome, tipo, ponto, níveis pessoais e e-mail, e registra tudo", async () => {
     const t = setup();
-    const changed = await t.users.update("adm", "loja", { name: "Maria S.", point: { address: "Rua B, 10" }, recoveryEmail: "Maria@Ex.com" });
-    assert.deepEqual(changed.sort(), ["name", "point.address", "point.name", "recoveryEmail"]);
+    const changed = await t.users.update("adm", "loja", { name: "Maria S.", recoveryEmail: "Maria@Ex.com" });
+    assert.deepEqual(changed.sort(), ["name", "point.name", "recoveryEmail"]);
     assert.equal(t.profiles.get("loja")!.name, "Maria S.");
-    assert.equal(t.points.get("loja")!.address, "Rua B, 10");
+    assert.equal(t.points.get("loja")!.name, "Maria S.");
     assert.equal(t.emails.get("loja"), "maria@ex.com");
     assert.equal(t.audit.at(-1)!.targetUid, "loja");
     await t.users.update("adm", "ana", { role: "company" });
@@ -144,7 +144,7 @@ describe("administração de contas", () => {
     await rejects(t.users.update("adm", "ana", { name: "  " }), "invalid");
     await rejects(t.users.update("adm", "ana", { role: "admin" }), "invalid");
     await rejects(t.users.update("adm", "ana", { recoveryEmail: "sem-arroba" }), "invalid");
-    await rejects(t.users.update("adm", "ana", { point: { name: "X" } }), "not_found");
+    await rejects(t.users.update("adm", "ana", { point: { name: "X" } } as never), "invalid");
     await rejects(t.users.update("adm", "adm", { admin: false }), "self_lockout");
     await rejects(t.users.update("adm", "adm", { disabled: true }), "self_lockout");
     await rejects(t.users.update("adm", "ninguem", { name: "X" }), "not_found");
@@ -217,20 +217,11 @@ describe("administração de contas", () => {
     assert.equal(t.audit.at(-1)!.targetUid, "bia");
   });
 
-  it("conta e ponto têm um nome só; horário por dias é aceito junto com o texto", async () => {
+  it("conta e ponto têm um nome só", async () => {
     const t = setup();
     assert.equal((await t.users.list("adm")).find((u) => u.uid === "loja")!.name, "Mercadinho");
-    await t.users.update("adm", "loja", { point: { name: "Padaria Nova" } });
     const named = async () => { const u = (await t.users.list("adm")).find((x) => x.uid === "loja")!; return [u.name, u.point!.name]; };
-    assert.deepEqual(await named(), ["Padaria Nova", "Padaria Nova"]);
     await t.users.update("adm", "loja", { name: "Padaria da Praça" });
     assert.deepEqual(await named(), ["Padaria da Praça", "Padaria da Praça"]);
-    const schedule = [{ days: [1, 2], open: "08:00", close: "18:00" }];
-    assert.deepEqual(await t.users.update("adm", "loja", { point: { hours: "Seg e Ter, 8h às 18h", schedule } }), ["point.hours", "point.schedule"]);
-    await rejects(t.users.update("adm", "loja", { point: { schedule } }), "invalid");
-    assert.deepEqual(await t.users.update("adm", "loja", { point: { lat: -9.65, lng: -35.7 } }), ["point.lat", "point.lng"]);
-    await rejects(t.users.update("adm", "loja", { point: { lat: -9.65 } }), "invalid");
-    await rejects(t.users.update("adm", "loja", { point: { lat: 95, lng: 0 } }), "invalid");
-    await rejects(t.users.update("adm", "loja", { point: { hours: "x", schedule: [{ days: [], open: "08:00", close: "18:00" }] } }), "invalid");
   });
 });

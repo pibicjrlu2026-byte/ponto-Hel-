@@ -108,8 +108,12 @@ const ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
   /** POST ...?action=user-update&id=uid { name?, role?, point?, admin?, researcher?, disabled?, recoveryEmail? } (só admins). */
   async "user-update"(request) {
     const uid = await authorize(request, "userAdmin");
-    const changed = await requireServerServices().manageUsers.update(uid, idParam(request), await libraryBody(request));
-    return json({ changed });
+    const { point, ...account } = (await libraryBody(request)) as Record<string, unknown>;
+    const { manageUsers, pointAdmin } = requireServerServices();
+    // `point` vem só dos apps já instalados; os novos usam /api/points?action=update-point.
+    const fields = point === undefined ? [] : (await pointAdmin.update(uid, idParam(request), point)).map((k) => `point.${k}`);
+    const changed = point !== undefined && Object.keys(account).length === 0 ? [] : await manageUsers.update(uid, idParam(request), account);
+    return json({ changed: [...changed, ...fields] });
   },
   /** POST ...?action=company-create: cadastro remoto associado a uma conta de estabelecimento existente. */
   async "company-create"(request) {

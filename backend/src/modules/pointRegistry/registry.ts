@@ -1,3 +1,4 @@
+import { pointNotFound } from "./pointErrors.js";
 import type { Clock } from "../../shared/clock.js";
 import { monthKey } from "../../shared/territory/zonedTime.js";
 import { HttpError } from "../../shared/http/httpError.js";
@@ -253,7 +254,7 @@ export class DecideVisit {
     // Quem cadastrou precisa saber o que corrigir (só o app antigo ainda não manda o motivo).
     const reason = approved || rawReason === undefined ? null : (text(rawReason, REASON_MAX, "motivo") ?? invalid("Escreva o que não confere"));
     const result = await this.store.decideVisit(id, approved, { uid, name: (await this.store.personName(uid)) ?? "Administração" }, this.clock.now(), reason);
-    if (result === "not_found") throw new HttpError(404, "Cadastro não encontrado");
+    if (result === "not_found") throw pointNotFound();
     if (result === "already_decided") throw new HttpError(409, "Este cadastro já foi avaliado");
   }
 }
@@ -316,7 +317,7 @@ export class ListRegistry {
     if (!staff) throw new HttpError(403, "Acesso restrito à equipe do projeto");
     const [points, visits] = await Promise.all([this.store.points(), this.store.visits()]);
     const item = mergeRegistry(points, visits, { uid, admin }).find((i) => i.id === id);
-    if (!item) throw new HttpError(404, "Ponto não encontrado");
+    if (!item) throw pointNotFound();
     return item;
   }
 }

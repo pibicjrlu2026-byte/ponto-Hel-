@@ -69,6 +69,12 @@ const POST_ACTIONS: Record<string, (request: Request) => Promise<Response>> = {
     await requireServerServices().decideVisit.execute(uid, body?.id, body?.approved, body?.reason);
     return json({ updated: true });
   },
+  /** POST /api/points?action=update-point { id, point }: a administração corrige um ponto da base (id de points/). */
+  async "update-point"(request) {
+    const uid = await authorize(request, "userAdmin");
+    const body = (await readJsonBody(request)) as { id?: unknown; point?: unknown } | null;
+    return json({ changed: await requireServerServices().pointAdmin.update(uid, body?.id, body?.point) });
+  },
   /** POST /api/points?action=decide-edit { pointId, approved, requestedAt, reason? }: edição de ponto já aprovado (só admin). */
   async "decide-edit"(request) {
     const uid = await authorize(request, "pointDecision");

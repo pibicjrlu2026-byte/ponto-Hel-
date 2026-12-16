@@ -30,7 +30,7 @@ export function UserEditor({ u, self, onClose, onSaved }: { u: AdminUser; self: 
   const [toggling, setToggling] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const patch = diffUser(u, { name, role: u.role, admin: access === null ? u.admin : access === "admin", researcher: access === null ? u.researcher : access === "researcher", point: null, recoveryEmail: email });
+  const patch = diffUser(u, { name, role: u.role, admin: access === null ? u.admin : access === "admin", researcher: access === null ? u.researcher : access === "researcher", recoveryEmail: email });
   const dirty = Object.keys(patch).length > 0;
 
   const run = useGuardedAction(async (what: "save" | "toggle" | "removeEmail") => {

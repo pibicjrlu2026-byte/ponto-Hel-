@@ -1,4 +1,3 @@
-import { parseSchedule, type ScheduleGroup } from "../points/point.js";
 import type { Clock } from "../../shared/clock.js";
 import type { LoginInfo } from "../../shared/firebase/restAdminAuth.js";
 import type { AdminDirectory } from "../account/ports.js";
@@ -17,7 +16,6 @@ export type Role = "user" | "company";
 export type AccessPatch = Partial<{ name: string; role: Role; admin: boolean; researcher: boolean }>;
 export type AccessUpdateResult = "updated" | "not_found" | "invalid";
 /** `schedule` anda junto com o texto em `hours`: é ele que o mapa usa para dizer se está aberto. */
-export type PointPatch = Partial<PointFields> & { schedule?: ScheduleGroup[]; lat?: number; lng?: number };
 export type PointFields = { name: string; activity: string; address: string; phone: string; hours: string };
 export type PointStatus = "pending" | "liberado" | "bloqueado";
 
@@ -61,7 +59,7 @@ export interface UserAdminStore {
   profile(uid: string): Promise<{ name: string; role: Role } | null>;
   updateAccess(uid: string, patch: AccessPatch, by: string, at: number): Promise<AccessUpdateResult>;
   points(): Promise<Map<string, PointFields & { status: PointStatus }>>;
-  updatePoint(uid: string, fields: PointPatch): Promise<void>;
+  renamePoint(uid: string, name: string): Promise<void>;
   admins(): Promise<Set<string>>;
   researchers(): Promise<Set<string>>;
   resolveResearcherRequest(uid: string, decision: ResearcherRequestDecision, by: string, at: number): Promise<ResearcherRequestResolution>;
@@ -99,7 +97,6 @@ const USER_LIST_FILTERS: Record<UserListFilter, (u: AdminUserRow) => boolean> = 
 };
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
-const LIMITS: Record<keyof PointFields, number> = { name: 80, activity: 80, address: 160, phone: 20, hours: 80 };
 
 const cleanText = (v: unknown, max: number, required = false): string | null => {
   if (typeof v !== "string") return null;
@@ -111,7 +108,6 @@ const cleanText = (v: unknown, max: number, required = false): string | null => 
 export type UserPatch = {
   name?: unknown;
   role?: unknown;
-  point?: unknown;
   admin?: unknown;
   researcher?: unknown;
   disabled?: unknown;
@@ -175,7 +171,7 @@ export class ManageUsers {
   /** Corrige dados e níveis de acesso. A administração não tira o próprio admin nem desativa a si mesma. */
   async update(actor: string, uid: string, patch: UserPatch): Promise<string[]> {
     await this.requireAdmin(actor);
-    if (!patch || typeof patch !== "object" || Array.isArray(patch) || Object.keys(patch).some((key) => !["name", "role", "point", "admin", "researcher", "disabled", "recoveryEmail"].includes(key))) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch) || Object.keys(patch).some((key) => !["name", "role", "admin", "researcher", "disabled", "recoveryEmail"].includes(key))) {
       throw new UserAdminRejectedError("invalid");
     }
     const profile = await this.store.profile(uid);
@@ -200,36 +196,8 @@ export class ManageUsers {
     if (typeof patch.researcher === "boolean") accessPatch.researcher = patch.researcher;
     if (uid === actor && (patch.admin === false || patch.disabled === true)) throw new UserAdminRejectedError("self_lockout");
 
-    let pointPatch: PointPatch = {};
-    if (patch.point !== undefined) {
-      if (patch.point !== null && (typeof patch.point !== "object" || Array.isArray(patch.point))) throw new UserAdminRejectedError("invalid");
-      const raw = (patch.point ?? {}) as Record<string, unknown>;
-      for (const key of Object.keys(LIMITS) as (keyof PointFields)[]) {
-        if (raw[key] === undefined) continue;
-        const v = cleanText(raw[key], LIMITS[key], key === "name");
-        if (v === null) throw new UserAdminRejectedError("invalid");
-        pointPatch[key] = v;
-      }
-      if (Object.keys(raw).some((key) => !(key in LIMITS) && !["schedule", "lat", "lng"].includes(key))) throw new UserAdminRejectedError("invalid");
-      // A posição muda inteira: meia coordenada poria o ponto em outro lugar.
-      if (raw.lat !== undefined || raw.lng !== undefined) {
-        const { lat, lng } = raw;
-        if (typeof lat !== "number" || typeof lng !== "number" || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) throw new UserAdminRejectedError("invalid");
-        pointPatch.lat = lat;
-        pointPatch.lng = lng;
-      }
-      if (raw.schedule !== undefined) {
-        const schedule = parseSchedule(raw.schedule);
-        if (!schedule || pointPatch.hours === undefined) throw new UserAdminRejectedError("invalid");
-        pointPatch.schedule = schedule;
-      }
-      if (Object.keys(pointPatch).length && !(await this.store.points()).has(uid)) throw new UserAdminRejectedError("not_found");
-    }
-    // No ponto de acolhimento o nome é um só: mudar na conta ou no ponto muda nos dois.
-    if ((accessPatch.role ?? profile.role) === "company") {
-      if (pointPatch.name !== undefined) accessPatch.name = pointPatch.name;
-      else if (accessPatch.name !== undefined && (await this.store.points()).has(uid)) pointPatch.name = accessPatch.name;
-    }
+    // No ponto de acolhimento o nome é um só: mudar na conta muda também no ponto.
+    const renamed = (accessPatch.role ?? profile.role) === "company" && accessPatch.name !== undefined && (await this.store.points()).has(uid) ? accessPatch.name : null;
     let recoveryEmail: string | null | undefined;
     if (patch.recoveryEmail !== undefined) {
       if (patch.recoveryEmail === null || patch.recoveryEmail === "") recoveryEmail = null;
@@ -246,9 +214,9 @@ export class ManageUsers {
       if (result === "invalid") throw new UserAdminRejectedError("invalid");
       changed.push(...Object.keys(accessPatch));
     }
-    if (Object.keys(pointPatch).length) {
-      await this.store.updatePoint(uid, pointPatch);
-      changed.push(...Object.keys(pointPatch).map((k) => `point.${k}`));
+    if (renamed !== null) {
+      await this.store.renamePoint(uid, renamed);
+      changed.push("point.name");
     }
     if (recoveryEmail !== undefined) {
       if (recoveryEmail === null) await this.recovery.removeRecoveryEmail(uid);

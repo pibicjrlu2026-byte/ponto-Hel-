@@ -9,6 +9,7 @@ import { Body, ErrorText, Field } from "@/shared/ui/Screen";
 import { TextLink } from "@/shared/ui/TextLink";
 import { showToast } from "@/shared/ui/toast";
 import { radius, spacing, usePalette } from "@/shared/ui/theme";
+import { leaveMissingPoint } from "../data/missingPoint";
 import { registryApi } from "../data/registryApi";
 import { registryChanged } from "../data/registryEvents";
 import { editRows, type PendingEdit, type RegistryItem } from "../domain/registry";
@@ -30,6 +31,7 @@ export function EditReview({ item, edit, onClose, onOpenPoint }: Props) {
       showToast(approved ? "Edição aprovada. O mapa já usa os dados novos." : "Edição recusada. O mapa não mudou.");
       onClose();
     } catch (e) {
+      if (leaveMissingPoint(e, item.id, onClose)) return;
       setRefusing(false);
       registryChanged();
       setError(e instanceof Error && e.message ? e.message : "Não foi possível salvar a decisão.");

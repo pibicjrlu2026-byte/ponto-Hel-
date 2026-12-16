@@ -1,6 +1,8 @@
 import { ManageSessions } from "../modules/account/sessions.js";
 import { FirestoreSessionStore } from "../modules/account/infra/firestoreSessionStore.js";
 import { DecideVisit, ListRegistry, RegisterPoint, ReportRegistry } from "../modules/pointRegistry/registry.js";
+import { PointAdminService } from "../modules/pointRegistry/pointAdmin.js";
+import { FirestoreInternalPointRepository, MappedPlacesProvider } from "../modules/pointRegistry/infra/firestorePointAdmin.js";
 import { FirestoreRegistryStore } from "../modules/pointRegistry/infra/firestoreRegistryStore.js";
 import type { App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
@@ -145,6 +147,7 @@ export function createServerServices(
     registerPoint: new RegisterPoint(registryAccess, registryStore, resolveLocation, createRemoteCompany, clock, territories.default.id),
     decideVisit: new DecideVisit(registryAccess, registryStore, clock),
     listRegistry: new ListRegistry(registryAccess, registryStore),
+    pointAdmin: new PointAdminService(registryAccess, new FirestoreInternalPointRepository(db), new MappedPlacesProvider(db), clock),
     reportRegistry: new ReportRegistry(registryAccess, registryStore, clock, territories.default.timeZone),
     getProfile: new GetProfile(profiles),
     registerAccount: new RegisterAccount(new FirestoreAccountRegistrationStore(db), clock, new PrefixInviteRoleResolver(), identityFingerprint),
