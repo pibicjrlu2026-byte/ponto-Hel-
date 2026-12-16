@@ -43,6 +43,7 @@ import { GetPublicPoint } from "../modules/points/getPublicPoint.js";
 import { FirestorePointsReader } from "../modules/points/infra/firestorePointsReader.js";
 import { RestPointsReader } from "../modules/points/infra/restPointsReader.js";
 import { ListPublicPoints } from "../modules/points/listPublicPoints.js";
+import { CachedRouteProvider } from "../modules/route/infra/cachedRouteProvider.js";
 import { OsrmRouteProvider } from "../modules/route/infra/osrmRouteProvider.js";
 import { PlanWalkingRoute } from "../modules/route/planWalkingRoute.js";
 import { ApplyRetention } from "../modules/retention/applyRetention.js";
@@ -93,13 +94,16 @@ import { FirestoreCompanyRepository } from "../modules/companyAdmin/infra/firest
 import { ListCompanies, ResolveLocation } from "../modules/companyAdmin/companyUseCases.js";
 import { CoordinateInputStrategy, ManualAddressGeocodingStrategy } from "../modules/companyAdmin/locationStrategies.js";
 
+/** Fora da função: o cache vale entre pedidos da mesma instância. */
+const walkingRoutes = new CachedRouteProvider(new OsrmRouteProvider(), systemClock);
+
 /** Rotas sem login: leem só dados públicos e não precisam da conta de serviço. */
 export function publicServices() {
   const points = new RestPointsReader();
   return {
     listPoints: new ListPublicPoints(points, systemClock),
     getPoint: new GetPublicPoint(points, systemClock),
-    planRoute: new PlanWalkingRoute(new OsrmRouteProvider()),
+    planRoute: new PlanWalkingRoute(walkingRoutes),
   };
 }
 

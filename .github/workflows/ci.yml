@@ -303,9 +303,23 @@ jobs:
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u +%Y-%m-%dT%H:%MZ)" >> "$GITHUB_ENV"
           echo "Versão $V, commit ${GIT_COMMIT::7}"
+      # Issue #88: com os secrets, o APK da main e das tags sai com a chave do projeto.
+      # PR nunca recebe a chave: compila com a de debug, só para testes.
+      - name: Chave de assinatura, se os secrets existirem
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            (umask 077 && echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks")
+            echo "APK_SIGNING=release" >> "$GITHUB_ENV"
+            echo "Chave do projeto carregada."
+          else
+            echo "::warning::Sem ANDROID_KEYSTORE_BASE64: APK assinado com a chave de debug, que é pública (issue #88)."
+          fi
       - name: Gerar o projeto Android
         run: npx expo prebuild --platform android --no-install
-      - name: Compilar (assinado com a chave de debug, só para testes)
+      - name: Compilar (sai com a chave de debug; a do projeto entra no passo seguinte)
         working-directory: mobile/android
         # PR: só arm64-v8a (celulares) = metade do C++. Main e tags: também x86_64 (emulador).
         run: |
@@ -314,6 +328,16 @@ jobs:
           ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=$ABIS
           ccache --show-stats || true
       - run: cp android/app/build/outputs/apk/release/app-release.apk ponto-helo.apk
+      - name: Assinar com a chave do projeto
+        if: env.APK_SIGNING == 'release'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ../.github/scripts/apk-sign.sh ponto-helo.apk "$RUNNER_TEMP/upload.jks"
+      - name: Apagar a chave do disco
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
       - name: Metas de desempenho (tamanho, sourcemaps, fontes externas)
         env:
           # Orçamento em MiB (docs/desempenho.md). Medido em 08/12/2026: 44 MiB só com

@@ -161,11 +161,13 @@ O CI confere a cada PR que a versão web continua gerando. O build nativo de iOS
 | EAS na nuvem | `npm run build:apk` (gasta 1 dos 15 builds gratuitos do mês) |
 | No computador | `npm run build:apk:local` (precisa de Android SDK e Java 17) |
 
-O workflow lê a configuração dos *secrets* do repositório com os mesmos nomes da tabela acima. O APK do workflow é assinado com a chave de debug e serve **só para testes**; a versão de loja usa a chave guardada no EAS.
+O workflow lê a configuração dos *secrets* do repositório com os mesmos nomes da tabela acima. O APK de PR é assinado com a chave de debug e serve **só para testes**. O da `main` e das tags sai com a chave do projeto quando os secrets `ANDROID_KEYSTORE_*` existem (como criar: `docs/operacao.md`); sem eles, também sai com a de debug e a execução avisa. A versão de loja usa a chave guardada no EAS.
 
 O APK de teste mais recente fica sempre em https://github.com/pibicjrlu2026-byte/ponto-Hel-/releases/download/apk-latest/ponto-helo.apk (atualizado a cada push na `main`).
 
 Também dá para enviar o APK ao [Appetize.io](https://appetize.io) ou usar um emulador do Android Studio.
+
+**Nome e ícone no celular (issue #139):** Configurações, notificações e pedidos de permissão mostram sempre "Calculadora", com ícone neutro, porque o Android não deixa mudar esse nome com o app instalado. Na lista de apps, o celular do estabelecimento e da equipe mostra "Ponto Helô" (`plugins/withNeutralLauncher.js` e `modules/launcher-name`). Quem atualizar de um APK antigo pode precisar pôr o ícone de novo na tela inicial.
 
 ## Checagens
 

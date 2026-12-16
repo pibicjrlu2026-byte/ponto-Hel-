@@ -24,6 +24,7 @@ Regra: segredo só em variável de ambiente ou *secret*, nunca no código. O `.g
 | `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID` | Configuração web do Firebase embutida no APK (pública por natureza; quem protege os dados são as regras do Firestore) | A chave de API: Google Cloud → APIs e serviços → Credenciais → criar chave nova com as mesmas restrições, atualizar o secret e a variável `FIREBASE_API_KEY` da Vercel, gerar APK novo e só então apagar a antiga. Os outros valores só mudam se o projeto Firebase mudar. |
 | `GOOGLE_MAPS_ANDROID_KEY` | Chave do Maps SDK for Android (opcional) | Criar chave nova restrita ao pacote e ao SHA-1, atualizar o secret, gerar APK, apagar a antiga. |
 | `GOOGLE_MAPS_WEB_KEY` | Chave da Maps JavaScript API para o app web em `/app` (opcional; vai no código do navegador, então é pública por natureza e quem protege é a restrição) | Google Cloud → Credenciais → criar chave com **restrição de sites** `https://ponto-helo-api.vercel.app/*` e **só a Maps JavaScript API**; atualizar o secret, gerar o app web com `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` e publicar; apagar a antiga. Não reaproveitar a chave do Android: ela é restrita ao app e não funciona no navegador. |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Chave que assina o APK da `main` e das tags (issue #88). Sem ela, o APK sai com a chave de debug, que é pública | Não trocar sem necessidade: quem tem o app precisa desinstalar antes de atualizar. Ver "Assinatura do APK" abaixo. |
 | `GOOGLE_SERVICES_JSON` | `google-services.json` em base64 (push FCM) | Firebase → Configurações do projeto → app Android → baixar de novo; `base64 -i google-services.json` e atualizar o secret. Muda só se o app Android for recriado. |
 | `DEMO_CPF`, `DEMO_PASSWORD`, `DEMO_PARTNER_CPF`, `DEMO_PARTNER_PASSWORD` | Contas de teste da gravação no emulador | Trocar a senha da conta no Firebase Authentication e atualizar o secret. Nunca usar CPF ou senha de pessoa real. |
 | `VERCEL_TOKEN` | Token da CLI da Vercel, usado pelo GitHub Actions para publicar a cada push na `main` (**acesso à conta da Vercel**) | Vercel → Account Settings → Tokens: criar outro, atualizar o secret e apagar o antigo. Renovar antes do vencimento. |
@@ -57,6 +58,19 @@ As chaves públicas do Firebase e a chave web do Google Maps vêm dos secrets do
 - O protótipo `web/` (legado) cita variáveis do Supabase e Gemini no `.env.example`; não há projeto ativo. Se alguma chave antiga ainda existir no painel do provedor, revogar.
 
 **Quando rotacionar:** imediatamente se houver suspeita de vazamento (siga o plano de incidentes em [`lgpd.md`](lgpd.md#5-plano-de-resposta-a-incidentes)), quando alguém com acesso sair da equipe e, por rotina, a conta de serviço uma vez por semestre.
+
+
+### Assinatura do APK (issue #88)
+
+Feito uma vez, no computador de quem cuida do projeto:
+
+1. Criar a chave, fora da pasta do repositório: `keytool -genkeypair -v -keystore upload.jks -alias ponto-helo -keyalg RSA -keysize 4096 -validity 10000`.
+2. Guardar o arquivo e as senhas no cofre da equipe, com cópia. **Perder a chave impede atualizar o app de quem já instalou.**
+3. Salvar os secrets: `base64 -i upload.jks | gh secret set ANDROID_KEYSTORE_BASE64`, `gh secret set ANDROID_KEYSTORE_PASSWORD`, `gh secret set ANDROID_KEY_ALIAS` e `gh secret set ANDROID_KEY_PASSWORD`.
+4. Se a chave do Google Maps for restrita ao app, incluir o SHA-1 novo (`keytool -list -v -keystore upload.jks`) no Google Cloud. Sem isso o mapa do Google deixa de abrir.
+5. Avisar quem testa: a assinatura muda, então é preciso desinstalar o APK antigo antes.
+
+O CI assina, confere que a chave de debug saiu e publica o SHA-256 do certificado nas notas da Release. PRs nunca recebem a chave.
 
 ## Backup do banco
 
