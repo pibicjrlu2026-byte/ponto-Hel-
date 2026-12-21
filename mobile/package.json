@@ -33,7 +33,7 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
-    "firebase-tools": "^15.39.0",
+    "firebase-tools": "^16.0.1",
     "jest": "~30.5.2",
     "jest-expo": "~59.0.0",
     "patch-package": "8.0.1",
